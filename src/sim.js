@@ -1,0 +1,204 @@
+import * as THREE from 'three';
+import { BUILDINGS, ITEMS, DIRS } from './data.js';
+import { height, isWater, inIsland } from './terrain.js';
+
+const key = (x, z) => x + ',' + z;
+
+export class World {
+  constructor(scene, models) {
+    this.scene = scene; this.models = models;
+    this.tiles = new Map();          // tile key -> building
+    this.buildings = [];
+    this.nodes = [];                 // resource nodes {type, x, z, amount, max, regrow, obj}
+    this.nodeTiles = new Map();
+    this.root = new THREE.Group(); scene.add(this.root);
+    this.itemRoot = new THREE.Group(); scene.add(this.itemRoot);
+    this.nextId = 1;
+    this.onDeliver = () => {};
+  }
+
+  // ---------------------------------------------------------------- resource nodes
+  addNode(type, x, z, scale = 1, rot = 0, amount = 6) {
+    const model = type === 'baum' ? (Math.random() < 0.5 ? 'laubbaum' : 'kiefer') : type === 'fels' ? 'felsen' : 'eisenerz';
+    const obj = this.models.clone(model);
+    const s = type === 'fels' ? scale * 0.62 : type === 'erz' ? scale * 0.85 : scale;
+    obj.scale.setScalar(s); obj.rotation.y = rot;
+    obj.position.set(x + 0.5, height(x + 0.5, z + 0.5) - 0.05, z + 0.5);
+    obj.userData.node = true; this.root.add(obj);
+    const n = { type, x, z, amount, max: amount, regrow: 0, obj, baseScale: s, model };
+    this.nodes.push(n); this.nodeTiles.set(key(x, z), n);
+    obj.traverse(o => o.userData.nodeRef = n);
+    return n;
+  }
+  harvest(n) {
+    if (n.amount <= 0) return null;
+    n.amount--;
+    if (n.amount <= 0) { n.regrow = 45; n.obj.scale.setScalar(n.baseScale * 0.25); }
+    else n.obj.scale.setScalar(n.baseScale * (0.75 + 0.25 * n.amount / n.max));
+    return n.type === 'baum' ? 'holz' : n.type === 'fels' ? 'stein' : 'erz';
+  }
+  nodesNear(type, cx, cz, r) {
+    return this.nodes.filter(n => n.type === type && n.amount > 0 && Math.hypot(n.x + 0.5 - cx, n.z + 0.5 - cz) <= r);
+  }
+
+  // ---------------------------------------------------------------- placement
+  footprint(type, x, z) { const s = BUILDINGS[type].size, t = []; for (let i = 0; i < s; i++) for (let j = 0; j < s; j++) t.push([x + i, z + j]); return t; }
+  canPlace(type, x, z) {
+    const def = BUILDINGS[type]; let water = 0;
+    for (const [tx, tz] of this.footprint(type, x, z)) {
+      const cx = tx + 0.5, cz = tz + 0.5;
+      if (!inIsland(cx, cz)) return 'Ausserhalb der Insel';
+      if (this.tiles.has(key(tx, tz))) return 'Feld ist belegt';
+      if (this.nodeTiles.has(key(tx, tz))) return 'Hier steht ein Baum, Fels oder Erz';
+      if (isWater(cx, cz)) water++;
+    }
+    if (def.water && water === 0) return 'Muss am Fluss stehen';
+    if (!def.water && water > 0) return 'Nicht im Wasser';
+    return null;
+  }
+  place(type, x, z, rot = 0, state = null) {
+    const def = BUILDINGS[type];
+    const b = { id: this.nextId++, type, x, z, rot, def, item: null, prog: 0, buf: {}, out: [], timer: 0, store: {}, working: false };
+    if (state) Object.assign(b, state);
+    const s = def.size, cx = x + s / 2, cz = z + s / 2;
+    let hy = -1e9; for (const [tx, tz] of this.footprint(type, x, z)) hy = Math.max(hy, height(tx + 0.5, tz + 0.5));
+    if (def.water) hy = 0.0;
+    b.y = def.kind === 'belt' ? height(cx, cz) : hy;
+    const obj = this.models.clone(type);
+    obj.scale.setScalar(def.scale);
+    obj.position.set(cx, b.y, cz);
+    obj.rotation.y = -rot * Math.PI / 2;
+    obj.traverse(o => o.userData.building = b);
+    this.root.add(obj); b.obj = obj;
+    for (const [tx, tz] of this.footprint(type, x, z)) this.tiles.set(key(tx, tz), b);
+    this.buildings.push(b);
+    if (def.kind === 'belt') this.refreshBeltLook(b);
+    return b;
+  }
+  remove(b) {
+    for (const [tx, tz] of this.footprint(b.type, b.x, b.z)) this.tiles.delete(key(tx, tz));
+    this.root.remove(b.obj);
+    if (b.item?.mesh) this.itemRoot.remove(b.item.mesh);
+    this.buildings = this.buildings.filter(o => o !== b);
+    const refund = {}; for (const [k, v] of Object.entries(b.def.cost)) refund[k] = Math.ceil(v / 2);
+    if (b.item) refund[b.item.type] = (refund[b.item.type] || 0) + 1;
+    for (const [k, v] of Object.entries(b.store)) refund[k] = (refund[k] || 0) + v;
+    for (const it of b.out) refund[it] = (refund[it] || 0) + 1;
+    for (const [k, v] of Object.entries(b.buf)) refund[k] = (refund[k] || 0) + v;
+    return refund;
+  }
+  setRot(b, rot) { b.rot = rot; b.obj.rotation.y = -rot * Math.PI / 2; this.refreshBeltLook(b); }
+  refreshBeltLook(b) {
+    if (b.def.kind !== 'belt') return;
+    const [dx, dz] = DIRS[b.rot];
+    const h0 = height(b.x + 0.5 - dx * 0.5, b.z + 0.5 - dz * 0.5), h1 = height(b.x + 0.5 + dx * 0.5, b.z + 0.5 + dz * 0.5);
+    b.obj.rotation.z = Math.atan2(h1 - h0, 1);  // tilt along flow (local x after y-rotation)
+    b.obj.rotation.order = 'YZX';
+  }
+  at(x, z) { return this.tiles.get(key(x, z)); }
+
+  // where a building sends its products
+  outTile(b) {
+    const s = b.def.size, [dx, dz] = DIRS[b.rot];
+    if (s === 1) return [b.x + dx, b.z + dz];
+    return [[b.x + s, b.z], [b.x, b.z + s], [b.x - 1, b.z], [b.x, b.z - 1]][b.rot];
+  }
+
+  powered(b) {
+    return this.buildings.some(w => w.type === 'wasserrad' && Math.hypot(w.x + 1 - b.x - 0.5, w.z + 1 - b.z - 0.5) <= w.def.radius);
+  }
+
+  // can building b take item type t right now?
+  accepts(b, t) {
+    const d = b.def;
+    if (d.kind === 'belt') return !b.item;
+    if (d.kind === 'storage') return true;
+    if (d.kind === 'crafter') return d.input[t] !== undefined && (b.buf[t] || 0) < d.input[t] * 5;
+    return false;
+  }
+  insert(b, t, fromDir = null) {
+    const d = b.def;
+    if (d.kind === 'belt') { b.item = { type: t, prog: 0, mesh: this.itemMesh(t) }; return; }
+    if (d.kind === 'storage') { b.store[t] = (b.store[t] || 0) + 1; this.onDeliver(b, t); return; }
+    if (d.kind === 'crafter') { b.buf[t] = (b.buf[t] || 0) + 1; }
+  }
+  itemMesh(t) { const m = this.models.clone(ITEMS[t].model); m.scale.setScalar(1.25); this.itemRoot.add(m); return m; }
+
+  push(b, t) {               // try to hand item t to whatever is in front of building b
+    const [ox, oz] = this.outTile(b);
+    const tgt = this.at(ox, oz);
+    if (tgt && tgt !== b && this.accepts(tgt, t)) { this.insert(tgt, t); return true; }
+    return false;
+  }
+
+  // ---------------------------------------------------------------- simulation step
+  step(dt, time) {
+    for (const n of this.nodes) if (n.amount <= 0) { n.regrow -= dt; if (n.regrow <= 0) { n.amount = n.max; n.obj.scale.setScalar(n.baseScale); } }
+    for (const b of this.buildings) {
+      const d = b.def;
+      if (d.kind === 'producer') {
+        b.working = this.nodesNear(d.near, b.x + 1, b.z + 1, d.radius).length > 0 && b.out.length < 5;
+        if (b.working) { b.timer += dt; if (b.timer >= d.time) { b.timer = 0; b.out.push(d.makes); } }
+      } else if (d.kind === 'crafter') {
+        const ready = Object.entries(d.input).every(([k, v]) => (b.buf[k] || 0) >= v) && b.out.length < 5;
+        b.working = ready;
+        if (ready) { b.timer += dt; if (b.timer >= d.time) { b.timer = 0; for (const [k, v] of Object.entries(d.input)) b.buf[k] -= v; b.out.push(d.makes); } }
+      }
+      if (b.out.length && (d.kind === 'producer' || d.kind === 'crafter')) { if (this.push(b, b.out[0])) b.out.shift(); }
+    }
+    // belts
+    for (const b of this.buildings) {
+      if (b.def.kind !== 'belt' || !b.item) continue;
+      const d = b.def, [dx, dz] = DIRS[b.rot];
+      let speed = d.speed;
+      if (d.power && !this.powered(b)) speed = 0;
+      if (b.type === 'rutsche') {
+        const hNext = height(b.x + 0.5 + dx, b.z + 0.5 + dz), hHere = height(b.x + 0.5, b.z + 0.5);
+        if (hNext > hHere + 0.12 && b.item.prog >= 0.5) speed = 0;   // can't go uphill
+      }
+      b.stuck = speed === 0;
+      b.item.prog = Math.min(1, b.item.prog + speed * dt);
+      if (b.item.prog >= 1) {
+        const tgt = this.at(b.x + dx, b.z + dz);
+        if (tgt && tgt !== b && this.accepts(tgt, b.item.type)) {
+          if (tgt.def.kind === 'belt') { tgt.item = b.item; tgt.item.prog = 0; }
+          else { this.itemRoot.remove(b.item.mesh); this.insert(tgt, b.item.type); }
+          b.item = null;
+        }
+      }
+    }
+    // item visuals
+    for (const b of this.buildings) {
+      if (b.def.kind !== 'belt' || !b.item) continue;
+      const [dx, dz] = DIRS[b.rot], u = b.item.prog - 0.5;
+      const x = b.x + 0.5 + dx * u, z = b.z + 0.5 + dz * u;
+      b.item.mesh.position.set(x, height(x, z) + b.def.top, z);
+      b.item.mesh.rotation.y = -b.rot * Math.PI / 2;
+    }
+    // animations
+    for (const b of this.buildings) {
+      if (b.type === 'wasserrad') b.obj.getObjectByName('wasserrad_rad')?.rotation.set(0, 0, -time * 0.9);
+      const glow = b.obj.getObjectByName(b.type + '_glut') || b.obj.getObjectByName('lehmofen_glut');
+      if (glow) glow.visible = b.working;
+      const smoke = b.obj.getObjectByName('meiler_rauch');
+      if (smoke) { smoke.visible = b.working; smoke.position.y = 0.0 + Math.sin(time) * 0.05; }
+    }
+  }
+
+  // ---------------------------------------------------------------- save / load
+  serialize() {
+    return {
+      buildings: this.buildings.map(b => ({ t: b.type, x: b.x, z: b.z, r: b.rot, item: b.item?.type || null, buf: b.buf, out: b.out, store: b.store, timer: b.timer })),
+      nodes: this.nodes.map(n => [n.amount, Math.round(n.regrow)]),
+    };
+  }
+  load(data) {
+    for (const b of [...this.buildings]) this.remove(b);
+    for (const s of data.buildings || []) {
+      const b = this.place(s.t, s.x, s.z, s.r, { buf: s.buf || {}, out: s.out || [], store: s.store || {}, timer: s.timer || 0 });
+      if (s.item) b.item = { type: s.item, prog: 0, mesh: this.itemMesh(s.item) };
+    }
+    (data.nodes || []).forEach(([a, r], i) => { const n = this.nodes[i]; if (!n) return; n.amount = a; n.regrow = r;
+      n.obj.scale.setScalar(n.baseScale * (a <= 0 ? 0.25 : 0.75 + 0.25 * a / n.max)); });
+  }
+}
