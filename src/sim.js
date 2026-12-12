@@ -14,7 +14,8 @@ export class World {
     this.root = new THREE.Group(); scene.add(this.root);
     this.itemRoot = new THREE.Group(); scene.add(this.itemRoot);
     this.nextId = 1;
-    this.onDeliver = () => {};
+    this.onDeliver = () => {}; this.onDrop = () => {}; this.onPlace = () => {}; this.onRemove = () => {};
+    this.onDeplete = () => {}; this.onRegrow = () => {};
   }
 
   // ---------------------------------------------------------------- resource nodes
@@ -33,8 +34,7 @@ export class World {
   harvest(n) {
     if (n.amount <= 0) return null;
     n.amount--;
-    if (n.amount <= 0) { n.regrow = 45; n.obj.scale.setScalar(n.baseScale * 0.25); }
-    else n.obj.scale.setScalar(n.baseScale * (0.75 + 0.25 * n.amount / n.max));
+    if (n.amount <= 0) { n.regrow = 50; this.onDeplete(n); }
     return n.type === 'baum' ? 'holz' : n.type === 'fels' ? 'stein' : 'erz';
   }
   nodesNear(type, cx, cz, r) {
@@ -73,11 +73,12 @@ export class World {
     for (const [tx, tz] of this.footprint(type, x, z)) this.tiles.set(key(tx, tz), b);
     this.buildings.push(b);
     if (def.kind === 'belt') this.refreshBeltLook(b);
+    this.onPlace(b, !!state);
     return b;
   }
   remove(b) {
     for (const [tx, tz] of this.footprint(b.type, b.x, b.z)) this.tiles.delete(key(tx, tz));
-    this.root.remove(b.obj);
+    this.root.remove(b.obj); this.onRemove(b);
     if (b.item?.mesh) this.itemRoot.remove(b.item.mesh);
     this.buildings = this.buildings.filter(o => o !== b);
     const refund = {}; for (const [k, v] of Object.entries(b.def.cost)) refund[k] = Math.ceil(v / 2);
@@ -133,7 +134,7 @@ export class World {
 
   // ---------------------------------------------------------------- simulation step
   step(dt, time) {
-    for (const n of this.nodes) if (n.amount <= 0) { n.regrow -= dt; if (n.regrow <= 0) { n.amount = n.max; n.obj.scale.setScalar(n.baseScale); } }
+    for (const n of this.nodes) if (n.amount <= 0) { n.regrow -= dt; if (n.regrow <= 0) { n.amount = n.max; this.onRegrow(n); } }
     for (const b of this.buildings) {
       const d = b.def;
       if (d.kind === 'producer') {
@@ -160,7 +161,13 @@ export class World {
       b.item.prog = Math.min(1, b.item.prog + speed * dt);
       if (b.item.prog >= 1) {
         const tgt = this.at(b.x + dx, b.z + dz);
-        if (tgt && tgt !== b && this.accepts(tgt, b.item.type)) {
+        if (!tgt) {   // nothing in front: the item tumbles off the end
+          const ex = b.x + 0.5 + dx * 0.55, ez = b.z + 0.5 + dz * 0.55;
+          this.itemRoot.remove(b.item.mesh);
+          this.onDrop(b.item.type, ex, height(ex, ez) + b.def.top + 0.15, ez, dx * speed * 1.2, dz * speed * 1.2);
+          b.item = null; continue;
+        }
+        if (tgt !== b && this.accepts(tgt, b.item.type)) {
           if (tgt.def.kind === 'belt') { tgt.item = b.item; tgt.item.prog = 0; }
           else { this.itemRoot.remove(b.item.mesh); this.insert(tgt, b.item.type); }
           b.item = null;
@@ -199,6 +206,6 @@ export class World {
       if (s.item) b.item = { type: s.item, prog: 0, mesh: this.itemMesh(s.item) };
     }
     (data.nodes || []).forEach(([a, r], i) => { const n = this.nodes[i]; if (!n) return; n.amount = a; n.regrow = r;
-      n.obj.scale.setScalar(n.baseScale * (a <= 0 ? 0.25 : 0.75 + 0.25 * a / n.max)); });
+      if (a <= 0) this.onDeplete(n, true); });
   }
 }

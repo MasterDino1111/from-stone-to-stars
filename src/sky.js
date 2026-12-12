@@ -1,0 +1,135 @@
+import * as THREE from 'three';
+
+// Day-night cycle, weather, sky dome, sun/moon, stars and clouds.
+const DAY_SECONDS = 600;            // one full day = 10 minutes
+const KEYS = [                       // hour, zenith, horizon, sun color, sun intensity, hemi sky, hemi ground, hemi intensity, exposure
+  [0, '#050a1a', '#0d1a33', '#8fa6ff', 0.35, '#2a3b66', '#0a0d14', 0.35, 1.25],
+  [4.5, '#0a1430', '#1f2d52', '#8fa6ff', 0.3, '#2a3b66', '#0a0d14', 0.35, 1.2],
+  [5.6, '#28366b', '#e9895a', '#ffb07a', 0.9, '#7a7aa8', '#3a2c28', 0.55, 1.1],
+  [7, '#4f9ad6', '#f6d9b0', '#ffe2b8', 2.0, '#bcdcf2', '#6b5a3a', 0.8, 1.0],
+  [12, '#3f8fd9', '#bfe3f5', '#fff6e6', 2.6, '#d8eefa', '#6b5a3a', 0.95, 1.0],
+  [17, '#4a8fd0', '#f2d7a8', '#ffe0b0', 2.1, '#cfe2f0', '#6b5a3a', 0.85, 1.0],
+  [19, '#3b3f7a', '#f08a5d', '#ff9a66', 1.0, '#8a7aa0', '#3a2c28', 0.55, 1.05],
+  [20.3, '#121a3d', '#3a2f55', '#8fa6ff', 0.4, '#34406e', '#0a0d14', 0.4, 1.2],
+  [24, '#050a1a', '#0d1a33', '#8fa6ff', 0.35, '#2a3b66', '#0a0d14', 0.35, 1.25],
+];
+const c1 = new THREE.Color(), c2 = new THREE.Color();
+function lerpKey(h, idx) {
+  let i = 0; while (i < KEYS.length - 2 && KEYS[i + 1][0] <= h) i++;
+  const a = KEYS[i], b = KEYS[i + 1], t = (h - a[0]) / (b[0] - a[0]);
+  if (typeof a[idx] === 'string') return c1.set(a[idx]).lerp(c2.set(b[idx]), t).clone();
+  return a[idx] + (b[idx] - a[idx]) * t;
+}
+
+export class Sky {
+  constructor(scene, renderer, sun, hemi) {
+    this.scene = scene; this.renderer = renderer; this.sun = sun; this.hemi = hemi;
+    this.time = 8 / 24 * DAY_SECONDS; this.day = 1;
+    this.rain = 0; this.rainTarget = 0; this.weatherTimer = 120; this.cloudiness = 0.3;
+    this.flash = 0; this.nextThunder = 10;
+    this.uniforms = { zenith: { value: new THREE.Color() }, horizon: { value: new THREE.Color() }, sunDir: { value: new THREE.Vector3() },
+      moonDir: { value: new THREE.Vector3() }, night: { value: 0 }, sunColor: { value: new THREE.Color() }, time: { value: 0 }, cloud: { value: 0 } };
+    const mat = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: this.uniforms,
+      vertexShader: 'varying vec3 vD; void main(){ vD = normalize(position); vec4 p = projectionMatrix*modelViewMatrix*vec4(position,1.0); gl_Position = p.xyww; }',
+      fragmentShader: `uniform vec3 zenith, horizon, sunDir, moonDir, sunColor; uniform float night, time, cloud; varying vec3 vD;
+        float h(vec3 p){ return fract(sin(dot(p, vec3(12.9898,78.233,45.164)))*43758.5453); }
+        void main(){
+          vec3 d = normalize(vD); float y = max(d.y, -0.2);
+          vec3 col = mix(horizon, zenith, pow(clamp(y,0.0,1.0), 0.55));
+          float sd = max(dot(d, sunDir), 0.0);
+          col += sunColor * (pow(sd, 600.0) * 6.0 + pow(sd, 12.0) * 0.35) * (1.0 - night * 0.9) * (1.0 - cloud * 0.7);
+          float md = max(dot(d, moonDir), 0.0);
+          col += vec3(0.85,0.9,1.0) * (smoothstep(0.9994, 0.9997, md) * 1.2 + pow(md, 60.0) * 0.08) * night;
+          vec3 sp = floor(d * 380.0); float s = h(sp);
+          float tw = 0.6 + 0.4 * sin(time * 2.0 + s * 50.0);
+          col += vec3(step(0.9965, s) * tw * night * (1.0 - cloud) * smoothstep(0.0, 0.25, y));
+          col = mix(col, vec3(dot(col, vec3(0.33))) * 0.8, cloud * 0.55);
+          if (d.y < 0.0) col = mix(col, horizon * 0.8, clamp(-d.y * 4.0, 0.0, 1.0));
+          gl_FragColor = vec4(col, 1.0);
+        }` });
+    this.dome = new THREE.Mesh(new THREE.SphereGeometry(400, 32, 16), mat); this.dome.renderOrder = -1; scene.add(this.dome);
+
+    // clouds: puffy low-poly clusters
+    this.clouds = new THREE.Group(); scene.add(this.clouds);
+    this.cloudMat = new THREE.MeshStandardMaterial({ color: '#ffffff', flatShading: true, roughness: 1, transparent: true, opacity: 0.92 });
+    const puff = new THREE.IcosahedronGeometry(1, 1);
+    for (let i = 0; i < 26; i++) {
+      const g = new THREE.Group(), n = 4 + Math.floor(Math.random() * 5);
+      for (let k = 0; k < n; k++) { const m = new THREE.Mesh(puff, this.cloudMat); const s = 3 + Math.random() * 4;
+        m.scale.set(s * 1.3, s * 0.7, s); m.position.set((k - n / 2) * 4 + Math.random() * 2, Math.random() * 1.5, Math.random() * 4 - 2); m.castShadow = true; g.add(m); }
+      g.position.set((Math.random() * 2 - 1) * 160, 38 + Math.random() * 14, (Math.random() * 2 - 1) * 160);
+      g.userData.speed = 0.6 + Math.random() * 0.8; this.clouds.add(g);
+    }
+    // rain streaks around the camera
+    const N = 5000, pos = new Float32Array(N * 6);
+    this.rainGeo = new THREE.BufferGeometry(); this.rainGeo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    this.rainData = Array.from({ length: N }, () => [Math.random() * 60 - 30, Math.random() * 30, Math.random() * 60 - 30, 18 + Math.random() * 8]);
+    this.rainLines = new THREE.LineSegments(this.rainGeo, new THREE.LineBasicMaterial({ color: '#aac4dd', transparent: true, opacity: 0.0 }));
+    this.rainLines.frustumCulled = false; scene.add(this.rainLines);
+  }
+
+  get hour() { return (this.time / DAY_SECONDS * 24) % 24; }
+  setHour(h) { this.time = h / 24 * DAY_SECONDS; }
+
+  update(dt, center, sound) {
+    this.time += dt; const h = this.hour;
+    const ang = (h - 6) / 24 * Math.PI * 2;               // sunrise at 6
+    const sunDir = new THREE.Vector3(Math.cos(ang), Math.sin(ang), 0.35).normalize();
+    const moonDir = sunDir.clone().multiplyScalar(-1); moonDir.y = Math.abs(moonDir.y) * 0.9 + 0.1; moonDir.normalize();
+    const night = THREE.MathUtils.smoothstep(-sunDir.y, -0.05, 0.18);
+    this.day = 1 - night;
+    // weather state machine
+    this.weatherTimer -= dt;
+    if (this.weatherTimer <= 0) {
+      const r = Math.random();
+      this.rainTarget = r < 0.22 ? 1 : r < 0.32 ? 0.5 : 0;
+      this.weatherTimer = this.rainTarget ? 70 + Math.random() * 80 : 150 + Math.random() * 200;
+    }
+    this.rain += (this.rainTarget - this.rain) * Math.min(1, dt * 0.08);
+    this.cloudiness = 0.25 + this.rain * 0.7;
+    const zen = lerpKey(h, 1), hor = lerpKey(h, 2), sunC = lerpKey(h, 3);
+    const grey = new THREE.Color('#6b7480');
+    zen.lerp(grey.clone().multiplyScalar(0.6 + 0.4 * this.day), this.rain * 0.7);
+    hor.lerp(grey.clone().multiplyScalar(0.7 + 0.5 * this.day), this.rain * 0.7);
+    // lightning
+    if (this.rain > 0.7) { this.nextThunder -= dt; if (this.nextThunder <= 0) { this.nextThunder = 8 + Math.random() * 20; this.flash = 1; setTimeout(() => sound?.thunder(0.6 + Math.random() * 0.4), 300 + Math.random() * 1500); } }
+    this.flash = Math.max(0, this.flash - dt * 3);
+    const U = this.uniforms;
+    U.zenith.value.copy(zen); U.horizon.value.copy(hor); U.sunDir.value.copy(sunDir); U.moonDir.value.copy(moonDir);
+    U.night.value = night; U.sunColor.value.copy(sunC); U.time.value += dt; U.cloud.value = this.rain * 0.85;
+    if (this.flash > 0) { U.zenith.value.lerp(new THREE.Color('#dfe8ff'), this.flash * 0.6); U.horizon.value.lerp(new THREE.Color('#dfe8ff'), this.flash * 0.6); }
+    this.dome.position.copy(center);
+    // lights: sun by day, moon by night
+    const lightDir = this.day > 0.05 ? sunDir : moonDir;
+    this.sun.position.copy(center).addScaledVector(lightDir, 40);
+    this.sun.target.position.copy(center);
+    this.sun.color.copy(sunC);
+    this.sun.intensity = lerpKey(h, 4) * (1 - this.rain * 0.65) + this.flash * 3;
+    this.hemi.color.copy(lerpKey(h, 5)); this.hemi.groundColor.copy(lerpKey(h, 6));
+    this.hemi.intensity = lerpKey(h, 7) * (1 - this.rain * 0.3) + this.flash;
+    this.renderer.toneMappingExposure = lerpKey(h, 8);
+    this.scene.fog.color.copy(hor); this.scene.fog.near = 40 - this.rain * 25; this.scene.fog.far = 150 - this.rain * 70;
+    this.scene.background = hor;
+    // clouds
+    const cc = new THREE.Color('#ffffff').lerp(new THREE.Color('#5d636b'), this.rain).multiplyScalar(0.35 + 0.65 * this.day);
+    this.cloudMat.color.copy(cc); this.cloudMat.emissive?.copy(sunC).multiplyScalar(0.08 * this.day);
+    this.clouds.children.forEach((g, i) => { g.position.x += g.userData.speed * dt * (1 + this.rain); if (g.position.x > center.x + 180) g.position.x = center.x - 180;
+      g.visible = i < 10 + this.cloudiness * 16; });
+    // rain
+    const p = this.rainGeo.attributes.position.array, k = this.rain;
+    this.rainLines.material.opacity = k * 0.55; this.rainLines.visible = k > 0.02;
+    if (this.rainLines.visible) {
+      this.rainData.forEach((r, i) => { r[1] -= r[3] * dt; if (r[1] < -2) { r[1] = 28; r[0] = Math.random() * 60 - 30; r[2] = Math.random() * 60 - 30; }
+        const x = center.x + r[0], y = center.y + r[1], z = center.z + r[2], j = i * 6;
+        p[j] = x; p[j + 1] = y; p[j + 2] = z; p[j + 3] = x + 0.08; p[j + 4] = y + 0.7; p[j + 5] = z; });
+      this.rainGeo.attributes.position.needsUpdate = true;
+    }
+    return { sunDir: lightDir, night, rain: this.rain };
+  }
+
+  label() {
+    const h = this.hour, hh = Math.floor(h), mm = Math.floor((h - hh) * 60 / 10) * 10;
+    const w = this.rain > 0.7 ? 'Gewitter' : this.rain > 0.35 ? 'Regen' : this.rain > 0.12 ? 'Bewölkt' : this.day > 0.5 ? 'Sonnig' : 'Klare Nacht';
+    return `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')} · ${w}`;
+  }
+}

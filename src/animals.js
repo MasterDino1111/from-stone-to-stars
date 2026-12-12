@@ -1,0 +1,164 @@
+import * as THREE from 'three';
+import { height, isWater, inIsland, riverDist } from './terrain.js';
+
+const M = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, flatShading: true, roughness: 0.8, ...o });
+const mesh = (g, m, x = 0, y = 0, z = 0, sx = 1, sy = 1, sz = 1) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.scale.set(sx, sy, sz); o.castShadow = true; return o; };
+const SPH = new THREE.IcosahedronGeometry(1, 1), CYL = new THREE.CylinderGeometry(1, 1, 1, 6), CONE = new THREE.ConeGeometry(1, 1, 5);
+
+function bird(color, size = 1) {
+  const g = new THREE.Group(), m = M(color), w = M(color);
+  g.add(mesh(SPH, m, 0, 0, 0, 0.18 * size, 0.09 * size, 0.08 * size));
+  g.add(mesh(SPH, m, 0.14 * size, 0.03 * size, 0, 0.06 * size, 0.06 * size, 0.06 * size));
+  const beak = mesh(CONE, M('#E8A23B'), 0.21 * size, 0.03 * size, 0, 0.015 * size, 0.05 * size, 0.015 * size); beak.rotation.z = -Math.PI / 2; g.add(beak);
+  const wingGeo = new THREE.BufferGeometry(); wingGeo.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0, 0.1, 0, 0, -0.05, 0, 0.32, 0.1, 0, 0, 0.02, 0, 0.3, -0.05, 0, 0.32], 3)); wingGeo.computeVertexNormals();
+  w.side = THREE.DoubleSide;
+  const L = new THREE.Mesh(wingGeo, w), Rr = new THREE.Mesh(wingGeo, w); L.scale.setScalar(size); Rr.scale.set(size, size, -size);
+  g.add(L, Rr); g.userData.wings = [L, Rr];
+  return g;
+}
+function butterfly() {
+  const g = new THREE.Group(), c = ['#F2C14E', '#E8743B', '#5FA8E8', '#FFFFFF', '#B07CE8'][Math.floor(Math.random() * 5)];
+  const geo = new THREE.CircleGeometry(0.06, 5); geo.rotateX(-Math.PI / 2); geo.translate(0, 0, 0.06);
+  const m = M(c, { side: THREE.DoubleSide, emissive: c, emissiveIntensity: 0.15 });
+  const L = new THREE.Mesh(geo, m), Rr = new THREE.Mesh(geo, m); Rr.scale.z = -1; g.add(L, Rr, mesh(CYL, M('#2A2F36'), 0, 0, 0, 0.008, 0.07, 0.008));
+  g.children[2].rotation.z = Math.PI / 2; g.userData.wings = [L, Rr]; return g;
+}
+function rabbit() {
+  const g = new THREE.Group(), fur = M('#9C8467'), light = M('#E9E4DA');
+  const body = new THREE.Group(); g.add(body);
+  body.add(mesh(SPH, fur, 0, 0.16, 0, 0.2, 0.15, 0.13));
+  body.add(mesh(SPH, fur, 0.17, 0.27, 0, 0.09, 0.08, 0.08));
+  [0.04, -0.04].forEach(z => { const e = mesh(SPH, fur, 0.15, 0.4, z, 0.025, 0.1, 0.02); e.rotation.z = 0.25; body.add(e); });
+  body.add(mesh(SPH, light, -0.2, 0.2, 0, 0.05, 0.05, 0.05));
+  body.add(mesh(SPH, M('#111'), 0.24, 0.29, 0.05, 0.012, 0.012, 0.012), mesh(SPH, M('#111'), 0.24, 0.29, -0.05, 0.012, 0.012, 0.012));
+  g.userData.body = body; return g;
+}
+function deer(antlers) {
+  const g = new THREE.Group(), fur = M('#A8703F'), belly = M('#E3CFA8'), dark = M('#3A2A1E');
+  g.add(mesh(SPH, fur, 0, 0.95, 0, 0.55, 0.26, 0.22));
+  g.add(mesh(SPH, belly, 0, 0.82, 0, 0.45, 0.13, 0.17));
+  const neck = new THREE.Group(); neck.position.set(0.42, 1.05, 0); g.add(neck);
+  const n = mesh(CYL, fur, 0.1, 0.22, 0, 0.08, 0.45, 0.08); n.rotation.z = -0.5; neck.add(n);
+  const head = mesh(SPH, fur, 0.28, 0.45, 0, 0.16, 0.09, 0.08); neck.add(head);
+  neck.add(mesh(SPH, dark, 0.43, 0.42, 0, 0.03, 0.03, 0.03));
+  [0.06, -0.06].forEach(z => { const e = mesh(SPH, fur, 0.2, 0.55, z, 0.03, 0.08, 0.02); e.rotation.x = z > 0 ? -0.6 : 0.6; neck.add(e); });
+  if (antlers) [0.05, -0.05].forEach(z => { const a = mesh(CYL, M('#D9C9A8'), 0.25, 0.68, z, 0.012, 0.25, 0.012); a.rotation.x = z > 0 ? -0.35 : 0.35; neck.add(a);
+    const b = mesh(CYL, M('#D9C9A8'), 0.3, 0.72, z * 1.6, 0.01, 0.14, 0.01); b.rotation.z = -0.6; neck.add(b); });
+  g.add(mesh(SPH, belly, -0.55, 1.02, 0, 0.06, 0.08, 0.05));
+  const legs = [];
+  [[0.35, 0.12], [0.35, -0.12], [-0.38, 0.12], [-0.38, -0.12]].forEach(([x, z]) => { const L = new THREE.Group(); L.position.set(x, 0.85, z);
+    L.add(mesh(SPH, fur, 0, -0.08, 0, 0.11, 0.22, 0.09)); L.add(mesh(CYL, fur, 0, -0.45, 0, 0.032, 0.8, 0.032)); L.add(mesh(SPH, dark, 0, -0.84, 0, 0.04, 0.03, 0.04)); g.add(L); legs.push(L); });
+  g.userData.legs = legs; g.userData.neck = neck; return g;
+}
+function fish() {
+  const g = new THREE.Group(), m = M('#9FB6C4', { metalness: 0.5, roughness: 0.3 });
+  g.add(mesh(SPH, m, 0, 0, 0, 0.2, 0.06, 0.04)); const t = mesh(CONE, m, -0.22, 0, 0, 0.06, 0.1, 0.02); t.rotation.z = Math.PI / 2; g.add(t); return g;
+}
+
+const free = (x, z) => inIsland(x, z) && !isWater(x, z) && height(x, z) > 0.4 && riverDist(x, z) > 3.2;
+function randomLand(cx = 0, cz = 0, r = 30) { for (let i = 0; i < 100; i++) { const x = cx + (Math.random() * 2 - 1) * r, z = cz + (Math.random() * 2 - 1) * r; if (free(x, z)) return new THREE.Vector3(x, height(x, z), z); } return new THREE.Vector3(cx, height(cx, cz), cz); }
+
+export class Animals {
+  constructor(scene, flowerSpots, particles, sound) {
+    this.scene = scene; this.particles = particles; this.sound = sound; this.flowerSpots = flowerSpots;
+    this.flocks = [];
+    for (let f = 0; f < 3; f++) {
+      const center = new THREE.Vector3((Math.random() - 0.5) * 40, 12 + Math.random() * 6, (Math.random() - 0.5) * 40), birds = [];
+      const col = ['#5B4636', '#3A3F4A', '#8C5A3C'][f];
+      for (let i = 0; i < 7; i++) { const b = bird(col); scene.add(b); birds.push({ o: b, off: new THREE.Vector3(Math.random() * 6 - 3, Math.random() * 2, Math.random() * 6 - 3), ph: Math.random() * 6 }); }
+      this.flocks.push({ center, birds, ang: Math.random() * 6, r: 15 + Math.random() * 10, speed: 0.12 + Math.random() * 0.08 });
+    }
+    this.gulls = []; for (let i = 0; i < 6; i++) { const b = bird('#F2F2EE', 1.8); scene.add(b); this.gulls.push({ o: b, ang: Math.random() * 6.28, r: 42 + Math.random() * 12, h: 8 + Math.random() * 6, sp: 0.05 + Math.random() * 0.03, ph: Math.random() * 6 }); }
+    this.butterflies = []; for (let i = 0; i < 18; i++) { const o = butterfly(); scene.add(o); const home = flowerSpots[i % Math.max(1, flowerSpots.length)] || new THREE.Vector3();
+      this.butterflies.push({ o, home: home.clone(), pos: home.clone().add(new THREE.Vector3(0, 0.6, 0)), vel: new THREE.Vector3(), ph: Math.random() * 6 }); }
+    this.rabbits = []; for (let i = 0; i < 9; i++) { const o = rabbit(); scene.add(o); const p = randomLand(); o.position.copy(p);
+      this.rabbits.push({ o, home: p.clone(), target: p.clone(), hop: 0, rest: Math.random() * 3, flee: false }); }
+    this.deer = []; for (let i = 0; i < 4; i++) { const o = deer(i === 0); scene.add(o); const p = randomLand(-10, 10, 25); o.position.copy(p);
+      this.deer.push({ o, target: p.clone(), rest: Math.random() * 5, speed: 0, walk: 0, graze: 0, call: 10 + Math.random() * 30 }); }
+    this.fish = fish(); this.fish.visible = false; scene.add(this.fish); this.fishT = -1; this.nextFish = 5;
+  }
+
+  update(dt, t, player, env) {
+    const day = env.day, rain = env.rain;
+    // songbird flocks
+    for (const f of this.flocks) {
+      f.ang += f.speed * dt; const c = f.center, cx = Math.cos(f.ang) * f.r, cz = Math.sin(f.ang * 1.3) * f.r;
+      for (const b of f.birds) {
+        b.o.visible = day > 0.25 && rain < 0.6;
+        const x = cx + b.off.x + Math.sin(t * 0.7 + b.ph) * 1.5, y = c.y + b.off.y + Math.sin(t + b.ph) * 0.8, z = cz + b.off.z + Math.cos(t * 0.6 + b.ph) * 1.5;
+        const dir = new THREE.Vector3(x - b.o.position.x, y - b.o.position.y, z - b.o.position.z);
+        b.o.position.set(x, y, z); if (dir.lengthSq() > 1e-6) b.o.rotation.y = Math.atan2(-dir.z, dir.x);
+        const flap = Math.sin(t * 14 + b.ph) > -0.2 || Math.sin(t * 0.5 + b.ph) > 0 ? Math.sin(t * 16 + b.ph) * 0.9 : 0.1;
+        b.o.userData.wings[0].rotation.x = flap; b.o.userData.wings[1].rotation.x = -flap;
+      }
+    }
+    for (const g of this.gulls) {
+      g.ang += g.sp * dt; g.o.visible = day > 0.2 && rain < 0.8;
+      const x = Math.cos(g.ang) * g.r, z = Math.sin(g.ang) * g.r * 1.1, y = g.h + Math.sin(t * 0.4 + g.ph) * 1.5;
+      g.o.position.set(x, y, z); g.o.rotation.y = -g.ang - Math.PI / 2; g.o.rotation.x = 0.25;
+      const fl = Math.sin(t * 0.6 + g.ph) > 0.4 ? Math.sin(t * 7 + g.ph) * 0.6 : 0.12; g.o.userData.wings[0].rotation.x = fl; g.o.userData.wings[1].rotation.x = -fl;
+    }
+    // butterflies
+    for (const b of this.butterflies) {
+      b.o.visible = day > 0.4 && rain < 0.3;
+      const toHome = b.home.clone().add(new THREE.Vector3(0, 0.7, 0)).sub(b.pos);
+      b.vel.add(new THREE.Vector3((Math.random() - 0.5) * 6, (Math.random() - 0.5) * 4, (Math.random() - 0.5) * 6).multiplyScalar(dt)).addScaledVector(toHome, dt * 0.5).multiplyScalar(0.97);
+      b.vel.clampLength(0, 1.2); b.pos.addScaledVector(b.vel, dt); b.pos.y = Math.max(b.pos.y, height(b.pos.x, b.pos.z) + 0.25);
+      b.o.position.copy(b.pos); b.o.rotation.y = Math.atan2(-b.vel.z, b.vel.x);
+      const fl = Math.sin(t * 22 + b.ph) * 1.1; b.o.userData.wings[0].rotation.x = fl; b.o.userData.wings[1].rotation.x = -fl;
+    }
+    // fireflies at night near trees and the river
+    if (day < 0.4 && rain < 0.5 && Math.random() < dt * 25) {
+      const a = Math.random() * 6.28, r = 3 + Math.random() * 14, x = player.x + Math.cos(a) * r, z = player.z + Math.sin(a) * r;
+      if (inIsland(x, z)) this.particles.firefly(x, height(x, z) + 0.4 + Math.random() * 1.4, z);
+    }
+    // rabbits: hop around, flee from the player
+    for (const r of this.rabbits) {
+      const o = r.o, d = Math.hypot(player.x - o.position.x, player.z - o.position.z);
+      if (d < 4 && !r.flee) { r.flee = true; const away = new THREE.Vector3(o.position.x - player.x, 0, o.position.z - player.z).normalize().multiplyScalar(7);
+        const tgt = o.position.clone().add(away); if (free(tgt.x, tgt.z)) r.target.copy(tgt); else r.target.copy(randomLand(r.home.x, r.home.z, 8)); r.rest = 0; }
+      if (r.rest > 0) { r.rest -= dt; o.userData.body.rotation.z = Math.sin(t * 9) * 0.04 + 0.1; continue; }
+      const dx = r.target.x - o.position.x, dz = r.target.z - o.position.z, dist = Math.hypot(dx, dz);
+      if (dist < 0.3) { r.flee = false; r.rest = 1 + Math.random() * 4; r.target.copy(randomLand(r.home.x, r.home.z, 6)); o.position.y = height(o.position.x, o.position.z); continue; }
+      const sp = r.flee ? 4.5 : 1.6; r.hop += dt * (r.flee ? 7 : 4);
+      o.position.x += dx / dist * sp * dt; o.position.z += dz / dist * sp * dt;
+      o.position.y = height(o.position.x, o.position.z) + Math.abs(Math.sin(r.hop * Math.PI)) * (r.flee ? 0.35 : 0.2);
+      o.rotation.y = Math.atan2(-dz, dx); o.userData.body.rotation.z = Math.cos(r.hop * Math.PI) * 0.25;
+    }
+    // deer: graze, wander, run away
+    for (const k of this.deer) {
+      const o = k.o, d = Math.hypot(player.x - o.position.x, player.z - o.position.z);
+      k.call -= dt; if (k.call < 0) { k.call = 25 + Math.random() * 40; this.sound?.deer(o.position.x, o.position.y, o.position.z); }
+      if (d < 8 && k.speed < 3) { const away = new THREE.Vector3(o.position.x - player.x, 0, o.position.z - player.z).normalize().multiplyScalar(16);
+        const tgt = o.position.clone().add(away); k.target.copy(free(tgt.x, tgt.z) ? tgt : randomLand(-10, 10, 25)); k.rest = 0; k.speed = 5.5; }
+      const dx = k.target.x - o.position.x, dz = k.target.z - o.position.z, dist = Math.hypot(dx, dz);
+      if (k.rest > 0 || dist < 0.5) {
+        if (dist < 0.5 && k.rest <= 0) { k.rest = 4 + Math.random() * 8; k.speed = 0; }
+        k.rest -= dt; if (k.rest <= 0) { k.target.copy(randomLand(o.position.x, o.position.z, 12)); k.speed = 1.2; }
+        k.graze = Math.min(1, k.graze + dt); k.walk *= 0.9;
+      } else {
+        k.graze = Math.max(0, k.graze - dt * 2); const sp = k.speed;
+        o.position.x += dx / dist * sp * dt; o.position.z += dz / dist * sp * dt; k.walk += dt * sp * 2.6;
+        let tr = Math.atan2(-dz, dx) - o.rotation.y; tr = Math.atan2(Math.sin(tr), Math.cos(tr)); o.rotation.y += tr * Math.min(1, dt * 5);
+      }
+      o.position.y = height(o.position.x, o.position.z) + (k.speed > 3 ? Math.abs(Math.sin(k.walk)) * 0.15 : 0);
+      const sw = k.speed > 0.1 && k.rest <= 0 ? 0.5 : 0;
+      o.userData.legs.forEach((L, i) => L.rotation.z = Math.sin(k.walk + (i % 2 ? Math.PI : 0) + (i > 1 ? Math.PI / 2 : 0)) * sw);
+      o.userData.neck.rotation.z = -k.graze * 1.1 + Math.sin(t * 3) * 0.03 * k.graze;
+    }
+    // jumping fish
+    this.nextFish -= dt;
+    if (this.fishT < 0 && this.nextFish < 0) {
+      for (let i = 0; i < 30; i++) { const a = Math.random() * 6.28, r = 6 + Math.random() * 22, x = player.x + Math.cos(a) * r, z = player.z + Math.sin(a) * r;
+        if (height(x, z) < -0.35) { this.fishT = 0; this.fishFrom = new THREE.Vector3(x, 0, z); this.fishDir = Math.random() * 6.28; this.fish.visible = true;
+          this.particles.splash(x, z, 10, 0.6); this.sound?.splash(x, 0, z, 0.5); break; } }
+      this.nextFish = 4 + Math.random() * 10;
+    }
+    if (this.fishT >= 0) {
+      this.fishT += dt / 0.9; const u = this.fishT, f = this.fish;
+      f.position.set(this.fishFrom.x + Math.cos(this.fishDir) * u * 1.2, Math.sin(u * Math.PI) * 0.9, this.fishFrom.z - Math.sin(this.fishDir) * u * 1.2);
+      f.rotation.set(0, this.fishDir, (0.5 - u) * 2.4);
+      if (u >= 1) { this.fishT = -1; f.visible = false; this.particles.splash(f.position.x, f.position.z, 14, 0.7); this.sound?.splash(f.position.x, 0, f.position.z, 0.6); }
+    }
+  }
+}

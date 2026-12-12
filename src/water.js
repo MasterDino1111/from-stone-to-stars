@@ -1,0 +1,64 @@
+import * as THREE from 'three';
+import { height, riverDist, N } from './terrain.js';
+
+// Realistic stylised water: depth colour, shore foam, flowing river, fresnel sky reflection, sun glints, rain ripples.
+export function buildWater(skyUniforms) {
+  const RES = 256, SPAN = N + 8, half = SPAN / 2;
+  const data = new Uint16Array(RES * RES * 4); const H = THREE.DataUtils.toHalfFloat;
+  for (let j = 0; j < RES; j++) for (let i = 0; i < RES; i++) {
+    const x = -half + (i + 0.5) / RES * SPAN, z = -half + (j + 0.5) / RES * SPAN, k = (j * RES + i) * 4;
+    data[k] = H(height(x, z)); data[k + 1] = H(Math.max(0, 1 - riverDist(x, z) / 4.5) * (Math.hypot(x, z * 1.08) < 36 ? 1 : 0));
+    data[k + 2] = 0; data[k + 3] = H(1);
+  }
+  const tex = new THREE.DataTexture(data, RES, RES, THREE.RGBAFormat, THREE.HalfFloatType);
+  tex.magFilter = tex.minFilter = THREE.LinearFilter; tex.needsUpdate = true;
+
+  const uniforms = {
+    uTime: { value: 0 }, uHeight: { value: tex }, uSpan: { value: SPAN }, uRain: { value: 0 }, uLight: { value: 1 },
+    zenith: skyUniforms.zenith, horizon: skyUniforms.horizon, sunDir: skyUniforms.sunDir, sunColor: skyUniforms.sunColor, night: skyUniforms.night,
+    fogColor: { value: new THREE.Color() }, fogNear: { value: 40 }, fogFar: { value: 150 },
+  };
+  const mat = new THREE.ShaderMaterial({
+    uniforms, transparent: true, depthWrite: false,
+    vertexShader: `varying vec3 vW; uniform float uTime;
+      void main(){ vec4 w = modelMatrix * vec4(position, 1.0);
+        w.y += (sin(w.x * 0.35 + uTime * 0.9) * 0.04 + cos(w.z * 0.3 + uTime * 0.7) * 0.04) * smoothstep(30.0, 45.0, length(w.xz));
+        vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
+    fragmentShader: `
+      uniform float uTime, uSpan, uRain, night, uLight, fogNear, fogFar; uniform sampler2D uHeight;
+      uniform vec3 zenith, horizon, sunDir, sunColor, fogColor; varying vec3 vW;
+      vec2 hash2(vec2 p){ p = vec2(dot(p, vec2(127.1,311.7)), dot(p, vec2(269.5,183.3))); return -1.0 + 2.0*fract(sin(p)*43758.5453); }
+      float noise(vec2 p){ vec2 i = floor(p), f = fract(p); vec2 u = f*f*(3.0-2.0*f);
+        return mix(mix(dot(hash2(i), f), dot(hash2(i+vec2(1,0)), f-vec2(1,0)), u.x), mix(dot(hash2(i+vec2(0,1)), f-vec2(0,1)), dot(hash2(i+vec2(1,1)), f-vec2(1,1)), u.x), u.y); }
+      float waves(vec2 p, float flow){
+        vec2 q = p + vec2(0.0, uTime * 1.6) * flow;
+        float h = noise(q * 0.35 + uTime * 0.05) * 0.6 + noise(q * 0.9 - uTime * 0.12) * 0.3 + noise(q * 2.3 + vec2(uTime * 0.3, -uTime * 0.2)) * 0.12;
+        h += noise(p * 7.0 + uTime * 3.0) * 0.05 * uRain;
+        return h; }
+      void main(){
+        vec2 uv = vW.xz / uSpan + 0.5; vec4 T = texture2D(uHeight, uv);
+        float ground = (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) ? -6.0 : T.r;
+        float flow = T.g; float depth = 0.02 - ground;
+        float e = 0.08; float h0 = waves(vW.xz, flow);
+        vec3 n = normalize(vec3(-(waves(vW.xz + vec2(e,0.0), flow) - h0) / e * 0.55, 1.0, -(waves(vW.xz + vec2(0.0,e), flow) - h0) / e * 0.55));
+        vec3 V = normalize(cameraPosition - vW);
+        float fres = 0.04 + 0.96 * pow(1.0 - max(dot(n, V), 0.0), 5.0);
+        vec3 R = reflect(-V, n);
+        vec3 sky = mix(horizon, zenith, pow(clamp(R.y, 0.0, 1.0), 0.55));
+        float spec = pow(max(dot(R, normalize(sunDir)), 0.0), 220.0) * (1.0 - uRain * 0.8);
+        vec3 shallow = vec3(0.28, 0.72, 0.70), deep = vec3(0.03, 0.22, 0.36), river = vec3(0.20, 0.50, 0.55);
+        vec3 body = mix(shallow, deep, smoothstep(0.0, 3.5, depth)); body = mix(body, river, flow * 0.5);
+        body *= (0.25 + 0.75 * (1.0 - night)) * uLight;
+        vec3 col = mix(body, sky, fres * 0.85) + sunColor * spec * 3.0;
+        float foamLine = smoothstep(0.35, 0.0, depth) * (0.55 + 0.45 * sin(depth * 25.0 - uTime * 2.2 + noise(vW.xz * 0.8) * 4.0));
+        float foam = clamp(foamLine * (0.6 + noise(vW.xz * 3.0 + uTime) * 0.8), 0.0, 1.0);
+        foam += flow * smoothstep(0.15, 0.6, noise(vW.xz * 1.5 + vec2(0.0, uTime * 2.0))) * 0.35;
+        col = mix(col, vec3(0.95) * (0.35 + 0.65 * (1.0 - night)), clamp(foam, 0.0, 1.0) * 0.8);
+        float alpha = mix(0.45, 0.94, smoothstep(0.0, 2.0, depth)); alpha = max(alpha, fres * 0.9); alpha = max(alpha, foam * 0.9);
+        float fd = length(cameraPosition - vW); col = mix(col, fogColor, smoothstep(fogNear, fogFar, fd));
+        gl_FragColor = vec4(col, alpha);
+      }` });
+  const geo = new THREE.PlaneGeometry(600, 600, 200, 200); geo.rotateX(-Math.PI / 2);
+  const mesh = new THREE.Mesh(geo, mat); mesh.position.y = 0.02; mesh.renderOrder = 2;
+  return { mesh, uniforms };
+}
