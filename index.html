@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vom Stein zu den Sternen</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+  :root { --panel: rgba(18, 22, 30, .78); --line: rgba(255,255,255,.12); --ink: #F5F1E8; --quiet: #B7BCC4; --accent: #F08A3C; --good: #8FD16A; --bad: #FF6B5B; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #0d1018; color: var(--ink); font-family: Nunito, ui-sans-serif, system-ui, sans-serif; user-select: none; }
+  canvas { display: block; }
+  .panel { background: var(--panel); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border: 1px solid var(--line); border-radius: 16px; }
+  h1, h2, h3 { font-family: Fredoka, Nunito, sans-serif; margin: 0; }
+  button { font: inherit; cursor: pointer; }
+  .hidden { display: none !important; }
+
+  #inv { position: fixed; left: 14px; top: 14px; display: flex; gap: 6px; padding: 8px; }
+  .chip { display: flex; align-items: center; gap: 8px; padding: 6px 10px 6px 8px; border-radius: 10px; background: rgba(255,255,255,.05); font-weight: 700; font-size: 15px; min-width: 64px; }
+  .chip i { width: 14px; height: 14px; border-radius: 4px; display: inline-block; box-shadow: inset 0 -2px 0 rgba(0,0,0,.25); }
+  .chip small { font-weight: 600; color: var(--quiet); font-size: 11px; display: block; line-height: 1; }
+  .chip.bump { animation: bump .35s; }
+  @keyframes bump { 40% { transform: scale(1.15); background: rgba(255,255,255,.18); } }
+
+  #goal { position: fixed; right: 14px; top: 14px; width: 300px; padding: 14px 16px; }
+  #goal .k { font-size: 11px; color: var(--accent); font-weight: 700; letter-spacing: .02em; }
+  #goal h3 { font-size: 17px; margin: 2px 0 6px; }
+  #goal p { margin: 0; font-size: 13.5px; color: var(--quiet); line-height: 1.45; }
+  #goal .bar { height: 6px; border-radius: 4px; background: rgba(255,255,255,.1); margin-top: 10px; overflow: hidden; }
+  #goal .bar div { height: 100%; background: var(--accent); width: 0; transition: width .4s; }
+  #save { position: fixed; right: 14px; top: 0; transform: translateY(var(--gy, 160px)); font-size: 12px; color: var(--quiet); padding: 6px 10px; }
+
+  #prompt { position: fixed; left: 50%; top: 58%; transform: translateX(-50%); padding: 7px 12px; font-weight: 700; font-size: 14px; pointer-events: none; }
+  #prompt kbd, .keys kbd { font-family: inherit; background: var(--ink); color: #11151d; border-radius: 6px; padding: 1px 7px; margin-right: 6px; font-weight: 700; }
+
+  #toast { position: fixed; left: 50%; bottom: 120px; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 6px; pointer-events: none; }
+  #toast div { padding: 8px 14px; border-radius: 12px; background: var(--panel); border: 1px solid var(--line); font-weight: 600; font-size: 14px; animation: tin .25s; }
+  #toast div.bad { border-color: rgba(255,107,91,.5); color: #ffd2cc; }
+  @keyframes tin { from { opacity: 0; transform: translateY(8px); } }
+
+  #bar { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); display: flex; gap: 6px; padding: 8px; max-width: calc(100vw - 28px); overflow-x: auto; }
+  .tool { width: 118px; flex: none; padding: 8px 10px; border-radius: 12px; border: 1px solid transparent; background: rgba(255,255,255,.05); color: var(--ink); text-align: left; }
+  .tool:hover { background: rgba(255,255,255,.1); }
+  .tool.on { border-color: var(--accent); background: rgba(240,138,60,.15); }
+  .tool.poor { opacity: .5; }
+  .tool b { display: block; font-size: 13.5px; } .tool span { font-size: 11.5px; color: var(--quiet); }
+  .tool em { font-style: normal; font-size: 10.5px; color: var(--accent); font-weight: 700; }
+  #hint { position: fixed; left: 14px; bottom: 14px; font-size: 12.5px; color: var(--quiet); padding: 10px 12px; line-height: 1.7; }
+
+  .modal { position: fixed; inset: 0; display: grid; place-items: center; background: rgba(6,8,14,.55); z-index: 10; }
+  #luma .box { width: min(860px, calc(100vw - 28px)); max-height: calc(100vh - 40px); overflow: auto; padding: 22px; }
+  #luma header { display: flex; align-items: center; gap: 14px; margin-bottom: 14px; }
+  .eye { width: 46px; height: 46px; border-radius: 50%; background: radial-gradient(circle at 50% 50%, #9be4ff 0 18%, #3FB8FF 19% 34%, #0b2a44 35% 60%, #16324d 61%); box-shadow: 0 0 22px rgba(63,184,255,.5); flex: none; animation: pulse 3s infinite; }
+  @keyframes pulse { 50% { box-shadow: 0 0 34px rgba(63,184,255,.8); } }
+  #luma header p { margin: 2px 0 0; color: var(--quiet); font-size: 13.5px; }
+  .close { margin-left: auto; background: none; border: 1px solid var(--line); color: var(--ink); border-radius: 10px; padding: 6px 12px; }
+  #cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px; }
+  .card { padding: 14px; border-radius: 14px; background: rgba(255,255,255,.05); border: 1px solid var(--line); display: flex; flex-direction: column; gap: 8px; }
+  .card.done { border-color: rgba(143,209,106,.4); }
+  .card.locked { opacity: .45; }
+  .card h3 { font-size: 15.5px; }
+  .card p { margin: 0; font-size: 13px; color: var(--quiet); line-height: 1.45; flex: 1; }
+  .cost { display: flex; flex-wrap: wrap; gap: 6px; font-size: 12.5px; font-weight: 700; }
+  .cost span { padding: 2px 8px; border-radius: 8px; background: rgba(255,255,255,.08); }
+  .cost span.miss { color: #ffb4a8; }
+  .card button { border: 0; border-radius: 10px; padding: 8px; font-weight: 700; background: var(--accent); color: #1a1208; }
+  .card button:disabled { background: rgba(255,255,255,.12); color: var(--quiet); cursor: default; }
+
+  #start .box, #win .box { width: min(520px, calc(100vw - 28px)); padding: 28px; text-align: center; }
+  #start h1, #win h1 { font-size: 36px; line-height: 1.05; }
+  #start .sub { color: var(--accent); font-weight: 700; margin: 8px 0 14px; }
+  #start p, #win p { color: var(--quiet); line-height: 1.55; font-size: 14.5px; }
+  .keys { display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; text-align: left; font-size: 13.5px; margin: 16px auto; width: max-content; max-width: 100%; color: var(--quiet); }
+  .big { border: 0; border-radius: 14px; padding: 12px 26px; font-size: 17px; font-weight: 700; background: var(--accent); color: #1a1208; font-family: Fredoka, sans-serif; }
+  .small { background: none; border: 0; color: var(--quiet); text-decoration: underline; font-size: 12.5px; margin-top: 12px; }
+  #loading { font-size: 13px; color: var(--quiet); margin-top: 12px; }
+  #menuBtns { position: fixed; right: 14px; bottom: 14px; display: flex; gap: 6px; }
+  #menuBtns button { background: var(--panel); border: 1px solid var(--line); color: var(--ink); border-radius: 12px; padding: 8px 12px; font-weight: 700; font-size: 13px; }
+  @media (max-width: 800px) { #goal { width: 220px; } #hint { display: none; } .tool { width: 104px; } }
+</style>
+</head>
+<body>
+<div id="inv" class="panel"></div>
+<div id="goal" class="panel"><div class="k" id="goalK">Ziel</div><h3 id="goalT"></h3><p id="goalP"></p><div class="bar"><div id="goalB"></div></div></div>
+<div id="prompt" class="panel hidden"></div>
+<div id="toast"></div>
+<div id="bar" class="panel hidden"></div>
+<div id="hint" class="panel"><span class="keys" style="display:block;margin:0"><kbd>WASD</kbd>laufen · <kbd>E</kbd>sammeln/benutzen · <kbd>Tab</kbd>LUMA · <kbd>B</kbd>bauen · <kbd>R</kbd>drehen · <kbd>X</kbd>abreissen<br>Rechte Maustaste ziehen: Kamera · Mausrad: Zoom</span></div>
+<div id="menuBtns"><button id="btnSave">Speichern</button><button id="btnLuma">LUMA</button><button id="btnBuild">Bauen</button></div>
+
+<div id="luma" class="modal hidden"><div class="box panel">
+  <header><div class="eye"></div><div><h2>LUMA · Bordcomputer der Aurora</h2><p>Bring mir Rohstoffe, dann erkläre ich dir, wie man etwas Neues erfindet.</p></div><button class="close" id="lumaX">Schliessen (Tab)</button></header>
+  <div id="cards"></div>
+</div></div>
+
+<div id="start" class="modal"><div class="box panel">
+  <h1>Vom Stein<br>zu den Sternen</h1>
+  <div class="sub">Version 0.1 · Epoche 1: Steinzeit</div>
+  <p>Deine Kapsel ist abgestürzt. Die Erde hat alle Technik vergessen. Sammle Rohstoffe, erfinde mit LUMA neue Maschinen und baue die ersten Förderbänder der neuen Welt.</p>
+  <div class="keys"><kbd>WASD</kbd><span>laufen, <kbd>Leertaste</kbd> springen</span><kbd>E</kbd><span>Baum, Fels oder Erz abbauen, Maschinen befüllen, Kisten leeren</span><kbd>Tab</kbd><span>LUMA öffnen und erfinden</span><kbd>B</kbd><span>Baumodus, <kbd>R</kbd> drehen, Maus ziehen für Bandstrecken</span><kbd>X</kbd><span>Abrissmodus</span></div>
+  <button class="big" id="play" disabled>Lädt …</button>
+  <div id="loading"></div>
+  <button class="small" id="reset">Neues Spiel beginnen (Spielstand löschen)</button>
+</div></div>
+
+<div id="win" class="modal hidden"><div class="box panel">
+  <h1>Epoche 1 geschafft!</h1>
+  <p>Du hast 25 Kupfer automatisch hergestellt. Die Dorfbewohner staunen. LUMA meldet: „Die Bronzezeit kann beginnen.“ In der nächsten Version kommen Glas, Bronze und das Wasserkraft-Zeitalter.</p>
+  <button class="big" id="winX">Weiterbauen</button>
+</div></div>
+
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>
