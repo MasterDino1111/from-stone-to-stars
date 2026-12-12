@@ -1,13 +1,13 @@
 import * as THREE from 'three';
-import { height, riverDist, N } from './terrain.js';
+import { height, riverDist, N, R } from './terrain.js';
 
 // Realistic stylised water: depth colour, shore foam, flowing river, fresnel sky reflection, sun glints, rain ripples.
 export function buildWater(skyUniforms) {
-  const RES = 256, SPAN = N + 8, half = SPAN / 2;
+  const RES = 384, SPAN = N + 8, half = SPAN / 2;
   const data = new Uint16Array(RES * RES * 4); const H = THREE.DataUtils.toHalfFloat;
   for (let j = 0; j < RES; j++) for (let i = 0; i < RES; i++) {
     const x = -half + (i + 0.5) / RES * SPAN, z = -half + (j + 0.5) / RES * SPAN, k = (j * RES + i) * 4;
-    data[k] = H(height(x, z)); data[k + 1] = H(Math.max(0, 1 - riverDist(x, z) / 4.5) * (Math.hypot(x, z * 1.08) < 36 ? 1 : 0));
+    data[k] = H(height(x, z)); data[k + 1] = H(Math.max(0, 1 - riverDist(x, z) / 4.5) * (Math.hypot(x, z * 1.08) < R - 2 ? 1 : 0));
     data[k + 2] = 0; data[k + 3] = H(1);
   }
   const tex = new THREE.DataTexture(data, RES, RES, THREE.RGBAFormat, THREE.HalfFloatType);
@@ -22,7 +22,7 @@ export function buildWater(skyUniforms) {
     uniforms, transparent: true, depthWrite: false,
     vertexShader: `varying vec3 vW; uniform float uTime;
       void main(){ vec4 w = modelMatrix * vec4(position, 1.0);
-        w.y += (sin(w.x * 0.35 + uTime * 0.9) * 0.04 + cos(w.z * 0.3 + uTime * 0.7) * 0.04) * smoothstep(30.0, 45.0, length(w.xz));
+        w.y += (sin(w.x * 0.35 + uTime * 0.9) * 0.04 + cos(w.z * 0.3 + uTime * 0.7) * 0.04) * smoothstep(${(R * 0.8).toFixed(1)}, ${(R * 1.2).toFixed(1)}, length(w.xz));
         vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
     fragmentShader: `
       uniform float uTime, uSpan, uRain, night, uLight, fogNear, fogFar; uniform sampler2D uHeight;

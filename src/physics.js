@@ -1,6 +1,6 @@
 import * as CANNON from 'cannon-es';
 import * as THREE from 'three';
-import { height, riverDist } from './terrain.js';
+import { height, riverDist, R } from './terrain.js';
 import { ITEMS } from './data.js';
 
 // Real rigid-body physics for loose items: they tumble, roll down slopes, bump into buildings and each other,
@@ -20,11 +20,11 @@ export class Physics {
     this.world.broadphase = new CANNON.SAPBroadphase(this.world); this.world.allowSleep = true;
     this.world.defaultContactMaterial.friction = 0.5; this.world.defaultContactMaterial.restitution = 0.25;
     // terrain heightfield (1 m grid)
-    const S = 80, data = [];
-    for (let i = 0; i <= S; i++) { const col = []; for (let j = 0; j <= S; j++) col.push(height(-40 + i, 40 - j)); data.push(col); }
+    const H = Math.ceil(R + 4), S = H * 2, data = [];
+    for (let i = 0; i <= S; i++) { const col = []; for (let j = 0; j <= S; j++) col.push(height(-H + i, H - j)); data.push(col); }
     const hf = new CANNON.Heightfield(data, { elementSize: 1 });
     const ground = new CANNON.Body({ mass: 0 }); ground.addShape(hf);
-    ground.position.set(-40, 0, 40); ground.quaternion.setFromEuler(-Math.PI / 2, 0, 0);
+    ground.position.set(-H, 0, H); ground.quaternion.setFromEuler(-Math.PI / 2, 0, 0);
     this.world.addBody(ground);
     this.items = []; this.statics = new Map();
     this.player = new CANNON.Body({ mass: 0, type: CANNON.Body.KINEMATIC, shape: new CANNON.Sphere(0.4) });
@@ -39,7 +39,7 @@ export class Physics {
   removeStatic(key) { const b = this.statics.get(key); if (b) { this.world.removeBody(b); this.statics.delete(key); } }
 
   spawn(type, pos, vel = null, spin = true) {
-    const body = new CANNON.Body({ mass: type === 'holz' ? 3 : 2, shape: SHAPES[type](), linearDamping: 0.05, angularDamping: 0.2, sleepSpeedLimit: 0.15, sleepTimeLimit: 1 });
+    const body = new CANNON.Body({ mass: type === 'holz' ? 3 : 2, shape: (SHAPES[type] || (() => new CANNON.Sphere(0.18)))(), linearDamping: 0.05, angularDamping: 0.2, sleepSpeedLimit: 0.15, sleepTimeLimit: 1 });
     body.position.set(pos.x, pos.y, pos.z);
     if (type === 'holz') body.quaternion.setFromEuler(0, Math.random() * 6.28, Math.PI / 2);
     if (vel) body.velocity.set(vel.x, vel.y, vel.z);
@@ -49,7 +49,7 @@ export class Physics {
     const holder = new THREE.Group(); holder.add(mesh);
     // align visual with physics shape centre
     if (type === 'holz') { mesh.rotation.set(0, 0, Math.PI / 2); mesh.position.set(0.18, 0, 0); }
-    else mesh.position.y = { stein: -0.14, erz: -0.13, kohle: -0.1, kupfer: -0.07 }[type];
+    else mesh.position.y = { stein: -0.14, erz: -0.13, kohle: -0.1, kupfer: -0.07 }[type] ?? -0.12;
     this.scene.add(holder);
     const it = { type, body, mesh: holder, age: 0, wet: false };
     this.items.push(it);

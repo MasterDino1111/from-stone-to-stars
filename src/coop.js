@@ -25,7 +25,7 @@ function transport(code, onMsg) {
 
 export class Coop {
   constructor() {
-    this.role = 'solo'; this.code = null; this.id = myId; this.name = 'Spieler';
+    this.role = 'solo'; this.code = null; this.id = myId; this.name = 'Spieler'; this.job = '';
     this.peers = new Map();       // id -> {name, host, seen, pos}
     this.handlers = {};
     this.t = null;
@@ -66,7 +66,7 @@ export class Coop {
   }
   send(ev, p = {}) { if (this.t) this.t.send(ev, { ...p, from: this.id }); }
   heartbeat() {
-    this.send('here', { name: this.name, host: this.isHost });
+    this.send('here', { name: this.name, host: this.isHost, job: this.job });
     const now = performance.now();
     for (const [id, p] of this.peers) if (now - p.seen > 7000) { this.peers.delete(id); this.emit('left', { id, ...p }); }
     this.emit('peers');
@@ -80,13 +80,13 @@ export class Coop {
   }
   recv(ev, p) {
     if (!p || p.from === this.id) return;
-    if (ev === 'here') { this.touch(p.from, p.name, p.host); return; }
+    if (ev === 'here') { const q = this.touch(p.from, p.name, p.host); q.job = p.job || ''; return; }
     if (ev === 'bye') { const q = this.peers.get(p.from); if (q) { this.peers.delete(p.from); this.emit('left', { id: p.from, ...q }); this.emit('peers'); } return; }
     if (ev === 'snap') { this.handlers.__snap?.(p); return; }
     if (ev === 'hello') { if (this.isHost) { this.touch(p.from, p.name, false); this.emit('hello', p); } return; }
     if (ev === 'pos') { const q = this.touch(p.from, p.name); q.pos = p; return; }
     if (this.isHost && ev === 'act') { this.emit('act', p); return; }
     if (this.isGuest && ['ev', 'inv', 'sync', 'deny'].includes(ev)) { this.emit(ev, p); return; }
-    if (ev === 'chat') { this.emit('chat', p); return; }
+    if (ev === 'chat' || ev === 'ping') { this.emit(ev, p); return; }
   }
 }

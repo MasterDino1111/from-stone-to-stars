@@ -92,7 +92,7 @@ export class Sky {
     zen.lerp(grey.clone().multiplyScalar(0.6 + 0.4 * this.day), this.rain * 0.7);
     hor.lerp(grey.clone().multiplyScalar(0.7 + 0.5 * this.day), this.rain * 0.7);
     // lightning
-    if (this.rain > 0.7) { this.nextThunder -= dt; if (this.nextThunder <= 0) { this.nextThunder = 8 + Math.random() * 20; this.flash = 1; setTimeout(() => sound?.thunder(0.6 + Math.random() * 0.4), 300 + Math.random() * 1500); } }
+    if (this.rain > 0.7) { this.nextThunder -= dt; if (this.nextThunder <= 0) { this.nextThunder = 8 + Math.random() * 20; this.flash = 1; this.onLightning?.(); setTimeout(() => sound?.thunder(0.6 + Math.random() * 0.4), 300 + Math.random() * 1500); } }
     this.flash = Math.max(0, this.flash - dt * 3);
     const U = this.uniforms;
     U.zenith.value.copy(zen); U.horizon.value.copy(hor); U.sunDir.value.copy(sunDir); U.moonDir.value.copy(moonDir);

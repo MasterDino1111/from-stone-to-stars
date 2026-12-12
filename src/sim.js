@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { BUILDINGS, ITEMS, DIRS } from './data.js';
+import { BUILDINGS, ITEMS, DIRS, NODE_ITEM } from './data.js';
 import { height, isWater, inIsland } from './terrain.js';
 
 const key = (x, z) => x + ',' + z;
@@ -16,13 +16,14 @@ export class World {
     this.nextId = 1;
     this.onDeliver = () => {}; this.onDrop = () => {}; this.onPlace = () => {}; this.onRemove = () => {};
     this.onDeplete = () => {}; this.onRegrow = () => {};
+    this.boost = new Map(); this.floodLevel = 0; this.pick = Math.random;
   }
 
   // ---------------------------------------------------------------- resource nodes
   addNode(type, x, z, scale = 1, rot = 0, amount = 6) {
-    const model = type === 'baum' ? (Math.random() < 0.5 ? 'laubbaum' : 'kiefer') : type === 'fels' ? 'felsen' : 'eisenerz';
+    const model = type === 'baum' ? (this.pick() < 0.5 ? 'laubbaum' : 'kiefer') : { fels: 'felsen', erz: 'eisenerz', sand: 'sandhaufen', zinn: 'zinnerz' }[type];
     const obj = this.models.clone(model);
-    const s = type === 'fels' ? scale * 0.62 : type === 'erz' ? scale * 0.85 : scale;
+    const s = type === 'fels' ? scale * 0.62 : type === 'erz' || type === 'zinn' ? scale * 0.85 : scale;
     obj.scale.setScalar(s); obj.rotation.y = rot;
     obj.position.set(x + 0.5, height(x + 0.5, z + 0.5) - 0.05, z + 0.5);
     obj.userData.node = true; this.root.add(obj);
@@ -35,8 +36,9 @@ export class World {
     if (n.amount <= 0) return null;
     n.amount--;
     if (n.amount <= 0) { n.regrow = 50; this.onDeplete(n); }
-    return n.type === 'baum' ? 'holz' : n.type === 'fels' ? 'stein' : 'erz';
+    return NODE_ITEM[n.type];
   }
+  removeNode(n) { n.removed = true; n.amount = 0; n.regrow = 1e12; n.obj.visible = false; this.nodeTiles.delete(key(n.x, n.z)); this.onDeplete(n, true); }
   nodesNear(type, cx, cz, r) {
     return this.nodes.filter(n => n.type === type && n.amount > 0 && Math.hypot(n.x + 0.5 - cx, n.z + 0.5 - cz) <= r);
   }
@@ -136,16 +138,18 @@ export class World {
 
   // ---------------------------------------------------------------- simulation step
   step(dt, time) {
-    for (const n of this.nodes) if (n.amount <= 0) { n.regrow -= dt; if (n.regrow <= 0) { n.amount = n.max; this.onRegrow(n); } }
+    for (const n of this.nodes) if (n.amount <= 0 && !n.removed) { n.regrow -= dt; if (n.regrow <= 0) { n.amount = n.max; this.onRegrow(n); } }
     for (const b of this.buildings) {
       const d = b.def;
+      b.flooded = !d.water && d.kind !== 'belt' && b.y < this.floodLevel - 0.02;
+      const halt = b.broken || b.flooded, bdt = dt * (this.boost.get(b.id) || 1);
       if (d.kind === 'producer') {
-        b.working = this.nodesNear(d.near, b.x + 1, b.z + 1, d.radius).length > 0 && b.out.length < 5;
-        if (b.working) { b.timer += dt; if (b.timer >= d.time) { b.timer = 0; b.out.push(d.makes); } }
+        b.working = !halt && (!d.near || this.nodesNear(d.near, b.x + d.size / 2, b.z + d.size / 2, d.radius).length > 0) && b.out.length < 5;
+        if (b.working) { b.timer += bdt; if (b.timer >= d.time) { b.timer = 0; b.out.push(d.makes); } }
       } else if (d.kind === 'crafter') {
-        const ready = Object.entries(d.input).every(([k, v]) => (b.buf[k] || 0) >= v) && b.out.length < 5;
+        const ready = !halt && Object.entries(d.input).every(([k, v]) => (b.buf[k] || 0) >= v) && b.out.length < 5;
         b.working = ready;
-        if (ready) { b.timer += dt; if (b.timer >= d.time) { b.timer = 0; for (const [k, v] of Object.entries(d.input)) b.buf[k] -= v; b.out.push(d.makes); } }
+        if (ready) { b.timer += bdt; if (b.timer >= d.time) { b.timer = 0; for (const [k, v] of Object.entries(d.input)) b.buf[k] -= v; b.out.push(d.makes); } }
       }
       if (b.out.length && (d.kind === 'producer' || d.kind === 'crafter')) { if (this.push(b, b.out[0])) b.out.shift(); }
     }
@@ -197,17 +201,20 @@ export class World {
   // ---------------------------------------------------------------- save / load
   serialize() {
     return {
-      buildings: this.buildings.map(b => ({ id: b.id, t: b.type, x: b.x, z: b.z, r: b.rot, item: b.item?.type || null, buf: b.buf, out: b.out, store: b.store, timer: b.timer })),
-      nodes: this.nodes.map(n => [n.amount, Math.round(n.regrow)]),
+      buildings: this.buildings.map(b => ({ id: b.id, t: b.type, x: b.x, z: b.z, r: b.rot, item: b.item?.type || null, buf: b.buf, out: b.out, store: b.store, timer: b.timer, broken: !!b.broken })),
+      wv: 2, nodes: this.nodes.map(n => [n.amount, Math.min(9999, Math.round(n.regrow))]),
     };
   }
   load(data) {
     for (const b of [...this.buildings]) this.remove(b);
     for (const s of data.buildings || []) {
-      const b = this.place(s.t, s.x, s.z, s.r, { id: s.id, buf: s.buf || {}, out: s.out || [], store: s.store || {}, timer: s.timer || 0 });
+      const b = this.place(s.t, s.x, s.z, s.r, { id: s.id, buf: s.buf || {}, out: s.out || [], store: s.store || {}, timer: s.timer || 0, broken: !!s.broken });
       if (s.item) b.item = { type: s.item, prog: 0, mesh: this.itemMesh(s.item) };
     }
-    (data.nodes || []).forEach(([a, r], i) => { const n = this.nodes[i]; if (!n) return; const was = n.amount; n.amount = a; n.regrow = r;
+    // a bigger island can put new trees where old buildings stand: clear them
+    for (const b of this.buildings) for (const [tx, tz] of this.footprint(b.type, b.x, b.z)) { const n = this.nodeTiles.get(key(tx, tz)); if (n && n.obj) this.removeNode(n); }
+    if (data.wv !== 2) return;   // node data from the smaller island does not match any more
+    (data.nodes || []).forEach(([a, r], i) => { if (this.nodes[i]?.removed) return; const n = this.nodes[i]; if (!n) return; const was = n.amount; n.amount = a; n.regrow = r;
       if (a <= 0 && was > 0) this.onDeplete(n, true); if (a > 0 && was <= 0) this.onRegrow(n); });
   }
 }

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 
-export const R = 38;          // island radius in tiles (meters)
-export const N = 96;          // grid is N x N tiles, centred on 0
+export const R = 58;          // island radius in tiles (meters)
+export const N = 144;          // grid is N x N tiles, centred on 0
 const HALF = N / 2;
 
 // deterministic value noise
@@ -25,6 +25,9 @@ export function height(x, z) {
   h += (vnoise(x / 9, z / 9) - 0.5) * 0.9 + (vnoise(x / 3.5, z / 3.5) - 0.5) * 0.25;
   h += 4.2 * Math.exp(-((x - 15) ** 2 + (z + 11) ** 2) / 140);          // ore hill
   h += 2.0 * Math.exp(-((x + 2) ** 2 + (z - 24) ** 2) / 90);            // small hill
+  h += 6.5 * Math.exp(-((x + 32) ** 2 + (z + 30) ** 2) / 160);          // tin mountain in the north-west
+  h += 3.0 * Math.exp(-((x - 34) ** 2 + (z - 26) ** 2) / 120);          // eastern highlands
+  h += (vnoise(x / 18 + 40, z / 18) - 0.5) * 1.2;                        // broad rolling land
   const rd = riverDist(x, z);
   if (r < R * 0.98) {
     const k = Math.max(0, 1 - rd / 3.2);
@@ -74,8 +77,8 @@ export function buildTerrain() {
 
 // grid line overlay for build mode
 export function buildGrid() {
-  const pts = [];
-  for (let i = -HALF; i <= HALF; i++) for (let j = -HALF; j < HALF; j++) {
+  const pts = [], G = Math.ceil(R + 2);
+  for (let i = -G; i <= G; i++) for (let j = -G; j < G; j++) {
     pts.push(i, height(i, j) + 0.04, j, i, height(i, j + 1) + 0.04, j + 1);
     pts.push(j, height(j, i) + 0.04, i, j + 1, height(j + 1, i) + 0.04, i);
   }

@@ -5,7 +5,15 @@ export const ITEMS = {
   erz: { name: 'Erz', color: '#B5653A', model: 'item_erz' },
   kohle: { name: 'Holzkohle', color: '#2E2B2A', model: 'item_kohle' },
   kupfer: { name: 'Kupfer', color: '#C87A4A', model: 'item_kupfer' },
+  sand: { name: 'Sand', color: '#E3CF9A', model: 'item_sand', epoch: 2 },
+  glas: { name: 'Glas', color: '#9FD8E8', model: 'item_glas', epoch: 2 },
+  zinn: { name: 'Zinnerz', color: '#8A9BB0', model: 'item_zinn', epoch: 2 },
+  bronze: { name: 'Bronze', color: '#C9953C', model: 'item_bronze', epoch: 2 },
+  nahrung: { name: 'Nahrung', color: '#E8B04A', model: 'item_nahrung', epoch: 2 },
 };
+// which resource a node gives when harvested
+export const NODE_ITEM = { baum: 'holz', fels: 'stein', erz: 'erz', sand: 'sand', zinn: 'zinn' };
+export const NODE_NAME = { baum: 'Baum', fels: 'Fels', erz: 'Erz', sand: 'Sand', zinn: 'Zinnerz' };
 
 // size = footprint in tiles; scale = model scale; kind = belt | producer | crafter | storage | power
 export const BUILDINGS = {
@@ -27,27 +35,75 @@ export const BUILDINGS = {
     desc: 'Schmilzt 1 Erz mit 1 Holzkohle zu 1 Kupfer (6 Sekunden).' },
   wasserrad: { name: 'Wasserrad', size: 2, scale: 0.55, kind: 'power', radius: 8, water: true, cost: { holz: 16, stein: 10, kupfer: 3 },
     desc: 'Muss am Fluss stehen. Treibt Lederbänder im Umkreis von 8 Feldern an.' },
+  // ---- Epoche 2: Bronzezeit und Dorf
+  sandgrube: { name: 'Sandgrube', size: 2, scale: 1, kind: 'producer', makes: 'sand', near: 'sand', radius: 6, time: 5, cost: { holz: 10, stein: 6 },
+    desc: 'Schaufelt alle 5 Sekunden Sand von Sandhaufen am Strand (6 Felder).' },
+  glasofen: { name: 'Glasofen', size: 2, scale: 0.95, kind: 'crafter', input: { sand: 2, kohle: 1 }, makes: 'glas', time: 7, cost: { stein: 16, kupfer: 4 },
+    desc: 'Schmilzt 2 Sand mit 1 Holzkohle zu 1 Glas (7 Sekunden).' },
+  zinnmine: { name: 'Zinnmine', size: 2, scale: 0.95, kind: 'producer', makes: 'zinn', near: 'zinn', radius: 5, time: 8, cost: { stein: 14, kupfer: 6, kohle: 4 },
+    desc: 'Fördert alle 8 Sekunden Zinnerz. Zinn gibt es am Berg im Nordwesten.' },
+  bronzeofen: { name: 'Bronzegiesserei', size: 2, scale: 0.6, kind: 'crafter', input: { kupfer: 3, zinn: 1 }, makes: 'bronze', time: 8, cost: { stein: 20, kupfer: 8, glas: 2 },
+    desc: 'Mischt 3 Kupfer mit 1 Zinnerz zu 1 Bronze (8 Sekunden). Bronze ist härter als Kupfer.' },
+  bronzeband: { name: 'Bronzeband', size: 1, scale: 1, kind: 'belt', speed: 3.8, top: 0.47, power: true, cost: { holz: 1, bronze: 1 },
+    desc: 'Das schnellste Band. Braucht ein Wasserrad in der Nähe.' },
+  steinhuette: { name: 'Steinhütte', size: 2, scale: 0.52, kind: 'house', cost: { stein: 20, holz: 12 },
+    desc: 'Zwei Überlebende ziehen ein und helfen an Maschinen in der Nähe (30 % schneller). Sie brauchen Nahrung.' },
+  feld: { name: 'Weizenfeld', size: 2, scale: 1, kind: 'producer', makes: 'nahrung', time: 10, cost: { holz: 6 },
+    desc: 'Lässt Weizen wachsen: alle 10 Sekunden 1 Nahrung.' },
+  fischerei: { name: 'Fischerei', size: 2, scale: 1, kind: 'producer', makes: 'nahrung', water: true, time: 8, cost: { holz: 10, kupfer: 1 },
+    desc: 'Steg am Fluss: alle 8 Sekunden 1 Nahrung aus Fisch.' },
+  sternwarte: { name: 'Sternwarte', size: 3, scale: 1, kind: 'special', cost: { stein: 40, bronze: 10, glas: 8, kupfer: 10 },
+    desc: 'Mit Linsen aus Glas und einem Rohr aus Bronze sieht LUMA die Sterne wieder. Zeigt den Weg nach Hause.' },
+  rakete: { name: 'Rakete', size: 3, scale: 0.55, kind: 'special', cost: { bronze: 40, kupfer: 60, glas: 20, kohle: 40 },
+    desc: 'Die reparierte Kapsel auf einer selbstgebauten Rakete. Zurück zu den Sternen!' },
 };
 
 export const RESEARCH = [
   { id: 'meiler', unlocks: ['meiler'], cost: { holz: 6, stein: 4 }, needs: [],
+    fact: 'Echte Köhler haben jahrhundertelang so gearbeitet: Ein Meiler brennt bis zu zwei Wochen lang.',
     luma: 'Holz, das ohne Sauerstoff erhitzt wird, verbrennt nicht. Es wird zu Holzkohle: fast reiner Kohlenstoff, der viel heisser brennt.' },
   { id: 'rutsche', unlocks: ['rutsche', 'kiste'], cost: { holz: 8 }, needs: [],
+    fact: 'Schon die Römer bauten Holzrinnen, um Baumstämme die Berge hinunterzuschicken.',
     luma: 'Die Schwerkraft arbeitet gratis. Eine Rinne mit Gefälle transportiert Dinge ganz ohne Kraft. Das ist dein erstes Förderband.' },
   { id: 'holzfaeller', unlocks: ['holzfaeller'], cost: { holz: 12, stein: 6 }, needs: ['rutsche'],
+    fact: 'Ein einzelner Baum hat oft über 100 000 Blätter, die alle Sonnenlicht in Zucker verwandeln.',
     luma: 'Die Dorfbewohner helfen dir, wenn du ihnen Werkzeug gibst. Ein fester Posten liefert Holz, während du etwas anderes machst.' },
   { id: 'steinbruch', unlocks: ['steinbruch'], cost: { holz: 10, stein: 12 }, needs: ['holzfaeller'],
+    fact: 'Die Ägypter spalteten Granit, indem sie Holzkeile in Ritzen schlugen und sie mit Wasser quellen liessen.',
     luma: 'Mit Keilen und einem Dreibein aus Holz lassen sich Felsen in Blöcke spalten. Ein Hebel vervielfacht deine Kraft.' },
   { id: 'lehmofen', unlocks: ['lehmofen'], cost: { stein: 14, kohle: 4 }, needs: ['meiler'],
+    fact: 'Kupfer war das erste Metall, das Menschen schmolzen, vor etwa 7000 Jahren.',
     luma: 'Bei über 1000 °C holt Kohlenstoff den Sauerstoff aus dem Erz. Übrig bleibt reines Kupfer. So begann die Bronzezeit.' },
   { id: 'erzmine', unlocks: ['erzmine'], cost: { stein: 16, kohle: 6, kupfer: 2 }, needs: ['lehmofen', 'holzfaeller'],
+    fact: 'Das Erz Malachit ist grün, weil es Kupfer enthält. Darum werden alte Kupferdächer auch grün.',
     luma: 'Erzadern laufen tief in den Fels. Ein abgestützter Stollen macht das Graben sicher.' },
   { id: 'wasserrad', unlocks: ['wasserrad', 'lederband'], cost: { holz: 20, stein: 12, kupfer: 5 }, needs: ['erzmine', 'steinbruch'],
+    fact: 'Wasserräder trieben über 2000 Jahre lang Mühlen, Sägen und Hämmer an.',
     luma: 'Fliessendes Wasser trägt Energie. Ein Wasserrad verwandelt sie in Drehung, und Rollen mit Leder tragen Lasten sogar bergauf.' },
+  { id: 'dorf', unlocks: ['steinhuette', 'feld', 'fischerei'], cost: { holz: 30, stein: 20 }, needs: ['holzfaeller'], epoch: 2,
+    fact: 'Weizen wurde vor etwa 10 000 Jahren gezüchtet. Erst dadurch konnten Menschen in festen Dörfern leben.',
+    luma: 'Ich empfange Signale: Es gibt Überlebende! Baue ihnen Hütten und Felder, dann helfen sie dir an den Maschinen.' },
+  { id: 'glas', unlocks: ['sandgrube', 'glasofen'], cost: { stein: 20, kupfer: 6, kohle: 6 }, needs: ['wasserrad'], epoch: 2,
+    fact: 'Sand ist vor allem Quarz. Bei etwa 1700 °C schmilzt er, und beim Abkühlen wird er durchsichtig, weil sich keine Kristalle bilden.',
+    luma: 'Sand vom Strand, genug Hitze und etwas Geduld ergeben Glas. Damit kann ich Linsen schleifen.' },
+  { id: 'zinn', unlocks: ['zinnmine'], cost: { stein: 20, kupfer: 10 }, needs: ['wasserrad'], epoch: 2,
+    fact: 'Zinn war in der Bronzezeit so selten, dass es über Tausende Kilometer gehandelt wurde, zum Beispiel aus Cornwall bis ans Mittelmeer.',
+    luma: 'Am Berg im Nordwesten messe ich Zinnerz. Zusammen mit Kupfer wird daraus etwas viel Härteres.' },
+  { id: 'bronze', unlocks: ['bronzeofen', 'bronzeband'], cost: { kupfer: 15, zinn: 6, glas: 2 }, needs: ['glas', 'zinn'], epoch: 2,
+    fact: 'Bronze ist etwa 90 % Kupfer und 10 % Zinn. Die Mischung ist härter als beide Metalle allein, weil die Zinn-Atome die Kupfer-Schichten am Gleiten hindern.',
+    luma: 'Eine Legierung! Mischt man zwei Metalle, entsteht ein neues mit besseren Eigenschaften. Die Bronzezeit beginnt.' },
+  { id: 'sternwarte', unlocks: ['sternwarte'], cost: { bronze: 10, glas: 10 }, needs: ['bronze'], epoch: 2,
+    fact: 'Galileo Galilei baute 1609 sein erstes Fernrohr aus zwei Glaslinsen und entdeckte damit die Monde des Jupiter.',
+    luma: 'Mit zwei Linsen wird Fernes nah. Wenn ich die Sterne sehe, kann ich berechnen, wo die Raumstation ist.' },
+  { id: 'rakete', unlocks: ['rakete'], cost: { bronze: 30, glas: 15, kupfer: 30 }, needs: ['sternwarte'], epoch: 2,
+    fact: 'Eine Rakete fliegt, weil sie Gas nach unten ausstösst. Nach Newtons drittem Gesetz drückt das Gas die Rakete mit gleicher Kraft nach oben.',
+    luma: 'Repariere die Kapsel und setze sie auf eine Rakete. Dann bringe ich dich nach Hause, zurück zu den Sternen.' },
 ];
 
 export const RESEARCH_NAMES = { meiler: 'Kohlemeiler', rutsche: 'Holzrutsche und Kiste', holzfaeller: 'Holzfäller-Posten', steinbruch: 'Steinbruch',
-  lehmofen: 'Lehmofen', erzmine: 'Erzmine', wasserrad: 'Wasserrad und Lederband' };
+  lehmofen: 'Lehmofen', erzmine: 'Erzmine', wasserrad: 'Wasserrad und Lederband', dorf: 'Dorf: Hütte, Feld, Fischerei', glas: 'Glas', zinn: 'Zinnmine',
+  bronze: 'Bronze', sternwarte: 'Sternwarte', rakete: 'Rakete' };
+export const CAPSULE_NEED = { bronze: 20, glas: 15, kupfer: 20 };
 
 export const GOAL_COPPER = 25;
 

@@ -56,24 +56,24 @@ function fish() {
 }
 
 const free = (x, z) => inIsland(x, z) && !isWater(x, z) && height(x, z) > 0.4 && riverDist(x, z) > 3.2;
-function randomLand(cx = 0, cz = 0, r = 30) { for (let i = 0; i < 100; i++) { const x = cx + (Math.random() * 2 - 1) * r, z = cz + (Math.random() * 2 - 1) * r; if (free(x, z)) return new THREE.Vector3(x, height(x, z), z); } return new THREE.Vector3(cx, height(cx, cz), cz); }
+function randomLand(cx = 0, cz = 0, r = 48) { for (let i = 0; i < 100; i++) { const x = cx + (Math.random() * 2 - 1) * r, z = cz + (Math.random() * 2 - 1) * r; if (free(x, z)) return new THREE.Vector3(x, height(x, z), z); } return new THREE.Vector3(cx, height(cx, cz), cz); }
 
 export class Animals {
   constructor(scene, flowerSpots, particles, sound) {
     this.scene = scene; this.particles = particles; this.sound = sound; this.flowerSpots = flowerSpots;
     this.flocks = [];
     for (let f = 0; f < 3; f++) {
-      const center = new THREE.Vector3((Math.random() - 0.5) * 40, 12 + Math.random() * 6, (Math.random() - 0.5) * 40), birds = [];
+      const center = new THREE.Vector3((Math.random() - 0.5) * 70, 12 + Math.random() * 6, (Math.random() - 0.5) * 70), birds = [];
       const col = ['#5B4636', '#3A3F4A', '#8C5A3C'][f];
       for (let i = 0; i < 7; i++) { const b = bird(col); scene.add(b); birds.push({ o: b, off: new THREE.Vector3(Math.random() * 6 - 3, Math.random() * 2, Math.random() * 6 - 3), ph: Math.random() * 6 }); }
       this.flocks.push({ center, birds, ang: Math.random() * 6, r: 15 + Math.random() * 10, speed: 0.12 + Math.random() * 0.08 });
     }
-    this.gulls = []; for (let i = 0; i < 6; i++) { const b = bird('#F2F2EE', 1.8); scene.add(b); this.gulls.push({ o: b, ang: Math.random() * 6.28, r: 42 + Math.random() * 12, h: 8 + Math.random() * 6, sp: 0.05 + Math.random() * 0.03, ph: Math.random() * 6 }); }
-    this.butterflies = []; for (let i = 0; i < 18; i++) { const o = butterfly(); scene.add(o); const home = flowerSpots[i % Math.max(1, flowerSpots.length)] || new THREE.Vector3();
+    this.gulls = []; for (let i = 0; i < 6; i++) { const b = bird('#F2F2EE', 1.8); scene.add(b); this.gulls.push({ o: b, ang: Math.random() * 6.28, r: 62 + Math.random() * 14, h: 8 + Math.random() * 6, sp: 0.05 + Math.random() * 0.03, ph: Math.random() * 6 }); }
+    this.butterflies = []; for (let i = 0; i < 28; i++) { const o = butterfly(); scene.add(o); const home = flowerSpots[i % Math.max(1, flowerSpots.length)] || new THREE.Vector3();
       this.butterflies.push({ o, home: home.clone(), pos: home.clone().add(new THREE.Vector3(0, 0.6, 0)), vel: new THREE.Vector3(), ph: Math.random() * 6 }); }
-    this.rabbits = []; for (let i = 0; i < 9; i++) { const o = rabbit(); scene.add(o); const p = randomLand(); o.position.copy(p);
+    this.rabbits = []; for (let i = 0; i < 16; i++) { const o = rabbit(); scene.add(o); const p = randomLand(); o.position.copy(p);
       this.rabbits.push({ o, home: p.clone(), target: p.clone(), hop: 0, rest: Math.random() * 3, flee: false }); }
-    this.deer = []; for (let i = 0; i < 4; i++) { const o = deer(i === 0); scene.add(o); const p = randomLand(-10, 10, 25); o.position.copy(p);
+    this.deer = []; for (let i = 0; i < 7; i++) { const o = deer(i % 3 === 0); scene.add(o); const p = randomLand(-10, 10, 45); o.position.copy(p);
       this.deer.push({ o, target: p.clone(), rest: Math.random() * 5, speed: 0, walk: 0, graze: 0, call: 10 + Math.random() * 30 }); }
     this.fish = fish(); this.fish.visible = false; scene.add(this.fish); this.fishT = -1; this.nextFish = 5;
   }
