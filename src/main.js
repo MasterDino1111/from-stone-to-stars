@@ -14,6 +14,7 @@ import { Physics } from './physics.js';
 import { Animals } from './animals.js';
 import { Sound } from './audio.js';
 import { riverDist } from './terrain.js';
+import { Coop } from './coop.js';
 
 const $ = id => document.getElementById(id);
 
@@ -73,7 +74,10 @@ async function loadModels() {
 }
 
 // ------------------------------------------------------------------ state
-const state = { inv: { holz: 0, stein: 0, erz: 0, kohle: 0, kupfer: 0 }, researched: [], stats: { holz: 0, stein: 0, erz: 0, made_kohle: 0, made_kupfer: 0, auto: 0, kisteKupfer: 0 }, won: false };
+const state = { inv: { holz: 0, stein: 0, erz: 0, kohle: 0, kupfer: 0 }, researched: [], stats: { holz: 0, stein: 0, erz: 0, made_kohle: 0, made_kupfer: 0, auto: 0, kisteKupfer: 0 }, won: false, goals: [] };
+const coop = new Coop();
+const settings = (() => { try { return { name: '', vol: 0.8, shadows: true, ...JSON.parse(localStorage.getItem('vszs-settings') || '{}') }; } catch (e) { return { name: '', vol: 0.8, shadows: true }; } })();
+if (!settings.name) settings.name = 'Astronaut ' + (10 + Math.floor(Math.random() * 90));
 let world, player, dirty = false;
 const unlocked = () => RESEARCH.filter(r => state.researched.includes(r.id)).flatMap(r => r.unlocks);
 
@@ -139,7 +143,7 @@ function genWorld() {
   world.addNode('erz', 6, 9, 0.9, 1, 6); world.addNode('fels', 5, 8, 0.8, 2, 8); world.addNode('baum', -2, 9, 1, 0, 6); world.addNode('baum', 6, 3, 0.9, 1, 6);
   world.onDeliver = (b, t) => { if (t === 'kupfer') state.stats.kisteKupfer++; anims.push(pulse(b.obj, b.def.scale)); sound.thud(b.x + .5, b.y, b.z + .5); };
   world.nodes.forEach((n, i) => { n.idx = i; nodeCollider(n, true); });
-  world.onDrop = (t, x, y, z, vx, vz) => physics.spawn(t, { x, y, z }, { x: vx, y: 0.5, z: vz }, false);
+  world.onDrop = (t, x, y, z, vx, vz) => coop.isGuest ? null : physics.spawn(t, { x, y, z }, { x: vx, y: 0.5, z: vz }, false);
   world.onPlace = (b, loading) => {
     const s = b.def.size;
     if (b.type === 'meiler') meilerFx.set(b.id, new MeilerFx(scene, b, particles, sound));
@@ -251,7 +255,7 @@ function renderInv(bumpKey) {
 const canAfford = c => Object.entries(c).every(([k, v]) => state.inv[k] >= v);
 const pay = c => { for (const [k, v] of Object.entries(c)) state.inv[k] -= v; renderInv(); };
 const costText = c => Object.entries(c).map(([k, v]) => `${v} ${ITEMS[k].name}`).join(', ');
-function give(k, n = 1) { state.inv[k] += n; renderInv(k); dirty = true; }
+function give(k, n = 1, count = true) { state.inv[k] += n; if (count && state.stats[k] !== undefined) state.stats[k] += n; renderInv(k); dirty = true; }
 
 function toast(msg, bad = false) {
   const d = document.createElement('div'); d.textContent = msg; if (bad) d.className = 'bad';
@@ -263,15 +267,21 @@ const STEPS = [
   { t: 'Sammle Holz', p: 'Geh zu einem Baum und drücke E (oder klicke ihn an). Sammle 8 Holz.', v: () => state.stats.holz / 8 },
   { t: 'Sammle Stein', p: 'Graue Felsen liefern Stein. Sammle 6 Stein.', v: () => state.stats.stein / 6 },
   { t: 'Erfinde den Kohlemeiler', p: 'Drücke Tab, um LUMA zu öffnen, und erforsche den Kohlemeiler.', v: () => +state.researched.includes('meiler') },
-  { t: 'Mach Holzkohle', p: 'Drücke B, wähle den Kohlemeiler und stell ihn auf. Geh hin und drücke E, um Holz hineinzulegen.', v: () => state.stats.made_kohle / 1 },
+  { t: 'Mach Holzkohle', p: 'Drücke B, wähle den Kohlemeiler und stell ihn auf. Geh hin und drücke E, um Holz hineinzulegen.', v: () => Math.max(state.stats.made_kohle, state.inv.kohle > 0 || world.buildings.some(b => b.type === 'meiler' && b.out.length) ? 1 : 0) },
   { t: 'Erfinde Holzrutsche und Kiste', p: 'LUMA zeigt dir, wie die Schwerkraft Dinge transportiert.', v: () => +state.researched.includes('rutsche') },
   { t: 'Deine erste Automatisierung', p: 'Erforsche den Holzfäller-Posten und stell ihn neben Bäume. Leg eine Rutsche von seinem Ausgang zu einer Kiste. 5 Items automatisch liefern.', v: () => state.stats.auto / 5 },
-  { t: 'Schmelze Kupfer', p: 'Erforsche den Lehmofen. Er braucht Erz (vom Hügel im Osten) und Holzkohle.', v: () => state.stats.made_kupfer / 1 },
+  { t: 'Schmelze Kupfer', p: 'Erforsche den Lehmofen. Er braucht Erz (vom Hügel im Osten) und Holzkohle.', v: () => Math.max(state.stats.made_kupfer, state.inv.kupfer > 0 ? 1 : 0) },
   { t: 'Wasserkraft', p: 'Erforsche Erzmine und Wasserrad. Stell das Wasserrad an den Fluss im Westen: Es treibt schnelle Lederbänder an.', v: () => +world.buildings.some(b => b.type === 'wasserrad') },
   { t: `${GOAL_COPPER} Kupfer in Kisten`, p: 'Baue eine Fabrik, die Kupfer ganz allein herstellt und in Kisten liefert.', v: () => state.stats.kisteKupfer / GOAL_COPPER },
 ];
+// A step counts once it has been reached at any time, even before the tutorial got there.
+// Reaching a later step also completes every earlier one.
 function renderGoal() {
-  let i = STEPS.findIndex(s => s.v() < 1); if (i < 0) i = STEPS.length - 1;
+  if (!world) return;
+  STEPS.forEach((st, k) => { if (!state.goals.includes(k) && st.v() >= 1) state.goals.push(k); });
+  const top = state.goals.length ? Math.max(...state.goals) : -1;
+  let i = Math.min(STEPS.length - 1, top + 1);
+  if (top === STEPS.length - 1) i = STEPS.length - 1;
   const s = STEPS[i], v = Math.min(1, s.v());
   $('goalK').textContent = `Ziel ${i + 1} von ${STEPS.length}`; $('goalT').textContent = s.t; $('goalP').textContent = s.p; $('goalB').style.width = (v * 100) + '%';
   if (state.stats.kisteKupfer >= GOAL_COPPER && !state.won) { state.won = true; $('win').classList.remove('hidden'); dirty = true; }
@@ -288,8 +298,7 @@ function renderLuma() {
   }).join('');
   $('cards').querySelectorAll('button[data-r]').forEach(b => b.onclick = () => {
     const r = RESEARCH.find(x => x.id === b.dataset.r); if (!canAfford(r.cost)) return;
-    pay(r.cost); state.researched.push(r.id); dirty = true; sound.jingle();
-    toast(`Erfunden: ${RESEARCH_NAMES[r.id]}. Drücke B zum Bauen.`); renderLuma(); renderBar(); renderGoal(); queueSave();
+    act({ a: 'research', id: r.id });
   });
 }
 function toggleLuma(show = $('luma').classList.contains('hidden')) {
@@ -352,8 +361,9 @@ function tryPlace(x, z, r, quiet = false) {
   const d = BUILDINGS[sel], why = world.canPlace(sel, x, z);
   if (why) { if (!quiet) { toast(why, true); sound.error(); } return null; }
   if (!canAfford(d.cost)) { if (!quiet) toast(`Zu wenig Material: ${costText(d.cost)}`, true); return null; }
+  if (coop.isGuest) { coop.send('act', { a: { a: 'place', t: sel, x, z, r } }); return null; }
   pay(d.cost); dirty = true; queueSave();
-  return world.place(sel, x, z, r);
+  const b = world.place(sel, x, z, r); hostEv({ a: 'place', t: sel, x, z, r, id: b.id }); return b;
 }
 
 // ------------------------------------------------------------------ interaction
@@ -381,7 +391,9 @@ function interact(t = target) {
     const n = t.node, cx = n.x + .5, cz = n.z + .5, gy = height(cx, cz);
     // face the target and swing
     player.face = Math.atan2(-(cz - player.pos.z), cx - player.pos.x); player.swing = 1;
-    const k = world.harvest(n); if (!k) return;
+    if (n.amount <= 0) return;
+    const k = n.type === 'baum' ? 'holz' : n.type === 'fels' ? 'stein' : 'erz';
+    if (coop.isGuest) coop.send('act', { a: { a: 'harvest', i: n.idx } }); else { world.harvest(n); hostEv({ a: 'harvest', i: n.idx, by: coop.id }); }
     player.coolUntil = performance.now() + 420;
     const hitY = n.type === 'baum' ? gy + 1.0 : gy + 0.4;
     if (n.type === 'baum') { sound.chop(cx, hitY, cz); particles.chips(cx, hitY, cz, '#C99560', 10); particles.leaves(cx, gy + 2.6, cz, 4); }
@@ -391,7 +403,13 @@ function interact(t = target) {
     physics.spawn(k, { x: cx + toP.x * 0.7, y: hitY + 0.3, z: cz + toP.z * 0.7 }, { x: toP.x * 2 + (Math.random() - .5), y: 3.5, z: toP.z * 2 + (Math.random() - .5) });
     return;
   }
-  const b = t.building, d = b.def; let got = 0;
+  player.coolUntil = performance.now() + 250;
+  act({ a: 'use', id: t.building.id });
+}
+// building use: fill machines, take products, empty chests (runs on host / solo)
+function useBuilding(b, mine) {
+  const d = b.def; let got = 0, msg = [];
+  const toast = m => msg.push(m);
   if (d.kind === 'storage') { for (const [k, v] of Object.entries(b.store)) { if (v) { give(k, v); got += v; } } b.store = {}; if (got) toast(`${got} Items aus der Kiste genommen`); }
   if (d.kind === 'crafter') {
     let put = 0;
@@ -399,7 +417,35 @@ function interact(t = target) {
     if (put) { toast(`${put} Items in den ${d.name} gelegt`); renderInv(); }
   }
   if (b.out.length && (d.kind === 'crafter' || d.kind === 'producer')) { const n = b.out.length; give(d.makes, n); b.out = []; toast(`${n} ${ITEMS[d.makes].name} genommen`); }
-  player.coolUntil = performance.now() + 250; dirty = true;
+  dirty = true; return msg;
+}
+
+// ------------------------------------------------------------------ actions (solo, host and co-op guests share one path)
+function hostEv(e) { if (coop.isHost) coop.send('ev', { e }); }
+function note(to, msg, bad = false) { if (!to) { toast(msg, bad); if (bad) sound.error(); } else coop.send('deny', { to, msg, bad }); }
+function act(a) { if (coop.isGuest) { coop.send('act', { a }); return; } applyAct(a, null); }
+function applyAct(a, from) {
+  const who = from ? (coop.peers.get(from)?.name || 'Mitspieler') : null;
+  if (a.a === 'harvest') { const n = world.nodes[a.i]; if (!n || n.amount <= 0) return; world.harvest(n); hitFx(n); hostEv({ a: 'harvest', i: a.i, by: from }); return; }
+  if (a.a === 'give') { if (ITEMS[a.k]) give(a.k, Math.min(50, a.n | 0 || 1)); renderGoal(); return; }
+  if (a.a === 'use') { const b = world.byId(a.id); if (!b) return; for (const m of useBuilding(b, !from)) note(from, m); renderInv(); sendSync(); return; }
+  if (a.a === 'place') { const d = BUILDINGS[a.t]; if (!d || !unlocked().includes(a.t)) return;
+    const why = world.canPlace(a.t, a.x, a.z); if (why) return note(from, why, true);
+    if (!canAfford(d.cost)) return note(from, `Zu wenig Material: ${costText(d.cost)}`, true);
+    pay(d.cost); const b = world.place(a.t, a.x, a.z, a.r); hostEv({ a: 'place', t: a.t, x: a.x, z: a.z, r: a.r, id: b.id }); dirty = true; queueSave(); return; }
+  if (a.a === 'rot') { const b = world.byId(a.id); if (b && b.def.kind === 'belt') { world.setRot(b, a.r); hostEv(a); } return; }
+  if (a.a === 'remove') { const b = world.byId(a.id); if (!b) return; const ref = world.remove(b); for (const [k, v] of Object.entries(ref)) state.inv[k] += v; renderInv();
+    note(from, `${b.def.name} abgerissen`); hostEv({ a: 'remove', id: a.id }); dirty = true; queueSave(); return; }
+  if (a.a === 'research') { const r = RESEARCH.find(x => x.id === a.id); if (!r || state.researched.includes(r.id) || !canAfford(r.cost)) return;
+    pay(r.cost); state.researched.push(r.id); dirty = true; sound.jingle();
+    toast(who ? `${who} hat erfunden: ${RESEARCH_NAMES[r.id]}` : `Erfunden: ${RESEARCH_NAMES[r.id]}. Drücke B zum Bauen.`);
+    if (!$('luma').classList.contains('hidden')) renderLuma(); renderBar(); renderGoal(); queueSave(); sendInv(true); return; }
+}
+// visual + sound feedback when someone hits a resource node
+function hitFx(n) {
+  const cx = n.x + .5, cz = n.z + .5, gy = height(cx, cz), hitY = n.type === 'baum' ? gy + 1.0 : gy + 0.4;
+  if (n.type === 'baum') { sound.chop(cx, hitY, cz); particles.chips(cx, hitY, cz, '#C99560', 10); } else { sound.clink(cx, hitY, cz); particles.chips(cx, hitY, cz, n.type === 'erz' ? '#D98A4E' : '#B3AEA4', 10); }
+  if (n.amount > 0) anims.push(wobble(n.obj));
 }
 
 // count "made" items and automated deliveries
@@ -418,9 +464,16 @@ function countMade() {
 }
 
 // ------------------------------------------------------------------ input
+const shown = id => !$(id).classList.contains('hidden');
 addEventListener('keydown', e => {
-  if (e.code === 'Tab') { e.preventDefault(); if ($('start').classList.contains('hidden')) toggleLuma(); return; }
-  if (!$('luma').classList.contains('hidden') || !$('start').classList.contains('hidden')) { if (e.code === 'Escape') toggleLuma(false); return; }
+  if (e.target.tagName === 'INPUT') return;
+  if (shown('settings') || shown('controls')) { if (e.code === 'Escape') { closeM('settings'); closeM('controls'); } return; }
+  if (shown('start')) return;
+  if (shown('pause')) { if (e.code === 'Escape') pause(false); return; }
+  if (e.code === 'Tab') { e.preventDefault(); toggleLuma(); return; }
+  if (shown('luma')) { if (e.code === 'Escape') toggleLuma(false); return; }
+  if (e.code === 'Enter' && coop.active) { e.preventDefault(); openM('chat'); $('chatIn').focus(); return; }
+  if (e.code === 'Escape' && !mode) { pause(true); return; }
   keys[e.code] = true;
   if (e.code === 'KeyE') interact();
   if (e.code === 'KeyM') toggleSound();
@@ -445,10 +498,10 @@ cv.addEventListener('pointermove', e => {
     const dx = t[0] - lastDrag[0], dz = t[1] - lastDrag[1];
     if (Math.abs(dx) + Math.abs(dz) === 1) {
       const dir = DIRS.findIndex(([a, b]) => a === dx && b === dz);
-      const prev = world.at(lastDrag[0], lastDrag[1]); if (prev && prev.def.kind === 'belt') world.setRot(prev, dir);
+      const prev = world.at(lastDrag[0], lastDrag[1]); if (prev && prev.def.kind === 'belt') act({ a: 'rot', id: prev.id, r: dir });
       rot = dir;
       const ex = world.at(t[0], t[1]);
-      if (ex && ex.def.kind === 'belt') world.setRot(ex, dir); else tryPlace(t[0], t[1], dir, true);
+      if (ex && ex.def.kind === 'belt') act({ a: 'rot', id: ex.id, r: dir }); else tryPlace(t[0], t[1], dir, true);
       lastDrag = t;
     } else if (Math.abs(dx) + Math.abs(dz) > 1) lastDrag = t;
   }
@@ -464,7 +517,7 @@ cv.addEventListener('pointerdown', e => {
   }
   if (mode === 'remove') {
     const o = pickObject();
-    if (o?.building) { const ref = world.remove(o.building); for (const [k, v] of Object.entries(ref)) state.inv[k] += v; renderInv(); toast(`${o.building.def.name} abgerissen`); dirty = true; queueSave(); }
+    if (o?.building) act({ a: 'remove', id: o.building.id });
     return;
   }
   const o = pickObject();
@@ -484,8 +537,9 @@ $('winX').onclick = () => $('win').classList.add('hidden');
 
 // ------------------------------------------------------------------ saving
 let saveTimer = null;
-function snapshot() { return { v: 1, time: sky.time, inv: state.inv, researched: state.researched, stats: state.stats, won: state.won, player: [player.pos.x, player.pos.z], cam, world: world.serialize() }; }
+function snapshot() { return { v: 1, time: sky.time, inv: state.inv, researched: state.researched, stats: state.stats, won: state.won, goals: state.goals, player: [player.pos.x, player.pos.z], cam, world: world.serialize() }; }
 async function doSave(manual = false) {
+  if (coop.isGuest) return;
   const where = await saveGame(snapshot()); dirty = false;
   $('btnSave').textContent = where === 'cloud' ? 'In der Cloud gespeichert' : 'Lokal gespeichert';
   setTimeout(() => $('btnSave').textContent = 'Speichern', 2500);
@@ -493,8 +547,8 @@ async function doSave(manual = false) {
 }
 function queueSave() { clearTimeout(saveTimer); saveTimer = setTimeout(() => doSave(), 3000); }
 $('btnSave').onclick = () => doSave(true);
-setInterval(() => { if (dirty && world) doSave(); }, 30000);
-addEventListener('beforeunload', () => { if (world && player) { try { localStorage.setItem('vszs-save-v1', JSON.stringify({ ...snapshot(), savedAt: new Date().toISOString() })); } catch (e) { /* ignore */ } } });
+setInterval(() => { if (dirty && world && running) doSave(); }, 30000);
+addEventListener('beforeunload', () => { if (coop.active) coop.leave(); if (world && player && running && !coop.isGuest) { try { localStorage.setItem('vszs-save-v1', JSON.stringify({ ...snapshot(), savedAt: new Date().toISOString() })); } catch (e) { /* ignore */ } } });
 
 // ------------------------------------------------------------------ living world: machine effects, lights, ambience
 const CAMPFIRE = new THREE.Vector3(3.5, height(3.5, 2.5), 2.5);
@@ -541,6 +595,181 @@ function updateFx(dt, time) {
   if (sky.rain > 0.3 && Math.random() < dt * sky.rain * 40) { const x = player.pos.x + (Math.random() - .5) * 30, z = player.pos.z + (Math.random() - .5) * 30; if (height(x, z) < 0) particles.splash(x, z, 2, 0.25); }
 }
 
+
+// ------------------------------------------------------------------ co-op
+let lastInv = '', invT = 0, syncT = 0, posT = 0;
+function sendInv(force = false) {
+  if (!coop.isHost) return;
+  const j = JSON.stringify({ inv: state.inv, researched: state.researched, stats: state.stats, won: state.won, goals: state.goals });
+  if (!force && j === lastInv) return; lastInv = j; coop.send('inv', JSON.parse(j));
+}
+function sendSync() {
+  if (!coop.isHost) return;
+  coop.send('sync', { b: world.buildings.map(b => ({ id: b.id, t: b.type, x: b.x, z: b.z, r: b.rot, buf: b.buf, out: b.out, store: b.store, timer: b.timer, item: b.item?.type || null })),
+    n: world.nodes.map(n => n.amount), time: sky.time, rain: sky.rainTarget });
+}
+function setItem(b, type) {
+  if ((b.item?.type || null) === type) return;
+  if (b.item?.mesh) world.itemRoot.remove(b.item.mesh);
+  b.item = type ? { type, prog: b.item?.prog || 0, mesh: world.itemMesh(type) } : null;
+}
+function applySync(p) {
+  const ids = new Set(p.b.map(s => s.id));
+  for (const b of [...world.buildings]) if (!ids.has(b.id)) world.remove(b);
+  for (const s of p.b) {
+    let b = world.byId(s.id);
+    if (!b) { if (world.canPlace(s.t, s.x, s.z)) continue; b = world.place(s.t, s.x, s.z, s.r, { id: s.id }); }
+    if (b.rot !== s.r) world.setRot(b, s.r);
+    b.buf = s.buf; b.out = s.out; b.store = s.store; b.timer = s.timer; setItem(b, s.item);
+  }
+  p.n.forEach((a, i) => { const n = world.nodes[i]; if (!n) return;
+    if (n.amount > 0 && a <= 0) { n.amount = a; n.regrow = 50; world.onDeplete(n, true); }
+    else if (n.amount <= 0 && a > 0) { n.amount = a; world.onRegrow(n); } else n.amount = a; });
+  if (Math.abs(sky.time - p.time) > 3) sky.time = p.time;
+  sky.rainTarget = p.rain; sky.weatherTimer = 1e9;
+}
+function applyEv(e) {
+  if (e.a === 'harvest') { const n = world.nodes[e.i]; if (!n || n.amount <= 0) return; world.harvest(n); if (e.by !== coop.id) hitFx(n); }
+  if (e.a === 'place' && !world.byId(e.id)) { if (world.canPlace(e.t, e.x, e.z)) return; world.place(e.t, e.x, e.z, e.r, null, e.id); }
+  if (e.a === 'rot') { const b = world.byId(e.id); if (b) world.setRot(b, e.r); }
+  if (e.a === 'remove') { const b = world.byId(e.id); if (b) world.remove(b); }
+}
+function applyInv(p) {
+  const before = state.researched.length;
+  Object.assign(state.inv, p.inv); Object.assign(state.stats, p.stats); state.won = p.won; state.goals = p.goals || state.goals;
+  if (p.researched.length > before) { const id = p.researched[p.researched.length - 1]; sound.jingle(); toast(`Erfunden: ${RESEARCH_NAMES[id]}. Drücke B zum Bauen.`); }
+  state.researched = p.researched;
+  renderInv(); renderBar(); renderGoal(); if (!$('luma').classList.contains('hidden')) renderLuma();
+}
+function applySnap(d) {
+  world.load(d.world || {});
+  Object.assign(state.inv, d.inv); state.researched = d.researched || []; Object.assign(state.stats, d.stats); state.won = !!d.won; state.goals = d.goals || [];
+  sky.time = d.time || sky.time; sky.rainTarget = d.rain || 0; sky.weatherTimer = 1e9;
+  if (d.player) { player.pos.set(d.player[0] + 1.2, 0, d.player[1] + 1.2); player.pos.y = height(player.pos.x, player.pos.z); }
+  renderInv(); renderGoal();
+}
+// other players: astronaut avatars with a floating name tag
+const avatars = new Map();
+const SUIT = ['#7fb7ff', '#ffb35c', '#8fe07a', '#ff7fae', '#c79bff'];
+function nameTag(text) {
+  const c = document.createElement('canvas'); c.width = 256; c.height = 64; const g = c.getContext('2d');
+  g.font = '700 30px Nunito, sans-serif'; const w = Math.min(248, g.measureText(text).width + 28);
+  g.fillStyle = 'rgba(18,22,30,.78)'; g.beginPath(); g.roundRect((256 - w) / 2, 8, w, 46, 14); g.fill();
+  g.fillStyle = '#F5F1E8'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, 128, 32);
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), depthTest: false, transparent: true }));
+  sp.scale.set(1.6, 0.4, 1); sp.position.y = 2.25; sp.renderOrder = 10; return sp;
+}
+function avatarFor(id, name) {
+  let a = avatars.get(id); if (a) return a;
+  const o = models.clone('astronaut_rig'); const col = new THREE.Color(SUIT[avatars.size % SUIT.length]);
+  o.traverse(m => { if (m.isMesh) { m.material = m.material.clone(); const c = m.material.color; if (c && c.r > 0.55 && c.g > 0.55 && c.b > 0.55) c.lerp(col, 0.6); } });
+  const part = n => o.getObjectByName(n);
+  a = { obj: o, tag: nameTag(name), name, pos: new THREE.Vector3(), face: 0, legL: part('astro_leg_l'), legR: part('astro_leg_r'), armL: part('astro_arm_l'), armR: part('astro_arm_r') };
+  o.add(a.tag); scene.add(o); avatars.set(id, a); return a;
+}
+function updateAvatars(dt) {
+  for (const [id, p] of coop.peers) {
+    if (!p.pos) continue; const a = avatarFor(id, p.name), q = p.pos;
+    if (a.name !== p.name) { a.obj.remove(a.tag); a.tag = nameTag(p.name); a.obj.add(a.tag); a.name = p.name; }
+    const t = new THREE.Vector3(q.x, q.y, q.z); if (a.pos.distanceTo(t) > 6) a.pos.copy(t); else a.pos.lerp(t, Math.min(1, dt * 10));
+    let d = q.face - a.face; d = Math.atan2(Math.sin(d), Math.cos(d)); a.face += d * Math.min(1, dt * 10);
+    a.obj.position.copy(a.pos); a.obj.rotation.y = a.face;
+    const sw = Math.sin(q.walk) * 0.75 * q.speed, chop = q.swing > 0 ? Math.sin((1 - q.swing) * Math.PI) * 2.2 : 0;
+    if (a.legL) { a.legL.rotation.z = sw; a.legR.rotation.z = -sw; a.armL.rotation.z = -sw * 0.8; a.armR.rotation.z = sw * 0.8 + chop; }
+  }
+  for (const [id, a] of avatars) if (!coop.peers.get(id)?.pos) { scene.remove(a.obj); avatars.delete(id); }
+}
+function netTick(dt) {
+  if (!coop.active) return;
+  posT -= dt; if (posT <= 0) { posT = 0.1; coop.send('pos', { name: settings.name, x: +player.pos.x.toFixed(2), y: +player.pos.y.toFixed(2), z: +player.pos.z.toFixed(2),
+    face: +player.face.toFixed(2), walk: +player.walk.toFixed(2), speed: +player.speed.toFixed(2), swing: +player.swing.toFixed(2) }); }
+  if (coop.isHost) { invT -= dt; syncT -= dt; if (invT <= 0) { invT = 0.3; sendInv(); } if (syncT <= 0) { syncT = 1.5; sendSync(); } }
+  updateAvatars(dt);
+}
+function renderPeers() {
+  const el = $('coop');
+  if (!coop.active) { el.classList.add('hidden'); return; }
+  const names = [`<b>${esc(settings.name)}</b>${coop.isHost ? ' (Host)' : ''}`, ...[...coop.peers.values()].map(p => esc(p.name) + (p.host ? ' (Host)' : ''))];
+  el.innerHTML = `<div class="k">Co-op · Code <span id="coopCode" title="Klicken zum Kopieren">${coop.code}</span></div><div>${names.join('<br>')}</div>`;
+  el.classList.remove('hidden');
+  $('coopCode').onclick = () => copyInvite();
+}
+const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+function inviteLink() { const u = new URL(location.href); u.search = ''; u.searchParams.set('join', coop.code); if (new URLSearchParams(location.search).get('net')) u.searchParams.set('net', 'local'); return u.toString(); }
+function copyInvite() { navigator.clipboard?.writeText(inviteLink()).then(() => toast('Einladungslink kopiert'), () => toast(`Code: ${coop.code}`)); }
+function chatLine(name, text) {
+  const d = document.createElement('div'); d.innerHTML = `<b>${esc(name)}:</b> ${esc(text)}`; $('chatlog').appendChild(d);
+  setTimeout(() => d.classList.add('old'), 9000); while ($('chatlog').children.length > 8) $('chatlog').firstChild.remove();
+}
+coop.on('peers', renderPeers);
+coop.on('joined', p => { if (running) toast(`${p.name} ist beigetreten`); });
+coop.on('left', p => { toast(`${p.name} hat das Spiel verlassen`); if (coop.isGuest && p.host) { toast('Der Host hat das Spiel beendet', true); setTimeout(() => backToMenu(), 2500); } });
+coop.on('hello', p => { if (coop.peers.size > 4) return; coop.send('snap', { to: p.from, data: { ...snapshot(), rain: sky.rainTarget, goals: state.goals } }); sendSync(); });
+coop.on('act', p => applyAct(p.a, p.from));
+coop.on('ev', p => applyEv(p.e));
+coop.on('inv', applyInv);
+coop.on('sync', applySync);
+coop.on('deny', p => { if (p.to === coop.id) { toast(p.msg, p.bad); if (p.bad) sound.error(); } });
+coop.on('chat', p => chatLine(p.name, p.text));
+
+async function startHost() {
+  const code = await coop.host(undefined, settings.name);
+  if (!code) { toast('Co-op-Server nicht erreichbar', true); return false; }
+  renderPeers(); toast(`Co-op gestartet. Code: ${code}`); copyInvite(); return true;
+}
+
+// ------------------------------------------------------------------ menus
+const openM = id => $(id).classList.remove('hidden'), closeM = id => $(id).classList.add('hidden');
+function startGame() { closeM('start'); running = true; clock.getDelta(); sound.start(); sound.volume = settings.vol; sound.setEnabled(sound.enabled); }
+function pause(show) {
+  if (show) { $('pCode').innerHTML = coop.active ? `Co-op-Code: <b>${coop.code}</b>` : 'Einzelspieler'; $('pInvite').textContent = coop.active ? 'Einladungslink kopieren' : 'Freunde einladen (Co-op)';
+    $('pSave').classList.toggle('hidden', coop.isGuest); openM('pause'); } else closeM('pause');
+}
+async function backToMenu() {
+  if (!coop.isGuest && world && running) await doSave();
+  coop.leave(); const u = new URL(location.href); u.searchParams.delete('join'); location.href = u.toString();
+}
+function applySettings() {
+  sound.volume = settings.vol; if (sound.master) sound.setEnabled(sound.enabled);
+  renderer.shadowMap.enabled = settings.shadows; sun.castShadow = settings.shadows;
+  scene.traverse(o => { if (o.material) [].concat(o.material).forEach(m => m.needsUpdate = true); });
+  try { localStorage.setItem('vszs-settings', JSON.stringify(settings)); } catch (e) { /* ignore */ }
+}
+function initMenus() {
+  $('setName').value = settings.name; $('setVol').value = Math.round(settings.vol * 100); $('setShadow').checked = settings.shadows;
+  $('setName').oninput = e => { settings.name = e.target.value.trim().slice(0, 18) || 'Astronaut'; applySettings(); renderPeers(); };
+  $('setVol').oninput = e => { settings.vol = e.target.value / 100; applySettings(); };
+  $('setShadow').onchange = e => { settings.shadows = e.target.checked; applySettings(); };
+  document.querySelectorAll('[data-open]').forEach(b => b.onclick = () => openM(b.dataset.open));
+  document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => closeM(b.dataset.close));
+  $('mHost').onclick = async () => { $('mHost').disabled = true; $('mHost').textContent = 'Verbinde …'; startGame(); if (!await startHost()) { $('mHost').disabled = false; $('mHost').textContent = 'Co-op: Spiel hosten'; } };
+  $('mJoinOpen').onclick = () => { closeM('mMain'); openM('mJoin'); $('joinCode').focus(); };
+  $('mJoinBack').onclick = () => { closeM('mJoin'); openM('mMain'); };
+  $('joinCode').oninput = e => e.target.value = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '');
+  $('joinCode').onkeydown = e => { if (e.key === 'Enter') $('mJoinGo').click(); };
+  $('mJoinGo').onclick = async () => {
+    const code = $('joinCode').value.trim(); if (code.length !== 5) { $('joinMsg').textContent = 'Der Code hat 5 Zeichen.'; return; }
+    $('mJoinGo').disabled = true; $('joinMsg').textContent = 'Suche das Spiel …';
+    const r = await coop.join(code, settings.name);
+    $('mJoinGo').disabled = false;
+    if (r.error) { $('joinMsg').textContent = r.error; return; }
+    applySnap(r.snap); startGame(); renderPeers(); toast(`Du spielst jetzt mit im Spiel ${code}`);
+  };
+  $('pResume').onclick = () => pause(false);
+  $('pInvite').onclick = async () => { if (coop.active) copyInvite(); else if (await startHost()) pause(true); };
+  $('pSave').onclick = () => { doSave(true); pause(false); };
+  $('pMenu').onclick = () => backToMenu();
+  $('btnMenu').onclick = () => pause(true);
+  $('chatIn').onkeydown = e => {
+    e.stopPropagation();
+    if (e.key === 'Enter') { const t = e.target.value.trim(); if (t) { chatLine(settings.name, t); coop.send('chat', { name: settings.name, text: t.slice(0, 200) }); } e.target.value = ''; e.target.blur(); closeM('chat'); }
+    if (e.key === 'Escape') { e.target.blur(); closeM('chat'); }
+  };
+  const j = new URLSearchParams(location.search).get('join');
+  if (j) { closeM('mMain'); openM('mJoin'); $('joinCode').value = j.toUpperCase(); }
+  applySettings();
+}
+
 // ------------------------------------------------------------------ main loop
 const clock = new THREE.Clock();
 let running = false;
@@ -550,7 +779,8 @@ function loop() {
     updatePlayer(dt);
     const env = sky.update(dt, player.pos, sound);
     waterU.uTime.value = time; waterU.uRain.value = env.rain; waterU.fogColor.value.copy(scene.fog.color); waterU.fogNear.value = scene.fog.near; waterU.fogFar.value = scene.fog.far;
-    world.step(dt, time); countMade();
+    world.step(dt, time); if (!coop.isGuest) countMade();
+    netTick(dt);
     physics.step(dt, player.pos, collect);
     for (let i = anims.length - 1; i >= 0; i--) if (!anims[i](dt)) anims.splice(i, 1);
     updateFx(dt, time);
@@ -565,8 +795,9 @@ function loop() {
 }
 
 function collect(type, pos) {
-  give(type); if (state.stats[type] !== undefined) state.stats[type]++;
-  sound.pop(pos.x, pos.y, pos.z); renderGoal();
+  sound.pop(pos.x, pos.y, pos.z);
+  if (coop.isGuest) { coop.send('act', { a: { a: 'give', k: type, n: 1 } }); state.inv[type]++; renderInv(type); return; }
+  give(type); renderGoal();
 }
 
 async function boot() {
@@ -581,7 +812,7 @@ async function boot() {
   const cloud = await initCloud();
   const save = await loadGame();
   if (save && save.v === 1) {
-    Object.assign(state.inv, save.inv); state.researched = save.researched || []; Object.assign(state.stats, save.stats); state.won = !!save.won;
+    Object.assign(state.inv, save.inv); state.researched = save.researched || []; Object.assign(state.stats, save.stats); state.won = !!save.won; state.goals = save.goals || [];
     if (save.player) { player.pos.x = save.player[0]; player.pos.z = save.player[1]; player.pos.y = height(player.pos.x, player.pos.z); }
     if (save.cam) Object.assign(cam, save.cam);
     if (save.time) sky.time = save.time;
@@ -591,12 +822,13 @@ async function boot() {
   $('loading').textContent = cloud.ok ? 'Spielstand wird in der Cloud gespeichert.' : `${cloud.reason}: Spielstand wird auf diesem Gerät gespeichert.`;
   $('play').disabled = false;
   renderInv(); renderGoal();
+  initMenus(); $('mHost').disabled = false; $('mJoinOpen').disabled = false;
   $('play').onclick = () => {
-    $('start').classList.add('hidden'); running = true; clock.getDelta(); sound.start();
+    startGame();
     if (!state.researched.length && state.stats.holz === 0) setTimeout(() => toast('LUMA: „Kannst du mich hören? Sammle zuerst Holz. Ich helfe dir dann weiter.“'), 600);
   };
   $('reset').onclick = async () => { if (!$('reset').dataset.sure) { $('reset').dataset.sure = 1; $('reset').textContent = 'Wirklich alles löschen? Nochmals klicken.'; return; }
-    await resetGame(); location.reload(); };
-  window.__game = { cam, state, get world() { return world; }, get player() { return player; }, give, setMode, toggleLuma, sky, get physics() { return physics; }, get animals() { return animals; }, particles, sound };
+    await resetGame(); state.goals = []; location.reload(); };
+  window.__game = { renderGoal, coop, act, cam, state, get world() { return world; }, get player() { return player; }, give, setMode, toggleLuma, sky, get physics() { return physics; }, get animals() { return animals; }, particles, sound };
 }
 boot();

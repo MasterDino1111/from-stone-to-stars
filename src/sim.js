@@ -56,10 +56,11 @@ export class World {
     if (!def.water && water > 0) return 'Nicht im Wasser';
     return null;
   }
-  place(type, x, z, rot = 0, state = null) {
+  place(type, x, z, rot = 0, state = null, forceId = null) {
     const def = BUILDINGS[type];
-    const b = { id: this.nextId++, type, x, z, rot, def, item: null, prog: 0, buf: {}, out: [], timer: 0, store: {}, working: false };
-    if (state) Object.assign(b, state);
+    const id = forceId ?? state?.id ?? this.nextId; this.nextId = Math.max(this.nextId, id + 1);
+    const b = { id, type, x, z, rot, def, item: null, prog: 0, buf: {}, out: [], timer: 0, store: {}, working: false };
+    if (state) Object.assign(b, state, { id });
     const s = def.size, cx = x + s / 2, cz = z + s / 2;
     let hy = -1e9; for (const [tx, tz] of this.footprint(type, x, z)) hy = Math.max(hy, height(tx + 0.5, tz + 0.5));
     if (def.water) hy = 0.0;
@@ -97,6 +98,7 @@ export class World {
     b.obj.rotation.order = 'YZX';
   }
   at(x, z) { return this.tiles.get(key(x, z)); }
+  byId(id) { return this.buildings.find(b => b.id === id); }
 
   // where a building sends its products
   outTile(b) {
@@ -195,17 +197,17 @@ export class World {
   // ---------------------------------------------------------------- save / load
   serialize() {
     return {
-      buildings: this.buildings.map(b => ({ t: b.type, x: b.x, z: b.z, r: b.rot, item: b.item?.type || null, buf: b.buf, out: b.out, store: b.store, timer: b.timer })),
+      buildings: this.buildings.map(b => ({ id: b.id, t: b.type, x: b.x, z: b.z, r: b.rot, item: b.item?.type || null, buf: b.buf, out: b.out, store: b.store, timer: b.timer })),
       nodes: this.nodes.map(n => [n.amount, Math.round(n.regrow)]),
     };
   }
   load(data) {
     for (const b of [...this.buildings]) this.remove(b);
     for (const s of data.buildings || []) {
-      const b = this.place(s.t, s.x, s.z, s.r, { buf: s.buf || {}, out: s.out || [], store: s.store || {}, timer: s.timer || 0 });
+      const b = this.place(s.t, s.x, s.z, s.r, { id: s.id, buf: s.buf || {}, out: s.out || [], store: s.store || {}, timer: s.timer || 0 });
       if (s.item) b.item = { type: s.item, prog: 0, mesh: this.itemMesh(s.item) };
     }
-    (data.nodes || []).forEach(([a, r], i) => { const n = this.nodes[i]; if (!n) return; n.amount = a; n.regrow = r;
-      if (a <= 0) this.onDeplete(n, true); });
+    (data.nodes || []).forEach(([a, r], i) => { const n = this.nodes[i]; if (!n) return; const was = n.amount; n.amount = a; n.regrow = r;
+      if (a <= 0 && was > 0) this.onDeplete(n, true); if (a > 0 && was <= 0) this.onRegrow(n); });
   }
 }
