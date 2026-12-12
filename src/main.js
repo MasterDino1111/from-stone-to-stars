@@ -7,6 +7,8 @@ import { initCloud, saveGame, loadGame, resetGame } from './save.js';
 import { Sky } from './sky.js';
 import { buildWater } from './water.js';
 import { wind, swayMaterial, buildGrass } from './nature.js';
+import { Fire } from './fire.js';
+import { MeilerFx } from './meiler.js';
 import { Particles } from './particles.js';
 import { Physics } from './physics.js';
 import { Animals } from './animals.js';
@@ -64,6 +66,8 @@ async function loadModels() {
       if (m.name?.startsWith('glass')) { m.transparent = true; m.opacity = 0.55; }
       if (m.name?.startsWith('water')) { m.transparent = true; m.opacity = 0.8; }
       if (n === 'laubbaum' || n === 'kiefer') swayMaterial(m, n === 'kiefer' ? 0.035 : 0.05, 0.9); } });
+    if (n === 'lagerfeuer') g.scene.getObjectByName('lagerfeuer_flamme')?.removeFromParent();
+    if (n === 'meiler') g.scene.getObjectByName('meiler_rauch')?.removeFromParent();
     TPL[n] = g.scene; done++; $('loading').textContent = `Modelle ${done} / ${MODEL_NAMES.length}`; res();
   }, undefined, rej))));
 }
@@ -138,11 +142,12 @@ function genWorld() {
   world.onDrop = (t, x, y, z, vx, vz) => physics.spawn(t, { x, y, z }, { x: vx, y: 0.5, z: vz }, false);
   world.onPlace = (b, loading) => {
     const s = b.def.size;
+    if (b.type === 'meiler') meilerFx.set(b.id, new MeilerFx(scene, b, particles, sound));
     for (const [tx, tz] of world.footprint(b.type, b.x, b.z)) nature.clearTile(tx, tz);
     if (b.def.kind !== 'belt') physics.addStatic('b' + b.id, b.x + s / 2, b.y + 0.7, b.z + s / 2, s / 2 * 0.9, 0.75, s / 2 * 0.9);
     if (!loading) { anims.push(grow(b.obj, b.def.scale)); particles.dust(b.x + s / 2, b.y, b.z + s / 2, 10 + s * 8); sound.thunk(b.x + s / 2, b.y, b.z + s / 2); }
   };
-  world.onRemove = b => { physics.removeStatic('b' + b.id); const s = b.def.size; particles.dust(b.x + s / 2, b.y, b.z + s / 2, 20, '#8a7a62'); sound.crumble(b.x + s / 2, b.y, b.z + s / 2); };
+  world.onRemove = b => { physics.removeStatic('b' + b.id); meilerFx.get(b.id)?.dispose(); meilerFx.delete(b.id); const s = b.def.size; particles.dust(b.x + s / 2, b.y, b.z + s / 2, 20, '#8a7a62'); sound.crumble(b.x + s / 2, b.y, b.z + s / 2); };
   world.onDeplete = (n, instant) => {
     nodeCollider(n, false);
     if (instant) { n.obj.visible = false; return; }
@@ -493,10 +498,15 @@ addEventListener('beforeunload', () => { if (world && player) { try { localStora
 
 // ------------------------------------------------------------------ living world: machine effects, lights, ambience
 const CAMPFIRE = new THREE.Vector3(3.5, height(3.5, 2.5), 2.5);
+const meilerFx = new Map();
+let campFire = null;
 function updateFx(dt, time) {
-  const lights = [{ p: CAMPFIRE.clone().setY(CAMPFIRE.y + 0.6), i: 1.4, c: '#ffa257' }];
-  if (Math.random() < dt * 6) particles.sparks(CAMPFIRE.x, CAMPFIRE.y + 0.5, CAMPFIRE.z, 1);
-  if (Math.random() < dt * 3) particles.smoke(CAMPFIRE.x, CAMPFIRE.y + 0.9, CAMPFIRE.z, 0.4);
+  if (!campFire) campFire = new Fire(scene, CAMPFIRE.x, CAMPFIRE.y + 0.06, CAMPFIRE.z, 1.3, 0.3);
+  campFire.update(dt, time, camera);
+  const lights = [{ p: CAMPFIRE.clone().setY(CAMPFIRE.y + 0.55), i: 1.4 * campFire.flick, c: '#ffa257' }];
+  if (Math.random() < dt * 5) particles.sparks(CAMPFIRE.x + (Math.random() - .5) * 0.2, CAMPFIRE.y + 0.6, CAMPFIRE.z + (Math.random() - .5) * 0.2, 1);
+  if (Math.random() < dt * 5) particles.soft.spawn({ x: CAMPFIRE.x + (Math.random() - .5) * 0.15, y: CAMPFIRE.y + 1.05, z: CAMPFIRE.z + (Math.random() - .5) * 0.15,
+    vx: 0.12 + Math.random() * 0.1, vy: 0.6 + Math.random() * 0.3, vz: (Math.random() - .5) * 0.1, life: 3.5 + Math.random() * 2, size: 0.18, grow: 0.4, drag: 0.4, r: 0.42, gg: 0.4, b: 0.39, a: 0.3 });
   let fireD = player.pos.distanceTo(CAMPFIRE), furnaceD = 99, rattleD = 99, wheelD = 99;
   for (const b of world.buildings) {
     const s = b.def.size, cx = b.x + s / 2, cz = b.z + s / 2, d = Math.hypot(player.pos.x - cx, player.pos.z - cz);
@@ -506,7 +516,7 @@ function updateFx(dt, time) {
     if (b.type === 'steinbruch' && b.working && b.fx <= 0) { b.fx = 1.6; particles.dust(cx, b.y + 0.3, cz, 6, '#b8b2a6'); sound.clink(cx, b.y + 0.3, cz); }
     if (b.type === 'erzmine') { const [x, z] = local(0.74, 0.4); lights.push({ p: new THREE.Vector3(x, b.y + 0.85, z), i: 0.7, c: '#ffcf7a' });
       if (b.working && b.fx <= 0) { b.fx = 2.2; sound.clink(cx, b.y, cz); particles.dust(...local(0.6, 0).slice(0, 1), b.y + 0.2, local(0.6, 0)[1], 4, '#7a6a5a'); } }
-    if (b.type === 'meiler') { if (b.working) { if (b.fx <= 0) { b.fx = 0.18; particles.smoke(cx, b.y + 0.75, cz, 0.8); } lights.push({ p: new THREE.Vector3(cx, b.y + 0.8, cz), i: 0.6, c: '#ff7a3a' }); fireD = Math.min(fireD, d); } }
+    if (b.type === 'meiler') { const m = meilerFx.get(b.id); if (m) { m.update(dt, time, camera); if (m.heat > 0.05) { lights.push({ p: m.lightPos, i: 0.8 * m.heat * m.fire.flick, c: '#ff7a3a' }); fireD = Math.min(fireD, d); } } }
     if (b.type === 'lehmofen') { if (b.working) { const [hx, hz] = local(-0.19, 0.19); if (b.fx <= 0) { b.fx = 0.2; particles.smoke(hx, b.y + 1.7, hz, 0.9); if (Math.random() < 0.3) particles.sparks(hx, b.y + 1.6, hz, 1); }
       const [gx, gz] = local(0.85, 0); lights.push({ p: new THREE.Vector3(gx, b.y + 0.4, gz), i: 1.2, c: '#ff8a3a' }); furnaceD = Math.min(furnaceD, d); }
       const gl = b.obj.getObjectByName('lehmofen_glut'); if (gl) gl.scale.setScalar(0.9 + Math.sin(time * 17 + b.id) * 0.06 + Math.random() * 0.05); }
@@ -587,6 +597,6 @@ async function boot() {
   };
   $('reset').onclick = async () => { if (!$('reset').dataset.sure) { $('reset').dataset.sure = 1; $('reset').textContent = 'Wirklich alles löschen? Nochmals klicken.'; return; }
     await resetGame(); location.reload(); };
-  window.__game = { state, get world() { return world; }, get player() { return player; }, give, setMode, toggleLuma, sky, get physics() { return physics; }, get animals() { return animals; }, particles, sound };
+  window.__game = { cam, state, get world() { return world; }, get player() { return player; }, give, setMode, toggleLuma, sky, get physics() { return physics; }, get animals() { return animals; }, particles, sound };
 }
 boot();
