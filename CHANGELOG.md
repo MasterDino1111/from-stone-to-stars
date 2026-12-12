@@ -1,5 +1,17 @@
 # Changelog
 
+- v0.4: Bronzezeit, grössere Insel, Dorf und Rakete
+  - Die Insel ist mehr als doppelt so gross: Berg mit Zinn im Nordwesten, Hochland im Osten mit zweitem Erzfeld, Sandhaufen an den Stränden, viel mehr Wald, Felsen und Tiere
+  - Epoche 2 Bronzezeit: Sand, Glas, Zinnerz, Bronze und Nahrung; Sandgrube, Glasofen, Zinnmine, Bronzegiesserei und Bronzeband
+  - Dorf: Steinhütten mit je zwei Überlebenden, die an Maschinen in der Nähe arbeiten (30 % schneller), nachts schlafen und Nahrung brauchen. Weizenfeld mit Vogelscheuche und Fischerei am Fluss
+  - Kapsel reparieren (20 Bronze, 15 Glas, 20 Kupfer), Sternwarte mit drehender Kuppel und Teleskop, Rakete mit Startsequenz als Ende des Spiels
+  - Echte Wissenschaft: Jede Erfindung erklärt bei LUMA eine echte Tatsache
+  - Gefahren: Blitze setzen Bäume in Brand, das Feuer springt über (mit E löschen); Hochwasser bei langem Starkregen legt Gebäude am Fluss still; Maschinen gehen ab und zu kaputt (mit E reparieren)
+  - Minikarte (N) und Markierungen (G), die alle im Co-op sehen
+  - Co-op-Rollen im Pausenmenü: Sammler, Baumeister, Forscher
+  - Astronaut: Axt und Spitzhacke in der Hand, Axt auf dem Rücken, spiegelndes Visier, Schweizer Abzeichen, Antenne mit Blinklicht, Fussspuren im Sand, Schwimmen, Umschauen im Stehen, Atemwölkchen in kalten Nächten
+  - Bäume zwischen Kamera und Astronaut werden durchsichtig
+  - Tutorial mit 17 Zielen bis zum Raketenstart
 - v0.3: Co-op und Menü
   - Co-op: Spiel hosten, Code (oder Link) an Freunde schicken, bis zu 5 Spieler bauen gemeinsam in derselben Welt mit gemeinsamem Inventar. Mitspieler sind als farbige Astronauten mit Namensschild sichtbar. Chat mit Enter.
   - Hauptmenü mit Einzelspieler, Co-op hosten, Co-op beitreten, Einstellungen und Steuerung

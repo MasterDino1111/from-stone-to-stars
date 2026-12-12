@@ -98,6 +98,17 @@
   #chatlog div.old { opacity: 0; }
   #chat { position: fixed; left: 14px; bottom: 56px; } #chatIn { width: 360px; font: inherit; padding: 9px 12px; border-radius: 12px; border: 1px solid var(--accent); background: rgba(10,12,18,.9); color: var(--ink); }
   #settings, #controls { z-index: 20; }
+  #minimap { position: fixed; right: 14px; bottom: 64px; width: 190px; height: 190px; border-radius: 50%; box-shadow: 0 6px 24px rgba(0,0,0,.35); background: rgba(18,22,30,.6); }
+  #inv { flex-wrap: wrap; max-width: calc(50vw - 125px); }
+  .card .fact { font-size: 12px; color: #cfe6ff; background: rgba(63,184,255,.08); border-radius: 8px; padding: 6px 8px; flex: none; }
+  .card .ep { font-size: 10.5px; font-weight: 700; color: #e8b04a; letter-spacing: .04em; }
+  #pRoles { width: 280px; display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; padding: 10px; border-radius: 14px; background: rgba(255,255,255,.04); }
+  #pRoles .k { width: 100%; font-size: 12px; color: var(--accent); font-weight: 700; }
+  .role { border: 1px solid var(--line); background: rgba(255,255,255,.06); color: var(--ink); border-radius: 10px; padding: 6px 10px; font-weight: 700; font-size: 13px; }
+  .role.on { border-color: var(--accent); background: rgba(240,138,60,.2); }
+  .rhint { width: 100%; font-size: 11.5px; color: var(--quiet); line-height: 1.4; }
+  #win2 .box { width: min(560px, calc(100vw - 28px)); padding: 30px; text-align: center; background: radial-gradient(circle at 50% 0%, rgba(63,184,255,.25), transparent 60%), var(--panel); }
+  #win2 h1 { font-size: 40px; } #win2 p { color: var(--quiet); line-height: 1.6; }
   @media (max-width: 800px) { #goal { width: 220px; } #hint { display: none; } .tool { width: 104px; } }
 </style>
 </head>
@@ -107,9 +118,10 @@
 <div id="prompt" class="panel hidden"></div>
 <div id="toast"></div>
 <div id="bar" class="panel hidden"></div>
-<div id="hint" class="panel"><span class="keys" style="display:block;margin:0"><kbd>WASD</kbd>laufen · <kbd>E</kbd>sammeln/benutzen · <kbd>Tab</kbd>LUMA · <kbd>B</kbd>bauen · <kbd>R</kbd>drehen · <kbd>X</kbd>abreissen · <kbd>M</kbd>Ton · <kbd>Esc</kbd>Menü<br>Rechte Maustaste ziehen: Kamera · Mausrad: Zoom</span></div>
+<div id="hint" class="panel"><span class="keys" style="display:block;margin:0"><kbd>WASD</kbd>laufen · <kbd>E</kbd>sammeln/benutzen · <kbd>Tab</kbd>LUMA · <kbd>B</kbd>bauen · <kbd>R</kbd>drehen · <kbd>X</kbd>abreissen · <kbd>M</kbd>Ton · <kbd>N</kbd>Karte · <kbd>G</kbd>Markieren · <kbd>Esc</kbd>Menü<br>Rechte Maustaste ziehen: Kamera · Mausrad: Zoom</span></div>
 <div id="clock" class="panel"></div>
 <div id="coop" class="panel hidden"></div>
+<canvas id="minimap" width="190" height="190"></canvas>
 <div id="chatlog"></div>
 <div id="chat" class="hidden"><input id="chatIn" maxlength="200" placeholder="Nachricht an alle, Enter zum Senden"></div>
 <div id="menuBtns"><button id="btnMenu">Menü</button><button id="btnSound">Ton an</button><button id="btnSave">Speichern</button><button id="btnLuma">LUMA</button><button id="btnBuild">Bauen</button></div>
@@ -121,7 +133,7 @@
 
 <div id="start" class="modal"><div class="box panel">
   <h1>Vom Stein<br>zu den Sternen</h1>
-  <div class="sub">Version 0.3 · Epoche 1: Steinzeit</div>
+  <div class="sub">Version 0.4 · Steinzeit und Bronzezeit</div>
   <div id="mMain" class="menu">
     <p>Deine Kapsel ist abgestürzt. Die Erde hat alle Technik vergessen. Sammle Rohstoffe, erfinde mit LUMA neue Maschinen und baue die ersten Förderbänder der neuen Welt, allein oder mit Freunden.</p>
     <button class="big" id="play" disabled>Lädt …</button>
@@ -145,6 +157,7 @@
   <h2>Menü</h2><div id="pCode"></div>
   <button class="big" id="pResume">Weiterspielen</button>
   <button class="mbtn" id="pInvite">Freunde einladen (Co-op)</button>
+  <div id="pRoles" class="hidden"></div>
   <button class="mbtn" data-open="settings">Einstellungen</button>
   <button class="mbtn" data-open="controls">Steuerung</button>
   <button class="mbtn" id="pSave">Speichern</button>
@@ -161,14 +174,21 @@
 
 <div id="controls" class="modal hidden"><div class="sbox panel menu" style="width:min(560px,calc(100vw - 28px))">
   <h2>Steuerung</h2>
-  <div class="keys"><kbd>WASD</kbd><span>laufen, <kbd>Leertaste</kbd> springen</span><kbd>E</kbd><span>Baum, Fels oder Erz abbauen, Maschinen befüllen, Kisten leeren</span><kbd>Tab</kbd><span>LUMA öffnen und erfinden</span><kbd>B</kbd><span>Baumodus, <kbd>R</kbd> drehen, Maus ziehen für Bandstrecken</span><kbd>X</kbd><span>Abrissmodus</span><kbd>M</kbd><span>Ton an/aus (mit Kopfhörern am schönsten)</span><kbd>Esc</kbd><span>Menü</span><kbd>Enter</kbd><span>Chat im Co-op</span><kbd>Maus</kbd><span>rechte Taste ziehen: Kamera drehen, Mausrad: Zoom</span></div>
+  <div class="keys"><kbd>WASD</kbd><span>laufen, <kbd>Leertaste</kbd> springen</span><kbd>E</kbd><span>Baum, Fels oder Erz abbauen, Maschinen befüllen, Kisten leeren</span><kbd>Tab</kbd><span>LUMA öffnen und erfinden</span><kbd>B</kbd><span>Baumodus, <kbd>R</kbd> drehen, Maus ziehen für Bandstrecken</span><kbd>X</kbd><span>Abrissmodus</span><kbd>M</kbd><span>Ton an/aus (mit Kopfhörern am schönsten)</span><kbd>Esc</kbd><span>Menü</span><kbd>N</kbd><span>Minikarte an/aus</span><kbd>G</kbd><span>Stelle markieren (sehen alle im Co-op)</span><kbd>Enter</kbd><span>Chat im Co-op</span><kbd>Maus</kbd><span>rechte Taste ziehen: Kamera drehen, Mausrad: Zoom</span></div>
   <button class="big" data-close="controls">Zurück</button>
 </div></div>
 
 <div id="win" class="modal hidden"><div class="box panel">
   <h1>Epoche 1 geschafft!</h1>
-  <p>Du hast 25 Kupfer automatisch hergestellt. Die Dorfbewohner staunen. LUMA meldet: „Die Bronzezeit kann beginnen.“ In der nächsten Version kommen Glas, Bronze und das Wasserkraft-Zeitalter.</p>
+  <p>Du hast 25 Kupfer automatisch hergestellt. LUMA meldet: „Ich empfange Signale von Überlebenden. Die Bronzezeit kann beginnen!“ Gründe ein Dorf, mach Glas und Bronze, repariere die Kapsel und baue eine Rakete.</p>
   <button class="big" id="winX">Weiterbauen</button>
+</div></div>
+
+<div id="win2" class="modal hidden"><div class="box panel">
+  <h1>Zurück zu den Sternen!</h1>
+  <p>Die Rakete steigt durch die Wolken. Unter dir leuchten deine Fabriken, das Dorf und die Felder. LUMA: „Kurs auf die Raumstation. Danke, dass du die Erde wieder aufgebaut hast.“</p>
+  <p>Du hast das Spiel durchgespielt. Deine Welt bleibt, du kannst weiterbauen.</p>
+  <button class="big" id="win2X">Weiterbauen</button>
 </div></div>
 
 <script type="module" src="/src/main.js"></script>
