@@ -1,5 +1,11 @@
 # Changelog
 
+- v0.3: Co-op und Menü
+  - Co-op: Spiel hosten, Code (oder Link) an Freunde schicken, bis zu 5 Spieler bauen gemeinsam in derselben Welt mit gemeinsamem Inventar. Mitspieler sind als farbige Astronauten mit Namensschild sichtbar. Chat mit Enter.
+  - Hauptmenü mit Einzelspieler, Co-op hosten, Co-op beitreten, Einstellungen und Steuerung
+  - Pausenmenü mit Esc: Weiterspielen, Freunde einladen, Einstellungen, Speichern, Hauptmenü
+  - Einstellungen: Name, Lautstärke, Schatten
+  - Tutorial repariert: Was du schon vorher gemacht hast, zählt jetzt. Holz und Steine aus Kisten und Maschinen zählen auch.
 - v0.2.1: Natürlichere Geräusche, echtes Feuer, besserer Kohlemeiler
   - Bach und Meer viel leiser; das Meer rauscht in Wellen, der Bach plätschert statt zu zischen
   - Tierstimmen neu und natürlich: Amsel, Rotkehlchen, Buchfink, Meise, Ringeltaube, Waldkauz, Frösche, Grillen, Möwen, Rehe. Ferne Tiere klingen gedämpft

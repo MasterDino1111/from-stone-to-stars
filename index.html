@@ -78,6 +78,26 @@
   #clock { position: fixed; left: 50%; top: 14px; transform: translateX(-50%); padding: 7px 14px; font-weight: 700; font-size: 13.5px; }
   #menuBtns { position: fixed; right: 14px; bottom: 14px; display: flex; gap: 6px; }
   #menuBtns button { background: var(--panel); border: 1px solid var(--line); color: var(--ink); border-radius: 12px; padding: 8px 12px; font-weight: 700; font-size: 13px; }
+  .menu { display: flex; flex-direction: column; align-items: center; gap: 8px; margin-top: 6px; }
+  .menu .big { width: 280px; }
+  .mbtn { width: 280px; border: 1px solid var(--line); background: rgba(255,255,255,.06); color: var(--ink); border-radius: 14px; padding: 11px 16px; font-weight: 700; font-size: 15px; font-family: Fredoka, sans-serif; }
+  .mbtn:hover:not(:disabled) { background: rgba(255,255,255,.12); } .mbtn:disabled { opacity: .5; cursor: default; }
+  .field { width: 280px; text-align: left; font-size: 13px; color: var(--quiet); font-weight: 700; display: flex; flex-direction: column; gap: 5px; }
+  .field input[type=text], #joinCode { font: inherit; font-size: 16px; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line); background: rgba(0,0,0,.25); color: var(--ink); }
+  #joinCode { width: 280px; text-align: center; font-size: 26px; letter-spacing: .3em; font-family: Fredoka, sans-serif; text-transform: uppercase; }
+  .field.row { flex-direction: row; align-items: center; justify-content: space-between; }
+  input[type=range] { accent-color: var(--accent); } input[type=checkbox] { accent-color: var(--accent); width: 18px; height: 18px; }
+  #joinMsg { min-height: 20px; font-size: 13.5px; color: #ffd2cc; }
+  .sbox { width: min(420px, calc(100vw - 28px)); padding: 24px; text-align: center; }
+  .sbox h2 { font-size: 26px; margin-bottom: 12px; }
+  #pCode { color: var(--quiet); margin-bottom: 6px; font-size: 14px; } #pCode b { color: var(--accent); letter-spacing: .15em; }
+  #coop { position: fixed; left: 14px; top: 82px; padding: 10px 12px; font-size: 13px; line-height: 1.6; min-width: 160px; }
+  #coop .k { font-size: 11px; color: var(--accent); font-weight: 700; } #coopCode { letter-spacing: .15em; cursor: pointer; text-decoration: underline dotted; }
+  #chatlog { position: fixed; left: 14px; bottom: 96px; display: flex; flex-direction: column; gap: 4px; pointer-events: none; max-width: 420px; }
+  #chatlog div { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 5px 10px; font-size: 13.5px; transition: opacity 1s; }
+  #chatlog div.old { opacity: 0; }
+  #chat { position: fixed; left: 14px; bottom: 56px; } #chatIn { width: 360px; font: inherit; padding: 9px 12px; border-radius: 12px; border: 1px solid var(--accent); background: rgba(10,12,18,.9); color: var(--ink); }
+  #settings, #controls { z-index: 20; }
   @media (max-width: 800px) { #goal { width: 220px; } #hint { display: none; } .tool { width: 104px; } }
 </style>
 </head>
@@ -87,9 +107,12 @@
 <div id="prompt" class="panel hidden"></div>
 <div id="toast"></div>
 <div id="bar" class="panel hidden"></div>
-<div id="hint" class="panel"><span class="keys" style="display:block;margin:0"><kbd>WASD</kbd>laufen · <kbd>E</kbd>sammeln/benutzen · <kbd>Tab</kbd>LUMA · <kbd>B</kbd>bauen · <kbd>R</kbd>drehen · <kbd>X</kbd>abreissen · <kbd>M</kbd>Ton<br>Rechte Maustaste ziehen: Kamera · Mausrad: Zoom</span></div>
+<div id="hint" class="panel"><span class="keys" style="display:block;margin:0"><kbd>WASD</kbd>laufen · <kbd>E</kbd>sammeln/benutzen · <kbd>Tab</kbd>LUMA · <kbd>B</kbd>bauen · <kbd>R</kbd>drehen · <kbd>X</kbd>abreissen · <kbd>M</kbd>Ton · <kbd>Esc</kbd>Menü<br>Rechte Maustaste ziehen: Kamera · Mausrad: Zoom</span></div>
 <div id="clock" class="panel"></div>
-<div id="menuBtns"><button id="btnSound">Ton an</button><button id="btnSave">Speichern</button><button id="btnLuma">LUMA</button><button id="btnBuild">Bauen</button></div>
+<div id="coop" class="panel hidden"></div>
+<div id="chatlog"></div>
+<div id="chat" class="hidden"><input id="chatIn" maxlength="200" placeholder="Nachricht an alle, Enter zum Senden"></div>
+<div id="menuBtns"><button id="btnMenu">Menü</button><button id="btnSound">Ton an</button><button id="btnSave">Speichern</button><button id="btnLuma">LUMA</button><button id="btnBuild">Bauen</button></div>
 
 <div id="luma" class="modal hidden"><div class="box panel">
   <header><div class="eye"></div><div><h2>LUMA · Bordcomputer der Aurora</h2><p>Bring mir Rohstoffe, dann erkläre ich dir, wie man etwas Neues erfindet.</p></div><button class="close" id="lumaX">Schliessen (Tab)</button></header>
@@ -98,12 +121,48 @@
 
 <div id="start" class="modal"><div class="box panel">
   <h1>Vom Stein<br>zu den Sternen</h1>
-  <div class="sub">Version 0.2.1 · Epoche 1: Steinzeit</div>
-  <p>Deine Kapsel ist abgestürzt. Die Erde hat alle Technik vergessen. Sammle Rohstoffe, erfinde mit LUMA neue Maschinen und baue die ersten Förderbänder der neuen Welt.</p>
-  <div class="keys"><kbd>WASD</kbd><span>laufen, <kbd>Leertaste</kbd> springen</span><kbd>E</kbd><span>Baum, Fels oder Erz abbauen, Maschinen befüllen, Kisten leeren</span><kbd>Tab</kbd><span>LUMA öffnen und erfinden</span><kbd>B</kbd><span>Baumodus, <kbd>R</kbd> drehen, Maus ziehen für Bandstrecken</span><kbd>X</kbd><span>Abrissmodus</span><kbd>M</kbd><span>Ton an/aus (mit Kopfhörern am schönsten)</span></div>
-  <button class="big" id="play" disabled>Lädt …</button>
-  <div id="loading"></div>
-  <button class="small" id="reset">Neues Spiel beginnen (Spielstand löschen)</button>
+  <div class="sub">Version 0.3 · Epoche 1: Steinzeit</div>
+  <div id="mMain" class="menu">
+    <p>Deine Kapsel ist abgestürzt. Die Erde hat alle Technik vergessen. Sammle Rohstoffe, erfinde mit LUMA neue Maschinen und baue die ersten Förderbänder der neuen Welt, allein oder mit Freunden.</p>
+    <button class="big" id="play" disabled>Lädt …</button>
+    <button class="mbtn" id="mHost" disabled>Co-op: Spiel hosten</button>
+    <button class="mbtn" id="mJoinOpen" disabled>Co-op: Beitreten</button>
+    <button class="mbtn" data-open="settings">Einstellungen</button>
+    <button class="mbtn" data-open="controls">Steuerung</button>
+    <div id="loading"></div>
+    <button class="small" id="reset">Neues Spiel beginnen (Spielstand löschen)</button>
+  </div>
+  <div id="mJoin" class="menu hidden">
+    <p>Gib den Code ein, den dir dein Freund geschickt hat.</p>
+    <input id="joinCode" maxlength="5" placeholder="ABCDE" autocomplete="off">
+    <button class="big" id="mJoinGo">Beitreten</button>
+    <div id="joinMsg"></div>
+    <button class="small" id="mJoinBack">Zurück</button>
+  </div>
+</div></div>
+
+<div id="pause" class="modal hidden"><div class="sbox panel menu">
+  <h2>Menü</h2><div id="pCode"></div>
+  <button class="big" id="pResume">Weiterspielen</button>
+  <button class="mbtn" id="pInvite">Freunde einladen (Co-op)</button>
+  <button class="mbtn" data-open="settings">Einstellungen</button>
+  <button class="mbtn" data-open="controls">Steuerung</button>
+  <button class="mbtn" id="pSave">Speichern</button>
+  <button class="mbtn" id="pMenu">Zum Hauptmenü</button>
+</div></div>
+
+<div id="settings" class="modal hidden"><div class="sbox panel menu">
+  <h2>Einstellungen</h2>
+  <label class="field">Dein Name (für Co-op)<input type="text" id="setName" maxlength="18"></label>
+  <label class="field">Lautstärke<input type="range" id="setVol" min="0" max="100"></label>
+  <label class="field row">Schatten<input type="checkbox" id="setShadow"></label>
+  <button class="big" data-close="settings">Fertig</button>
+</div></div>
+
+<div id="controls" class="modal hidden"><div class="sbox panel menu" style="width:min(560px,calc(100vw - 28px))">
+  <h2>Steuerung</h2>
+  <div class="keys"><kbd>WASD</kbd><span>laufen, <kbd>Leertaste</kbd> springen</span><kbd>E</kbd><span>Baum, Fels oder Erz abbauen, Maschinen befüllen, Kisten leeren</span><kbd>Tab</kbd><span>LUMA öffnen und erfinden</span><kbd>B</kbd><span>Baumodus, <kbd>R</kbd> drehen, Maus ziehen für Bandstrecken</span><kbd>X</kbd><span>Abrissmodus</span><kbd>M</kbd><span>Ton an/aus (mit Kopfhörern am schönsten)</span><kbd>Esc</kbd><span>Menü</span><kbd>Enter</kbd><span>Chat im Co-op</span><kbd>Maus</kbd><span>rechte Taste ziehen: Kamera drehen, Mausrad: Zoom</span></div>
+  <button class="big" data-close="controls">Zurück</button>
 </div></div>
 
 <div id="win" class="modal hidden"><div class="box panel">
