@@ -1,5 +1,20 @@
 # Changelog
 
+- v0.6: Doppelt so grosse Insel, Tunnelsystem, Mond, Sprachchat und vieles mehr
+  - Insel doppelt so gross: Schneegipfel im Norden, See im Südwesten, Hügel im Nordosten, viel mehr Wald
+  - Tunnelsystem: 6 Kammern mit Gängen, Fackeln, leuchtenden Kristallen und Goldadern; Eingänge am Berg und im Hochland
+  - Mond: nach dem Raketenstart erreichbar, wenig Schwerkraft, Krater, die Erde am Himmel, Mondgestein und eine Mondbasis in 3 Stufen
+  - Sprachchat im Co-op (Pausenmenü, C zum Stummschalten): Stimmen kommen aus der Richtung des Spielers und werden mit Abstand leiser, im Tunnel mit Echo, auf dem Mond wie Funk. In Höhlen hörst du das Echo deiner eigenen Stimme
+  - Rennen mit Shift (Ausdauerbalken), mehr Animationen: Sprint, Sprung, Landung, Strecken, Umschauen, Zittern im Winter, Visier wischen im Regen, Sterne anschauen; Dorfbewohner winken
+  - Jahreszeiten: bunte Blätter im Herbst, Schnee und zugefrorener Fluss im Winter, Felder wachsen langsamer
+  - Wetter: Regenbogen, Morgennebel, Sternschnuppen (Y für einen Wunsch)
+  - Händler-Schiff am Südstrand, Schatzsuche mit warm/kalt, Teamziele, 10-Minuten-Herausforderung
+  - Bandtunnel, Ziegenstall, Brunnen, Markt und Schule; Dorfbewohner mit Namen und Wünschen
+  - Elektrizität: Solarpanel, Strommast, Strassenlampe, Elektroband, Chipfabrik
+  - Blaupausen (V), Produktionsstatistik (U), Gebäude zeigen Leistung pro Minute und was fehlt
+  - LUMA-Funksprüche erzählen die Geschichte des Sonnensturms
+  - Handy und Tablet: Joystick und Knöpfe
+  - Erfolge und Anzug werden jetzt im Spielstand in der Cloud gespeichert
 - v0.5: Emotes, Eisenzeit und sichtbare Ein- und Ausgänge
   - Ein- und Ausgänge sichtbar: Beim Platzieren und beim Anschauen zeigen blaue Pfeile, was hinein muss („rein: Holz“), und ein oranger Pfeil, wo das Produkt herauskommt („raus: Holzkohle“). Minen, Dampfmaschine und Wasserrad zeigen ihren Arbeitskreis. Jede Maschine hat eine Holzrinne mit Farbschild auf der Ausgabeseite
   - 10 Emotes mit T: Winken, Robo-Tanz, Schweizer Flagge hissen, Heureka, Jetpack-Hüpfer, Sterne zeigen, Hinsetzen, Schwerelos, High Five (zu zweit im Co-op) und Selfie (wird gespeichert). Mitspieler sehen die Emotes

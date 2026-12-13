@@ -127,20 +127,41 @@
   .sws { display: flex; flex-wrap: wrap; gap: 5px; }
   .sw { border: 1px solid var(--line); background: rgba(255,255,255,.05); color: var(--ink); border-radius: 9px; padding: 4px 8px; font-size: 12px; font-weight: 700; display: flex; align-items: center; gap: 5px; }
   .sw i { width: 12px; height: 12px; border-radius: 50%; display: inline-block; border: 1px solid rgba(255,255,255,.4); } .sw.on { border-color: var(--accent); background: rgba(240,138,60,.2); } .sw.locked { opacity: .45; }
+  #staminaBox { position: fixed; left: 50%; bottom: 112px; transform: translateX(-50%); width: 160px; height: 7px; border-radius: 4px; background: rgba(0,0,0,.4); overflow: hidden; }
+  #stamina { height: 100%; background: linear-gradient(90deg, #ffd23a, #7dff6a); width: 100%; }
+  #micIcon { position: fixed; left: 14px; bottom: 140px; font-size: 22px; padding: 6px 10px; } #micIcon.on { box-shadow: 0 0 0 3px #7dff6a; } #micIcon.muted { opacity: .45; }
+  #radio { position: fixed; left: 50%; top: 110px; transform: translateX(-50%); width: min(560px, 90vw); padding: 12px 16px; border-color: rgba(127,224,255,.5); }
+  #radio .who { font-size: 12px; font-weight: 700; color: #7fe0ff; margin-bottom: 4px; } #radio .msg { font-size: 15px; line-height: 1.5; min-height: 22px; }
+  #team { font-size: 12px; color: var(--quiet); margin-top: 6px; } #team span { color: #7fe0ff; font-weight: 700; }
+  #hunt { position: fixed; right: 14px; bottom: 262px; padding: 7px 12px; font-size: 13px; } #hunt b { color: #ffb35c; }
+  #clock::after { content: ' · ' attr(data-season); }
+  .offer { display: grid; grid-template-columns: 1fr auto 1fr auto; gap: 10px; align-items: center; padding: 8px 10px; border: 1px solid var(--line); border-radius: 12px; }
+  .offer button { border: 0; background: var(--accent); color: #1a1208; font-weight: 700; border-radius: 10px; padding: 7px 12px; } .offer button:disabled { opacity: .4; }
+  #tradeList { display: flex; flex-direction: column; gap: 8px; width: 100%; }
+  #touchui { position: fixed; inset: 0; pointer-events: none; z-index: 8; }
+  #joy { position: absolute; left: 26px; bottom: 90px; width: 130px; height: 130px; border-radius: 50%; background: rgba(255,255,255,.1); border: 2px solid rgba(255,255,255,.25); pointer-events: auto; touch-action: none; }
+  #knob { position: absolute; left: 40px; top: 40px; width: 50px; height: 50px; border-radius: 50%; background: rgba(255,255,255,.5); }
+  #tbtns { position: absolute; right: 18px; bottom: 270px; display: grid; grid-template-columns: repeat(3, 58px); gap: 10px; pointer-events: auto; }
+  #tbtns button { height: 58px; border-radius: 50%; border: 2px solid rgba(255,255,255,.3); background: rgba(18,22,30,.6); color: #fff; font-size: 22px; font-weight: 800; touch-action: none; } #tbtns button.on { background: rgba(125,255,106,.35); }
+  body.touch #hint { display: none; }
   @media (max-width: 800px) { #goal { width: 220px; } #hint { display: none; } .tool { width: 104px; } }
 </style>
 </head>
 <body>
 <div id="inv" class="panel"></div>
-<div id="goal" class="panel"><div class="k" id="goalK">Ziel</div><h3 id="goalT"></h3><p id="goalP"></p><div class="bar"><div id="goalB"></div></div></div>
+<div id="goal" class="panel"><div class="k" id="goalK">Ziel</div><h3 id="goalT"></h3><p id="goalP"></p><div class="bar"><div id="goalB"></div></div><div id="team"></div></div>
 <div id="prompt" class="panel hidden"></div>
 <div id="toast"></div>
 <div id="bar" class="panel hidden"></div>
-<div id="hint" class="panel"><span class="keys" style="display:block;margin:0"><kbd>WASD</kbd>laufen · <kbd>E</kbd>sammeln/benutzen · <kbd>Tab</kbd>LUMA · <kbd>B</kbd>bauen · <kbd>R</kbd>drehen · <kbd>X</kbd>abreissen · <kbd>M</kbd>Ton · <kbd>N</kbd>Karte · <kbd>G</kbd>Markieren · <kbd>T</kbd>Emotes · <kbd>P</kbd>Foto · <kbd>Esc</kbd>Menü<br>Rechte Maustaste ziehen: Kamera · Mausrad: Zoom</span></div>
+<div id="hint" class="panel"><span class="keys" style="display:block;margin:0"><kbd>WASD</kbd>laufen · <kbd>E</kbd>sammeln/benutzen · <kbd>Tab</kbd>LUMA · <kbd>B</kbd>bauen · <kbd>R</kbd>drehen · <kbd>X</kbd>abreissen · <kbd>M</kbd>Ton · <kbd>N</kbd>Karte · <kbd>G</kbd>Markieren · <kbd>Shift</kbd>Rennen · <kbd>T</kbd>Emotes · <kbd>P</kbd>Foto · <kbd>U</kbd>Statistik · <kbd>V</kbd>Blaupause · <kbd>Esc</kbd>Menü<br>Rechte Maustaste ziehen: Kamera · Mausrad: Zoom</span></div>
 <div id="clock" class="panel"></div>
 <div id="coop" class="panel hidden"></div>
 <canvas id="minimap" width="190" height="190"></canvas>
 <div id="race" class="panel hidden"></div>
+<div id="staminaBox" class="hidden"><div id="stamina"></div></div>
+<div id="micIcon" class="panel hidden" title="Sprachchat (C: stumm)">🎙️</div>
+<div id="radio" class="panel hidden"></div>
+<div id="hunt" class="panel hidden"></div>
 <div id="flash"></div>
 <div id="chatlog"></div>
 <div id="chat" class="hidden"><input id="chatIn" maxlength="200" placeholder="Nachricht an alle, Enter zum Senden"></div>
@@ -153,7 +174,7 @@
 
 <div id="start" class="modal"><div class="box panel">
   <h1>Vom Stein<br>zu den Sternen</h1>
-  <div class="sub">Version 0.5 · Stein-, Bronze- und Eisenzeit</div>
+  <div class="sub">Version 0.6 · Von der Steinzeit bis zum Mond</div>
   <div id="mMain" class="menu">
     <p>Deine Kapsel ist abgestürzt. Die Erde hat alle Technik vergessen. Sammle Rohstoffe, erfinde mit LUMA neue Maschinen und baue die ersten Förderbänder der neuen Welt, allein oder mit Freunden.</p>
     <button class="big" id="play" disabled>Lädt …</button>
@@ -174,12 +195,16 @@
   </div>
 </div></div>
 
-<div id="pause" class="modal hidden"><div class="sbox panel menu">
+<div id="pause" class="modal hidden"><div class="sbox panel menu" style="max-height:94vh;overflow:auto">
   <h2>Menü</h2><div id="pCode"></div>
   <button class="big" id="pResume">Weiterspielen</button>
   <button class="mbtn" id="pInvite">Freunde einladen (Co-op)</button>
   <div id="pRoles" class="hidden"></div>
+  <button class="mbtn" id="pVoice">Sprachchat an (Mikrofon)</button>
   <button class="mbtn" id="pRace">Wettrennen starten</button>
+  <button class="mbtn" id="pChallenge">Herausforderung: 10 Minuten Kupfer</button>
+  <button class="mbtn" id="pStats">Statistik</button>
+  <button class="mbtn" id="pMoon">Zum Mond fliegen</button>
   <button class="mbtn" id="pAch">Erfolge</button>
   <button class="mbtn" data-open="settings">Einstellungen</button>
   <button class="mbtn" data-open="controls">Steuerung</button>
@@ -199,7 +224,7 @@
 
 <div id="controls" class="modal hidden"><div class="sbox panel menu" style="width:min(560px,calc(100vw - 28px))">
   <h2>Steuerung</h2>
-  <div class="keys"><kbd>WASD</kbd><span>laufen, <kbd>Leertaste</kbd> springen</span><kbd>E</kbd><span>Baum, Fels oder Erz abbauen, Maschinen befüllen, Kisten leeren</span><kbd>Tab</kbd><span>LUMA öffnen und erfinden</span><kbd>B</kbd><span>Baumodus, <kbd>R</kbd> drehen, Maus ziehen für Bandstrecken</span><kbd>X</kbd><span>Abrissmodus</span><kbd>M</kbd><span>Ton an/aus (mit Kopfhörern am schönsten)</span><kbd>Esc</kbd><span>Menü</span><kbd>N</kbd><span>Minikarte an/aus</span><kbd>G</kbd><span>Stelle markieren (sehen alle im Co-op)</span><kbd>T</kbd><span>Emote-Rad (dann 1–0 oder klicken)</span><kbd>P</kbd><span>Fotomodus: WASD fliegen, Q/E hoch/runter, F Foto</span><kbd>Enter</kbd><span>Chat im Co-op</span><kbd>Maus</kbd><span>rechte Taste ziehen: Kamera drehen, Mausrad: Zoom</span></div>
+  <div class="keys"><kbd>WASD</kbd><span>laufen, <kbd>Leertaste</kbd> springen</span><kbd>E</kbd><span>Baum, Fels oder Erz abbauen, Maschinen befüllen, Kisten leeren</span><kbd>Tab</kbd><span>LUMA öffnen und erfinden</span><kbd>B</kbd><span>Baumodus, <kbd>R</kbd> drehen, Maus ziehen für Bandstrecken</span><kbd>X</kbd><span>Abrissmodus</span><kbd>M</kbd><span>Ton an/aus (mit Kopfhörern am schönsten)</span><kbd>Esc</kbd><span>Menü</span><kbd>N</kbd><span>Minikarte an/aus</span><kbd>G</kbd><span>Stelle markieren (sehen alle im Co-op)</span><kbd>Shift</kbd><span>Rennen (Ausdauer)</span><kbd>T</kbd><span>Emote-Rad (dann 1–0 oder klicken)</span><kbd>U</kbd><span>Produktions-Statistik</span><kbd>V</kbd><span>Blaupause: 2 Ecken klicken, dann Kopie platzieren</span><kbd>C</kbd><span>Mikrofon stumm (Sprachchat)</span><kbd>Y</kbd><span>bei Sternschnuppen: Wunsch</span><kbd>P</kbd><span>Fotomodus: WASD fliegen, Q/E hoch/runter, F Foto</span><kbd>Enter</kbd><span>Chat im Co-op</span><kbd>Maus</kbd><span>rechte Taste ziehen: Kamera drehen, Mausrad: Zoom</span></div>
   <button class="big" data-close="controls">Zurück</button>
 </div></div>
 
@@ -209,6 +234,8 @@
   <button class="big" id="winX">Weiterbauen</button>
 </div></div>
 
+<div id="trade" class="modal hidden"><div class="sbox panel menu"><h2>Händler</h2><p style="color:var(--quiet)">Er bleibt nur kurz. Tausch, was du brauchst.</p><div id="tradeList"></div><button class="big" data-close="trade">Fertig</button></div></div>
+<div id="stats" class="modal hidden"><div class="sbox panel menu" style="width:min(640px,calc(100vw - 28px))"><h2>Produktion pro Minute</h2><canvas id="statsCanvas" width="580" height="340"></canvas><button class="big" data-close="stats">Zurück</button></div></div>
 <div id="emotes" class="modal hidden"><div id="emoteRing"></div></div>
 <div id="achs" class="modal hidden"><div class="sbox panel menu" style="width:min(720px,calc(100vw - 28px))">
   <h2>Erfolge</h2><div id="achCount" style="color:var(--quiet)"></div><div id="achList"></div>
@@ -218,7 +245,8 @@
   <h1>Zurück zu den Sternen!</h1>
   <p>Die Rakete steigt durch die Wolken. Unter dir leuchten deine Fabriken, das Dorf und die Felder. LUMA: „Kurs auf die Raumstation. Danke, dass du die Erde wieder aufgebaut hast.“</p>
   <p>Du hast das Spiel durchgespielt. Deine Welt bleibt, du kannst weiterbauen.</p>
-  <button class="big" id="win2X">Weiterbauen</button>
+  <button class="big" id="win2Moon">Weiter zum Mond!</button>
+  <button class="small" id="win2X">Auf der Erde weiterbauen</button>
 </div></div>
 
 <script type="module" src="/src/main.js"></script>
