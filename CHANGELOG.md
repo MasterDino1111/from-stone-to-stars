@@ -1,5 +1,9 @@
 # Changelog
 
+- v0.6.2: Detailliertere Dorfbewohner, ruhigere Bewegungen
+  - Dorfbewohner: Gesicht mit Augen, Brauen, Nase, Ohren und Mund, verschiedene Hautfarben, Frisuren (Zopf, Dutt, Bart), Strohhut oder Kopftuch, Tunika mit Kragen, Gürtel mit Tasche, Schürze, Hände und Schuhe
+  - Dorfbewohner-Animationen: Knie und Ellbogen beim Gehen, sanftes Anlaufen und Abbremsen, Hämmern bei der Arbeit, Winken, Atmen, Blinzeln, Umschauen, Korb nach Hause tragen
+  - Astronaut: bleibt bergab am Boden statt bei jeder Kante kurz abzuheben, Höhe und Kamera werden geglättet, alle Gelenke gehen weich in neue Posen über. Kein Wackeln mehr an Hügeln
 - v0.6.1: Höhle repariert, viel bessere Leistung, mehr Einstellungen
   - Höhle neu gebaut: geschlossene Felswände und Decke statt Halbkugeln mit Lücken, kein Himmel mehr sichtbar, die Kamera bleibt aus den Felsen heraus
   - Leistung: Gras wird in Feldern gezeichnet und nur in Sichtweite, die Höhle nutzt 6 statt über 25 Lichter, schnellere Partikel und Kamera-Prüfung, Auflösung standardmässig 100 % statt Retina
