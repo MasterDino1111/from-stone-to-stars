@@ -1,5 +1,9 @@
 # Changelog
 
+- v0.6.1: Höhle repariert, viel bessere Leistung, mehr Einstellungen
+  - Höhle neu gebaut: geschlossene Felswände und Decke statt Halbkugeln mit Lücken, kein Himmel mehr sichtbar, die Kamera bleibt aus den Felsen heraus
+  - Leistung: Gras wird in Feldern gezeichnet und nur in Sichtweite, die Höhle nutzt 6 statt über 25 Lichter, schnellere Partikel und Kamera-Prüfung, Auflösung standardmässig 100 % statt Retina
+  - Neue Einstellungen: Qualität (Niedrig bis Ultra), Auflösung, Schatten, Grasdichte, Sichtweite, Partikel, Sichtfeld, Kamera wackeln, FPS-Anzeige, Maus-Empfindlichkeit, Kamera umkehren, Rennen umschalten, Grösse der Anzeigen, Tasten-Hinweise, Minikarte, eigenes Echo
 - v0.6: Doppelt so grosse Insel, Tunnelsystem, Mond, Sprachchat und vieles mehr
   - Insel doppelt so gross: Schneegipfel im Norden, See im Südwesten, Hügel im Nordosten, viel mehr Wald
   - Tunnelsystem: 6 Kammern mit Gängen, Fackeln, leuchtenden Kristallen und Goldadern; Eingänge am Berg und im Hochland

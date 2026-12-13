@@ -144,6 +144,13 @@
   #tbtns { position: absolute; right: 18px; bottom: 270px; display: grid; grid-template-columns: repeat(3, 58px); gap: 10px; pointer-events: auto; }
   #tbtns button { height: 58px; border-radius: 50%; border: 2px solid rgba(255,255,255,.3); background: rgba(18,22,30,.6); color: #fff; font-size: 22px; font-weight: 800; touch-action: none; } #tbtns button.on { background: rgba(125,255,106,.35); }
   body.touch #hint { display: none; }
+  :root { --ui: 1; }
+  .panel, #menuBtns, #bar, #minimap, #prompt, #toast, #inv { zoom: var(--ui); }
+  body.nohints #hint { display: none; }
+  #fps { position: fixed; right: 14px; top: 14px; font: 700 12px Nunito, sans-serif; color: #7dff6a; background: rgba(0,0,0,.5); padding: 3px 7px; border-radius: 6px; z-index: 30; }
+  #gfx { width: 100%; text-align: left; display: flex; flex-direction: column; gap: 6px; } #gfx .k { font-size: 12px; font-weight: 700; color: var(--accent); margin-top: 8px; }
+  #gfx em { font-style: normal; color: var(--ink); float: right; } #gfx select { font: inherit; background: rgba(0,0,0,.3); color: var(--ink); border: 1px solid var(--line); border-radius: 8px; padding: 4px 6px; }
+  .modal .sbox { max-height: 92vh; overflow: auto; }
   @media (max-width: 800px) { #goal { width: 220px; } #hint { display: none; } .tool { width: 104px; } }
 </style>
 </head>
@@ -163,6 +170,7 @@
 <div id="radio" class="panel hidden"></div>
 <div id="hunt" class="panel hidden"></div>
 <div id="flash"></div>
+<div id="fps" class="hidden"></div>
 <div id="chatlog"></div>
 <div id="chat" class="hidden"><input id="chatIn" maxlength="200" placeholder="Nachricht an alle, Enter zum Senden"></div>
 <div id="menuBtns"><button id="btnMenu">Menü</button><button id="btnSound">Ton an</button><button id="btnSave">Speichern</button><button id="btnLuma">LUMA</button><button id="btnBuild">Bauen</button></div>
@@ -174,7 +182,7 @@
 
 <div id="start" class="modal"><div class="box panel">
   <h1>Vom Stein<br>zu den Sternen</h1>
-  <div class="sub">Version 0.6 · Von der Steinzeit bis zum Mond</div>
+  <div class="sub">Version 0.6.1 · Von der Steinzeit bis zum Mond</div>
   <div id="mMain" class="menu">
     <p>Deine Kapsel ist abgestürzt. Die Erde hat alle Technik vergessen. Sammle Rohstoffe, erfinde mit LUMA neue Maschinen und baue die ersten Förderbänder der neuen Welt, allein oder mit Freunden.</p>
     <button class="big" id="play" disabled>Lädt …</button>
@@ -217,7 +225,7 @@
   <label class="field">Dein Name (für Co-op)<input type="text" id="setName" maxlength="18"></label>
   <label class="field">Lautstärke<input type="range" id="setVol" min="0" max="100"></label>
   <label class="field">Musik<input type="range" id="setMusic" min="0" max="100"></label>
-  <label class="field row">Schatten<input type="checkbox" id="setShadow"></label>
+  <div id="gfx"></div>
   <div id="looks"></div>
   <button class="big" data-close="settings">Fertig</button>
 </div></div>
