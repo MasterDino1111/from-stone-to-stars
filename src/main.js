@@ -1072,7 +1072,7 @@ function extrasTick(dt, t) {
   emotes.update(dt, t);
   pet.update(dt, t, player, (x, z) => { const k = ['holz', 'stein', 'erz', 'kohle', 'sand'][Math.floor(Math.random() * 5)];
     physics.spawn(k, { x, y: height(x, z) + 0.4, z }, { x: (player.pos.x - x) * 0.8, y: 3, z: (player.pos.z - z) * 0.8 });
-    toast(`${settings.pet === 'roboter' ? 'Dein Roboter' : 'Dein Fuchs'} hat ${ITEMS[k].name} gefunden!`); });
+    toast(`${settings.pet === 'roboter' ? 'Dein Roboter' : 'Dein Fuchs'} hat ${ITEMS[k].name} gefunden!`); }, particles);
   ports.update(t);
   // music follows day/night and epoch
   const ep = RESEARCH.some(r => r.epoch === 3 && state.researched.includes(r.id)) ? 3 : RESEARCH.some(r => r.epoch === 2 && state.researched.includes(r.id)) ? 2 : 1;
@@ -1338,40 +1338,103 @@ function initMenus() {
 const clock = new THREE.Clock();
 let mapT = 0;
 let running = false;
-function loop() {
-  const dt = Math.min(clock.getDelta(), 0.05), time = clock.elapsedTime;
+// every part of a frame runs on its own: one error never freezes the whole game any more
+const errSeen = new Set(); window.__errs = [];
+function reportErr(e) {
+  const msg = (e && e.message) || String(e); console.error(e); window.__errs.push(msg + ' | ' + ((e && e.stack) || '').split('\n')[1]);
+  if (!errSeen.has(msg)) { errSeen.add(msg); try { toast('Kleiner Fehler (das Spiel läuft weiter): ' + msg, true); } catch (x) { /* ignore */ } }
+}
+const safe = fn => { try { fn(); } catch (e) { reportErr(e); } };
+function frame(dt, time, draw = true) {
   if (running) {
+    safe(() => {
     updatePlayer(dt);
+    });
+    safe(() => {
     const env = sky.update(dt, player.pos, sound);
     waterU.uTime.value = time; waterU.uRain.value = env.rain; waterU.fogColor.value.copy(scene.fog.color); waterU.fogNear.value = scene.fog.near; waterU.fogFar.value = scene.fog.far;
+    });
+    safe(() => {
     placesLight();
+    });
+    safe(() => {
     if (!places.kind) { scene.fog.near *= settings.view; scene.fog.far *= settings.view; }
+    });
+    safe(() => {
     cullT -= dt; if (cullT <= 0) { cullT = 0.25; nature.cull(camera.position, 30 + 45 * settings.view, !!places.kind); }
+    });
+    safe(() => {
     fpsN++; fpsT += dt; if (fpsT >= 0.5) { $('fps').textContent = Math.round(fpsN / fpsT) + ' FPS'; fpsN = 0; fpsT = 0; }
+    });
+    safe(() => {
     world.daylight = sky.day; world.growth = seasonInfo.growth;
+    });
+    safe(() => {
     world.step(dt, time); if (!coop.isGuest) countMade();
+    });
+    safe(() => {
     netTick(dt);
+    });
+    safe(() => {
     physics.step(dt, player.pos, collect);
+    });
+    safe(() => {
     for (let i = anims.length - 1; i >= 0; i--) if (!anims[i](dt)) anims.splice(i, 1);
+    });
+    safe(() => {
     updateFx(dt, time); updateFires(dt); updateLaunch(dt); updatePings(dt);
+    });
+    safe(() => {
     if (!coop.isGuest) hostHazards(dt);
+    });
+    safe(() => {
     villagers.hungry = state.hungry; villagers.update(dt, time, 1 - sky.day, player.pos);
+    });
+    safe(() => {
     v6Tick(dt, time);
+    });
+    safe(() => {
     water.position.y = world.floodLevel;
+    });
+    safe(() => {
     pfx.update(dt, time, { night: 1 - sky.day, particles });
+    });
+    safe(() => {
     extrasTick(dt, time);
+    });
+    safe(() => {
     $('minimap').style.visibility = places.kind ? 'hidden' : '';
+    });
+    safe(() => {
     mapT -= dt; if (mapT <= 0 && !places.kind && !$('minimap').classList.contains('hidden')) { mapT = 0.15; minimap.draw(0.15, { world, player: player.pos, face: player.face, villagers: villagers.list, capsule: CAPSULE,
       peers: [...coop.peers.entries()].map(([id, p]) => ({ pos: p.pos, color: SUIT[Math.max(0, [...avatars.keys()].indexOf(id)) % SUIT.length] })) }); }
+    });
+    safe(() => {
     animals.update(dt, time, player.pos, { day: sky.day, rain: sky.rain });
+    });
+    safe(() => {
     particles.update(dt, (x, z) => Math.max(height(x, z), 0.03));
+    });
+    safe(() => {
     $('clock').textContent = `Tag ${Math.floor(sky.time / 600) + 1} · ${sky.label()}`;
+    });
+    safe(() => {
     findTarget(); updateGhost();
+    });
+    safe(() => {
     if (Math.floor(time * 2) !== Math.floor((time - dt) * 2)) renderGoal();
+    });
   }
-  renderer.render(scene, camera);
-  requestAnimationFrame(loop);
+  if (draw) safe(() => renderer.render(scene, camera));
 }
+function loop() {
+  requestAnimationFrame(loop);
+  const dt = Math.min(clock.getDelta(), 0.05), time = clock.elapsedTime;
+  frame(dt, time);
+}
+// test helper: run n frames of game logic quickly without drawing
+let simTime = 0;
+function simFrames(n, dt = 0.05) { for (let i = 0; i < n; i++) { simTime += dt; frame(dt, clock.elapsedTime + simTime, false); } return window.__errs.slice(-10); }
 
 function collect(type, pos) {
   sound.pop(pos.x, pos.y, pos.z);
@@ -1415,6 +1478,6 @@ async function boot() {
   };
   $('reset').onclick = async () => { if (!$('reset').dataset.sure) { $('reset').dataset.sure = 1; $('reset').textContent = 'Wirklich alles löschen? Nochmals klicken.'; return; }
     await resetGame(); state.goals = []; location.reload(); };
-  window.__game = { get places() { return places; }, goMoon, emotes, doEmote, startRace, setPhoto, ach, get race() { return race; }, lightningStrike, get burning() { return burning; }, launch, renderGoal, coop, act, cam, state, get world() { return world; }, get player() { return player; }, give, setMode, toggleLuma, sky, get physics() { return physics; }, get animals() { return animals; }, particles, sound };
+  window.__game = { simFrames, get trader() { return trader; }, get villagers() { return villagers; }, get places() { return places; }, goMoon, emotes, doEmote, startRace, setPhoto, ach, get race() { return race; }, lightningStrike, get burning() { return burning; }, launch, renderGoal, coop, act, cam, state, get world() { return world; }, get player() { return player; }, give, setMode, toggleLuma, sky, get physics() { return physics; }, get animals() { return animals; }, particles, sound };
 }
 boot();
