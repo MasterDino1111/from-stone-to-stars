@@ -1,5 +1,9 @@
 # Changelog
 
+- v0.6.3: Spiel bleibt nicht mehr stehen
+  - Fehler behoben: Wenn der Fuchs nach ein bis zwei Minuten Stillstand zu graben anfing, blieb das ganze Spiel stehen
+  - Jeder Teil eines Bildes läuft jetzt für sich: Ein Fehler in einem Teil hält nie mehr das ganze Spiel an, sondern wird kurz angezeigt
+  - Zeitraffer-Test durch Dorf, Maschinen, Nacht, Winter, Gewitter, Waldbrand, Hochwasser, Händler, Emotes, Rennen, Höhle, Mond und Fotomodus: keine Fehler
 - v0.6.2: Detailliertere Dorfbewohner, ruhigere Bewegungen
   - Dorfbewohner: Gesicht mit Augen, Brauen, Nase, Ohren und Mund, verschiedene Hautfarben, Frisuren (Zopf, Dutt, Bart), Strohhut oder Kopftuch, Tunika mit Kragen, Gürtel mit Tasche, Schürze, Hände und Schuhe
   - Dorfbewohner-Animationen: Knie und Ellbogen beim Gehen, sanftes Anlaufen und Abbremsen, Hämmern bei der Arbeit, Winken, Atmen, Blinzeln, Umschauen, Korb nach Hause tragen
