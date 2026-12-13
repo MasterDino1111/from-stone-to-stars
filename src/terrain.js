@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 
-export const R = 58;          // island radius in tiles (meters)
-export const N = 144;          // grid is N x N tiles, centred on 0
+export const R = 82;          // island radius in tiles (meters)
+export const N = 200;          // grid is N x N tiles, centred on 0
 const HALF = N / 2;
 
 // deterministic value noise
@@ -28,6 +28,9 @@ export function height(x, z) {
   h += 6.5 * Math.exp(-((x + 32) ** 2 + (z + 30) ** 2) / 160);          // tin mountain in the north-west
   h += 3.0 * Math.exp(-((x - 34) ** 2 + (z - 26) ** 2) / 120);          // eastern highlands
   h += (vnoise(x / 18 + 40, z / 18) - 0.5) * 1.2;                        // broad rolling land
+  h += 10 * Math.exp(-(x ** 2 + (z + 64) ** 2) / 260);                     // snowy peak in the far north
+  h += 4 * Math.exp(-((x - 60) ** 2 + (z + 30) ** 2) / 200);               // north-east hills
+  h -= 3.4 * Math.exp(-((x + 50) ** 2 + (z - 44) ** 2) / 140);             // lake in the south-west
   const rd = riverDist(x, z);
   if (r < R * 0.98) {
     const k = Math.max(0, 1 - rd / 3.2);

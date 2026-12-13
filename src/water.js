@@ -14,18 +14,18 @@ export function buildWater(skyUniforms) {
   tex.magFilter = tex.minFilter = THREE.LinearFilter; tex.needsUpdate = true;
 
   const uniforms = {
-    uTime: { value: 0 }, uHeight: { value: tex }, uSpan: { value: SPAN }, uRain: { value: 0 }, uLight: { value: 1 },
+    uTime: { value: 0 }, uHeight: { value: tex }, uSpan: { value: SPAN }, uRain: { value: 0 }, uIce: { value: 0 }, uLight: { value: 1 },
     zenith: skyUniforms.zenith, horizon: skyUniforms.horizon, sunDir: skyUniforms.sunDir, sunColor: skyUniforms.sunColor, night: skyUniforms.night,
     fogColor: { value: new THREE.Color() }, fogNear: { value: 40 }, fogFar: { value: 150 },
   };
   const mat = new THREE.ShaderMaterial({
     uniforms, transparent: true, depthWrite: false,
-    vertexShader: `varying vec3 vW; uniform float uTime;
+    vertexShader: `varying vec3 vW; uniform float uIce; uniform float uTime;
       void main(){ vec4 w = modelMatrix * vec4(position, 1.0);
         w.y += (sin(w.x * 0.35 + uTime * 0.9) * 0.04 + cos(w.z * 0.3 + uTime * 0.7) * 0.04) * smoothstep(${(R * 0.8).toFixed(1)}, ${(R * 1.2).toFixed(1)}, length(w.xz));
         vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
     fragmentShader: `
-      uniform float uTime, uSpan, uRain, night, uLight, fogNear, fogFar; uniform sampler2D uHeight;
+      uniform float uIce, uTime, uSpan, uRain, night, uLight, fogNear, fogFar; uniform sampler2D uHeight;
       uniform vec3 zenith, horizon, sunDir, sunColor, fogColor; varying vec3 vW;
       vec2 hash2(vec2 p){ p = vec2(dot(p, vec2(127.1,311.7)), dot(p, vec2(269.5,183.3))); return -1.0 + 2.0*fract(sin(p)*43758.5453); }
       float noise(vec2 p){ vec2 i = floor(p), f = fract(p); vec2 u = f*f*(3.0-2.0*f);
@@ -55,6 +55,7 @@ export function buildWater(skyUniforms) {
         foam += flow * smoothstep(0.15, 0.6, noise(vW.xz * 1.5 + vec2(0.0, uTime * 2.0))) * 0.35;
         col = mix(col, vec3(0.95) * (0.35 + 0.65 * (1.0 - night)), clamp(foam, 0.0, 1.0) * 0.8);
         float alpha = mix(0.45, 0.94, smoothstep(0.0, 2.0, depth)); alpha = max(alpha, fres * 0.9); alpha = max(alpha, foam * 0.9);
+        col = mix(col, vec3(0.86, 0.93, 0.99) * (0.35 + 0.65 * (1.0 - night)), uIce * flow); alpha = mix(alpha, 0.98, uIce * flow);
         float fd = length(cameraPosition - vW); col = mix(col, fogColor, smoothstep(fogNear, fogFar, fd));
         gl_FragColor = vec4(col, alpha);
       }` });

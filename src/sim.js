@@ -109,6 +109,14 @@ export class World {
     return [[b.x + s, b.z], [b.x, b.z + s], [b.x - 1, b.z], [b.x, b.z - 1]][b.rot];
   }
 
+  // electric network: solar panels (by day) feed relays; anything within range of a powered node has power
+  elecNodes() {
+    if (this._elecT === this.tick) return this._elec;
+    const on = this.buildings.filter(b => b.type === 'solarpanel' && this.daylight > 0.2), seen = new Set(on);
+    for (let i = 0; i < on.length; i++) for (const m of this.buildings) if (m.def.relay && !seen.has(m) && Math.hypot(m.x - on[i].x, m.z - on[i].z) <= on[i].def.radius) { seen.add(m); on.push(m); }
+    this._elec = on; this._elecT = this.tick; return on;
+  }
+  hasElec(b) { return this.elecNodes().some(p => Math.hypot(p.x + p.def.size / 2 - b.x - b.def.size / 2, p.z + p.def.size / 2 - b.z - b.def.size / 2) <= p.def.radius); }
   powered(b) {
     return this.buildings.some(w => w.type === 'wasserrad' && Math.hypot(w.x + 1 - b.x - 0.5, w.z + 1 - b.z - 0.5) <= w.def.radius);
   }
@@ -153,12 +161,13 @@ export class World {
 
   // ---------------------------------------------------------------- simulation step
   step(dt, time) {
-    const eng = this.engineBoost();
+    this.tick = (this.tick || 0) + 1; this.daylight = this.daylight ?? 1;
+    const eng = this.engineBoost(), happy = this.buildings.filter(b => b.def.kind === 'village' && b.type !== 'schule').length;
     for (const n of this.nodes) if (n.amount <= 0 && !n.removed) { n.regrow -= dt; if (n.regrow <= 0) { n.amount = n.max; this.onRegrow(n); } }
     for (const b of this.buildings) {
       const d = b.def;
       b.flooded = !d.water && d.kind !== 'belt' && b.y < this.floodLevel - 0.02;
-      const halt = b.broken || b.flooded, bdt = dt * (this.boost.get(b.id) || 1) * (eng.get(b.id) || 1);
+      const halt = b.broken || b.flooded || (d.elec && !this.hasElec(b)), vb = this.boost.get(b.id), bdt = dt * (vb ? vb + Math.min(3, happy) * 0.05 : 1) * (eng.get(b.id) || 1) * (b.type === 'feld' ? this.growth ?? 1 : 1);
       if (d.kind === 'engine') {
         if (b.timer > 0) { b.timer -= dt; b.working = !halt; }
         else if ((b.buf.kohle || 0) > 0 && !halt) { b.buf.kohle--; b.timer = d.time; b.working = true; } else b.working = false;
@@ -187,12 +196,18 @@ export class World {
       const d = b.def, [dx, dz] = DIRS[b.rot];
       let speed = d.speed;
       if (d.power && !this.powered(b)) speed = 0;
+      if (d.elec && !this.hasElec(b)) speed = 0;
       if (b.type === 'rutsche') {
         const hNext = height(b.x + 0.5 + dx, b.z + 0.5 + dz), hHere = height(b.x + 0.5, b.z + 0.5);
         if (hNext > hHere + 0.12 && b.item.prog >= 0.5) speed = 0;   // can't go uphill
       }
       b.stuck = speed === 0;
       b.item.prog = Math.min(1, b.item.prog + speed * dt);
+      if (b.item.prog >= 1 && d.tunnel) {   // tunnel: jump to the next tunnel in the same direction
+        let exit = null; for (let k = 2; k <= d.tunnel + 1 && !exit; k++) { const t = this.at(b.x + dx * k, b.z + dz * k); if (t && t.type === 'tunnel' && t.rot === b.rot) exit = t; }
+        if (exit && !exit.item) { exit.item = b.item; exit.item.prog = 0.5; exit.jumped = true; b.item = null; continue; }
+        if (exit) { b.item.prog = 1; b.stuck = true; continue; }
+      }
       if (b.item.prog >= 1) {
         const tgt = this.at(b.x + dx, b.z + dz);
         if (!tgt) {   // nothing in front: the item tumbles off the end
@@ -232,7 +247,7 @@ export class World {
   serialize() {
     return {
       buildings: this.buildings.map(b => ({ id: b.id, t: b.type, x: b.x, z: b.z, r: b.rot, item: b.item?.type || null, buf: b.buf, out: b.out, store: b.store, timer: b.timer, broken: !!b.broken })),
-      wv: 2, nodes: this.nodes.map(n => [n.amount, Math.min(9999, Math.round(n.regrow))]),
+      wv: 3, nodes: this.nodes.map(n => [n.amount, Math.min(9999, Math.round(n.regrow))]),
     };
   }
   load(data) {
@@ -243,7 +258,7 @@ export class World {
     }
     // a bigger island can put new trees where old buildings stand: clear them
     for (const b of this.buildings) for (const [tx, tz] of this.footprint(b.type, b.x, b.z)) { const n = this.nodeTiles.get(key(tx, tz)); if (n && n.obj) this.removeNode(n); }
-    if (data.wv !== 2) return;   // node data from the smaller island does not match any more
+    if (data.wv !== 3) return;   // node data from the smaller island does not match any more
     (data.nodes || []).forEach(([a, r], i) => { if (this.nodes[i]?.removed) return; const n = this.nodes[i]; if (!n) return; const was = n.amount; n.amount = a; n.regrow = r;
       if (a <= 0 && was > 0) this.onDeplete(n, true); if (a > 0 && was <= 0) this.onRegrow(n); });
   }

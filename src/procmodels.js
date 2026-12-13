@@ -101,6 +101,79 @@ function sternwarte() {
   return g;
 }
 
+
+function tunnelM() {
+  const g = new THREE.Group();
+  g.add(box(1, 0.08, 0.7, stoneD, 0, 0.04, 0));
+  const arch = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.1, 6, 10, Math.PI).rotateY(Math.PI / 2), stone); arch.position.set(-0.3, 0.08, 0); g.add(arch);
+  g.add(box(0.5, 0.06, 0.5, dark, -0.2, 0.09, 0));
+  g.add(box(0.55, 0.05, 0.42, M('#7a5a3a'), 0.22, 0.12, 0));
+  g.add(mesh(jitter(new THREE.SphereGeometry(0.3, 6, 4).scale(1, 0.5, 1.2), 0.04), M('#6b8a42'), -0.35, 0.3, 0));
+  return g;
+}
+function stall() {
+  const g = new THREE.Group();
+  g.add(box(1.9, 0.04, 1.9, M('#8a7a4a'), 0, 0.02, 0));
+  for (let k = 0; k < 12; k++) { const a = k / 12 * Math.PI * 2; g.add(box(0.06, 0.45, 0.06, woodD, Math.cos(a) * 0.92, 0.22, Math.sin(a) * 0.92)); }
+  for (const r of [0.2, 0.38]) g.add(mesh(new THREE.TorusGeometry(0.92, 0.02, 4, 24).rotateX(Math.PI / 2), wood, 0, r, 0));
+  g.add(box(0.7, 0.5, 0.6, wood, -0.45, 0.25, -0.45)); g.add(mesh(new THREE.ConeGeometry(0.6, 0.35, 4).rotateY(Math.PI / 4), straw, -0.45, 0.67, -0.45));
+  g.add(box(0.5, 0.12, 0.25, woodD, 0.4, 0.06, -0.5)); g.add(box(0.44, 0.06, 0.2, straw, 0.4, 0.13, -0.5));
+  const goat = (x, z, ry, n) => { const q = new THREE.Group(); q.name = n; q.position.set(x, 0, z); q.rotation.y = ry; const fur = M(n === 'ziege_a' ? '#f0ece4' : '#8a6a4a');
+    q.add(mesh(new THREE.SphereGeometry(0.14, 7, 5).scale(1.6, 1, 1), fur, 0, 0.3, 0)); q.add(mesh(new THREE.SphereGeometry(0.08, 6, 4), fur, 0.24, 0.42, 0));
+    q.add(mesh(new THREE.ConeGeometry(0.02, 0.1, 4), M('#4a4040'), 0.22, 0.52, 0.03)); q.add(mesh(new THREE.ConeGeometry(0.02, 0.1, 4), M('#4a4040'), 0.22, 0.52, -0.03));
+    for (const [lx, lz] of [[0.12, 0.06], [0.12, -0.06], [-0.12, 0.06], [-0.12, -0.06]]) q.add(box(0.03, 0.22, 0.03, M('#4a4040'), lx, 0.11, lz)); g.add(q); };
+  goat(0.3, 0.3, 0.6, 'ziege_a'); goat(-0.2, 0.45, 2.2, 'ziege_b');
+  return g;
+}
+function brunnen() {
+  const g = new THREE.Group();
+  g.add(mesh(jitter(new THREE.CylinderGeometry(0.36, 0.4, 0.4, 10, 1, true), 0.02), stone, 0, 0.2, 0)); g.children[0].material.side = THREE.DoubleSide;
+  g.add(mesh(new THREE.CircleGeometry(0.33, 10).rotateX(-Math.PI / 2), M('#4a8ab0', { r: 0.1, m: 0.2 }), 0, 0.3, 0));
+  for (const x of [-0.32, 0.32]) g.add(box(0.05, 0.7, 0.05, woodD, x, 0.6, 0));
+  g.add(mesh(new THREE.ConeGeometry(0.5, 0.3, 4).rotateY(Math.PI / 4), M('#8a4a2a'), 0, 1.05, 0));
+  g.add(mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.66, 6).rotateZ(Math.PI / 2), wood, 0, 0.82, 0)); g.add(cyl(0.07, 0.06, 0.12, woodD, 0, 0.6, 0));
+  return g;
+}
+function markt() {
+  const g = new THREE.Group();
+  g.add(box(1.4, 0.5, 0.6, wood, 0, 0.25, 0.2)); g.add(box(1.5, 0.05, 0.7, woodL, 0, 0.52, 0.2));
+  for (const x of [-0.7, 0.7]) for (const z of [-0.2, 0.55]) g.add(box(0.05, 1.3, 0.05, woodD, x, 0.65, z));
+  const aw = new THREE.Group(); aw.position.set(0, 1.3, 0.18); aw.rotation.x = 0.25; g.add(aw);
+  for (let i = 0; i < 6; i++) aw.add(box(0.26, 0.03, 0.95, M(i % 2 ? '#e8463a' : '#f4ebe0'), -0.65 + i * 0.26, 0, 0));
+  [['#e8b04a', -0.45], ['#c87a4a', -0.1], ['#7fb04a', 0.25], ['#9fd8e8', 0.55]].forEach(([c, x]) => g.add(mesh(new THREE.SphereGeometry(0.09, 6, 4), M(c), x, 0.6, 0.15)));
+  g.add(cyl(0.16, 0.14, 0.35, woodD, -0.8, 0.18, -0.6, 8)); g.add(cyl(0.16, 0.14, 0.35, woodD, -0.4, 0.18, -0.75, 8));
+  return g;
+}
+function schule() {
+  const g = new THREE.Group();
+  g.add(box(1.7, 1.0, 1.2, M('#d9c8a8'), 0, 0.5, 0)); g.add(mesh(new THREE.ConeGeometry(1.3, 0.7, 4).rotateY(Math.PI / 4).scale(1, 1, 0.75), M('#8a3a2a'), 0, 1.35, 0));
+  g.add(box(0.3, 0.6, 0.05, woodD, 0, 0.3, 0.61));
+  for (const x of [-0.55, 0.55]) g.add(box(0.3, 0.3, 0.05, M('#bfe8f5', { r: 0.1 }), x, 0.6, 0.61));
+  const tower = new THREE.Group(); tower.position.set(0, 1.75, 0); g.add(tower);
+  tower.add(box(0.3, 0.35, 0.3, M('#d9c8a8'), 0, 0, 0)); tower.add(mesh(new THREE.ConeGeometry(0.26, 0.3, 4).rotateY(Math.PI / 4), M('#8a3a2a'), 0, 0.32, 0));
+  const bell = mesh(new THREE.CylinderGeometry(0.04, 0.09, 0.12, 8), bronze, 0, -0.02, 0); bell.name = 'schule_glocke'; tower.add(bell);
+  g.add(box(0.5, 0.35, 0.04, M('#2a4a3a'), -1.05, 0.6, 0.2));
+  return g;
+}
+function lampe() {
+  const g = new THREE.Group();
+  g.add(cyl(0.05, 0.08, 1.9, M('#3a3a40', { m: 0.6, r: 0.4 }), 0, 0.95, 0));
+  g.add(box(0.45, 0.04, 0.04, M('#3a3a40', { m: 0.6 }), 0.2, 1.85, 0));
+  const bulb = mesh(new THREE.SphereGeometry(0.09, 8, 6), new THREE.MeshStandardMaterial({ color: '#fff4d0', emissive: '#ffcc66', emissiveIntensity: 0 }), 0.4, 1.74, 0); bulb.name = 'lampe_licht'; g.add(bulb);
+  g.add(mesh(new THREE.ConeGeometry(0.14, 0.12, 8, 1, true), M('#3a3a40', { m: 0.6 }), 0.4, 1.83, 0));
+  return g;
+}
+function chipfabrik() {
+  const g = new THREE.Group();
+  g.add(box(1.8, 0.9, 1.6, M('#c8ccd2', { m: 0.3, r: 0.4 }), 0, 0.45, 0)); g.add(box(1.85, 0.12, 1.65, M('#3a3a40'), 0, 0.96, 0));
+  for (let i = 0; i < 4; i++) g.add(box(0.3, 0.2, 0.02, M('#5fe0ff', { e: '#2a8aaa', ei: 0.6 }), -0.6 + i * 0.4, 0.6, 0.81));
+  g.add(box(0.5, 0.5, 0.06, M('#3fb87a', { e: '#1a5a3a', ei: 0.5 }), 0.5, 1.3, 0)); g.add(cyl(0.12, 0.14, 0.7, M('#8a8a90', { m: 0.6 }), -0.6, 1.3, -0.4));
+  return g;
+}
+const itemGold = () => { const g = new THREE.Group(); g.add(mesh(new THREE.BoxGeometry(0.28, 0.12, 0.14).translate(0, 0.06, 0), M('#f0c040', { m: 0.95, r: 0.2 }))); return g; };
+const itemKristall = () => { const g = new THREE.Group(); g.add(mesh(new THREE.OctahedronGeometry(0.15).scale(0.7, 1.3, 0.7).translate(0, 0.18, 0), M('#b48cff', { e: '#5a2a9a', ei: 0.6, r: 0.1, m: 0.2 }))); return g; };
+const itemMond = () => { const g = new THREE.Group(); g.add(mesh(jitter(new THREE.DodecahedronGeometry(0.14, 0), 0.03).translate(0, 0.12, 0), M('#c8c8cc'))); return g; };
+
 export function buildProcModels(TPL) {
   TPL.sandhaufen = sandhaufen();
   TPL.item_sand = itemSand();
@@ -117,6 +190,9 @@ export function buildProcModels(TPL) {
   TPL.magnetit = tinted(TPL.eisenerz, '#5a3028', 0.7, { metalness: 0.35, roughness: 0.5 });
   TPL.eisenmine = tinted(TPL.erzmine, '#7a4a3a', 0.35);
   TPL.eisenhuette = tinted(TPL.hochofen, '#5a5a60', 0.45);
+  TPL.tunnel = tunnelM(); TPL.stall = stall(); TPL.brunnen = brunnen(); TPL.markt = markt(); TPL.schule = schule(); TPL.lampe = lampe(); TPL.chipfabrik = chipfabrik();
+  TPL.item_gold = itemGold(); TPL.item_kristall = itemKristall(); TPL.item_mondstein = itemMond();
+  for (const k of ['tunnel', 'stall', 'brunnen', 'markt', 'schule', 'lampe', 'chipfabrik', 'item_gold', 'item_kristall', 'item_mondstein']) TPL[k].traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
   TPL.feld = feld();
   TPL.fischerei = fischerei();
   TPL.sternwarte = sternwarte();

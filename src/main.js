@@ -10,6 +10,10 @@ import { Emotes, EMOTES } from './emotes.js';
 import { Pet } from './pet.js';
 import { Music } from './music.js';
 import { Race, fmtTime } from './race.js';
+import { Places, CAVE_DOORS } from './places.js';
+import { Voice } from './voice.js';
+import { Seasons, WeatherFx, Trader, STORY, TEAM_GOALS, Stats, DAYS_PER_SEASON } from './extras.js';
+import { setupTouch } from './touch.js';
 import { Achievements, ACH, SUIT_COLORS, PATCHES, VISORS, PETS } from './achievements.js';
 import { height, isWater, inIsland, buildTerrain, buildGrid, R } from './terrain.js';
 import { World } from './sim.js';
@@ -65,7 +69,7 @@ addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); ca
 // ------------------------------------------------------------------ models
 const MODEL_NAMES = ['astronaut_rig', 'kapselwrack', 'laubbaum', 'kiefer', 'felsen', 'eisenerz', 'lagerfeuer', 'meiler', 'wasserrad', 'lederband', 'holzfaeller',
   'steinbruch', 'kiste', 'lehmofen', 'erzmine', 'rutsche', 'item_holz', 'item_stein', 'item_kohle', 'item_erz', 'item_kupfer',
-  'item_glas', 'item_eisen', 'hochofen', 'steinhuette', 'eisenband', 'rakete', 'dampfmaschine', 'greifarm'];
+  'item_glas', 'item_eisen', 'hochofen', 'steinhuette', 'eisenband', 'rakete', 'dampfmaschine', 'greifarm', 'strommast', 'solarpanel', 'elektroband', 'item_chip'];
 const TPL = {};
 const models = {
   clone(name) { const o = TPL[name].clone(true); return o; },
@@ -86,9 +90,9 @@ async function loadModels() {
 }
 
 // ------------------------------------------------------------------ state
-const state = { inv: { holz: 0, stein: 0, erz: 0, kohle: 0, kupfer: 0, sand: 0, glas: 0, zinn: 0, bronze: 0, nahrung: 0, eisenerz: 0, eisen: 0 }, researched: [],
+const state = { inv: { holz: 0, stein: 0, erz: 0, kohle: 0, kupfer: 0, sand: 0, glas: 0, zinn: 0, bronze: 0, nahrung: 0, eisenerz: 0, eisen: 0, gold: 0, kristall: 0, chip: 0, mondstein: 0 }, researched: [],
   stats: { holz: 0, stein: 0, erz: 0, sand: 0, zinn: 0, nahrung: 0, glas: 0, bronze: 0, made_kohle: 0, made_kupfer: 0, made_glas: 0, made_bronze: 0, made_eisen: 0, eisenerz: 0, eisen: 0, auto: 0, kisteKupfer: 0 },
-  won: false, goals: [], capsule: { bronze: 0, glas: 0, kupfer: 0 }, capsuleFixed: false, launched: false, hungry: false };
+  won: false, goals: [], story: [], team: { i: 0, base: null }, moon: null, capsule: { bronze: 0, glas: 0, kupfer: 0 }, capsuleFixed: false, launched: false, hungry: false };
 const coop = new Coop();
 const SET0 = { name: '', vol: 0.8, music: 0.5, shadows: true, suit: 'weiss', visor: 'blau', patch: 'ch', pet: 'fuchs' };
 const settings = (() => { try { return { ...SET0, ...JSON.parse(localStorage.getItem('vszs-settings') || '{}') }; } catch (e) { return { ...SET0 }; } })();
@@ -136,7 +140,7 @@ function genWorld() {
   deco('kapselwrack', -2.5, 2.5, 0.6, [[-4, 1], [-3, 1], [-2, 1], [-4, 2], [-3, 2], [-2, 2], [-4, 3], [-3, 3], [-2, 3], [-1, 2], [-1, 3]]);
   deco('lagerfeuer', 3.5, 2.5, 0, [[3, 2]]);
   let n = 0;
-  for (let i = 0; i < 2600 && n < 240; i++) {
+  for (let i = 0; i < 5200 && n < 430; i++) {
     const x = Math.floor((rnd() * 2 - 1) * R), z = Math.floor((rnd() * 2 - 1) * R);
     if (!free(x, z) || height(x + .5, z + .5) > 3.3) continue;
     const cl = Math.sin(x / 7) + Math.cos(z / 6) + 0.3;        // clustered forests
@@ -144,7 +148,7 @@ function genWorld() {
     world.addNode('baum', x, z, 0.75 + rnd() * 0.5, rnd() * 6.28, 6); n++;
   }
   n = 0;
-  for (let i = 0; i < 1500 && n < 75; i++) {
+  for (let i = 0; i < 3000 && n < 130; i++) {
     const x = Math.floor((rnd() * 2 - 1) * R), z = Math.floor((rnd() * 2 - 1) * R);
     if (!free(x, z)) continue;
     world.addNode('fels', x, z, 0.7 + rnd() * 0.6, rnd() * 6.28, 8); n++;
@@ -171,7 +175,7 @@ function genWorld() {
     if (!free(x, z)) continue; world.addNode('magnetit', x, z, 0.8 + rnd() * 0.4, rnd() * 6.28, 6); n++;
   }
   n = 0;
-  for (let i = 0; i < 4000 && n < 40; i++) {    // sand piles along the beaches
+  for (let i = 0; i < 8000 && n < 70; i++) {    // sand piles along the beaches
     const a = rnd() * 6.28, r = R * (0.8 + rnd() * 0.2), x = Math.floor(Math.cos(a) * r), z = Math.floor(Math.sin(a) * r / 1.08), h = height(x + .5, z + .5);
     if (!inIsland(x + .5, z + .5) || h < 0.08 || h > 0.38 || world.nodeTiles.has(x + ',' + z)) continue;
     world.addNode('sand', x, z, 0.8 + rnd() * 0.5, rnd() * 6.28, 5); n++;
@@ -220,6 +224,7 @@ function makePlayer() {
   player.pos.y = height(player.pos.x, player.pos.z);
 }
 function blocked(x, z) {
+  if (places?.kind) return places.blocked(x, z);
   if (!inIsland(x, z)) return true;
   const tx = Math.floor(x), tz = Math.floor(z);
   const b = world.at(tx, tz); if (b && b.def.kind !== 'belt') return true;
@@ -243,22 +248,24 @@ function updatePlayer(dt) {
     const l = Math.hypot(fx, fz); fx /= l; fz /= l;
     const s = Math.sin(cam.yaw), c = Math.cos(cam.yaw);
     const dx = fx * c + fz * s, dz = -fx * s + fz * c;
-    const wet = isWater(player.pos.x, player.pos.z) ? 0.5 : 1;
-    const sp = 5.2 * wet * dt;
+    const wet = !places?.kind && isWater(player.pos.x, player.pos.z) ? 0.5 : 1;
+    player.sprint = keys.ShiftLeft && stamina > 0.05 && !photo; const sp = (player.sprint ? 8.8 : 5.2) * wet * dt;
     const nx = player.pos.x + dx * sp, nz = player.pos.z + dz * sp;
     if (!blocked(nx, player.pos.z)) player.pos.x = nx;
     if (!blocked(player.pos.x, nz)) player.pos.z = nz;
     const target = Math.atan2(-dz, dx);
     let d = target - player.face; d = Math.atan2(Math.sin(d), Math.cos(d)); player.face += d * Math.min(1, dt * 12);
   }
-  const ground = Math.max(height(player.pos.x, player.pos.z), -0.2);
+  stamina = Math.max(0, Math.min(1, stamina + dt * (player.sprint && moving ? -0.12 : 0.18)));
+  $('stamina').style.width = (stamina * 100) + '%'; $('staminaBox').classList.toggle('hidden', stamina > 0.99);
+  const ground = places?.kind ? places.ground(player.pos.x, player.pos.z) : Math.max(height(player.pos.x, player.pos.z), -0.2);
   if (keys.Space && player.pos.y <= ground + 0.01) player.vy = 5.5;
-  player.vy -= 16 * dt; player.pos.y += player.vy * dt;
-  if (player.pos.y < ground) { player.pos.y = ground; player.vy = 0; }
+  player.vy -= (places?.gravity ?? 16) * dt; player.pos.y += player.vy * dt;
+  if (player.pos.y < ground) { if (player.vy < -6) landT = 0.25; player.pos.y = ground; player.vy = 0; }
   const grounded = player.pos.y <= ground + 0.01;
   player.speed += ((moving ? 1 : 0) - player.speed) * Math.min(1, dt * 10);
-  const wet = isWater(player.pos.x, player.pos.z), deep = height(player.pos.x, player.pos.z) < -0.25;
-  if (moving && grounded) player.walk += dt * (wet ? 5 : 9.5);
+  const wet = !places?.kind && isWater(player.pos.x, player.pos.z), deep = !places?.kind && height(player.pos.x, player.pos.z) < -0.25;
+  if (moving && grounded) player.walk += dt * (wet ? 5 : player.sprint ? 13 : 9.5);
   player.idle = moving || player.swing > 0 ? 0 : (player.idle || 0) + dt;
   const sw = Math.sin(player.walk) * 0.75 * player.speed, air = grounded ? 0 : 1;
   const bob = grounded ? Math.abs(Math.cos(player.walk)) * 0.05 * player.speed : 0;
@@ -277,11 +284,12 @@ function updatePlayer(dt) {
     // idle: now and then check the wrist display
     if (player.idle > 8 && (player.idle % 12) < 2) { player.armL.rotation.z = 1.3; player.armL.rotation.x = 0.9; }
   }
+  moreAnims(dt, moving, grounded, wet);
   if (player.emote) player.obj.position.y += emotes.apply(player, dt, clock.elapsedTime);
   // footsteps on each half stride
   const stepIdx = Math.floor(player.walk / Math.PI);
   if (moving && grounded && stepIdx !== player.lastStep) { player.lastStep = stepIdx; sound.step(player.pos.x, player.pos.y, player.pos.z, wet);
-    const hh = height(player.pos.x, player.pos.z); if (!wet && hh < 0.4) pfx?.footprint(player.pos.x, hh, player.pos.z, player.face, stepIdx % 2);
+    const hh = height(player.pos.x, player.pos.z); if (player.sprint) particles.dust(player.pos.x, player.pos.y, player.pos.z, 2); if (!places?.kind && (!wet && hh < 0.4 || seasonInfo.winter > 0.5)) pfx?.footprint(player.pos.x, hh, player.pos.z, player.face, stepIdx % 2);
     if (wet) particles.splash(player.pos.x, player.pos.z, 5, 0.4); }
   if (grounded && player.vy === 0 && player.wasAir) { player.wasAir = false; sound.step(player.pos.x, player.pos.y, player.pos.z, wet); particles.dust(player.pos.x, player.pos.y, player.pos.z, 5); }
   if (!grounded) player.wasAir = true;
@@ -292,9 +300,11 @@ function updatePlayer(dt) {
   headlamp.intensity = (1 - sky.day) * 30;
   // camera
   const tgt = photo ? photoTgt.clone() : new THREE.Vector3(player.pos.x, player.pos.y + 1.3, player.pos.z);
-  const off = new THREE.Vector3(Math.sin(cam.yaw) * Math.cos(cam.pitch), Math.sin(cam.pitch), Math.cos(cam.yaw) * Math.cos(cam.pitch)).multiplyScalar(cam.dist);
+  const off = new THREE.Vector3(Math.sin(cam.yaw) * Math.cos(cam.pitch), Math.sin(cam.pitch), Math.cos(cam.yaw) * Math.cos(cam.pitch)).multiplyScalar(places?.kind === 'cave' ? Math.min(cam.dist, 4) : cam.dist);
   const want = tgt.clone().add(off);
-  want.y = Math.max(want.y, height(want.x, want.z) + 0.6, 0.6);
+  want.y = places?.kind ? Math.max(want.y, places.ground(want.x, want.z) + 0.6) : Math.max(want.y, height(want.x, want.z) + 0.6, 0.6);
+  if (places?.kind === 'cave') { want.y = Math.min(want.y, 3.4);
+    for (let k = 0; k < 12 && places.blocked(want.x, want.z); k++) want.lerp(tgt, 0.2); }
   camera.position.lerp(want, Math.min(1, dt * 10)); camera.lookAt(tgt);
   if (world) updateCameraFade();
   sound.listener = { x: camera.position.x, y: camera.position.y, z: camera.position.z, rx: Math.cos(cam.yaw), rz: -Math.sin(cam.yaw) };
@@ -309,12 +319,12 @@ function renderInv(bumpKey) {
 // co-op roles: Baumeister builds 20 % cheaper, Forscher researches 25 % cheaper, Sammler finds extra items
 const JOBS = { '': 'Keine Rolle', sammler: 'Sammler', baumeister: 'Baumeister', forscher: 'Forscher' };
 const jobOf = from => from ? (coop.peers.get(from)?.job || '') : (coop.active ? coop.job : '');
-function costFor(cost, kind, job) { const f = kind === 'build' && job === 'baumeister' ? 0.8 : kind === 'research' && job === 'forscher' ? 0.75 : 1;
+function costFor(cost, kind, job) { const f = (kind === 'build' && job === 'baumeister' ? 0.8 : kind === 'research' && job === 'forscher' ? 0.75 : 1) * (kind === 'research' && world?.buildings.some(b => b.type === 'schule') ? 0.9 : 1);
   if (f === 1) return cost; const o = {}; for (const [k, v] of Object.entries(cost)) o[k] = Math.max(1, Math.ceil(v * f)); return o; }
 const canAfford = c => Object.entries(c).every(([k, v]) => state.inv[k] >= v);
 const pay = c => { for (const [k, v] of Object.entries(c)) state.inv[k] -= v; renderInv(); };
 const costText = c => Object.entries(c).map(([k, v]) => `${v} ${ITEMS[k].name}`).join(', ');
-function give(k, n = 1, count = true) { state.inv[k] += n; if (count && state.stats[k] !== undefined) state.stats[k] += n; renderInv(k); dirty = true; }
+function give(k, n = 1, count = true) { state.inv[k] += n; if (count) stats.log(k, n); if (count && state.stats[k] !== undefined) state.stats[k] += n; renderInv(k); dirty = true; }
 
 function toast(msg, bad = false) {
   const d = document.createElement('div'); d.textContent = msg; if (bad) d.className = 'bad';
@@ -441,17 +451,23 @@ function tryPlace(x, z, r, quiet = false) {
 let target = null;
 function findTarget() {
   const p = player.pos; let best = null, bd = 2.4;
-  for (const n of world.nodes) { if (n.amount <= 0) continue; const d = Math.hypot(n.x + .5 - p.x, n.z + .5 - p.z); if (d < bd) { bd = d; best = { node: n }; } }
+  if (!places?.kind) for (const n of world.nodes) { if (n.amount <= 0) continue; const d = Math.hypot(n.x + .5 - p.x, n.z + .5 - p.z); if (d < bd) { bd = d; best = { node: n }; } }
   if (Math.hypot(CAPSULE.x - p.x, CAPSULE.z - p.z) < 3.2) { best = { capsule: true }; bd = 1; }
+  const pt = places?.target(p, state); if (places?.kind) best = pt ? { place: pt } : null; else if (pt) best = { place: pt };
+  if (!places?.kind && trader?.near(p)) best = { trader: true };
+  if (!places?.kind && treasure && Math.hypot(treasure.x - p.x, treasure.z - p.z) < 2) best = { treasure: true };
   for (const b of world.buildings) { if (b.def.kind === 'belt' || b.def.kind === 'power') continue;
     const s = b.def.size, d = Math.hypot(Math.max(Math.abs(b.x + s / 2 - p.x) - s / 2, 0), Math.max(Math.abs(b.z + s / 2 - p.z) - s / 2, 0));
     if (d < 1.4 && d < bd + 0.6) { bd = d; best = { building: b }; } }
-  for (const [i] of burning) { const n = world.nodes[i]; if (n && Math.hypot(n.x + .5 - p.x, n.z + .5 - p.z) < 3) { best = { fire: i }; break; } }
+  if (!places?.kind) for (const [i] of burning) { const n = world.nodes[i]; if (n && Math.hypot(n.x + .5 - p.x, n.z + .5 - p.z) < 3) { best = { fire: i }; break; } }
   target = best;
   const el = $('prompt');
   if (!best || mode) { el.classList.add('hidden'); return; }
   let txt = '';
-  if (best.fire !== undefined) txt = 'Feuer löschen!';
+  if (best.place) txt = best.place.txt;
+  else if (best.trader) txt = 'Händler: tauschen';
+  else if (best.treasure) txt = 'Hier ist etwas vergraben: graben!';
+  else if (best.fire !== undefined) txt = 'Feuer löschen!';
   else if (best.capsule) txt = state.capsuleFixed ? 'Kapsel: repariert, LUMA hat volle Kraft' : 'Kapsel reparieren: ' + Object.entries(CAPSULE_NEED).map(([k, v]) => `${ITEMS[k].name} ${state.capsule[k]}/${v}`).join(', ');
   else if (best.node) txt = { baum: 'Holz sammeln', fels: 'Stein abbauen', erz: 'Erz abbauen', sand: 'Sand schaufeln', zinn: 'Zinnerz abbauen', magnetit: 'Eisenerz abbauen' }[best.node.type];
   else if (best.building.broken) txt = `${best.building.def.name} ist kaputt: reparieren (2 Holz, 2 Stein)`;
@@ -464,13 +480,22 @@ function findTarget() {
     else if (d.kind === 'crafter') txt = `${d.name}: befüllen` + (b.out.length ? `, ${b.out.length} ${ITEMS[d.makes].name} nehmen` : '') + ` (${Object.entries(d.input).map(([k]) => `${ITEMS[k].name} ${b.buf[k] || 0}`).join(', ')})`;
     else if (d.kind === 'engine') txt = `Dampfmaschine: ${b.working ? 'läuft, Maschinen in der Nähe 50 % schneller' : 'braucht Holzkohle'} (Holzkohle ${b.buf.kohle || 0}), befüllen`;
     else if (d.kind === 'inserter') txt = 'Greifarm: nimmt hinten, legt vorne ab';
+    else if (d.kind === 'village') txt = `${d.name}: ${d.desc}`;
+    else if (d.kind === 'power') txt = `${d.name}: ${world.daylight > 0.2 || d.relay ? 'versorgt Gebäude im Umkreis von ' + d.radius + ' Feldern' : 'nachts kein Strom'}`;
+    else if (d.kind === 'lamp') txt = `Strassenlampe: ${world.hasElec(b) ? 'hat Strom' : 'kein Strom (Solarpanel oder Strommast in die Nähe bauen)'}`;
     else if (d.kind === 'producer') txt = `${d.name}: ` + (b.out.length ? `${b.out.length} ${ITEMS[d.makes].name} nehmen` : b.working ? 'arbeitet …' : d.near ? `kein ${NODE_NAME[d.near]} in der Nähe` : 'Lager voll'); }
+  if (best.building && (best.building.def.kind === 'producer' || best.building.def.kind === 'crafter')) { const b = best.building, d = b.def, m = (world.boost.get(b.id) || 1) * (world.engineBoost().get(b.id) || 1);
+    const miss = d.input ? Object.entries(d.input).filter(([k, v]) => (b.buf[k] || 0) < v).map(([k]) => ITEMS[k].name) : [];
+    txt += ` · ${(60 / d.time * m).toFixed(1)} pro Minute` + (d.elec && !world.hasElec(b) ? ' · kein Strom!' : miss.length ? ` · fehlt: ${miss.join(', ')}` : '') + (m > 1 ? ` · Bonus ×${m.toFixed(1)}` : ''); }
   el.innerHTML = `<kbd>E</kbd>${txt}`; el.classList.remove('hidden');
 }
 function interact(t = target) {
   if (!t || performance.now() < player.coolUntil) return;
   if (t.fire !== undefined) { player.coolUntil = performance.now() + 400; player.swing = 1; act({ a: 'douse', i: t.fire }); ach.bump('doused'); return; }
   if (t.capsule) { player.coolUntil = performance.now() + 400; act({ a: 'capsule' }); return; }
+  if (t.place) { player.coolUntil = performance.now() + 350; usePlace(t.place); return; }
+  if (t.trader) { openTrader(); return; }
+  if (t.treasure) { player.coolUntil = performance.now() + 600; player.swing = 1; act({ a: 'treasure' }); return; }
   if (t.node) {
     const n = t.node, cx = n.x + .5, cz = n.z + .5, gy = height(cx, cz);
     // face the target and swing
@@ -539,6 +564,13 @@ function applyAct(a, from) {
     if (Object.entries(CAPSULE_NEED).every(([k, v]) => state.capsule[k] >= v)) { state.capsuleFixed = true; capsuleGlow(); hostEv({ a: 'capsule' }); toast('Die Kapsel ist repariert! LUMA: „Alle Systeme laufen. Jetzt brauche ich nur noch eine Sternwarte und eine Rakete.“'); }
     else note(from, `${put} Teile in die Kapsel eingebaut`); dirty = true; sendInv(true); return; }
   if (a.a === 'launch') { const b = world.byId(a.id); if (b) useBuilding(b, !from); return; }
+  if (a.a === 'spend') { const n = Math.min(a.n | 0, state.inv[a.k] || 0); state.inv[a.k] -= n; renderInv(); dirty = true; return; }
+  if (a.a === 'trade') { const o = trader.offers[a.i]; if (!o || trader.state !== 'docked') return; if (state.inv[o.w] < o.wn) return note(from, `Der Händler will ${o.wn} ${ITEMS[o.w].name}`, true);
+    state.inv[o.w] -= o.wn; give(o.g, o.gn); note(from, `Getauscht: ${o.wn} ${ITEMS[o.w].name} gegen ${o.gn} ${ITEMS[o.g].name}`); renderInv(); return; }
+  if (a.a === 'treasure') { if (!treasure) return; const r = [['gold', 3], ['kristall', 2], ['bronze', 8], ['glas', 8], ['eisen', 6]][Math.floor(Math.random() * 5)];
+    give(r[0], r[1]); toast(`${who || 'Du'} hast den Schatz gefunden: ${r[1]} ${ITEMS[r[0]].name}!`); particles.sparks(treasure.x, height(treasure.x, treasure.z) + 0.5, treasure.z, 40); sound.jingle();
+    setTreasure(null); coop.send('treasure', { x: null }); setTimeout(() => newTreasure(), 240000); return; }
+  if (a.a === 'wish') { const k = ['kupfer', 'glas', 'bronze', 'gold', 'kristall'][Math.floor(Math.random() * 5)]; give(k, 2); note(from, `Dein Wunsch wurde erhört: 2 ${ITEMS[k].name}!`); return; }
 }
 const SCOPE_FACTS = [
   'LUMA: „Das helle Band am Himmel ist unsere Milchstrasse, von innen gesehen. Sie hat über 100 Milliarden Sterne.“',
@@ -562,9 +594,9 @@ World.prototype.insert = function (b, t) {
 };
 function countMade() {
   for (const b of world.buildings) {
-    if (b.def.kind !== 'crafter') continue;
+    if (b.def.kind !== 'crafter' && b.def.kind !== 'producer') continue;
     const total = (b._made || 0);
-    if (b.timer === 0 && b._lastTimer > 0) { b._made = total + 1; const k = 'made_' + b.def.makes; state.stats[k] = (state.stats[k] || 0) + 1; }
+    if (b.timer === 0 && b._lastTimer > 0) { b._made = total + 1; stats.log(b.def.makes); if (b.def.kind === 'crafter') { const k = 'made_' + b.def.makes; state.stats[k] = (state.stats[k] || 0) + 1; } }
     b._lastTimer = b.timer;
   }
 }
@@ -576,12 +608,14 @@ addEventListener('keydown', e => {
   if (shown('settings') || shown('controls') || shown('achs')) { if (e.code === 'Escape') closeM('achs'); if (e.code === 'Escape') { closeM('settings'); closeM('controls'); } return; }
   if (shown('start')) return;
   if (shown('pause')) { if (e.code === 'Escape') pause(false); return; }
+  if (shown('trade') || shown('stats')) { if (e.code === 'Escape' || e.code === 'KeyU') { closeM('trade'); closeM('stats'); } return; }
   if (shown('emotes') || shown('achs')) { if (e.code === 'Escape' || e.code === 'KeyT') { closeM('emotes'); closeM('achs'); }
     const n = e.code.startsWith('Digit') ? (+e.code.slice(5) || 10) : 0; if (shown('emotes') && n) doEmote(EMOTES[n - 1].id); return; }
   if (e.code === 'Tab') { e.preventDefault(); toggleLuma(); return; }
   if (shown('luma')) { if (e.code === 'Escape') toggleLuma(false); return; }
   if (e.code === 'Enter' && coop.active) { e.preventDefault(); openM('chat'); $('chatIn').focus(); return; }
   if (e.code === 'Escape' && photo) { setPhoto(false); return; }
+  if (e.code === 'Escape' && bp) { bp = null; ports.clear(); toast('Blaupause beendet'); return; }
   if (e.code === 'Escape' && !mode) { pause(true); return; }
   keys[e.code] = true;
   if (e.code === 'KeyE') interact();
@@ -589,6 +623,10 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyN') $('minimap').classList.toggle('hidden');
   if (e.code === 'KeyG') doPing();
   if (e.code === 'KeyT') { openEmotes(); return; }
+  if (e.code === 'KeyY' && wfx.wishT > 0) { wfx.wishT = 0; act({ a: 'wish' }); return; }
+  if (e.code === 'KeyU') { openStats(); return; }
+  if (e.code === 'KeyV') { blueprintKey(); return; }
+  if (e.code === 'KeyC' && voice.on) { voice.setMuted(!voice.muted); toast(voice.muted ? 'Mikrofon stumm' : 'Mikrofon an'); return; }
   if (e.code === 'KeyP') { setPhoto(!photo); return; }
   if (photo && (e.code === 'KeyF' || e.code === 'Enter')) { snapshot2('foto'); return; }
   if (e.code === 'KeyB') setMode(mode === 'build' || mode === 'remove' ? null : 'build', sel || unlocked()[0] || null);
@@ -652,7 +690,7 @@ $('win2X').onclick = () => $('win2').classList.add('hidden');
 
 // ------------------------------------------------------------------ saving
 let saveTimer = null;
-function snapshot() { return { v: 1, time: sky.time, inv: state.inv, researched: state.researched, stats: state.stats, won: state.won, goals: state.goals, capsule: state.capsule, capsuleFixed: state.capsuleFixed, launched: state.launched, player: [player.pos.x, player.pos.z], cam, world: world.serialize() }; }
+function snapshot() { return { v: 1, story: state.story, team: state.team, moon: places ? places.base : state.moon, profile: { ach: [...ach.done], local: { ...ach.local, emotes: undefined, emotesList: [...ach.local.emotes] }, looks: { suit: settings.suit, visor: settings.visor, patch: settings.patch, pet: settings.pet } }, time: sky.time, inv: state.inv, researched: state.researched, stats: state.stats, won: state.won, goals: state.goals, capsule: state.capsule, capsuleFixed: state.capsuleFixed, launched: state.launched, player: [player.pos.x, player.pos.z], cam, world: world.serialize() }; }
 async function doSave(manual = false) {
   if (coop.isGuest) return;
   const where = await saveGame(snapshot()); dirty = false;
@@ -725,9 +763,13 @@ function updateFx(dt, time) {
 const CAPSULE = new THREE.Vector3(-2.5, 0, 2.5);
 const burning = new Map();           // node index -> { fire, t, spread }
 let ports = null, emotes = null, pet = null, race = null, photo = false, photoTgt = new THREE.Vector3(), selfieT = 0, achT = 1;
-const music = new Music(), ach = new Achievements();
+const music = new Music(), ach = new Achievements(), stats = new Stats(), voice = new Voice(coop);
+let places = null, seasons = null, wfx = null, trader = null, storyT = 2, stamina = 1, bp = null, challenge = null, treasure = null, treasureObj = null, seasonInfo = { season: 0, winter: 0, growth: 1 }, landT = 0;
 let pfx = null, villagers = null, minimap = null, capsuleLight = null, floodHold = 0, floodWarned = false, hungerT = 60, launching = null;
-function loadExtra(d) { state.capsule = d.capsule || { bronze: 0, glas: 0, kupfer: 0 }; state.capsuleFixed = !!d.capsuleFixed; state.launched = !!d.launched; if (state.capsuleFixed) capsuleGlow(); }
+function loadExtra(d) {
+  state.story = d.story || []; state.team = d.team || { i: 0, base: null }; state.moon = d.moon || null;
+  if (d.profile && !coop.isGuest) { for (const a of d.profile.ach || []) ach.done.add(a); Object.assign(ach.local, d.profile.local || {}); for (const e of d.profile.local?.emotesList || []) ach.local.emotes.add(e); ach.save();
+    if (d.profile.looks && !localStorage.getItem('vszs-settings-looks')) Object.assign(settings, d.profile.looks); } state.capsule = d.capsule || { bronze: 0, glas: 0, kupfer: 0 }; state.capsuleFixed = !!d.capsuleFixed; state.launched = !!d.launched; if (state.capsuleFixed) capsuleGlow(); }
 function capsuleGlow() {
   if (capsuleLight) return;
   capsuleLight = new THREE.PointLight('#7fe0ff', 6, 7, 1.6); capsuleLight.position.set(CAPSULE.x, height(CAPSULE.x, CAPSULE.z) + 1.4, CAPSULE.z); scene.add(capsuleLight);
@@ -839,6 +881,115 @@ function updatePings(dt) { for (const p of pingObjs) { p.t -= dt; p.ring.scale.s
 function doPing() { const pt = pickTerrain(), x = pt ? pt.x : player.pos.x, z = pt ? pt.z : player.pos.z; makePing(x, z, settings.name, '#ffd23a'); coop.send('ping', { x, z, name: settings.name }); }
 coop.on('ping', p => { makePing(p.x, p.z, p.name); toast(`${p.name} hat eine Stelle markiert`); });
 
+
+
+// ------------------------------------------------------------------ v0.6: tunnels, moon, seasons, voice, trader, treasure, stats, blueprints
+function fade(fn) { $('flash').style.background = '#000'; $('flash').classList.add('on'); setTimeout(() => { fn(); $('flash').classList.remove('on'); setTimeout(() => $('flash').style.background = '', 400); }, 350); }
+function usePlace(t) {
+  if (t.kind === 'enterCave') fade(() => { places.door = t.door; places.enter('cave', player); toast('Das Tunnelsystem: 6 Kammern voller Gold und Kristalle. Leuchtende Ausgänge führen zurück.'); });
+  if (t.kind === 'leave') fade(() => { if (t.door !== undefined) places.door = t.door; places.leave(player); });
+  if (t.kind === 'node') { const n = t.node; n.amount--; player.swing = 1; pfx.use('fels');
+    particles.chips(n.x, player.pos.y + 0.5, n.z, n.item === 'gold' ? '#f0c040' : n.item === 'kristall' ? '#b48cff' : '#c8c8cc', 10); sound.clink(n.x, player.pos.y, n.z);
+    collect(n.item, player.pos); if (n.amount <= 0) { n.obj.visible = false; n.regrow = 120; } }
+  if (t.kind === 'base') { const take = (k, n) => { const m = Math.max(0, Math.min(n, state.inv[k] || 0)); if (m) { if (coop.isGuest) { coop.send('act', { a: { a: 'spend', k, n: m } }); state.inv[k] -= m; } else state.inv[k] -= m; } renderInv(); return m; };
+    const r = places.build(take); state.moon = places.base; dirty = true;
+    if (r === 'stage') { sound.jingle(); particles.sparks(player.pos.x, player.pos.y + 1, player.pos.z, 40); toast(`Mondbasis Stufe ${places.base.stage} fertig!`); } else toast('Teile zur Mondbasis gebracht'); }
+}
+function goMoon() { fade(() => { places.enter('moon', player); toast('Willkommen auf dem Mond! Wenig Schwerkraft: Spring mal. Sammle Mondgestein und baue die Mondbasis.'); }); }
+function placesLight() {
+  const k = places.kind;
+  sky.clouds.visible = !k; if (k) sky.rainLines.visible = false;
+  if (k === 'cave') { sun.intensity *= 0.02; hemi.intensity = 0.35; hemi.color.set('#ffd8b0'); hemi.groundColor.set('#3a2a20'); scene.fog.color.set('#0a0806'); scene.fog.near = 6; scene.fog.far = 38; }
+  if (k === 'moon') { sun.intensity = 3; sun.color.set('#ffffff'); hemi.intensity = 0.25; scene.fog.near = 900; scene.fog.far = 2000; renderer.toneMappingExposure = 1; }
+}
+// extra animations: sprint, jump tuck, landing squash, idle variants, shiver in winter, wipe the visor in rain, look at the stars
+function moreAnims(dt, moving, grounded, wet) {
+  const { body, armL, armR, legL, legR } = player; if (!legL || player.emote) return;
+  armL.rotation.x = armR.rotation.x = 0;
+  if (player.sprint && moving && grounded) { body.rotation.z = -0.35; const sw = Math.sin(player.walk); armL.rotation.z = -sw * 1.3 + 0.3; armR.rotation.z = sw * 1.3 + 0.3; legL.rotation.z = sw * 1.1; legR.rotation.z = -sw * 1.1; }
+  if (!grounded && !wet) { legL.rotation.z = 0.9; legR.rotation.z = 0.5; armL.rotation.z = places?.kind === 'moon' ? 2.2 : 1.2; armR.rotation.z = places?.kind === 'moon' ? 2.2 : 1.2; }
+  if (landT > 0) { landT -= dt; player.obj.scale.set(1, 1 - Math.sin(landT / 0.25 * Math.PI) * 0.12, 1); } else player.obj.scale.set(1, 1, 1);
+  if (moving || player.swing > 0) return;
+  const i = player.idle || 0, k = Math.floor(i / 10) % 4, ph = i % 10;
+  if (i < 4) return;
+  if (seasonInfo.winter > 0.5 && !places?.kind) { body.rotation.y = Math.sin(clock.elapsedTime * 40) * 0.03; armL.rotation.z = 0.6; armR.rotation.z = 0.6; armL.rotation.x = 0.8; armR.rotation.x = -0.8; return; }
+  if (sky.rain > 0.4 && !places?.kind && ph < 2.5) { armR.rotation.z = 2.3; armR.rotation.x = -0.5 + Math.sin(i * 8) * 0.5; return; }
+  if ((1 - sky.day) > 0.7 && !places?.kind) { body.rotation.z = 0.35; return; }   // gaze at the stars
+  if (k === 1 && ph < 2.5) { armL.rotation.z = 2.9; armR.rotation.z = 2.9; body.rotation.z = 0.12; }       // stretch
+  if (k === 3 && ph < 2) { body.rotation.y = Math.sin(ph * 3) * 0.5; }                                      // look around
+}
+function v6Tick(dt, t) {
+  places.update(dt, t, camera);
+  seasonInfo = seasons.update(dt, sky.time / 600, player.pos, sky.rain);
+  water.material.uniforms.uIce.value = seasonInfo.winter;
+  $('clock').dataset.season = seasons.name;
+  const wev = wfx.update(dt, { rain: sky.rain, night: 1 - sky.day, hour: sky.hour, center: player.pos, camera, fog: places.kind ? null : scene.fog });
+  if (wev === 'star' && !places.kind) toast('Eine Sternschnuppe! Drück schnell Y und wünsch dir was.');
+  if (wev === 'rainbow' && !places.kind) { toast('Ein Regenbogen!'); ach.bump('rainbow'); }
+  const tev = trader.update(dt, t);
+  if (tev === 'arrive') toast('Ein Händler-Schiff hat am Südstrand angelegt! Geh hin und drück E zum Tauschen.');
+  if (tev === 'leave') toast('Das Händler-Schiff legt wieder ab.');
+  voice.update({ pos: player.pos, face: player.face, env: places.kind || '' }, coop.peers);
+  if (voice.on) $('micIcon').classList.toggle('on', voice.speaking), $('micIcon').classList.toggle('muted', voice.muted);
+  $('micIcon').classList.toggle('hidden', !voice.on);
+  // story radio
+  storyT -= dt; if (storyT <= 0) { storyT = 2; const ctx = { ...state, stats: state.stats, moonStage: places.base.stage };
+    const i = STORY.findIndex((st, k) => !state.story.includes(k) && st.when(ctx)); if (i >= 0) { state.story.push(i); radio(STORY[i].t, STORY[i].m); dirty = true; } }
+  // team goal
+  const tg = TEAM_GOALS[state.team.i % TEAM_GOALS.length]; if (state.team.base === null) state.team.base = state.stats[tg.key] || 0;
+  const prog = (state.stats[tg.key] || 0) - state.team.base;
+  $('team').innerHTML = `<span>Teamziel:</span> ${tg.name} <b>${Math.min(prog, tg.n)}/${tg.n}</b>`;
+  if (prog >= tg.n && !coop.isGuest) { for (const [k, v] of Object.entries(tg.reward)) give(k, v, false); toast(`Teamziel geschafft! Belohnung: ${Object.entries(tg.reward).map(([k, v]) => `${v} ${ITEMS[k].name}`).join(', ')}`); sound.jingle(); state.team = { i: state.team.i + 1, base: null }; }
+  // challenge
+  if (challenge) { challenge.t -= dt; const got = (state.stats.made_kupfer || 0) - challenge.base;
+    $('race').classList.remove('hidden'); $('race').innerHTML = `<b>${fmtTime(Math.max(0, challenge.t))}</b><span>Herausforderung: ${got} Kupfer hergestellt</span>`;
+    if (challenge.t <= 0) { const best = +(localStorage.getItem('vszs-chal') || 0); toast(`Zeit um! ${got} Kupfer in 10 Minuten${got > best ? ' · Neuer Rekord!' : ''}`); if (got > best) localStorage.setItem('vszs-chal', got);
+      if (coop.active) coop.send('chat', { name: '🏆 ' + settings.name, text: `Herausforderung: ${got} Kupfer` }); challenge = null; setTimeout(() => $('race').classList.add('hidden'), 4000); } }
+  // treasure hunt: warmer / colder
+  if (!coop.isGuest && treasure === null && !newTreasure.pending) { newTreasure.pending = true; setTimeout(() => newTreasure(), 90000); }
+  if (treasure && !places.kind) { const d = Math.hypot(treasure.x - player.pos.x, treasure.z - player.pos.z);
+    $('hunt').classList.remove('hidden'); $('hunt').innerHTML = `Schatzsuche: <b>${d < 4 ? 'brennend heiss!' : d < 10 ? 'heiss' : d < 25 ? 'warm' : d < 50 ? 'kalt' : 'eiskalt'}</b>`;
+    if (treasureObj) treasureObj.visible = d < 6; } else $('hunt').classList.add('hidden');
+  // lamps
+  for (const b of world.buildings) if (b.type === 'lampe') { const on = (1 - sky.day) > 0.4 && world.hasElec(b); const L = b.obj.getObjectByName('lampe_licht'); if (L) L.material.emissiveIntensity = on ? 3 : 0; b.lampOn = on; }
+  // villagers' wishes when you stand next to them
+  if (!places.kind) for (const v of villagers.list) if (v.pos.distanceTo(player.pos) < 1.8 && !v.wishShown) { v.wishShown = 30; const wish = ['brunnen', 'markt', 'schule', 'feld'].find(w => !world.buildings.some(b => b.type === w));
+    toast(`${v.name}: ${wish ? `„Ich wünsche mir einen ${BUILDINGS[wish].name}!“` : '„Danke, wir haben alles, was wir brauchen!“'}`); }
+  for (const v of villagers.list) if (v.wishShown > 0) v.wishShown -= dt;
+}
+function radio(who, msg) { const el = $('radio'); el.innerHTML = `<div class="who">📻 ${who}</div><div class="msg"></div>`; el.classList.remove('hidden'); const m = el.querySelector('.msg'); let i = 0;
+  clearInterval(radio.iv); radio.iv = setInterval(() => { m.textContent = msg.slice(0, ++i); if (i % 3 === 0) sound.click(); if (i >= msg.length) { clearInterval(radio.iv); setTimeout(() => el.classList.add('hidden'), 9000); } }, 28); }
+function openTrader() {
+  $('tradeList').innerHTML = trader.offers.map((o, i) => `<div class="offer"><span>${o.wn} ${ITEMS[o.w].name}</span><b>→</b><span>${o.gn} ${ITEMS[o.g].name}</span><button data-o="${i}" ${state.inv[o.w] >= o.wn ? '' : 'disabled'}>Tauschen</button></div>`).join('');
+  $('tradeList').querySelectorAll('[data-o]').forEach(b => b.onclick = () => { act({ a: 'trade', i: +b.dataset.o }); setTimeout(openTrader, 300); });
+  openM('trade');
+}
+function setTreasure(p) { treasure = p ? { x: p.x, z: p.z } : null; if (treasureObj) { scene.remove(treasureObj); treasureObj = null; }
+  if (treasure) { const g = new THREE.Group(); const m = new THREE.MeshStandardMaterial({ color: '#6a4a2a', flatShading: true });
+    g.add(Object.assign(new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.06, 0.06), m), {})); g.add(Object.assign(new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 0.5), m), {}));
+    g.position.set(treasure.x, height(treasure.x, treasure.z) + 0.04, treasure.z); g.rotation.y = 0.78; g.visible = false; scene.add(g); treasureObj = g; } }
+function newTreasure() { newTreasure.pending = false; if (coop.isGuest || treasure) return;
+  for (let k = 0; k < 50; k++) { const x = (Math.random() * 2 - 1) * R * 0.8, z = (Math.random() * 2 - 1) * R * 0.8;
+    if (inIsland(x, z) && height(x, z) > 0.4 && !isWater(x, z)) { setTreasure({ x, z }); coop.send('treasure', { x, z }); toast('LUMA: „Ich habe eine Metall-Signatur im Boden entdeckt. Schatzsuche! Folge der Anzeige: warm oder kalt.“'); return; } } }
+function openStats() { stats.draw($('statsCanvas')); openM('stats'); clearInterval(openStats.iv); openStats.iv = setInterval(() => { if (!shown('stats')) clearInterval(openStats.iv); else stats.draw($('statsCanvas')); }, 1000); }
+function startChallenge(local) { challenge = { t: 600, base: state.stats.made_kupfer || 0 }; toast('Herausforderung: Stellt in 10 Minuten so viel Kupfer her wie möglich!'); if (local && coop.active) coop.send('chat', { name: '🏆 ' + settings.name, text: 'startet eine Herausforderung: 10 Minuten Kupfer!' }); }
+// blueprints: V, then click two corners to copy; click again to paste the copy (Esc ends)
+function blueprintKey() {
+  if (mode) setMode(null);
+  bp = { step: 'a' }; toast('Blaupause: Klicke auf die erste Ecke des Bereichs, den du kopieren willst.');
+}
+cv.addEventListener('pointerdown', e => {
+  if (!bp || e.button !== 0) return; const t = hoverTile(); if (!t) return; e.stopImmediatePropagation();
+  if (bp.step === 'a') { bp.a = t; bp.step = 'b'; toast('Jetzt die zweite Ecke anklicken.'); return; }
+  if (bp.step === 'b') { const [x0, x1] = [Math.min(bp.a[0], t[0]), Math.max(bp.a[0], t[0])], [z0, z1] = [Math.min(bp.a[1], t[1]), Math.max(bp.a[1], t[1])];
+    bp.list = world.buildings.filter(b => b.x >= x0 && b.z >= z0 && b.x + b.def.size - 1 <= x1 && b.z + b.def.size - 1 <= z1 && unlocked().includes(b.type)).map(b => ({ t: b.type, dx: b.x - x0, dz: b.z - z0, r: b.rot }));
+    if (!bp.list.length) { toast('Da sind keine Gebäude drin.', true); bp = null; return; }
+    bp.step = 'paste'; toast(`${bp.list.length} Gebäude kopiert. Klicke dorthin, wo die Kopie hin soll (Esc: fertig).`); return; }
+  if (bp.step === 'paste') { let ok = 0, fail = 0; for (const c of bp.list) { const x = t[0] + c.dx, z = t[1] + c.dz;
+      if (world.canPlace(c.t, x, z) || !canAfford(costFor(BUILDINGS[c.t].cost, 'build', jobOf(null)))) { fail++; continue; }
+      if (coop.isGuest) coop.send('act', { a: { a: 'place', t: c.t, x, z, r: c.r } }); else applyAct({ a: 'place', t: c.t, x, z, r: c.r }, null); ok++; }
+    toast(`${ok} Gebäude gebaut${fail ? `, ${fail} passten nicht oder zu wenig Material` : ''}.`); }
+}, true);
 
 // ------------------------------------------------------------------ v0.5: emotes, photo mode, suit, pet, race, achievements, music
 function doEmote(id) {
@@ -1013,13 +1164,14 @@ function updateAvatars(dt) {
     if (q.speed > 0.2 && a.emote) emotes.stop(a);
     if (a.emote) a.obj.position.y += emotes.apply(a, dt, clock.elapsedTime);
     if (q.suit && a.suit !== q.suit) { a.suit = q.suit; tintSuit(a.obj, q.suit); }
+    if (!a.mic) { a.mic = nameTag('🔊'); a.mic.scale.set(0.8, 0.2, 1); a.mic.position.y = 2.65; a.obj.add(a.mic); } a.mic.visible = !!p.speaking;
   }
   for (const [id, a] of avatars) if (!coop.peers.get(id)?.pos) { scene.remove(a.obj); avatars.delete(id); }
 }
 function netTick(dt) {
   if (!coop.active) return;
   posT -= dt; if (posT <= 0) { posT = 0.1; coop.send('pos', { name: settings.name, x: +player.pos.x.toFixed(2), y: +player.pos.y.toFixed(2), z: +player.pos.z.toFixed(2),
-    face: +player.face.toFixed(2), walk: +player.walk.toFixed(2), speed: +player.speed.toFixed(2), swing: +player.swing.toFixed(2), suit: suitHex() }); }
+    face: +player.face.toFixed(2), walk: +player.walk.toFixed(2), speed: +player.speed.toFixed(2), swing: +player.swing.toFixed(2), suit: suitHex(), env: places?.kind || '' }); }
   if (coop.isHost) { invT -= dt; syncT -= dt; if (invT <= 0) { invT = 0.3; sendInv(); } if (syncT <= 0) { syncT = 1.5; sendSync(); } }
   updateAvatars(dt);
 }
@@ -1051,6 +1203,8 @@ coop.on('deny', p => { if (p.to === coop.id) { toast(p.msg, p.bad); if (p.bad) s
 coop.on('chat', p => chatLine(p.name, p.text));
 coop.on('emote', p => { const a = avatars.get(p.from); if (a) emotes.play(a, p.id);
   if (p.id === 'highfive' && player.emote?.id === 'highfive' && a && a.obj.position.distanceTo(player.obj.position) < 3) highFive(a); });
+coop.on('rtc', p => voice.onSignal(p));
+coop.on('treasure', p => setTreasure(p.x === null ? null : p));
 coop.on('race', p => { if (!race.active) { startRace(false); toast(`${p.name} hat ein Wettrennen gestartet!`); } });
 
 async function startHost() {
@@ -1064,7 +1218,7 @@ const openM = id => $(id).classList.remove('hidden'), closeM = id => $(id).class
 function startGame() { closeM('start'); running = true; clock.getDelta(); sound.start(); sound.volume = settings.vol; sound.setEnabled(sound.enabled); music.vol = settings.music; music.start(sound.ctx, sound.ctx.destination); }
 function pause(show) {
   if (show) { $('pCode').innerHTML = coop.active ? `Co-op-Code: <b>${coop.code}</b>` : 'Einzelspieler'; $('pInvite').textContent = coop.active ? 'Einladungslink kopieren' : 'Freunde einladen (Co-op)';
-    $('pSave').classList.toggle('hidden', coop.isGuest); $('pRoles').classList.toggle('hidden', !coop.active); renderRoles(); openM('pause'); } else closeM('pause');
+    $('pSave').classList.toggle('hidden', coop.isGuest); $('pMoon').classList.toggle('hidden', !state.launched); $('pVoice').classList.toggle('hidden', !coop.active); $('pVoice').textContent = voice.on ? 'Sprachchat aus' : 'Sprachchat an (Mikrofon)'; $('pRoles').classList.toggle('hidden', !coop.active); renderRoles(); openM('pause'); } else closeM('pause');
 }
 async function backToMenu() {
   if (!coop.isGuest && world && running) await doSave();
@@ -1103,6 +1257,11 @@ function initMenus() {
   };
   $('pResume').onclick = () => pause(false);
   $('pRace').onclick = () => { pause(false); startRace(true); };
+  $('pStats').onclick = () => { pause(false); openStats(); };
+  $('pChallenge').onclick = () => { pause(false); startChallenge(true); };
+  $('pMoon').onclick = () => { pause(false); goMoon(); };
+  $('win2Moon').onclick = () => { closeM('win2'); goMoon(); };
+  $('pVoice').onclick = async () => { if (voice.on) { voice.disable(); toast('Sprachchat aus'); } else if (await voice.enable(sound.ctx)) toast('Sprachchat an. Mit C stummschalten.'); else toast('Kein Zugriff aufs Mikrofon', true); pause(true); };
   $('pAch').onclick = () => openAchs();
   $('mAch').onclick = () => openAchs();
   $('setMusic').value = Math.round(settings.music * 100); $('setMusic').oninput = e => { settings.music = e.target.value / 100; music.setVolume(settings.music); applySettings(); };
@@ -1131,17 +1290,21 @@ function loop() {
     updatePlayer(dt);
     const env = sky.update(dt, player.pos, sound);
     waterU.uTime.value = time; waterU.uRain.value = env.rain; waterU.fogColor.value.copy(scene.fog.color); waterU.fogNear.value = scene.fog.near; waterU.fogFar.value = scene.fog.far;
+    placesLight();
+    world.daylight = sky.day; world.growth = seasonInfo.growth;
     world.step(dt, time); if (!coop.isGuest) countMade();
     netTick(dt);
     physics.step(dt, player.pos, collect);
     for (let i = anims.length - 1; i >= 0; i--) if (!anims[i](dt)) anims.splice(i, 1);
     updateFx(dt, time); updateFires(dt); updateLaunch(dt); updatePings(dt);
     if (!coop.isGuest) hostHazards(dt);
-    villagers.hungry = state.hungry; villagers.update(dt, time, 1 - sky.day);
+    villagers.hungry = state.hungry; villagers.update(dt, time, 1 - sky.day, player.pos);
+    v6Tick(dt, time);
     water.position.y = world.floodLevel;
     pfx.update(dt, time, { night: 1 - sky.day, particles });
     extrasTick(dt, time);
-    mapT -= dt; if (mapT <= 0 && !$('minimap').classList.contains('hidden')) { mapT = 0.15; minimap.draw(0.15, { world, player: player.pos, face: player.face, villagers: villagers.list, capsule: CAPSULE,
+    $('minimap').style.visibility = places.kind ? 'hidden' : '';
+    mapT -= dt; if (mapT <= 0 && !places.kind && !$('minimap').classList.contains('hidden')) { mapT = 0.15; minimap.draw(0.15, { world, player: player.pos, face: player.face, villagers: villagers.list, capsule: CAPSULE,
       peers: [...coop.peers.entries()].map(([id, p]) => ({ pos: p.pos, color: SUIT[Math.max(0, [...avatars.keys()].indexOf(id)) % SUIT.length] })) }); }
     animals.update(dt, time, player.pos, { day: sky.day, rain: sky.rain });
     particles.update(dt, (x, z) => Math.max(height(x, z), 0.03));
@@ -1171,6 +1334,9 @@ async function boot() {
   sky.onLightning = lightningStrike;
   ports = new Ports(scene, world); emotes = new Emotes(scene, particles, sound); pet = new Pet(scene); race = new Race(scene);
   pet.pos.copy(player.pos); applySuit();
+  places = new Places(scene, { height, particles, sound, toast }); seasons = new Seasons(scene, TPL, terrain, sky); wfx = new WeatherFx(scene); trader = new Trader(scene, height);
+  if (state.moon) Object.assign(places.base, state.moon), places.drawBase();
+  setupTouch({ keys, cam, press: k => { dispatchEvent(new KeyboardEvent('keydown', { code: k })); setTimeout(() => dispatchEvent(new KeyboardEvent('keyup', { code: k })), 120); } });
   $('loading').textContent = 'Verbinde mit der Cloud …';
   const cloud = await initCloud();
   const save = await loadGame();
@@ -1192,6 +1358,6 @@ async function boot() {
   };
   $('reset').onclick = async () => { if (!$('reset').dataset.sure) { $('reset').dataset.sure = 1; $('reset').textContent = 'Wirklich alles löschen? Nochmals klicken.'; return; }
     await resetGame(); state.goals = []; location.reload(); };
-  window.__game = { emotes, doEmote, startRace, setPhoto, ach, get race() { return race; }, lightningStrike, get burning() { return burning; }, launch, renderGoal, coop, act, cam, state, get world() { return world; }, get player() { return player; }, give, setMode, toggleLuma, sky, get physics() { return physics; }, get animals() { return animals; }, particles, sound };
+  window.__game = { get places() { return places; }, goMoon, emotes, doEmote, startRace, setPhoto, ach, get race() { return race; }, lightningStrike, get burning() { return burning; }, launch, renderGoal, coop, act, cam, state, get world() { return world; }, get player() { return player; }, give, setMode, toggleLuma, sky, get physics() { return physics; }, get animals() { return animals; }, particles, sound };
 }
 boot();

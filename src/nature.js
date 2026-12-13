@@ -43,7 +43,7 @@ export function buildGrass(scene) {
     sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', 'float faceDirection = 1.0; vec3 normal = normalize( vNormal ); vec3 nonPerturbedNormal = normal;'); };
   // normals point up for soft lighting
   const nrm = blade.attributes.normal; for (let i = 0; i < nrm.count; i++) nrm.setXYZ(i, 0, 1, 0);
-  const COUNT = 38000;
+  const COUNT = 56000;
   const grass = new THREE.InstancedMesh(blade, mat, COUNT); grass.receiveShadow = true; grass.frustumCulled = false;
   const tiles = new Map(), m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3();
   let n = 0;
@@ -64,7 +64,7 @@ export function buildGrass(scene) {
   const fMat = new THREE.MeshStandardMaterial({ flatShading: true, roughness: 0.6 });
   const sMat = new THREE.MeshStandardMaterial({ color: '#4f7a33' });
   [sMat, fMat].forEach(mm => mm.onBeforeCompile = windVertex);
-  const FC = 3200, flowers = new THREE.InstancedMesh(fGeo, fMat, FC), stems = new THREE.InstancedMesh(stem, sMat, FC);
+  const FC = 5000, flowers = new THREE.InstancedMesh(fGeo, fMat, FC), stems = new THREE.InstancedMesh(stem, sMat, FC);
   const palette = ['#F2D04B', '#FFFFFF', '#B07CE8', '#F27B9B', '#F28C38'].map(c => new THREE.Color(c));
   const flowerSpots = [];
   let f = 0;

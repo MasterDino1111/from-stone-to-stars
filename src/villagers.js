@@ -3,6 +3,7 @@ import { height } from './terrain.js';
 
 // Survivors who move into stone huts. They walk to machines near their hut and work there (30 % faster),
 // sleep at night and need food. Every client animates them; only the host's boost and hunger count.
+const NAMES = ['Mira', 'Jonas', 'Lea', 'Noah', 'Elif', 'Luca', 'Nina', 'Arda', 'Sofia', 'Tim', 'Yara', 'Ben', 'Aiko', 'Malik'];
 const SKIN = ['#e8b99a', '#c98e6a', '#8d5a3c', '#f1cfb4'], TUNIC = ['#a0583c', '#5f7f9a', '#7a8a4a', '#9a6a9a', '#c99a4a'], HAIR = ['#3a2a1e', '#6a4a2a', '#c9a060', '#1e1a18', '#8a3a24'];
 
 function person(seed) {
@@ -38,7 +39,7 @@ export class Villagers {
       const p = person(this.seed++); this.scene.add(p.g);
       const pos = new THREE.Vector3(h.x + 1 + (k ? 0.7 : -0.7), h.y, h.z + 2.3);
       p.g.position.copy(pos);
-      this.list.push({ ...p, hut: h, k, pos, target: null, job: null, state: 'idle', t: Math.random() * 3, walk: 0, face: 0 });
+      this.list.push({ ...p, name: NAMES[(this.seed - 2) % NAMES.length], hut: h, k, pos, target: null, job: null, state: 'idle', t: Math.random() * 3, walk: 0, face: 0 });
     }
     for (const v of [...this.list]) if (!huts.includes(v.hut)) { this.scene.remove(v.g); this.list.splice(this.list.indexOf(v), 1); }
   }
@@ -53,7 +54,7 @@ export class Villagers {
     }
     return best;
   }
-  update(dt, t, night) {
+  update(dt, t, night, playerPos) {
     this.sync();
     const boost = new Map();
     for (const v of this.list) {
@@ -81,6 +82,7 @@ export class Villagers {
       v.walk += dt * (moving ? 9 : 0);
       const sw = moving ? Math.sin(v.walk) * 0.6 : 0, hit = working ? Math.max(0, Math.sin(t * 5 + v.k * 2)) * 1.6 : 0;
       v.legL.rotation.z = sw; v.legR.rotation.z = -sw; v.armL.rotation.z = -sw * 0.8; v.armR.rotation.z = sw * 0.8 + hit;
+      if (playerPos && v.g.visible && v.pos.distanceTo(playerPos) < 3.5 && !working) { v.armL.rotation.z = 2.8 + Math.sin(t * 10) * 0.3; v.face = Math.atan2(-(playerPos.z - v.pos.z), playerPos.x - v.pos.x); }
       v.tool.visible = working; v.body.position.y = 0.72 + (moving ? Math.abs(Math.cos(v.walk)) * 0.03 : Math.sin(t * 1.5 + v.k) * 0.008);
     }
     this.world.boost = boost;

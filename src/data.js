@@ -12,9 +12,14 @@ export const ITEMS = {
   nahrung: { name: 'Nahrung', color: '#E8B04A', model: 'item_nahrung', epoch: 2 },
   eisenerz: { name: 'Eisenerz', color: '#8a4a3a', model: 'item_eisenerz', epoch: 3 },
   eisen: { name: 'Eisen', color: '#9aa3ad', model: 'item_eisen', epoch: 3 },
+  gold: { name: 'Gold', color: '#f0c040', model: 'item_gold', epoch: 3 },
+  kristall: { name: 'Kristall', color: '#b48cff', model: 'item_kristall', epoch: 3 },
+  chip: { name: 'Chip', color: '#3fb87a', model: 'item_chip', epoch: 4 },
+  mondstein: { name: 'Mondgestein', color: '#c8c8cc', model: 'item_mondstein', epoch: 4 },
 };
 // which resource a node gives when harvested
 export const NODE_ITEM = { baum: 'holz', fels: 'stein', erz: 'erz', sand: 'sand', zinn: 'zinn', magnetit: 'eisenerz' };
+export const SEASONS = ['Frühling', 'Sommer', 'Herbst', 'Winter'];
 export const NODE_NAME = { baum: 'Baum', fels: 'Fels', erz: 'Erz', sand: 'Sand', zinn: 'Zinnerz', magnetit: 'Eisenerz' };
 
 // size = footprint in tiles; scale = model scale; kind = belt | producer | crafter | storage | power
@@ -67,6 +72,19 @@ export const BUILDINGS = {
     desc: 'Verbrennt alle 12 Sekunden 1 Holzkohle und macht alle Maschinen im Umkreis von 7 Feldern 50 % schneller.' },
   greifarm: { name: 'Greifarm', size: 1, scale: 0.75, kind: 'inserter', time: 1.2, cost: { eisen: 2, kupfer: 1 },
     desc: 'Nimmt Items vom Feld hinter sich (Kiste, Maschine oder Band) und legt sie aufs Feld davor.' },
+  tunnel: { name: 'Bandtunnel', size: 1, scale: 1, kind: 'belt', speed: 2.2, top: 0.2, tunnel: 5, cost: { stein: 4, holz: 2 },
+    desc: 'Schickt Items unter der Erde bis zu 5 Felder weit zum nächsten Bandtunnel in gleicher Richtung. So können sich Bänder kreuzen.' },
+  stall: { name: 'Ziegenstall', size: 2, scale: 1, kind: 'producer', makes: 'nahrung', time: 12, cost: { holz: 20, stein: 6 },
+    desc: 'Gezähmte Ziegen geben Milch: alle 12 Sekunden 1 Nahrung. Die Ziegen laufen im Gehege herum.' },
+  brunnen: { name: 'Brunnen', size: 1, scale: 1, kind: 'village', cost: { stein: 12, holz: 4 }, desc: 'Frisches Wasser fürs Dorf. Bewohner sind glücklicher und arbeiten schneller.' },
+  markt: { name: 'Marktstand', size: 2, scale: 1, kind: 'village', cost: { holz: 16, nahrung: 4 }, desc: 'Ein Treffpunkt fürs Dorf. Bewohner sind glücklicher und arbeiten schneller.' },
+  schule: { name: 'Schule', size: 2, scale: 1, kind: 'village', cost: { stein: 20, holz: 20, glas: 4 }, desc: 'Die Kinder lernen von LUMA. Forschung wird 10 % günstiger.' },
+  solarpanel: { name: 'Solarpanel', size: 2, scale: 0.6, kind: 'power', radius: 6, cost: { glas: 6, kupfer: 6, chip: 1 }, desc: 'Macht tagsüber Strom für alles im Umkreis von 6 Feldern.' },
+  strommast: { name: 'Strommast', size: 1, scale: 0.6, kind: 'power', radius: 8, relay: true, cost: { eisen: 2, kupfer: 2 }, desc: 'Leitet Strom weiter (8 Felder). Muss mit einem Solarpanel verbunden sein.' },
+  lampe: { name: 'Strassenlampe', size: 1, scale: 1, kind: 'lamp', cost: { eisen: 1, glas: 1, kupfer: 1 }, desc: 'Leuchtet nachts, wenn sie Strom hat.' },
+  elektroband: { name: 'Elektroband', size: 1, scale: 1, kind: 'belt', speed: 5.5, top: 0.45, elec: true, cost: { eisen: 1, kupfer: 1 }, desc: 'Das schnellste Band überhaupt. Braucht Strom.' },
+  chipfabrik: { name: 'Chipfabrik', size: 2, scale: 1, kind: 'crafter', input: { kupfer: 2, glas: 1, gold: 1 }, makes: 'chip', time: 10, cost: { eisen: 10, glas: 6, kristall: 2 },
+    desc: 'Macht aus 2 Kupfer, 1 Glas und 1 Gold einen Chip (10 Sekunden). Braucht Strom.', elec: true },
 };
 
 export const RESEARCH = [
@@ -118,11 +136,23 @@ export const RESEARCH = [
   { id: 'greifarm', unlocks: ['greifarm'], cost: { eisen: 6, bronze: 4 }, needs: ['eisen'], epoch: 3,
     fact: 'Der erste Industrieroboter, Unimate, arbeitete ab 1961 in einer Autofabrik und hob heisse Metallteile.',
     luma: 'Ein Arm mit Gelenken und Greifer: Er nimmt Dinge und legt sie woanders hin, ganz ohne dich.' },
+  { id: 'tunnel', unlocks: ['tunnel'], cost: { stein: 20, holz: 10 }, needs: ['wasserrad'], epoch: 2,
+    fact: 'Unter dem Gotthard fahren Züge durch den längsten Eisenbahntunnel der Welt: 57 Kilometer.',
+    luma: 'Wenn Bänder sich kreuzen müssen, schicken wir eines einfach unter der Erde durch.' },
+  { id: 'stall', unlocks: ['stall'], cost: { holz: 25, nahrung: 5 }, needs: ['dorf'], epoch: 2,
+    fact: 'Ziegen gehören zu den ersten Haustieren: Sie wurden schon vor über 10 000 Jahren gezähmt.',
+    luma: 'Die wilden Ziegen am Berg sind neugierig. Mit Futter und einem Stall bleiben sie bei uns.' },
+  { id: 'dorf2', unlocks: ['brunnen', 'markt', 'schule'], cost: { stein: 30, holz: 30, glas: 4 }, needs: ['dorf', 'glas'], epoch: 2,
+    fact: 'Die ersten Schulen gab es vor über 4000 Jahren in Mesopotamien. Die Kinder schrieben auf Tontafeln.',
+    luma: 'Ein Dorf braucht mehr als Hütten: Wasser, einen Markt und eine Schule. Glückliche Bewohner arbeiten besser.' },
+  { id: 'strom', unlocks: ['solarpanel', 'strommast', 'lampe', 'elektroband', 'chipfabrik'], cost: { eisen: 20, kupfer: 20, glas: 10, gold: 2 }, needs: ['dampf'], epoch: 4,
+    fact: 'Eine Solarzelle wandelt Licht direkt in Strom um. Albert Einstein bekam 1921 den Nobelpreis dafür, dass er diesen Effekt erklärte.',
+    luma: 'Elektrizität! Mit Kupferdraht, Glas und Gold aus der Höhle baue ich Solarzellen, Lampen und Chips. Jetzt kann ich wieder richtig denken.' },
 ];
 
 export const RESEARCH_NAMES = { meiler: 'Kohlemeiler', rutsche: 'Holzrutsche und Kiste', holzfaeller: 'Holzfäller-Posten', steinbruch: 'Steinbruch',
   lehmofen: 'Lehmofen', erzmine: 'Erzmine', wasserrad: 'Wasserrad und Lederband', dorf: 'Dorf: Hütte, Feld, Fischerei', glas: 'Glas', zinn: 'Zinnmine',
-  bronze: 'Bronze', sternwarte: 'Sternwarte', rakete: 'Rakete', eisen: 'Eisen', dampf: 'Dampfmaschine', greifarm: 'Greifarm' };
+  bronze: 'Bronze', sternwarte: 'Sternwarte', rakete: 'Rakete', eisen: 'Eisen', dampf: 'Dampfmaschine', greifarm: 'Greifarm', tunnel: 'Bandtunnel', stall: 'Ziegenstall', dorf2: 'Brunnen, Markt und Schule', strom: 'Elektrizität' };
 export const CAPSULE_NEED = { bronze: 20, glas: 15, kupfer: 20 };
 
 export const GOAL_COPPER = 25;
