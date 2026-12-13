@@ -22,7 +22,8 @@ class System {
     this.geo = g;
   }
   spawn(o) {
-    let q = this.p.find(x => x.life <= 0); if (!q) q = this.p[Math.floor(Math.random() * this.max)];
+    if (Particles.scale < 1 && Math.random() > Particles.scale) return;
+    this.cur = ((this.cur || 0) + 1) % this.max; const q = this.p[this.cur];
     Object.assign(q, { x: o.x, y: o.y, z: o.z, vx: o.vx || 0, vy: o.vy || 0, vz: o.vz || 0, life: o.life || 1, max: o.life || 1,
       size: o.size || 0.2, grow: o.grow || 0, g: o.g ?? 0, drag: o.drag ?? 0.5, r: o.r, gg: o.gg, b: o.b, a: o.a ?? 1, fade: o.fade ?? 1, ground: o.ground });
   }
@@ -44,6 +45,8 @@ class System {
 
 const rgb = h => { const c = new THREE.Color(h); return [c.r, c.g, c.b]; };
 export class Particles {
+  static scale = 1;
+  set scale(v) { Particles.scale = v; }
   constructor(scene) { this.soft = new System(scene, 2500, false); this.glow = new System(scene, 800, true); }
   update(dt, groundFn) { this.soft.update(dt, groundFn); this.glow.update(dt, groundFn); }
   emit(sys, n, base, fn) { for (let i = 0; i < n; i++) this[sys].spawn(Object.assign({}, base, fn ? fn(i) : {})); }

@@ -6,11 +6,11 @@ import { SEASONS, ITEMS } from './data.js';
 export const DAYS_PER_SEASON = 3;
 
 export class Seasons {
-  constructor(scene, TPL, terrainMesh, sky) {
+  constructor(scene, TPL, terrainMesh, sky, grassMat) {
     this.sky = sky; this.mats = [];
     const grab = (m, kind) => { if (m && m.color && !this.mats.some(x => x.m === m)) this.mats.push({ m, kind, base: m.color.clone() }); };
     for (const k of ['laubbaum', 'kiefer']) TPL[k]?.traverse(o => { if (o.isMesh) [].concat(o.material).forEach(m => { if (m.color.g > m.color.r * 1.05 && m.color.g > m.color.b) grab(m, k === 'laubbaum' ? 'leaf' : 'pine'); }); });
-    scene.traverse(o => { if (o.isInstancedMesh && o.count > 10000) grab(o.material, 'grass'); });
+    if (grassMat) grab(grassMat, 'grass');
     if (terrainMesh) grab(terrainMesh.material, 'ground');
     this.idx = -1;
     this.snow = new THREE.Points(new THREE.BufferGeometry(), new THREE.PointsMaterial({ color: '#ffffff', size: 0.12, transparent: true, opacity: 0.9, depthWrite: false }));

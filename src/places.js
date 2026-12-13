@@ -32,41 +32,55 @@ export class Places {
     for (const x of [-1.5, 1.5]) { const s = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.05, 0.9, 5), M('#5a3a22')); s.position.set(x, 0.45, 0.5); g.add(s); }
     g.traverse(o => { if (o.isMesh) o.castShadow = true; }); this.scene.add(g);
   }
+  // the walkable area (chambers + tunnels) in cave-local coordinates
+  walk(lx, lz, pad = 0) { return CHAMBERS.some(c => Math.hypot(lx - c.x, lz - c.z) < c.r - pad) || TUNNELS.some(([i, j]) => segD(lx, lz, CHAMBERS[i], CHAMBERS[j]) < TW / 2 - pad); }
   buildCave() {
     const g = new THREE.Group(); g.position.copy(CAVE); g.visible = false; this.cave = g;
-    const rockF = M('#6a625a'), rockW = M('#5a524a', { side: THREE.DoubleSide }), stal = M('#5a524a');
-    this.torches = [];
-    const torch = (x, z) => { const s = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 1.2, 5), M('#5a3a22')); s.position.set(x, 0.6, z); g.add(s);
-      this.torches.push(new Fire(g, x, 1.2, z, 0.5, 0)); const l = new THREE.PointLight('#ffa257', 30, 14, 1.3); l.position.set(x, 1.6, z); g.add(l); };
-    for (const c of CHAMBERS) {
-      const floor = new THREE.Mesh(jitter(new THREE.CircleGeometry(c.r + 0.6, 32).rotateX(-Math.PI / 2), 0.12), rockF); floor.position.set(c.x, 0, c.z); floor.receiveShadow = true; g.add(floor);
-      const dome = new THREE.Mesh(jitter(new THREE.SphereGeometry(c.r + 0.8, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), 0.6), rockW); dome.scale.y = 0.55; dome.position.set(c.x, 0, c.z); g.add(dome);
-      for (let i = 0; i < c.r * 3; i++) { const a = Math.random() * 6.28, r = Math.random() * c.r, hh = 0.4 + Math.random() * 1.2;
-        const st = new THREE.Mesh(new THREE.ConeGeometry(0.12 + Math.random() * 0.18, hh, 5), stal); st.position.set(c.x + Math.cos(a) * r, Math.sqrt(Math.max(0.5, (c.r + 0.8) ** 2 - r * r)) * 0.55 - hh / 2, c.z + Math.sin(a) * r); st.rotation.x = Math.PI; g.add(st); }
-      for (let k = 0; k < 2; k++) { const a = k * Math.PI + c.x; torch(c.x + Math.cos(a) * (c.r - 1), c.z + Math.sin(a) * (c.r - 1)); }
+    const minX = -36, maxX = 56, minZ = -40, maxZ = 40, H = 4.6, PAD = 40;
+    // floor and a closed ceiling
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(maxX - minX + PAD, maxZ - minZ + PAD, 60, 54).rotateX(-Math.PI / 2), M('#5e564e'));
+    const fp = floor.geometry.attributes.position; for (let i = 0; i < fp.count; i++) fp.setY(i, (Math.random() - .5) * 0.08); floor.geometry.computeVertexNormals();
+    floor.position.set((minX + maxX) / 2, 0, (minZ + maxZ) / 2); floor.receiveShadow = true; g.add(floor);
+    const ceil = new THREE.Mesh(new THREE.PlaneGeometry(maxX - minX + PAD, maxZ - minZ + PAD, 40, 34).rotateX(Math.PI / 2), M('#2e2824', { side: THREE.DoubleSide }));
+    const cp = ceil.geometry.attributes.position; for (let i = 0; i < cp.count; i++) cp.setY(i, (Math.random() - .5) * 0.6); ceil.geometry.computeVertexNormals();
+    ceil.position.set((minX + maxX) / 2, H, (minZ + maxZ) / 2); g.add(ceil);
+    // rock walls: a ring of boulders along the edge of the walkable area
+    const spots = [];
+    for (let x = minX; x <= maxX; x += 1.1) for (let z = minZ; z <= maxZ; z += 1.1) {
+      if (this.walk(x, z, -0.2)) continue;                                   // inside: no rock
+      if (!this.walk(x, z, -1.6)) continue;                                  // far outside: not needed
+      spots.push([x + (Math.random() - .5) * 0.4, z + (Math.random() - .5) * 0.4]);
     }
-    for (const [i, j] of TUNNELS) {
-      const A = CHAMBERS[i], B = CHAMBERS[j], len = Math.hypot(B.x - A.x, B.z - A.z), ang = Math.atan2(B.z - A.z, B.x - A.x);
-      const mid = new THREE.Vector3((A.x + B.x) / 2, 0, (A.z + B.z) / 2);
-      const fl = new THREE.Mesh(new THREE.PlaneGeometry(len, TW + 0.6).rotateX(-Math.PI / 2), rockF); fl.position.copy(mid).setY(0.01); fl.rotation.y = -ang; fl.receiveShadow = true; g.add(fl);
-      const tube = new THREE.Mesh(jitter(new THREE.CylinderGeometry(TW / 2 + 0.5, TW / 2 + 0.5, len, 12, 6, true, 0, Math.PI), 0.15), rockW);
-      tube.rotation.set(0, -ang, Math.PI / 2); tube.position.copy(mid); g.add(tube);
-      const n = Math.floor(len / 9); for (let k = 1; k <= n; k++) { const t = k / (n + 1); torch(A.x + (B.x - A.x) * t + Math.sin(ang) * (TW / 2 - 0.2), A.z + (B.z - A.z) * t - Math.cos(ang) * (TW / 2 - 0.2)); }
-    }
+    const rockGeo = jitter(new THREE.DodecahedronGeometry(1, 1), 0.25), wall = new THREE.InstancedMesh(rockGeo, M('#6a6158'), spots.length), mm = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
+    spots.forEach(([x, z], i) => { const sc = 0.9 + Math.random() * 0.5; q.setFromEuler(e.set(Math.random() * 3, Math.random() * 3, Math.random() * 3));
+      mm.compose(new THREE.Vector3(x, H / 2 - 0.2, z), q, new THREE.Vector3(sc, H / 2 + 0.4, sc)); wall.setMatrixAt(i, mm); });
+    wall.computeBoundingSphere(); wall.receiveShadow = true; g.add(wall);
+    // stalactites hanging from the ceiling inside the walkable area
+    const st = []; for (let k = 0; k < 220; k++) { const x = minX + Math.random() * (maxX - minX), z = minZ + Math.random() * (maxZ - minZ); if (this.walk(x, z, 0.6)) st.push([x, z]); }
+    const stal = new THREE.InstancedMesh(new THREE.ConeGeometry(0.16, 1, 5).rotateX(Math.PI), M('#544a42'), st.length);
+    st.forEach(([x, z], i) => { const h = 0.4 + Math.random() * 1.1; mm.compose(new THREE.Vector3(x, H - h / 2 - 0.1, z), q.identity(), new THREE.Vector3(1, h, 1)); stal.setMatrixAt(i, mm); }); g.add(stal);
+    // torches (light comes from the shared light pool, not from many point lights)
+    this.torches = []; this.lightSpots = [];
+    const torch = (x, z) => { const s2 = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 1.2, 5), M('#5a3a22')); s2.position.set(x, 0.6, z); g.add(s2);
+      this.torches.push({ fire: new Fire(g, x, 1.2, z, 0.5, 0), x: CAVE.x + x, z: CAVE.z + z }); this.lightSpots.push({ p: new THREE.Vector3(CAVE.x + x, 1.6, CAVE.z + z), i: 2.2, c: '#ffa257' }); };
+    for (const c of CHAMBERS) for (let k = 0; k < 2; k++) { const a = k * Math.PI + c.x * 0.1; torch(c.x + Math.cos(a) * (c.r - 1.2), c.z + Math.sin(a) * (c.r - 1.2)); }
+    for (const [i, j] of TUNNELS) { const A = CHAMBERS[i], B = CHAMBERS[j], len = Math.hypot(B.x - A.x, B.z - A.z), ang = Math.atan2(B.z - A.z, B.x - A.x), n = Math.floor(len / 10);
+      for (let k = 1; k <= n; k++) { const t = k / (n + 1); torch(A.x + (B.x - A.x) * t + Math.sin(ang) * (TW / 2 - 0.4), A.z + (B.z - A.z) * t - Math.cos(ang) * (TW / 2 - 0.4)); } }
     const pool = new THREE.Mesh(new THREE.CircleGeometry(2.2, 20).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#2a5a7a', roughness: 0.05, metalness: 0.4 })); pool.position.set(CHAMBERS[1].x - 2, 0.05, CHAMBERS[1].z + 2); g.add(pool);
-    // crystals and gold veins spread over the chambers
+    // crystals and gold veins
     let idx = 0;
-    for (const c of CHAMBERS) for (let i = 0; i < 4 + Math.floor(c.r / 3); i++, idx++) { const gold = idx % 2 === 0, a = idx * 2.1, r = 2 + (idx * 1.7) % (c.r - 2.5), x = c.x + Math.cos(a) * r, z = c.z + Math.sin(a) * r;
+    for (const c of CHAMBERS) for (let i = 0; i < 4 + Math.floor(c.r / 3); i++, idx++) { const gold = idx % 2 === 0, a = idx * 2.1, r = 2 + (idx * 1.7) % (c.r - 3), x = c.x + Math.cos(a) * r, z = c.z + Math.sin(a) * r;
       const n = new THREE.Group(); n.position.set(x, 0, z);
       if (gold) { const rock = new THREE.Mesh(jitter(new THREE.DodecahedronGeometry(0.45, 0), 0.12), M('#5a524a')); rock.position.y = 0.3; n.add(rock);
-        for (let k = 0; k < 5; k++) { const v = new THREE.Mesh(new THREE.DodecahedronGeometry(0.09, 0), M('#f0c040', { m: 0.9, r: 0.2, e: '#5a4010', ei: 0.5 })); v.position.set((Math.random() - .5) * 0.6, 0.2 + Math.random() * 0.4, (Math.random() - .5) * 0.6); n.add(v); } }
-      else { for (let k = 0; k < 4; k++) { const cc = new THREE.Mesh(new THREE.OctahedronGeometry(0.18).scale(0.6, 1.8, 0.6), M('#b48cff', { e: '#7a3aff', ei: 0.9, r: 0.1, m: 0.1 })); cc.position.set((Math.random() - .5) * 0.4, 0.3, (Math.random() - .5) * 0.4); cc.rotation.set((Math.random() - .5) * 0.6, 0, (Math.random() - .5) * 0.6); n.add(cc); }
-        if (idx % 4 === 1) { const l = new THREE.PointLight('#b48cff', 8, 5); l.position.y = 0.6; n.add(l); } }
+        for (let k = 0; k < 5; k++) { const v = new THREE.Mesh(new THREE.DodecahedronGeometry(0.09, 0), M('#f0c040', { m: 0.9, r: 0.2, e: '#5a4010', ei: 0.6 })); v.position.set((Math.random() - .5) * 0.6, 0.2 + Math.random() * 0.4, (Math.random() - .5) * 0.6); n.add(v); } }
+      else { for (let k = 0; k < 4; k++) { const cc = new THREE.Mesh(new THREE.OctahedronGeometry(0.18).scale(0.6, 1.8, 0.6), M('#b48cff', { e: '#8a4aff', ei: 1.4, r: 0.1, m: 0.1 })); cc.position.set((Math.random() - .5) * 0.4, 0.3, (Math.random() - .5) * 0.4); cc.rotation.set((Math.random() - .5) * 0.6, 0, (Math.random() - .5) * 0.6); n.add(cc); }
+        this.lightSpots.push({ p: new THREE.Vector3(CAVE.x + x, 0.8, CAVE.z + z), i: 1, c: '#b48cff' }); }
       g.add(n); this.nodes.push({ place: 'cave', obj: n, x: CAVE.x + x, z: CAVE.z + z, item: gold ? 'gold' : 'kristall', amount: 3, regrow: 0, name: gold ? 'Goldader' : 'Kristall' });
     }
-    for (const e of CAVE_EXITS) { const c = CHAMBERS[e.ch]; const ex = new THREE.Mesh(new THREE.CircleGeometry(1.2, 16), new THREE.MeshBasicMaterial({ color: '#cfe6ff', side: THREE.DoubleSide }));
-      ex.position.set(c.x + e.dx * (c.r - 0.3), 1.1, c.z + e.dz * (c.r - 0.3)); ex.lookAt(CAVE.x + c.x, 1.1, CAVE.z + c.z); ex.position.add(new THREE.Vector3()); g.add(ex);
-      const el = new THREE.PointLight('#cfe6ff', 20, 10); el.position.set(c.x + e.dx * (c.r - 1.5), 1.5, c.z + e.dz * (c.r - 1.5)); g.add(el); }
+    // glowing exits on the chamber wall
+    for (const ex of CAVE_EXITS) { const c = CHAMBERS[ex.ch], x = c.x + ex.dx * (c.r - 0.2), z = c.z + ex.dz * (c.r - 0.2);
+      const door = new THREE.Mesh(new THREE.CircleGeometry(1.3, 16), new THREE.MeshBasicMaterial({ color: '#dff0ff', side: THREE.DoubleSide })); door.position.set(x, 1.3, z); door.lookAt(c.x, 1.3, c.z); g.add(door);
+      this.lightSpots.push({ p: new THREE.Vector3(CAVE.x + c.x + ex.dx * (c.r - 1.5), 1.5, CAVE.z + c.z + ex.dz * (c.r - 1.5)), i: 2.5, c: '#cfe6ff' }); }
     this.scene.add(g);
   }
   buildMoon() {
@@ -113,8 +127,8 @@ export class Places {
   }
   get gravity() { return this.kind === 'moon' ? 2.7 : 16; }
   ground(x, z) { if (this.kind === 'cave') return CAVE.y; return MOON.y + moonH(x - MOON.x, z - MOON.z); }
-  blocked(x, z) { if (this.kind === 'cave') { const lx = x - CAVE.x, lz = z - CAVE.z;
-      return !(CHAMBERS.some(c => Math.hypot(lx - c.x, lz - c.z) < c.r - 0.5) || TUNNELS.some(([i, j]) => segD(lx, lz, CHAMBERS[i], CHAMBERS[j]) < TW / 2 - 0.3)); } return Math.hypot(x - MOON.x, z - MOON.z) > MR - 1; }
+  camOk(x, z) { return this.kind !== 'cave' || this.walk(x - CAVE.x, z - CAVE.z, 1.6); }
+  blocked(x, z) { if (this.kind === 'cave') return !this.walk(x - CAVE.x, z - CAVE.z, 0.5); return Math.hypot(x - MOON.x, z - MOON.z) > MR - 1; }
   enter(kind, player) {
     this.kind = kind; this.cave.visible = kind === 'cave'; this.moon.visible = kind === 'moon';
     const c = kind === 'cave' ? CAVE : MOON, e = CAVE_EXITS[this.door || 0], ch = CHAMBERS[e.ch];
@@ -148,9 +162,10 @@ export class Places {
     return 'put';
   }
   update(dt, t, camera) {
-    for (const f of this.doorFires) f.update(dt, t, camera);
+    if (!this.kind) for (const f of this.doorFires) f.update(dt, t, camera);
     for (const n of this.nodes) if (n.amount <= 0) { n.regrow -= dt; if (n.regrow <= 0) { n.amount = 3; n.obj.visible = true; } }
-    if (this.kind === 'cave') { for (const f of this.torches) f.update(dt, t, camera); if (Math.random() < dt * 0.4) this.sound.splash?.(CAVE.x - 4, 0, CAVE.z + 3, 0.15); }
+    if (this.kind === 'cave') { const c = camera.position; for (const f of this.torches) { const near = Math.hypot(f.x - c.x, f.z - c.z) < 22; f.fire.group.visible = near; if (near) f.fire.update(dt, t, camera); }
+      if (Math.random() < dt * 0.4) this.sound.splash?.(CAVE.x + 24, 0, CAVE.z + 8, 0.15); }
     if (this.kind === 'moon') this.earth.rotation.y += dt * 0.02;
   }
 }

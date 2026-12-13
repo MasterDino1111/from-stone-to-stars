@@ -43,9 +43,8 @@ export function buildGrass(scene) {
     sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', 'float faceDirection = 1.0; vec3 normal = normalize( vNormal ); vec3 nonPerturbedNormal = normal;'); };
   // normals point up for soft lighting
   const nrm = blade.attributes.normal; for (let i = 0; i < nrm.count; i++) nrm.setXYZ(i, 0, 1, 0);
-  const COUNT = 56000;
-  const grass = new THREE.InstancedMesh(blade, mat, COUNT); grass.receiveShadow = true; grass.frustumCulled = false;
-  const tiles = new Map(), m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3();
+  // grass in chunks of 16 m: only chunks in front of the camera and within the view distance get drawn
+  const COUNT = 56000, CH = 16, chunks = new Map(), tiles = new Map(), m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3();
   let n = 0;
   for (let i = 0; i < COUNT * 3 && n < COUNT; i++) {
     const x = (Math.random() * 2 - 1) * ISL, z = (Math.random() * 2 - 1) * ISL, hy = height(x, z);
@@ -53,11 +52,15 @@ export function buildGrass(scene) {
     const slope = Math.abs(height(x + 0.5, z) - hy) + Math.abs(height(x, z + 0.5) - hy); if (slope > 0.35) continue;
     if (Math.hypot(x + 2.5, z - 2.5) < 2.2) continue;
     q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.random() * 6.28); const sc = 0.7 + Math.random() * 0.9;
-    m.compose(p.set(x, hy - 0.02, z), q, s.set(sc, sc * (0.8 + Math.random() * 0.6), sc)); grass.setMatrixAt(n, m);
-    const key = Math.floor(x) + ',' + Math.floor(z); if (!tiles.has(key)) tiles.set(key, []); tiles.get(key).push(n); n++;
+    m.compose(p.set(x, hy - 0.02, z), q, s.set(sc, sc * (0.8 + Math.random() * 0.6), sc));
+    const ck = Math.floor(x / CH) + ',' + Math.floor(z / CH); if (!chunks.has(ck)) chunks.set(ck, { mats: [], cx: (Math.floor(x / CH) + 0.5) * CH, cz: (Math.floor(z / CH) + 0.5) * CH });
+    const c = chunks.get(ck); c.mats.push(m.clone());
+    const key = Math.floor(x) + ',' + Math.floor(z); if (!tiles.has(key)) tiles.set(key, []); tiles.get(key).push([ck, c.mats.length - 1]); n++;
   }
-  grass.count = n; scene.add(grass);
-
+  for (const c of chunks.values()) {
+    const g = new THREE.InstancedMesh(blade, mat, c.mats.length); c.mats.forEach((mm, i) => g.setMatrixAt(i, mm)); g.receiveShadow = true;
+    g.computeBoundingSphere(); c.mesh = g; c.total = c.mats.length; c.mats = null; scene.add(g);
+  }
   // flowers
   const fGeo = new THREE.IcosahedronGeometry(0.05, 0); const stem = new THREE.CylinderGeometry(0.008, 0.008, 0.25, 3); stem.translate(0, 0.125, 0);
   fGeo.translate(0, 0.27, 0);
@@ -85,8 +88,12 @@ export function buildGrass(scene) {
     flowerSpots,
     clearTile(x, z) {          // hide grass/flowers under a building
       const list = tiles.get(x + ',' + z); if (!list) return;
-      for (const i of list) { if (i >= 0) grass.setMatrixAt(i, zero); else { flowers.setMatrixAt(-1 - i, zero); stems.setMatrixAt(-1 - i, zero); } }
-      grass.instanceMatrix.needsUpdate = flowers.instanceMatrix.needsUpdate = stems.instanceMatrix.needsUpdate = true;
+      for (const i of list) { if (Array.isArray(i)) { const c = chunks.get(i[0]); c.mesh.setMatrixAt(i[1], zero); c.mesh.instanceMatrix.needsUpdate = true; } else { flowers.setMatrixAt(-1 - i, zero); stems.setMatrixAt(-1 - i, zero); } }
+      flowers.instanceMatrix.needsUpdate = stems.instanceMatrix.needsUpdate = true;
     },
+    grassMat: mat,
+    // density 0..1 and view distance for grass
+    setDensity(d) { for (const c of chunks.values()) c.mesh.count = Math.floor(c.total * d); },
+    cull(cam, dist, hide) { for (const c of chunks.values()) c.mesh.visible = !hide && Math.hypot(c.cx - cam.x, c.cz - cam.z) < dist; flowers.visible = stems.visible = !hide; },
   };
 }

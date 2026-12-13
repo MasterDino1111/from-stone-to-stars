@@ -94,7 +94,7 @@ const state = { inv: { holz: 0, stein: 0, erz: 0, kohle: 0, kupfer: 0, sand: 0, 
   stats: { holz: 0, stein: 0, erz: 0, sand: 0, zinn: 0, nahrung: 0, glas: 0, bronze: 0, made_kohle: 0, made_kupfer: 0, made_glas: 0, made_bronze: 0, made_eisen: 0, eisenerz: 0, eisen: 0, auto: 0, kisteKupfer: 0 },
   won: false, goals: [], story: [], team: { i: 0, base: null }, moon: null, capsule: { bronze: 0, glas: 0, kupfer: 0 }, capsuleFixed: false, launched: false, hungry: false };
 const coop = new Coop();
-const SET0 = { name: '', vol: 0.8, music: 0.5, shadows: true, suit: 'weiss', visor: 'blau', patch: 'ch', pet: 'fuchs' };
+const SET0 = { name: '', vol: 0.8, music: 0.5, shadows: true, suit: 'weiss', visor: 'blau', patch: 'ch', pet: 'fuchs', quality: 'mittel', res: 1, shadowQ: 'mittel', grass: 0.6, view: 1, fov: 50, sens: 1, invertY: false, fps: false, shake: true, ui: 1, hints: true, map: true, effects: 1, selfEcho: true, sprintToggle: false };
 const settings = (() => { try { return { ...SET0, ...JSON.parse(localStorage.getItem('vszs-settings') || '{}') }; } catch (e) { return { ...SET0 }; } })();
 if (!settings.name) settings.name = 'Astronaut ' + (10 + Math.floor(Math.random() * 90));
 let world, player, dirty = false;
@@ -249,7 +249,7 @@ function updatePlayer(dt) {
     const s = Math.sin(cam.yaw), c = Math.cos(cam.yaw);
     const dx = fx * c + fz * s, dz = -fx * s + fz * c;
     const wet = !places?.kind && isWater(player.pos.x, player.pos.z) ? 0.5 : 1;
-    player.sprint = keys.ShiftLeft && stamina > 0.05 && !photo; const sp = (player.sprint ? 8.8 : 5.2) * wet * dt;
+    player.sprint = (settings.sprintToggle ? sprintOn : keys.ShiftLeft) && stamina > 0.05 && !photo; const sp = (player.sprint ? 8.8 : 5.2) * wet * dt;
     const nx = player.pos.x + dx * sp, nz = player.pos.z + dz * sp;
     if (!blocked(nx, player.pos.z)) player.pos.x = nx;
     if (!blocked(player.pos.x, nz)) player.pos.z = nz;
@@ -304,7 +304,7 @@ function updatePlayer(dt) {
   const want = tgt.clone().add(off);
   want.y = places?.kind ? Math.max(want.y, places.ground(want.x, want.z) + 0.6) : Math.max(want.y, height(want.x, want.z) + 0.6, 0.6);
   if (places?.kind === 'cave') { want.y = Math.min(want.y, 3.4);
-    for (let k = 0; k < 12 && places.blocked(want.x, want.z); k++) want.lerp(tgt, 0.2); }
+    for (let k = 0; k < 20 && !places.camOk(want.x, want.z) && want.distanceTo(tgt) > 2.2; k++) want.lerp(tgt, 0.12); }
   camera.position.lerp(want, Math.min(1, dt * 10)); camera.lookAt(tgt);
   if (world) updateCameraFade();
   sound.listener = { x: camera.position.x, y: camera.position.y, z: camera.position.z, rx: Math.cos(cam.yaw), rz: -Math.sin(cam.yaw) };
@@ -625,6 +625,7 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyT') { openEmotes(); return; }
   if (e.code === 'KeyY' && wfx.wishT > 0) { wfx.wishT = 0; act({ a: 'wish' }); return; }
   if (e.code === 'KeyU') { openStats(); return; }
+  if (e.code === 'ShiftLeft' && settings.sprintToggle) { sprintOn = !sprintOn; }
   if (e.code === 'KeyV') { blueprintKey(); return; }
   if (e.code === 'KeyC' && voice.on) { voice.setMuted(!voice.muted); toast(voice.muted ? 'Mikrofon stumm' : 'Mikrofon an'); return; }
   if (e.code === 'KeyP') { setPhoto(!photo); return; }
@@ -644,7 +645,7 @@ const cv = renderer.domElement;
 cv.addEventListener('contextmenu', e => e.preventDefault());
 cv.addEventListener('pointermove', e => {
   mouse.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
-  if (rdrag) { cam.yaw -= (e.clientX - rdrag[0]) * 0.006; cam.pitch = Math.min(1.35, Math.max(0.12, cam.pitch + (e.clientY - rdrag[1]) * 0.004)); rdrag = [e.clientX, e.clientY]; }
+  if (rdrag) { cam.yaw -= (e.clientX - rdrag[0]) * 0.006 * settings.sens; cam.pitch = Math.min(1.35, Math.max(0.12, cam.pitch + (e.clientY - rdrag[1]) * 0.004 * settings.sens * (settings.invertY ? -1 : 1))); rdrag = [e.clientX, e.clientY]; }
   if (dragging && mode === 'build' && BUILDINGS[sel].kind === 'belt') {
     const t = hoverTile(); if (!t || !lastDrag) return;
     const dx = t[0] - lastDrag[0], dz = t[1] - lastDrag[1];
@@ -740,11 +741,13 @@ function updateFx(dt, time) {
   }
   for (const [i] of burning) { const n = world.nodes[i]; if (n) { lights.push({ p: new THREE.Vector3(n.x + .5, height(n.x + .5, n.z + .5) + 1.4, n.z + .5), i: 2, c: '#ff8a3a' }); fireD = Math.min(fireD, Math.hypot(n.x - player.pos.x, n.z - player.pos.z)); } }
   if (capsuleLight) capsuleLight.intensity = 4 + Math.sin(time * 2) * 1.5;
+  for (const b of world.buildings) if (b.lampOn) lights.push({ p: new THREE.Vector3(b.x + 0.9, b.y + 1.7, b.z + 0.5), i: 2.5, c: '#ffe2a0' });
+  const inCave = places?.kind === 'cave'; if (inCave) lights.splice(0, lights.length, ...places.lightSpots); else if (places?.kind) lights.length = 0;
   // nearest light sources get the pooled point lights (flickering fire)
   lights.sort((a, b) => a.p.distanceToSquared(player.pos) - b.p.distanceToSquared(player.pos));
   const night = 1 - sky.day;
   lightPool.forEach((l, i) => { const L = lights[i]; if (!L) { l.intensity = 0; return; } l.position.copy(L.p); l.color.set(L.c);
-    l.intensity = L.i * (0.85 + Math.sin(time * 11 + i) * 0.08 + Math.random() * 0.1) * (2 + night * 6); });
+    l.intensity = L.i * (0.85 + Math.sin(time * 11 + i) * 0.08 + Math.random() * 0.1) * (inCave ? 9 : 2 + night * 6); l.distance = inCave ? 16 : l.distance; });
   // ambience
   let trees = 0; for (const n of world.nodes) if (n.type === 'baum' && n.amount > 0 && Math.abs(n.x - player.pos.x) < 14 && Math.abs(n.z - player.pos.z) < 14) trees++;
   const r = Math.hypot(player.pos.x, player.pos.z * 1.08);
@@ -764,6 +767,7 @@ const CAPSULE = new THREE.Vector3(-2.5, 0, 2.5);
 const burning = new Map();           // node index -> { fire, t, spread }
 let ports = null, emotes = null, pet = null, race = null, photo = false, photoTgt = new THREE.Vector3(), selfieT = 0, achT = 1;
 const music = new Music(), ach = new Achievements(), stats = new Stats(), voice = new Voice(coop);
+let sprintOn = false, fpsN = 0, fpsT = 0, cullT = 0;
 let places = null, seasons = null, wfx = null, trader = null, storyT = 2, stamina = 1, bp = null, challenge = null, treasure = null, treasureObj = null, seasonInfo = { season: 0, winter: 0, growth: 1 }, landT = 0;
 let pfx = null, villagers = null, minimap = null, capsuleLight = null, floodHold = 0, floodWarned = false, hungerT = 60, launching = null;
 function loadExtra(d) {
@@ -847,20 +851,23 @@ function updateLaunch(dt) {
     life: 3 + Math.random() * 2, size: 0.5, grow: 1.2, drag: 0.8, r: 0.85, gg: 0.83, b: 0.8, a: 0.5 });
   particles.sparks(cx, y, cz, 3);
   if (sound.ctx && Math.random() < dt * 20) sound.burst({ dur: 0.3, gain: 0.25 / (1 + L.t * 0.05), freq: 200 + Math.random() * 300, filt: 'lowpass' });
-  camera.position.x += (Math.random() - .5) * 0.15 * Math.max(0, 1 - go / 6); camera.position.y += (Math.random() - .5) * 0.1 * Math.max(0, 1 - go / 6);
+  if (settings.shake) camera.position.x += (Math.random() - .5) * 0.15 * Math.max(0, 1 - go / 6); camera.position.y += (Math.random() - .5) * 0.1 * Math.max(0, 1 - go / 6);
   if (L.t > 11 && !L.done) { L.done = true; b.obj.visible = false; $('win2').classList.remove('hidden'); sound.jingle(); renderGoal(); }
 }
 // camera: trees between camera and astronaut fade out
 const fadeMats = new Map(), faded = new Set();
 function fadeMat(m) { let f = fadeMats.get(m); if (!f) { f = m.clone(); f.onBeforeCompile = m.onBeforeCompile; f.customProgramCacheKey = m.customProgramCacheKey; f.transparent = true; f.opacity = 0.28; f.depthWrite = false; fadeMats.set(m, f); } return f; }
 function setFaded(n, on) { n.obj.traverse(o => { if (!o.isMesh) return; if (on) { if (!o.userData.mat0) o.userData.mat0 = o.material; o.material = fadeMat(o.userData.mat0); } else if (o.userData.mat0) { o.material = o.userData.mat0; delete o.userData.mat0; } }); }
+const _fa = new THREE.Vector3(), _fb = new THREE.Vector3(), _fc = new THREE.Vector3(), _fd = new THREE.Vector3(); let fadeFrame = 0;
 function updateCameraFade() {
-  const a = camera.position, b = new THREE.Vector3(player.pos.x, player.pos.y + 1.2, player.pos.z), ab = b.clone().sub(a), L2 = ab.lengthSq(), now = new Set();
+  if (++fadeFrame % 3 || places?.kind) return;
+  const a = camera.position, b = _fb.set(player.pos.x, player.pos.y + 1.2, player.pos.z), ab = _fa.copy(b).sub(a), L2 = ab.lengthSq(), now = new Set(), R2 = (Math.sqrt(L2) + 4) ** 2;
   for (const n of world.nodes) {
     if (n.type !== 'baum' || !n.obj.visible || burning.has(n.idx)) continue;
-    const c = new THREE.Vector3(n.x + .5, height(n.x + .5, n.z + .5) + 2.0, n.z + .5);
-    const t = Math.max(0, Math.min(1, c.clone().sub(a).dot(ab) / L2)); if (t > 0.92) continue;
-    if (c.distanceTo(a.clone().addScaledVector(ab, t)) < 2.2 * n.baseScale) now.add(n);
+    const dx = n.x + .5 - player.pos.x, dz = n.z + .5 - player.pos.z; if (dx * dx + dz * dz > R2) continue;
+    const c = _fc.set(n.x + .5, n.obj.position.y + 2.0, n.z + .5);
+    const t = Math.max(0, Math.min(1, _fd.copy(c).sub(a).dot(ab) / L2)); if (t > 0.92) continue;
+    if (c.distanceTo(_fd.copy(a).addScaledVector(ab, t)) < 2.2 * n.baseScale) now.add(n);
   }
   for (const n of faded) if (!now.has(n)) setFaded(n, false);
   for (const n of now) if (!faded.has(n)) setFaded(n, true);
@@ -896,9 +903,11 @@ function usePlace(t) {
     if (r === 'stage') { sound.jingle(); particles.sparks(player.pos.x, player.pos.y + 1, player.pos.z, 40); toast(`Mondbasis Stufe ${places.base.stage} fertig!`); } else toast('Teile zur Mondbasis gebracht'); }
 }
 function goMoon() { fade(() => { places.enter('moon', player); toast('Willkommen auf dem Mond! Wenig Schwerkraft: Spring mal. Sammle Mondgestein und baue die Mondbasis.'); }); }
+const CAVE_BG = new THREE.Color('#060504'), MOON_BG = new THREE.Color('#000000');
 function placesLight() {
   const k = places.kind;
   sky.clouds.visible = !k; if (k) sky.rainLines.visible = false;
+  scene.background = k === 'cave' ? CAVE_BG : k === 'moon' ? MOON_BG : null; sky.dome.visible = k !== 'cave';
   if (k === 'cave') { sun.intensity *= 0.02; hemi.intensity = 0.35; hemi.color.set('#ffd8b0'); hemi.groundColor.set('#3a2a20'); scene.fog.color.set('#0a0806'); scene.fog.near = 6; scene.fog.far = 38; }
   if (k === 'moon') { sun.intensity = 3; sun.color.set('#ffffff'); hemi.intensity = 0.25; scene.fog.near = 900; scene.fog.far = 2000; renderer.toneMappingExposure = 1; }
 }
@@ -929,6 +938,7 @@ function v6Tick(dt, t) {
   const tev = trader.update(dt, t);
   if (tev === 'arrive') toast('Ein Händler-Schiff hat am Südstrand angelegt! Geh hin und drück E zum Tauschen.');
   if (tev === 'leave') toast('Das Händler-Schiff legt wieder ab.');
+  voice.selfEcho = settings.selfEcho;
   voice.update({ pos: player.pos, face: player.face, env: places.kind || '' }, coop.peers);
   if (voice.on) $('micIcon').classList.toggle('on', voice.speaking), $('micIcon').classList.toggle('muted', voice.muted);
   $('micIcon').classList.toggle('hidden', !voice.on);
@@ -1224,8 +1234,22 @@ async function backToMenu() {
   if (!coop.isGuest && world && running) await doSave();
   coop.leave(); const u = new URL(location.href); u.searchParams.delete('join'); location.href = u.toString();
 }
+const QUALITY = {
+  niedrig: { res: 0.6, shadowQ: 'aus', grass: 0.25, view: 0.7, effects: 0.5 },
+  mittel: { res: 1, shadowQ: 'mittel', grass: 0.6, view: 1, effects: 1 },
+  hoch: { res: 1.5, shadowQ: 'hoch', grass: 0.85, view: 1.2, effects: 1 },
+  ultra: { res: 2, shadowQ: 'hoch', grass: 1, view: 1.5, effects: 1 },
+};
+let lastShadow = '';
 function applySettings() {
   sound.volume = settings.vol; if (sound.master) sound.setEnabled(sound.enabled);
+  settings.shadows = settings.shadowQ !== 'aus';
+  renderer.setPixelRatio(Math.min(devicePixelRatio, settings.res)); renderer.setSize(innerWidth, innerHeight);
+  if (lastShadow !== settings.shadowQ) { lastShadow = settings.shadowQ; const sz = settings.shadowQ === 'hoch' ? 2048 : 1024; sun.shadow.mapSize.set(sz, sz); sun.shadow.map?.dispose(); sun.shadow.map = null; }
+  nature.setDensity(settings.grass); camera.fov = settings.fov; camera.far = 260 * settings.view + 160; camera.updateProjectionMatrix();
+  document.documentElement.style.setProperty('--ui', settings.ui); document.body.classList.toggle('nohints', !settings.hints);
+  $('fps').classList.toggle('hidden', !settings.fps); $('minimap').classList.toggle('hidden', !settings.map);
+  particles.scale = settings.effects;
   renderer.shadowMap.enabled = settings.shadows; sun.castShadow = settings.shadows;
   scene.traverse(o => { if (o.material) [].concat(o.material).forEach(m => m.needsUpdate = true); });
   try { localStorage.setItem('vszs-settings', JSON.stringify(settings)); } catch (e) { /* ignore */ }
@@ -1235,11 +1259,33 @@ function renderRoles() {
     '<div class="rhint">Sammler: oft ein Extra-Item · Baumeister: 20 % günstiger bauen · Forscher: 25 % günstiger forschen</div>';
   $('pRoles').querySelectorAll('[data-j]').forEach(b => b.onclick = () => { coop.job = b.dataset.j; coop.heartbeat(); renderRoles(); renderPeers(); renderBar(); toast(`Deine Rolle: ${JOBS[coop.job]}`); });
 }
+function renderGfx() {
+  const sel = (id, label, opts) => `<label class="field row">${label}<select data-s="${id}">${opts.map(([v, t]) => `<option value="${v}" ${String(settings[id]) === String(v) ? 'selected' : ''}>${t}</option>`).join('')}</select></label>`;
+  const rng = (id, label, min, max, step, fmt) => `<label class="field">${label} <em data-v="${id}">${fmt(settings[id])}</em><input type="range" data-s="${id}" min="${min}" max="${max}" step="${step}" value="${settings[id]}"></label>`;
+  const chk = (id, label) => `<label class="field row">${label}<input type="checkbox" data-s="${id}" ${settings[id] ? 'checked' : ''}></label>`;
+  const pct = v => Math.round(v * 100) + ' %';
+  $('gfx').innerHTML = `<div class="k">Grafik</div>
+    ${sel('quality', 'Qualität (Voreinstellung)', [['niedrig', 'Niedrig (schnell)'], ['mittel', 'Mittel'], ['hoch', 'Hoch'], ['ultra', 'Ultra'], ['eigene', 'Eigene']])}
+    ${sel('res', 'Auflösung', [[0.5, '50 %'], [0.6, '60 %'], [0.75, '75 %'], [1, '100 %'], [1.5, '150 %'], [2, 'Retina (200 %)']])}
+    ${sel('shadowQ', 'Schatten', [['aus', 'Aus'], ['mittel', 'Mittel'], ['hoch', 'Hoch']])}
+    ${rng('grass', 'Grasdichte', 0, 1, 0.05, pct)}${rng('view', 'Sichtweite', 0.5, 1.5, 0.05, pct)}${rng('effects', 'Partikel-Effekte', 0.2, 1, 0.1, pct)}
+    ${rng('fov', 'Sichtfeld (FOV)', 35, 80, 1, v => v + '°')}${chk('shake', 'Kamera wackeln')}${chk('fps', 'FPS anzeigen')}
+    <div class="k">Steuerung</div>${rng('sens', 'Maus-Empfindlichkeit', 0.3, 2.5, 0.1, pct)}${chk('invertY', 'Kamera hoch/runter umkehren')}${chk('sprintToggle', 'Rennen umschalten statt halten')}
+    <div class="k">Oberfläche</div>${rng('ui', 'Grösse der Anzeigen', 0.7, 1.3, 0.05, pct)}${chk('hints', 'Tasten-Hinweise unten anzeigen')}${chk('map', 'Minikarte anzeigen')}
+    <div class="k">Sprachchat</div>${chk('selfEcho', 'Eigenes Echo in Höhlen hören')}`;
+  $('gfx').querySelectorAll('[data-s]').forEach(el => el.oninput = el.onchange = () => {
+    const k = el.dataset.s; let v = el.type === 'checkbox' ? el.checked : el.tagName === 'SELECT' && !isNaN(+el.value) ? +el.value : el.type === 'range' ? +el.value : el.value;
+    settings[k] = v;
+    if (k === 'quality' && QUALITY[v]) Object.assign(settings, QUALITY[v]);
+    else if (['res', 'shadowQ', 'grass', 'view', 'effects'].includes(k)) settings.quality = 'eigene';
+    applySettings(); if (el.tagName === 'SELECT' || k === 'quality') renderGfx(); else { const em = $('gfx').querySelector(`[data-v="${k}"]`); if (em) em.textContent = ({ grass: pct, view: pct, effects: pct, sens: pct, ui: pct, fov: x => x + '°' }[k] || String)(v); }
+  });
+}
 function initMenus() {
-  $('setName').value = settings.name; $('setVol').value = Math.round(settings.vol * 100); $('setShadow').checked = settings.shadows;
+  renderGfx();
+  $('setName').value = settings.name; $('setVol').value = Math.round(settings.vol * 100);
   $('setName').oninput = e => { settings.name = e.target.value.trim().slice(0, 18) || 'Astronaut'; applySettings(); renderPeers(); };
   $('setVol').oninput = e => { settings.vol = e.target.value / 100; applySettings(); };
-  $('setShadow').onchange = e => { settings.shadows = e.target.checked; applySettings(); };
   document.querySelectorAll('[data-open]').forEach(b => b.onclick = () => openM(b.dataset.open));
   document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => closeM(b.dataset.close));
   $('mHost').onclick = async () => { $('mHost').disabled = true; $('mHost').textContent = 'Verbinde …'; startGame(); if (!await startHost()) { $('mHost').disabled = false; $('mHost').textContent = 'Co-op: Spiel hosten'; } };
@@ -1291,6 +1337,9 @@ function loop() {
     const env = sky.update(dt, player.pos, sound);
     waterU.uTime.value = time; waterU.uRain.value = env.rain; waterU.fogColor.value.copy(scene.fog.color); waterU.fogNear.value = scene.fog.near; waterU.fogFar.value = scene.fog.far;
     placesLight();
+    if (!places.kind) { scene.fog.near *= settings.view; scene.fog.far *= settings.view; }
+    cullT -= dt; if (cullT <= 0) { cullT = 0.25; nature.cull(camera.position, 30 + 45 * settings.view, !!places.kind); }
+    fpsN++; fpsT += dt; if (fpsT >= 0.5) { $('fps').textContent = Math.round(fpsN / fpsT) + ' FPS'; fpsN = 0; fpsT = 0; }
     world.daylight = sky.day; world.growth = seasonInfo.growth;
     world.step(dt, time); if (!coop.isGuest) countMade();
     netTick(dt);
@@ -1334,7 +1383,7 @@ async function boot() {
   sky.onLightning = lightningStrike;
   ports = new Ports(scene, world); emotes = new Emotes(scene, particles, sound); pet = new Pet(scene); race = new Race(scene);
   pet.pos.copy(player.pos); applySuit();
-  places = new Places(scene, { height, particles, sound, toast }); seasons = new Seasons(scene, TPL, terrain, sky); wfx = new WeatherFx(scene); trader = new Trader(scene, height);
+  places = new Places(scene, { height, particles, sound, toast }); seasons = new Seasons(scene, TPL, terrain, sky, nature.grassMat); wfx = new WeatherFx(scene); trader = new Trader(scene, height);
   if (state.moon) Object.assign(places.base, state.moon), places.drawBase();
   setupTouch({ keys, cam, press: k => { dispatchEvent(new KeyboardEvent('keydown', { code: k })); setTimeout(() => dispatchEvent(new KeyboardEvent('keyup', { code: k })), 120); } });
   $('loading').textContent = 'Verbinde mit der Cloud …';
