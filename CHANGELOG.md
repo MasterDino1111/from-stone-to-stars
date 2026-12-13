@@ -1,5 +1,15 @@
 # Changelog
 
+- v0.5: Emotes, Eisenzeit und sichtbare Ein- und Ausgänge
+  - Ein- und Ausgänge sichtbar: Beim Platzieren und beim Anschauen zeigen blaue Pfeile, was hinein muss („rein: Holz“), und ein oranger Pfeil, wo das Produkt herauskommt („raus: Holzkohle“). Minen, Dampfmaschine und Wasserrad zeigen ihren Arbeitskreis. Jede Maschine hat eine Holzrinne mit Farbschild auf der Ausgabeseite
+  - 10 Emotes mit T: Winken, Robo-Tanz, Schweizer Flagge hissen, Heureka, Jetpack-Hüpfer, Sterne zeigen, Hinsetzen, Schwerelos, High Five (zu zweit im Co-op) und Selfie (wird gespeichert). Mitspieler sehen die Emotes
+  - Fotomodus mit P: Oberfläche weg, Kamera fliegt frei, F speichert das Bild
+  - Anzug-Editor in den Einstellungen: 14 Anzugfarben, 4 Visiere, 7 Abzeichen, Begleiter. Mitspieler sehen deine Anzugfarbe
+  - Begleiter: Fuchs (gräbt manchmal Rohstoffe aus) oder schwebender Roboter
+  - Wettrennen mit 12 Ringen über die Insel, Zeitmessung und Rekord; im Co-op starten alle zusammen
+  - 19 Erfolge mit Belohnungen (Farben, Abzeichen, Roboter)
+  - Musik: ruhige, sich ständig verändernde Melodien, anders bei Tag und Nacht und in jeder Epoche; eigener Lautstärkeregler
+  - Eisenzeit (Bonus nach der Rakete): Eisenerz im Süden, Eisenmine, Eisenhütte, Dampfmaschine (macht Maschinen 50 % schneller) und Greifarm
 - v0.4: Bronzezeit, grössere Insel, Dorf und Rakete
   - Die Insel ist mehr als doppelt so gross: Berg mit Zinn im Nordwesten, Hochland im Osten mit zweitem Erzfeld, Sandhaufen an den Stränden, viel mehr Wald, Felsen und Tiere
   - Epoche 2 Bronzezeit: Sand, Glas, Zinnerz, Bronze und Nahrung; Sandgrube, Glasofen, Zinnmine, Bronzegiesserei und Bronzeband
