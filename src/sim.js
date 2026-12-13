@@ -21,9 +21,9 @@ export class World {
 
   // ---------------------------------------------------------------- resource nodes
   addNode(type, x, z, scale = 1, rot = 0, amount = 6) {
-    const model = type === 'baum' ? (this.pick() < 0.5 ? 'laubbaum' : 'kiefer') : { fels: 'felsen', erz: 'eisenerz', sand: 'sandhaufen', zinn: 'zinnerz' }[type];
+    const model = type === 'baum' ? (this.pick() < 0.5 ? 'laubbaum' : 'kiefer') : { fels: 'felsen', erz: 'eisenerz', sand: 'sandhaufen', zinn: 'zinnerz', magnetit: 'magnetit' }[type];
     const obj = this.models.clone(model);
-    const s = type === 'fels' ? scale * 0.62 : type === 'erz' || type === 'zinn' ? scale * 0.85 : scale;
+    const s = type === 'fels' ? scale * 0.62 : type === 'erz' || type === 'zinn' || type === 'magnetit' ? scale * 0.85 : scale;
     obj.scale.setScalar(s); obj.rotation.y = rot;
     obj.position.set(x + 0.5, height(x + 0.5, z + 0.5) - 0.05, z + 0.5);
     obj.userData.node = true; this.root.add(obj);
@@ -118,14 +118,14 @@ export class World {
     const d = b.def;
     if (d.kind === 'belt') return !b.item;
     if (d.kind === 'storage') return true;
-    if (d.kind === 'crafter') return d.input[t] !== undefined && (b.buf[t] || 0) < d.input[t] * 5;
+    if (d.kind === 'crafter' || d.kind === 'engine') return d.input[t] !== undefined && (b.buf[t] || 0) < d.input[t] * 5;
     return false;
   }
   insert(b, t, fromDir = null) {
     const d = b.def;
     if (d.kind === 'belt') { b.item = { type: t, prog: 0, mesh: this.itemMesh(t) }; return; }
     if (d.kind === 'storage') { b.store[t] = (b.store[t] || 0) + 1; this.onDeliver(b, t); return; }
-    if (d.kind === 'crafter') { b.buf[t] = (b.buf[t] || 0) + 1; }
+    if (d.kind === 'crafter' || d.kind === 'engine') { b.buf[t] = (b.buf[t] || 0) + 1; }
   }
   itemMesh(t) { const m = this.models.clone(ITEMS[t].model); m.scale.setScalar(1.25); this.itemRoot.add(m); return m; }
 
@@ -136,13 +136,41 @@ export class World {
     return false;
   }
 
+  // take one item out of building b (for the grabber arm)
+  takeFrom(b, want) {
+    const d = b.def;
+    if (d.kind === 'storage') { const k = Object.keys(b.store).find(k => b.store[k] > 0 && want(k)); if (k) { b.store[k]--; return k; } }
+    if ((d.kind === 'crafter' || d.kind === 'producer') && b.out.length && want(d.makes)) { b.out.pop(); return d.makes; }
+    if (d.kind === 'belt' && b.item && b.item.prog > 0.5 && want(b.item.type)) { const t = b.item.type; this.itemRoot.remove(b.item.mesh); b.item = null; return t; }
+    return null;
+  }
+  engineBoost() {
+    const m = new Map();
+    for (const e of this.buildings) if (e.def.kind === 'engine' && e.working)
+      for (const b of this.buildings) if ((b.def.kind === 'producer' || b.def.kind === 'crafter') && Math.hypot(b.x - e.x, b.z - e.z) <= e.def.radius) m.set(b.id, 1.5);
+    return m;
+  }
+
   // ---------------------------------------------------------------- simulation step
   step(dt, time) {
+    const eng = this.engineBoost();
     for (const n of this.nodes) if (n.amount <= 0 && !n.removed) { n.regrow -= dt; if (n.regrow <= 0) { n.amount = n.max; this.onRegrow(n); } }
     for (const b of this.buildings) {
       const d = b.def;
       b.flooded = !d.water && d.kind !== 'belt' && b.y < this.floodLevel - 0.02;
-      const halt = b.broken || b.flooded, bdt = dt * (this.boost.get(b.id) || 1);
+      const halt = b.broken || b.flooded, bdt = dt * (this.boost.get(b.id) || 1) * (eng.get(b.id) || 1);
+      if (d.kind === 'engine') {
+        if (b.timer > 0) { b.timer -= dt; b.working = !halt; }
+        else if ((b.buf.kohle || 0) > 0 && !halt) { b.buf.kohle--; b.timer = d.time; b.working = true; } else b.working = false;
+        continue;
+      }
+      if (d.kind === 'inserter') {
+        b.timer += dt; b.working = false; if (b.timer < d.time) continue; b.timer = 0;
+        const [dx, dz] = DIRS[b.rot], src = this.at(b.x - dx, b.z - dz), dst = this.at(b.x + dx, b.z + dz);
+        if (!src || !dst || src === dst || halt) continue;
+        const t = this.takeFrom(src, k => this.accepts(dst, k)); if (t) { this.insert(dst, t); b.working = true; b.swing = 1; }
+        continue;
+      }
       if (d.kind === 'producer') {
         b.working = !halt && (!d.near || this.nodesNear(d.near, b.x + d.size / 2, b.z + d.size / 2, d.radius).length > 0) && b.out.length < 5;
         if (b.working) { b.timer += bdt; if (b.timer >= d.time) { b.timer = 0; b.out.push(d.makes); } }
@@ -190,6 +218,8 @@ export class World {
     }
     // animations
     for (const b of this.buildings) {
+      if (b.type === 'dampfmaschine' && b.working) b.obj.getObjectByName('dampfmaschine_schwungrad')?.rotation.set(0, 0, -time * 3);
+      if (b.type === 'greifarm') { b.swing = Math.max(0, (b.swing || 0) - dt * 1.6); const ry = Math.sin((1 - b.swing) * Math.PI) * Math.PI; for (const n of ['greifarm_drehteil', 'greifarm_arm_unten', 'greifarm_arm_oben']) { const o = b.obj.getObjectByName(n); if (o) o.rotation.y = ry; } }
       if (b.type === 'wasserrad') b.obj.getObjectByName('wasserrad_rad')?.rotation.set(0, 0, -time * 0.9);
       const glow = b.obj.getObjectByName(b.type + '_glut') || b.obj.getObjectByName('lehmofen_glut');
       if (glow) glow.visible = b.working;

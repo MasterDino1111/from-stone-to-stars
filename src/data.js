@@ -10,10 +10,12 @@ export const ITEMS = {
   zinn: { name: 'Zinnerz', color: '#8A9BB0', model: 'item_zinn', epoch: 2 },
   bronze: { name: 'Bronze', color: '#C9953C', model: 'item_bronze', epoch: 2 },
   nahrung: { name: 'Nahrung', color: '#E8B04A', model: 'item_nahrung', epoch: 2 },
+  eisenerz: { name: 'Eisenerz', color: '#8a4a3a', model: 'item_eisenerz', epoch: 3 },
+  eisen: { name: 'Eisen', color: '#9aa3ad', model: 'item_eisen', epoch: 3 },
 };
 // which resource a node gives when harvested
-export const NODE_ITEM = { baum: 'holz', fels: 'stein', erz: 'erz', sand: 'sand', zinn: 'zinn' };
-export const NODE_NAME = { baum: 'Baum', fels: 'Fels', erz: 'Erz', sand: 'Sand', zinn: 'Zinnerz' };
+export const NODE_ITEM = { baum: 'holz', fels: 'stein', erz: 'erz', sand: 'sand', zinn: 'zinn', magnetit: 'eisenerz' };
+export const NODE_NAME = { baum: 'Baum', fels: 'Fels', erz: 'Erz', sand: 'Sand', zinn: 'Zinnerz', magnetit: 'Eisenerz' };
 
 // size = footprint in tiles; scale = model scale; kind = belt | producer | crafter | storage | power
 export const BUILDINGS = {
@@ -56,6 +58,15 @@ export const BUILDINGS = {
     desc: 'Mit Linsen aus Glas und einem Rohr aus Bronze sieht LUMA die Sterne wieder. Zeigt den Weg nach Hause.' },
   rakete: { name: 'Rakete', size: 3, scale: 0.55, kind: 'special', cost: { bronze: 40, kupfer: 60, glas: 20, kohle: 40 },
     desc: 'Die reparierte Kapsel auf einer selbstgebauten Rakete. Zurück zu den Sternen!' },
+  // ---- Epoche 3: Eisenzeit
+  eisenmine: { name: 'Eisenmine', size: 2, scale: 0.95, kind: 'producer', makes: 'eisenerz', near: 'magnetit', radius: 5, time: 7, cost: { stein: 20, bronze: 4 },
+    desc: 'Fördert alle 7 Sekunden Eisenerz. Eisenerz (rotbraun) gibt es im Süden der Insel.' },
+  eisenhuette: { name: 'Eisenhütte', size: 2, scale: 0.6, kind: 'crafter', input: { eisenerz: 2, kohle: 2 }, makes: 'eisen', time: 8, cost: { stein: 30, bronze: 6, glas: 2 },
+    desc: 'Schmilzt 2 Eisenerz mit 2 Holzkohle zu 1 Eisen (8 Sekunden).' },
+  dampfmaschine: { name: 'Dampfmaschine', size: 2, scale: 0.5, kind: 'engine', input: { kohle: 1 }, time: 12, radius: 7, cost: { eisen: 8, kupfer: 6, stein: 10 },
+    desc: 'Verbrennt alle 12 Sekunden 1 Holzkohle und macht alle Maschinen im Umkreis von 7 Feldern 50 % schneller.' },
+  greifarm: { name: 'Greifarm', size: 1, scale: 0.75, kind: 'inserter', time: 1.2, cost: { eisen: 2, kupfer: 1 },
+    desc: 'Nimmt Items vom Feld hinter sich (Kiste, Maschine oder Band) und legt sie aufs Feld davor.' },
 };
 
 export const RESEARCH = [
@@ -98,11 +109,20 @@ export const RESEARCH = [
   { id: 'rakete', unlocks: ['rakete'], cost: { bronze: 30, glas: 15, kupfer: 30 }, needs: ['sternwarte'], epoch: 2,
     fact: 'Eine Rakete fliegt, weil sie Gas nach unten ausstösst. Nach Newtons drittem Gesetz drückt das Gas die Rakete mit gleicher Kraft nach oben.',
     luma: 'Repariere die Kapsel und setze sie auf eine Rakete. Dann bringe ich dich nach Hause, zurück zu den Sternen.' },
+  { id: 'eisen', unlocks: ['eisenmine', 'eisenhuette'], cost: { bronze: 15, kohle: 20, glas: 4 }, needs: ['bronze'], epoch: 3,
+    fact: 'Eisen schmilzt erst bei 1538 °C. Darum kam die Eisenzeit nach der Bronzezeit: Man brauchte bessere Öfen mit Blasebälgen.',
+    luma: 'Im Süden messe ich Magnetit, ein Eisenerz, das sogar Kompassnadeln ablenkt. Mit genug Hitze wird daraus Eisen.' },
+  { id: 'dampf', unlocks: ['dampfmaschine'], cost: { eisen: 10, kupfer: 10 }, needs: ['eisen'], epoch: 3,
+    fact: 'James Watt verbesserte 1769 die Dampfmaschine. Damit begann die Industrielle Revolution.',
+    luma: 'Wasser dehnt sich beim Verdampfen auf das 1700-fache aus. Diese Kraft schiebt einen Kolben und dreht ein Schwungrad.' },
+  { id: 'greifarm', unlocks: ['greifarm'], cost: { eisen: 6, bronze: 4 }, needs: ['eisen'], epoch: 3,
+    fact: 'Der erste Industrieroboter, Unimate, arbeitete ab 1961 in einer Autofabrik und hob heisse Metallteile.',
+    luma: 'Ein Arm mit Gelenken und Greifer: Er nimmt Dinge und legt sie woanders hin, ganz ohne dich.' },
 ];
 
 export const RESEARCH_NAMES = { meiler: 'Kohlemeiler', rutsche: 'Holzrutsche und Kiste', holzfaeller: 'Holzfäller-Posten', steinbruch: 'Steinbruch',
   lehmofen: 'Lehmofen', erzmine: 'Erzmine', wasserrad: 'Wasserrad und Lederband', dorf: 'Dorf: Hütte, Feld, Fischerei', glas: 'Glas', zinn: 'Zinnmine',
-  bronze: 'Bronze', sternwarte: 'Sternwarte', rakete: 'Rakete' };
+  bronze: 'Bronze', sternwarte: 'Sternwarte', rakete: 'Rakete', eisen: 'Eisen', dampf: 'Dampfmaschine', greifarm: 'Greifarm' };
 export const CAPSULE_NEED = { bronze: 20, glas: 15, kupfer: 20 };
 
 export const GOAL_COPPER = 25;

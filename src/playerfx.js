@@ -20,20 +20,27 @@ function pick() {
   for (const s of [1, -1]) { const tip = new THREE.Mesh(new THREE.ConeGeometry(0.03, 0.1, 5), M('#b0aca4', { r: 0.3, m: 0.8 })); tip.position.set(0.52 - s * 0.02, s * 0.25, 0); tip.rotation.z = s > 0 ? 0.1 : Math.PI - 0.1; g.add(tip); }
   return g;
 }
-function swissPatch() {
-  const g = new THREE.Group();
-  g.add(new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.11, 0.012), M('#d52b1e', { r: 0.6 })));
-  const w = M('#ffffff', { r: 0.6 });
-  const a = new THREE.Mesh(new THREE.BoxGeometry(0.068, 0.02, 0.014), w), b = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.068, 0.014), w); a.position.z = b.position.z = 0.002; g.add(a, b);
-  return g;
+// arm patch drawn on a canvas: Swiss flag or one of the unlockable badges
+function patchTex(id) {
+  const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d');
+  const bg = { ch: '#d52b1e', stern: '#1b2a5a', atom: '#1a4a6a', blitz: '#2a2a30', rakete: '#2a1a4a', kamera: '#3a3a3a', herz: '#ffffff' }[id] || '#d52b1e';
+  g.fillStyle = bg; g.beginPath(); g.roundRect(4, 4, 120, 120, id === 'ch' ? 6 : 60); g.fill();
+  g.fillStyle = '#fff'; g.strokeStyle = '#fff'; g.lineWidth = 8; g.lineCap = 'round';
+  if (id === 'ch') { g.fillRect(52, 24, 24, 80); g.fillRect(24, 52, 80, 24); }
+  else if (id === 'herz') { g.fillStyle = '#e8463a'; g.beginPath(); g.moveTo(64, 100); g.bezierCurveTo(10, 60, 30, 20, 64, 45); g.bezierCurveTo(98, 20, 118, 60, 64, 100); g.fill(); }
+  else { g.font = '72px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText({ stern: '⭐', atom: '⚛️', blitz: '⚡', rakete: '🚀', kamera: '📷' }[id] || '?', 64, 70); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
+function swissPatch() { return new THREE.Mesh(new THREE.PlaneGeometry(0.11, 0.11), new THREE.MeshStandardMaterial({ map: patchTex('ch'), roughness: 0.7, side: THREE.DoubleSide })); }
 
 export class PlayerFx {
   constructor(scene, renderer, player) {
     this.p = player; this.scene = scene;
     // reflective visor
     const pm = new THREE.PMREMGenerator(renderer), env = pm.fromScene(new RoomEnvironment(), 0.04).texture;
-    player.obj.traverse(o => { if (o.isMesh && o.material.name?.startsWith('visor')) {
+    this.visors = [];
+    player.obj.traverse(o => { if (o.isMesh && o.material.name?.startsWith('visor')) { this.visors.push(o);
       o.material = new THREE.MeshPhysicalMaterial({ color: '#1b2a44', metalness: 0.95, roughness: 0.06, clearcoat: 1, clearcoatRoughness: 0.05, envMap: env, envMapIntensity: 1.6, emissive: '#0a1428', flatShading: false });
     } });
     // tools in the right hand (arm pivot at shoulder, hand ~0.56 m below)
@@ -42,7 +49,7 @@ export class PlayerFx {
     // tool on the back when not in use
     this.back = axe(); this.back.scale.setScalar(0.9); this.back.position.set(-0.42, 1.25, 0.12); this.back.rotation.set(0, 0, 1.9); player.body.add(this.back);
     // Swiss patch on the left upper arm, facing outwards
-    const sp = swissPatch(); sp.position.set(0.03, -0.12, -0.115); sp.rotation.y = Math.PI; player.armL.add(sp);
+    const sp = swissPatch(); sp.position.set(0.03, -0.12, -0.12); sp.rotation.y = Math.PI; player.armL.add(sp); this.patch = sp;
     // antenna + blinking light on the backpack
     const ant = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.35, 4), M('#cccccc', { m: 0.8, r: 0.3 })); ant.position.set(-0.3, 1.52, -0.14); player.body.add(ant);
     this.led = new THREE.Mesh(new THREE.SphereGeometry(0.022, 6, 4), new THREE.MeshBasicMaterial({ color: '#ff4a3a', toneMapped: false })); this.led.position.set(-0.3, 1.7, -0.14); player.body.add(this.led);
@@ -52,6 +59,8 @@ export class PlayerFx {
     for (let i = 0; i < 50; i++) { const m = new THREE.Mesh(pg, new THREE.MeshBasicMaterial({ color: '#7a6440', transparent: true, opacity: 0, depthWrite: false })); m.renderOrder = 1; scene.add(m); this.prints.push({ m, t: 0 }); }
     this.pi = 0; this.toolT = 0; this.tool = 'axe'; this.breathT = 2;
   }
+  setVisor(hex) { for (const v of this.visors) v.material.color.set(hex); }
+  setPatch(id) { if (this.patch) { this.patch.material.map?.dispose(); this.patch.material.map = patchTex(id); this.patch.material.needsUpdate = true; } }
   use(kind) { this.tool = kind === 'baum' ? 'axe' : 'pick'; this.toolT = 1.6; }
   footprint(x, y, z, face, side) {
     const f = this.prints[this.pi++ % this.prints.length], off = side ? 0.1 : -0.1;

@@ -5,6 +5,12 @@ import { buildProcModels } from './procmodels.js';
 import { Villagers } from './villagers.js';
 import { Minimap } from './minimap.js';
 import { PlayerFx } from './playerfx.js';
+import { Ports, addChute } from './ports.js';
+import { Emotes, EMOTES } from './emotes.js';
+import { Pet } from './pet.js';
+import { Music } from './music.js';
+import { Race, fmtTime } from './race.js';
+import { Achievements, ACH, SUIT_COLORS, PATCHES, VISORS, PETS } from './achievements.js';
 import { height, isWater, inIsland, buildTerrain, buildGrid, R } from './terrain.js';
 import { World } from './sim.js';
 import { initCloud, saveGame, loadGame, resetGame } from './save.js';
@@ -59,7 +65,7 @@ addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); ca
 // ------------------------------------------------------------------ models
 const MODEL_NAMES = ['astronaut_rig', 'kapselwrack', 'laubbaum', 'kiefer', 'felsen', 'eisenerz', 'lagerfeuer', 'meiler', 'wasserrad', 'lederband', 'holzfaeller',
   'steinbruch', 'kiste', 'lehmofen', 'erzmine', 'rutsche', 'item_holz', 'item_stein', 'item_kohle', 'item_erz', 'item_kupfer',
-  'item_glas', 'item_eisen', 'hochofen', 'steinhuette', 'eisenband', 'rakete'];
+  'item_glas', 'item_eisen', 'hochofen', 'steinhuette', 'eisenband', 'rakete', 'dampfmaschine', 'greifarm'];
 const TPL = {};
 const models = {
   clone(name) { const o = TPL[name].clone(true); return o; },
@@ -80,11 +86,12 @@ async function loadModels() {
 }
 
 // ------------------------------------------------------------------ state
-const state = { inv: { holz: 0, stein: 0, erz: 0, kohle: 0, kupfer: 0, sand: 0, glas: 0, zinn: 0, bronze: 0, nahrung: 0 }, researched: [],
-  stats: { holz: 0, stein: 0, erz: 0, sand: 0, zinn: 0, nahrung: 0, glas: 0, bronze: 0, made_kohle: 0, made_kupfer: 0, made_glas: 0, made_bronze: 0, auto: 0, kisteKupfer: 0 },
+const state = { inv: { holz: 0, stein: 0, erz: 0, kohle: 0, kupfer: 0, sand: 0, glas: 0, zinn: 0, bronze: 0, nahrung: 0, eisenerz: 0, eisen: 0 }, researched: [],
+  stats: { holz: 0, stein: 0, erz: 0, sand: 0, zinn: 0, nahrung: 0, glas: 0, bronze: 0, made_kohle: 0, made_kupfer: 0, made_glas: 0, made_bronze: 0, made_eisen: 0, eisenerz: 0, eisen: 0, auto: 0, kisteKupfer: 0 },
   won: false, goals: [], capsule: { bronze: 0, glas: 0, kupfer: 0 }, capsuleFixed: false, launched: false, hungry: false };
 const coop = new Coop();
-const settings = (() => { try { return { name: '', vol: 0.8, shadows: true, ...JSON.parse(localStorage.getItem('vszs-settings') || '{}') }; } catch (e) { return { name: '', vol: 0.8, shadows: true }; } })();
+const SET0 = { name: '', vol: 0.8, music: 0.5, shadows: true, suit: 'weiss', visor: 'blau', patch: 'ch', pet: 'fuchs' };
+const settings = (() => { try { return { ...SET0, ...JSON.parse(localStorage.getItem('vszs-settings') || '{}') }; } catch (e) { return { ...SET0 }; } })();
 if (!settings.name) settings.name = 'Astronaut ' + (10 + Math.floor(Math.random() * 90));
 let world, player, dirty = false;
 const unlocked = () => RESEARCH.filter(r => state.researched.includes(r.id)).flatMap(r => r.unlocks);
@@ -159,6 +166,11 @@ function genWorld() {
     if (!free(x, z)) continue; world.addNode('zinn', x, z, 0.8 + rnd() * 0.4, rnd() * 6.28, 6); n++;
   }
   n = 0;
+  for (let i = 0; i < 800 && n < 16; i++) {     // magnetite (iron ore) in the south
+    const a = rnd() * 6.28, r = rnd() * 9, x = Math.floor(6 + Math.cos(a) * r), z = Math.floor(40 + Math.sin(a) * r);
+    if (!free(x, z)) continue; world.addNode('magnetit', x, z, 0.8 + rnd() * 0.4, rnd() * 6.28, 6); n++;
+  }
+  n = 0;
   for (let i = 0; i < 4000 && n < 40; i++) {    // sand piles along the beaches
     const a = rnd() * 6.28, r = R * (0.8 + rnd() * 0.2), x = Math.floor(Math.cos(a) * r), z = Math.floor(Math.sin(a) * r / 1.08), h = height(x + .5, z + .5);
     if (!inIsland(x + .5, z + .5) || h < 0.08 || h > 0.38 || world.nodeTiles.has(x + ',' + z)) continue;
@@ -171,6 +183,7 @@ function genWorld() {
   world.onPlace = (b, loading) => {
     const s = b.def.size;
     if (b.type === 'meiler') meilerFx.set(b.id, new MeilerFx(scene, b, particles, sound));
+    addChute(b, world);
     for (const [tx, tz] of world.footprint(b.type, b.x, b.z)) nature.clearTile(tx, tz);
     if (b.def.kind !== 'belt') physics.addStatic('b' + b.id, b.x + s / 2, b.y + 0.7, b.z + s / 2, s / 2 * 0.9, 0.75, s / 2 * 0.9);
     if (!loading) { anims.push(grow(b.obj, b.def.scale)); particles.dust(b.x + s / 2, b.y, b.z + s / 2, 10 + s * 8); sound.thunk(b.x + s / 2, b.y, b.z + s / 2); }
@@ -217,8 +230,15 @@ function blocked(x, z) {
 function updatePlayer(dt) {
   let fx = 0, fz = 0;
   if (keys.KeyW) fz -= 1; if (keys.KeyS) fz += 1; if (keys.KeyA) fx -= 1; if (keys.KeyD) fx += 1;
+  if (photo) { // free camera
+    const s = Math.sin(cam.yaw), c = Math.cos(cam.yaw), sp = (keys.ShiftLeft ? 16 : 7) * dt;
+    photoTgt.x += (fx * c + fz * s) * sp; photoTgt.z += (-fx * s + fz * c) * sp;
+    if (keys.KeyQ) photoTgt.y -= sp; if (keys.KeyE) photoTgt.y += sp;
+    photoTgt.y = Math.max(photoTgt.y, height(photoTgt.x, photoTgt.z) + 0.3); fx = fz = 0;
+  }
   if (keys.ArrowLeft) cam.yaw += dt * 1.8; if (keys.ArrowRight) cam.yaw -= dt * 1.8;
   const moving = fx || fz;
+  if (moving && player.emote) emotes.stop(player);
   if (moving) {
     const l = Math.hypot(fx, fz); fx /= l; fz /= l;
     const s = Math.sin(cam.yaw), c = Math.cos(cam.yaw);
@@ -257,6 +277,7 @@ function updatePlayer(dt) {
     // idle: now and then check the wrist display
     if (player.idle > 8 && (player.idle % 12) < 2) { player.armL.rotation.z = 1.3; player.armL.rotation.x = 0.9; }
   }
+  if (player.emote) player.obj.position.y += emotes.apply(player, dt, clock.elapsedTime);
   // footsteps on each half stride
   const stepIdx = Math.floor(player.walk / Math.PI);
   if (moving && grounded && stepIdx !== player.lastStep) { player.lastStep = stepIdx; sound.step(player.pos.x, player.pos.y, player.pos.z, wet);
@@ -270,7 +291,7 @@ function updatePlayer(dt) {
   headlamp.target.position.copy(headlamp.position).addScaledVector(fwd, 6).add(new THREE.Vector3(0, -1.4, 0));
   headlamp.intensity = (1 - sky.day) * 30;
   // camera
-  const tgt = new THREE.Vector3(player.pos.x, player.pos.y + 1.3, player.pos.z);
+  const tgt = photo ? photoTgt.clone() : new THREE.Vector3(player.pos.x, player.pos.y + 1.3, player.pos.z);
   const off = new THREE.Vector3(Math.sin(cam.yaw) * Math.cos(cam.pitch), Math.sin(cam.pitch), Math.cos(cam.yaw) * Math.cos(cam.pitch)).multiplyScalar(cam.dist);
   const want = tgt.clone().add(off);
   want.y = Math.max(want.y, height(want.x, want.z) + 0.6, 0.6);
@@ -319,6 +340,9 @@ const STEPS = [
   { t: 'Repariere die Kapsel', p: 'Bring 20 Bronze, 15 Glas und 20 Kupfer zur Kapsel beim Absturzort und drücke E.', v: () => state.capsuleFixed ? 1 : Object.entries(CAPSULE_NEED).reduce((a, [k, v]) => a + state.capsule[k] / v, 0) / 3 },
   { t: 'Baue die Sternwarte', p: 'Erforsche die Sternwarte und baue sie. Schau nachts durch das Teleskop.', v: () => +world.buildings.some(b => b.type === 'sternwarte') },
   { t: 'Zurück zu den Sternen', p: 'Erforsche die Rakete, baue sie und starte sie mit E. LUMA bringt dich nach Hause.', v: () => +state.launched },
+  { t: 'Bonus: Eisen schmelzen', p: 'Erforsche Eisen. Eisenerz (rotbraun) liegt im Süden. Die Eisenhütte macht aus 2 Eisenerz und 2 Holzkohle 1 Eisen.', v: () => (state.stats.made_eisen || 0) / 1 },
+  { t: 'Bonus: Dampfkraft', p: 'Erforsche die Dampfmaschine und füttere sie mit Holzkohle. Maschinen in der Nähe laufen 50 % schneller.', v: () => +world.buildings.some(b => b.type === 'dampfmaschine' && b.working) },
+  { t: 'Bonus: Greifarm', p: 'Baue einen Greifarm: Er nimmt Items aus einer Kiste oder Maschine hinter sich und legt sie vorne ab.', v: () => +world.buildings.some(b => b.type === 'greifarm' && b.working) },
 ];
 // A step counts once it has been reached at any time, even before the tutorial got there.
 // Reaching a later step also completes every earlier one.
@@ -392,8 +416,9 @@ function hoverTile() {
   return [Math.floor(p.x - (s - 1) / 2), Math.floor(p.z - (s - 1) / 2)];
 }
 function updateGhost() {
-  if (mode !== 'build' || !ghost) return;
-  const t = hoverTile(); if (!t) { ghost.visible = false; return; }
+  if (mode !== 'build' || !ghost) { if (target?.building && !photo) { const b = target.building; ports.show(b.type, b.x, b.z, b.rot, b); } else ports.clear(); return; }
+  const t = hoverTile(); if (!t) { ghost.visible = false; ports.clear(); return; }
+  ports.show(sel, t[0], t[1], rot);
   ghost.visible = true; hover = t;
   const d = BUILDINGS[sel], s = d.size, [x, z] = t;
   let hy = -1e9; for (const [tx, tz] of world.footprint(sel, x, z)) hy = Math.max(hy, height(tx + .5, tz + .5));
@@ -428,7 +453,7 @@ function findTarget() {
   let txt = '';
   if (best.fire !== undefined) txt = 'Feuer löschen!';
   else if (best.capsule) txt = state.capsuleFixed ? 'Kapsel: repariert, LUMA hat volle Kraft' : 'Kapsel reparieren: ' + Object.entries(CAPSULE_NEED).map(([k, v]) => `${ITEMS[k].name} ${state.capsule[k]}/${v}`).join(', ');
-  else if (best.node) txt = { baum: 'Holz sammeln', fels: 'Stein abbauen', erz: 'Erz abbauen', sand: 'Sand schaufeln', zinn: 'Zinnerz abbauen' }[best.node.type];
+  else if (best.node) txt = { baum: 'Holz sammeln', fels: 'Stein abbauen', erz: 'Erz abbauen', sand: 'Sand schaufeln', zinn: 'Zinnerz abbauen', magnetit: 'Eisenerz abbauen' }[best.node.type];
   else if (best.building.broken) txt = `${best.building.def.name} ist kaputt: reparieren (2 Holz, 2 Stein)`;
   else if (best.building.flooded) txt = `${best.building.def.name} ist überflutet und wartet, bis das Wasser sinkt`;
   else { const b = best.building, d = b.def;
@@ -437,12 +462,14 @@ function findTarget() {
     if (b.type === 'rakete') txt = state.launched ? 'Die Rakete ist gestartet' : !state.capsuleFixed ? 'Rakete: zuerst die Kapsel reparieren' : !world.buildings.some(o => o.type === 'sternwarte') ? 'Rakete: zuerst eine Sternwarte bauen' : 'RAKETE STARTEN';
     if (d.kind === 'storage') { const n = Object.values(b.store).reduce((a, c) => a + c, 0); txt = `Kiste: ${n} Items herausnehmen`; }
     else if (d.kind === 'crafter') txt = `${d.name}: befüllen` + (b.out.length ? `, ${b.out.length} ${ITEMS[d.makes].name} nehmen` : '') + ` (${Object.entries(d.input).map(([k]) => `${ITEMS[k].name} ${b.buf[k] || 0}`).join(', ')})`;
+    else if (d.kind === 'engine') txt = `Dampfmaschine: ${b.working ? 'läuft, Maschinen in der Nähe 50 % schneller' : 'braucht Holzkohle'} (Holzkohle ${b.buf.kohle || 0}), befüllen`;
+    else if (d.kind === 'inserter') txt = 'Greifarm: nimmt hinten, legt vorne ab';
     else if (d.kind === 'producer') txt = `${d.name}: ` + (b.out.length ? `${b.out.length} ${ITEMS[d.makes].name} nehmen` : b.working ? 'arbeitet …' : d.near ? `kein ${NODE_NAME[d.near]} in der Nähe` : 'Lager voll'); }
   el.innerHTML = `<kbd>E</kbd>${txt}`; el.classList.remove('hidden');
 }
 function interact(t = target) {
   if (!t || performance.now() < player.coolUntil) return;
-  if (t.fire !== undefined) { player.coolUntil = performance.now() + 400; player.swing = 1; act({ a: 'douse', i: t.fire }); return; }
+  if (t.fire !== undefined) { player.coolUntil = performance.now() + 400; player.swing = 1; act({ a: 'douse', i: t.fire }); ach.bump('doused'); return; }
   if (t.capsule) { player.coolUntil = performance.now() + 400; act({ a: 'capsule' }); return; }
   if (t.node) {
     const n = t.node, cx = n.x + .5, cz = n.z + .5, gy = height(cx, cz);
@@ -475,7 +502,7 @@ function useBuilding(b, mine) {
   if (b.type === 'rakete') { if (state.launched) return msg; if (!state.capsuleFixed) toast('Repariere zuerst die Kapsel beim Absturzort');
     else if (!world.buildings.some(o => o.type === 'sternwarte')) toast('LUMA braucht eine Sternwarte, um den Kurs zu berechnen'); else launch(b, true); return msg; }
   if (d.kind === 'storage') { for (const [k, v] of Object.entries(b.store)) { if (v) { give(k, v); got += v; } } b.store = {}; if (got) toast(`${got} Items aus der Kiste genommen`); }
-  if (d.kind === 'crafter') {
+  if (d.kind === 'crafter' || d.kind === 'engine') {
     let put = 0;
     for (const [k, v] of Object.entries(d.input)) { const room = v * 5 - (b.buf[k] || 0), n = Math.min(room, state.inv[k]); if (n > 0) { b.buf[k] = (b.buf[k] || 0) + n; state.inv[k] -= n; put += n; } }
     if (put) { toast(`${put} Items in den ${d.name} gelegt`); renderInv(); }
@@ -546,18 +573,24 @@ function countMade() {
 const shown = id => !$(id).classList.contains('hidden');
 addEventListener('keydown', e => {
   if (e.target.tagName === 'INPUT') return;
-  if (shown('settings') || shown('controls')) { if (e.code === 'Escape') { closeM('settings'); closeM('controls'); } return; }
+  if (shown('settings') || shown('controls') || shown('achs')) { if (e.code === 'Escape') closeM('achs'); if (e.code === 'Escape') { closeM('settings'); closeM('controls'); } return; }
   if (shown('start')) return;
   if (shown('pause')) { if (e.code === 'Escape') pause(false); return; }
+  if (shown('emotes') || shown('achs')) { if (e.code === 'Escape' || e.code === 'KeyT') { closeM('emotes'); closeM('achs'); }
+    const n = e.code.startsWith('Digit') ? (+e.code.slice(5) || 10) : 0; if (shown('emotes') && n) doEmote(EMOTES[n - 1].id); return; }
   if (e.code === 'Tab') { e.preventDefault(); toggleLuma(); return; }
   if (shown('luma')) { if (e.code === 'Escape') toggleLuma(false); return; }
   if (e.code === 'Enter' && coop.active) { e.preventDefault(); openM('chat'); $('chatIn').focus(); return; }
+  if (e.code === 'Escape' && photo) { setPhoto(false); return; }
   if (e.code === 'Escape' && !mode) { pause(true); return; }
   keys[e.code] = true;
   if (e.code === 'KeyE') interact();
   if (e.code === 'KeyM') toggleSound();
   if (e.code === 'KeyN') $('minimap').classList.toggle('hidden');
   if (e.code === 'KeyG') doPing();
+  if (e.code === 'KeyT') { openEmotes(); return; }
+  if (e.code === 'KeyP') { setPhoto(!photo); return; }
+  if (photo && (e.code === 'KeyF' || e.code === 'Enter')) { snapshot2('foto'); return; }
   if (e.code === 'KeyB') setMode(mode === 'build' || mode === 'remove' ? null : 'build', sel || unlocked()[0] || null);
   if (e.code === 'KeyX') setMode(mode === 'remove' ? null : 'remove');
   if (e.code === 'KeyR' && mode === 'build') { rot = (rot + 1) % 4; }
@@ -691,6 +724,8 @@ function updateFx(dt, time) {
 // ------------------------------------------------------------------ Bronze Age systems: capsule, fire, flood, breakdowns, village, rocket
 const CAPSULE = new THREE.Vector3(-2.5, 0, 2.5);
 const burning = new Map();           // node index -> { fire, t, spread }
+let ports = null, emotes = null, pet = null, race = null, photo = false, photoTgt = new THREE.Vector3(), selfieT = 0, achT = 1;
+const music = new Music(), ach = new Achievements();
 let pfx = null, villagers = null, minimap = null, capsuleLight = null, floodHold = 0, floodWarned = false, hungerT = 60, launching = null;
 function loadExtra(d) { state.capsule = d.capsule || { bronze: 0, glas: 0, kupfer: 0 }; state.capsuleFixed = !!d.capsuleFixed; state.launched = !!d.launched; if (state.capsuleFixed) capsuleGlow(); }
 function capsuleGlow() {
@@ -804,6 +839,90 @@ function updatePings(dt) { for (const p of pingObjs) { p.t -= dt; p.ring.scale.s
 function doPing() { const pt = pickTerrain(), x = pt ? pt.x : player.pos.x, z = pt ? pt.z : player.pos.z; makePing(x, z, settings.name, '#ffd23a'); coop.send('ping', { x, z, name: settings.name }); }
 coop.on('ping', p => { makePing(p.x, p.z, p.name); toast(`${p.name} hat eine Stelle markiert`); });
 
+
+// ------------------------------------------------------------------ v0.5: emotes, photo mode, suit, pet, race, achievements, music
+function doEmote(id) {
+  closeM('emotes'); if (photo) return;
+  emotes.play(player, id); ach.bump('emote', id); coop.send('emote', { id });
+  if (id === 'selfie') selfieT = 1.3;
+  if (id === 'highfive') for (const a of avatars.values()) if (a.emote?.id === 'highfive' && a.obj.position.distanceTo(player.obj.position) < 3) highFive(a);
+}
+function highFive(a) {
+  const m = a.obj.position.clone().add(player.obj.position).multiplyScalar(0.5); particles.sparks(m.x, m.y + 2, m.z, 40); sound.jingle(); toast('High Five! 🙌'); ach.bump('highfive');
+}
+function openEmotes() {
+  $('emoteRing').innerHTML = EMOTES.map((e, i) => { const a = i / EMOTES.length * Math.PI * 2 - Math.PI / 2;
+    return `<button data-e="${e.id}" style="left:${50 + Math.cos(a) * 38}%;top:${50 + Math.sin(a) * 38}%"><span>${e.icon}</span><b>${e.name}</b><em>${(i + 1) % 10}</em></button>`; }).join('') + '<div class="mid">Emote<br><small>T oder Esc schliessen</small></div>';
+  $('emoteRing').querySelectorAll('[data-e]').forEach(b => b.onclick = () => doEmote(b.dataset.e));
+  openM('emotes');
+}
+function setPhoto(on) {
+  photo = on; document.body.classList.toggle('photo', on);
+  if (on) { photoTgt.set(player.pos.x, player.pos.y + 1.3, player.pos.z); setMode(null); toast('Fotomodus: WASD fliegen, Q/E hoch/runter, Maus drehen, F oder Enter: Foto, Esc: zurück'); }
+}
+function snapshot2(kind) {
+  const hide = document.body.classList.contains('photo');
+  renderer.render(scene, camera);
+  const url = renderer.domElement.toDataURL('image/jpeg', 0.92), a = document.createElement('a');
+  a.href = url; a.download = `vom-stein-zu-den-sternen-${kind}-${Date.now()}.jpg`; a.click();
+  ach.bump('photos'); sound.click(); $('flash').classList.add('on'); setTimeout(() => $('flash').classList.remove('on'), 150);
+  if (!hide) toast('Foto gespeichert (Download)');
+}
+// suit editor
+const suitHex = () => (SUIT_COLORS.find(c => c.id === settings.suit) || SUIT_COLORS[0]).c;
+function tintSuit(obj, hex) {
+  const col = new THREE.Color(hex);
+  obj.traverse(m => { if (!m.isMesh || m.material.name?.startsWith('visor')) return;
+    if (!m.userData.base) { m.material = m.material.clone(); m.userData.base = m.material.color.clone(); }
+    const b = m.userData.base; if (b.r > 0.55 && b.g > 0.55 && b.b > 0.55) m.material.color.copy(b).multiply(col); });
+}
+function applySuit() {
+  if (!player) return;
+  tintSuit(player.obj, suitHex());
+  const v = VISORS.find(x => x.id === settings.visor) || VISORS[0]; pfx?.setVisor(v.c); pfx?.setPatch(settings.patch);
+  pet?.set(settings.pet);
+}
+function renderLooks() {
+  const sw = (list, key, kind) => list.map(x => { const ok = ach.has(x.ach), r = ACH.find(a => a.id === x.ach);
+    return `<button class="sw ${settings[key] === x.id ? 'on' : ''} ${ok ? '' : 'locked'}" data-k="${key}" data-v="${x.id}" title="${ok ? x.name : 'Gesperrt: Erfolg „' + r.name + '“ (' + r.desc + ')'}">${kind === 'c' ? `<i style="background:${x.c}"></i>` : ''}${x.name}${ok ? '' : ' 🔒'}</button>`; }).join('');
+  $('looks').innerHTML = `<div class="k">Anzugfarbe</div><div class="sws">${sw(SUIT_COLORS, 'suit', 'c')}</div><div class="k">Visier</div><div class="sws">${sw(VISORS, 'visor', 'c')}</div>
+    <div class="k">Abzeichen</div><div class="sws">${sw(PATCHES, 'patch')}</div><div class="k">Begleiter</div><div class="sws">${sw(PETS, 'pet')}</div>`;
+  $('looks').querySelectorAll('.sw').forEach(b => b.onclick = () => { if (b.classList.contains('locked')) { toast(b.title, true); return; } settings[b.dataset.k] = b.dataset.v; applySettings(); applySuit(); renderLooks(); });
+}
+function openAchs() {
+  $('achList').innerHTML = ACH.map(a => `<div class="ach ${ach.has(a.id) ? 'got' : ''}"><b>${ach.has(a.id) ? '🏆' : '🔒'} ${a.name}</b><span>${a.desc}</span><em>Belohnung: ${a.reward}</em></div>`).join('');
+  $('achCount').textContent = `${ACH.filter(a => ach.has(a.id)).length} von ${ACH.length}`;
+  openM('achs');
+}
+function startRace(local) {
+  race.start(); $('race').classList.remove('hidden'); setPhoto(false);
+  if (local && coop.active) coop.send('race', { name: settings.name });
+  toast('Wettrennen! Lauf durch alle 12 Ringe, der grüne ist der nächste.');
+}
+function extrasTick(dt, t) {
+  emotes.update(dt, t);
+  pet.update(dt, t, player, (x, z) => { const k = ['holz', 'stein', 'erz', 'kohle', 'sand'][Math.floor(Math.random() * 5)];
+    physics.spawn(k, { x, y: height(x, z) + 0.4, z }, { x: (player.pos.x - x) * 0.8, y: 3, z: (player.pos.z - z) * 0.8 });
+    toast(`${settings.pet === 'roboter' ? 'Dein Roboter' : 'Dein Fuchs'} hat ${ITEMS[k].name} gefunden!`); });
+  ports.update(t);
+  // music follows day/night and epoch
+  const ep = RESEARCH.some(r => r.epoch === 3 && state.researched.includes(r.id)) ? 3 : RESEARCH.some(r => r.epoch === 2 && state.researched.includes(r.id)) ? 2 : 1;
+  music.setOn(sound.enabled); music.update(1 - sky.day, ep);
+  // selfie: swing the camera in front of the astronaut, take the picture, swing back
+  if (selfieT > 0) { selfieT -= dt; if (selfieT > 0.4) { cam.yaw += (player.face + Math.PI / 2 - 0.5 - cam.yaw) * Math.min(1, dt * 4); cam._d = cam._d ?? cam.dist; cam.dist += (3.2 - cam.dist) * Math.min(1, dt * 4); }
+    else if (!cam._shot) { cam._shot = true; snapshot2('selfie'); } if (selfieT <= 0) { cam.dist = cam._d ?? cam.dist; delete cam._d; delete cam._shot; } }
+  // race
+  const ev = race.update(dt, player.pos);
+  if (race.active || ev) { $('race').innerHTML = race.t < 0 ? `<b>${Math.ceil(-race.t)}</b>` : `<b>${fmtTime(Math.max(0, race.t))}</b><span>Ring ${Math.min(race.i + 1, 12)} / 12${race.best ? ` · Rekord ${fmtTime(race.best)}` : ''}</span>`; }
+  if (ev?.startsWith('count')) sound.click(); if (ev === 'go') { sound.jingle(); toast('LOS!'); } if (ev === 'checkpoint') sound.pop(player.pos.x, player.pos.y, player.pos.z);
+  if (ev === 'checkpoint' && race.next) minimap.ping(race.next.x, race.next.z, '#7dff6a');
+  if (ev === 'go') minimap.ping(race.next.x, race.next.z, '#7dff6a');
+  if (ev === 'finish') { sound.jingle(); toast(`Ziel! ${fmtTime(race.time)}${race.record ? ' · Neuer Rekord!' : ''}`); ach.bump('raced'); if (!ach.local.bestRace || race.time < ach.local.bestRace) ach.local.bestRace = race.time; ach.save();
+    if (coop.active) coop.send('chat', { name: '🏁 ' + settings.name, text: `Ziel in ${fmtTime(race.time)}` }); setTimeout(() => $('race').classList.add('hidden'), 4000); }
+  // achievements
+  achT -= dt; if (achT <= 0) { achT = 1; for (const a of ach.check({ state, stats: state.stats, world })) { sound.jingle(); toast(`🏆 Erfolg: ${a.name} · Belohnung: ${a.reward}`); renderLooks(); } }
+}
+
 // ------------------------------------------------------------------ co-op
 let lastInv = '', invT = 0, syncT = 0, posT = 0;
 function sendInv(force = false) {
@@ -879,7 +998,7 @@ function avatarFor(id, name) {
   const o = models.clone('astronaut_rig'); const col = new THREE.Color(SUIT[avatars.size % SUIT.length]);
   o.traverse(m => { if (m.isMesh) { m.material = m.material.clone(); const c = m.material.color; if (c && c.r > 0.55 && c.g > 0.55 && c.b > 0.55) c.lerp(col, 0.6); } });
   const part = n => o.getObjectByName(n);
-  a = { obj: o, tag: nameTag(name), name, pos: new THREE.Vector3(), face: 0, legL: part('astro_leg_l'), legR: part('astro_leg_r'), armL: part('astro_arm_l'), armR: part('astro_arm_r') };
+  a = { obj: o, tag: nameTag(name), name, pos: new THREE.Vector3(), face: 0, legL: part('astro_leg_l'), legR: part('astro_leg_r'), armL: part('astro_arm_l'), armR: part('astro_arm_r'), body: part('astro_body') };
   o.add(a.tag); scene.add(o); avatars.set(id, a); return a;
 }
 function updateAvatars(dt) {
@@ -890,14 +1009,17 @@ function updateAvatars(dt) {
     let d = q.face - a.face; d = Math.atan2(Math.sin(d), Math.cos(d)); a.face += d * Math.min(1, dt * 10);
     a.obj.position.copy(a.pos); a.obj.rotation.y = a.face;
     const sw = Math.sin(q.walk) * 0.75 * q.speed, chop = q.swing > 0 ? Math.sin((1 - q.swing) * Math.PI) * 2.2 : 0;
-    if (a.legL) { a.legL.rotation.z = sw; a.legR.rotation.z = -sw; a.armL.rotation.z = -sw * 0.8; a.armR.rotation.z = sw * 0.8 + chop; }
+    if (a.legL) { a.legL.rotation.z = sw; a.legR.rotation.z = -sw; a.armL.rotation.z = -sw * 0.8; a.armR.rotation.z = sw * 0.8 + chop; a.armR.rotation.x = 0; a.armL.rotation.x = 0; a.body.rotation.set(0, 0, 0); }
+    if (q.speed > 0.2 && a.emote) emotes.stop(a);
+    if (a.emote) a.obj.position.y += emotes.apply(a, dt, clock.elapsedTime);
+    if (q.suit && a.suit !== q.suit) { a.suit = q.suit; tintSuit(a.obj, q.suit); }
   }
   for (const [id, a] of avatars) if (!coop.peers.get(id)?.pos) { scene.remove(a.obj); avatars.delete(id); }
 }
 function netTick(dt) {
   if (!coop.active) return;
   posT -= dt; if (posT <= 0) { posT = 0.1; coop.send('pos', { name: settings.name, x: +player.pos.x.toFixed(2), y: +player.pos.y.toFixed(2), z: +player.pos.z.toFixed(2),
-    face: +player.face.toFixed(2), walk: +player.walk.toFixed(2), speed: +player.speed.toFixed(2), swing: +player.swing.toFixed(2) }); }
+    face: +player.face.toFixed(2), walk: +player.walk.toFixed(2), speed: +player.speed.toFixed(2), swing: +player.swing.toFixed(2), suit: suitHex() }); }
   if (coop.isHost) { invT -= dt; syncT -= dt; if (invT <= 0) { invT = 0.3; sendInv(); } if (syncT <= 0) { syncT = 1.5; sendSync(); } }
   updateAvatars(dt);
 }
@@ -927,16 +1049,19 @@ coop.on('inv', applyInv);
 coop.on('sync', applySync);
 coop.on('deny', p => { if (p.to === coop.id) { toast(p.msg, p.bad); if (p.bad) sound.error(); } });
 coop.on('chat', p => chatLine(p.name, p.text));
+coop.on('emote', p => { const a = avatars.get(p.from); if (a) emotes.play(a, p.id);
+  if (p.id === 'highfive' && player.emote?.id === 'highfive' && a && a.obj.position.distanceTo(player.obj.position) < 3) highFive(a); });
+coop.on('race', p => { if (!race.active) { startRace(false); toast(`${p.name} hat ein Wettrennen gestartet!`); } });
 
 async function startHost() {
   const code = await coop.host(undefined, settings.name);
   if (!code) { toast('Co-op-Server nicht erreichbar', true); return false; }
-  renderPeers(); toast(`Co-op gestartet. Code: ${code}`); copyInvite(); return true;
+  renderPeers(); toast(`Co-op gestartet. Code: ${code}`); copyInvite(); ach.bump('coop'); return true;
 }
 
 // ------------------------------------------------------------------ menus
 const openM = id => $(id).classList.remove('hidden'), closeM = id => $(id).classList.add('hidden');
-function startGame() { closeM('start'); running = true; clock.getDelta(); sound.start(); sound.volume = settings.vol; sound.setEnabled(sound.enabled); }
+function startGame() { closeM('start'); running = true; clock.getDelta(); sound.start(); sound.volume = settings.vol; sound.setEnabled(sound.enabled); music.vol = settings.music; music.start(sound.ctx, sound.ctx.destination); }
 function pause(show) {
   if (show) { $('pCode').innerHTML = coop.active ? `Co-op-Code: <b>${coop.code}</b>` : 'Einzelspieler'; $('pInvite').textContent = coop.active ? 'Einladungslink kopieren' : 'Freunde einladen (Co-op)';
     $('pSave').classList.toggle('hidden', coop.isGuest); $('pRoles').classList.toggle('hidden', !coop.active); renderRoles(); openM('pause'); } else closeM('pause');
@@ -974,9 +1099,14 @@ function initMenus() {
     const r = await coop.join(code, settings.name);
     $('mJoinGo').disabled = false;
     if (r.error) { $('joinMsg').textContent = r.error; return; }
-    applySnap(r.snap); startGame(); renderPeers(); toast(`Du spielst jetzt mit im Spiel ${code}`);
+    applySnap(r.snap); startGame(); renderPeers(); ach.bump('coop'); toast(`Du spielst jetzt mit im Spiel ${code}`);
   };
   $('pResume').onclick = () => pause(false);
+  $('pRace').onclick = () => { pause(false); startRace(true); };
+  $('pAch').onclick = () => openAchs();
+  $('mAch').onclick = () => openAchs();
+  $('setMusic').value = Math.round(settings.music * 100); $('setMusic').oninput = e => { settings.music = e.target.value / 100; music.setVolume(settings.music); applySettings(); };
+  renderLooks();
   $('pInvite').onclick = async () => { if (coop.active) copyInvite(); else if (await startHost()) pause(true); };
   $('pSave').onclick = () => { doSave(true); pause(false); };
   $('pMenu').onclick = () => backToMenu();
@@ -1010,6 +1140,7 @@ function loop() {
     villagers.hungry = state.hungry; villagers.update(dt, time, 1 - sky.day);
     water.position.y = world.floodLevel;
     pfx.update(dt, time, { night: 1 - sky.day, particles });
+    extrasTick(dt, time);
     mapT -= dt; if (mapT <= 0 && !$('minimap').classList.contains('hidden')) { mapT = 0.15; minimap.draw(0.15, { world, player: player.pos, face: player.face, villagers: villagers.list, capsule: CAPSULE,
       peers: [...coop.peers.entries()].map(([id, p]) => ({ pos: p.pos, color: SUIT[Math.max(0, [...avatars.keys()].indexOf(id)) % SUIT.length] })) }); }
     animals.update(dt, time, player.pos, { day: sky.day, rain: sky.rain });
@@ -1038,6 +1169,8 @@ async function boot() {
   animals = new Animals(scene, nature.flowerSpots, particles, sound);
   villagers = new Villagers(scene, world); minimap = new Minimap($('minimap')); pfx = new PlayerFx(scene, renderer, player);
   sky.onLightning = lightningStrike;
+  ports = new Ports(scene, world); emotes = new Emotes(scene, particles, sound); pet = new Pet(scene); race = new Race(scene);
+  pet.pos.copy(player.pos); applySuit();
   $('loading').textContent = 'Verbinde mit der Cloud …';
   const cloud = await initCloud();
   const save = await loadGame();
@@ -1059,6 +1192,6 @@ async function boot() {
   };
   $('reset').onclick = async () => { if (!$('reset').dataset.sure) { $('reset').dataset.sure = 1; $('reset').textContent = 'Wirklich alles löschen? Nochmals klicken.'; return; }
     await resetGame(); state.goals = []; location.reload(); };
-  window.__game = { lightningStrike, get burning() { return burning; }, launch, renderGoal, coop, act, cam, state, get world() { return world; }, get player() { return player; }, give, setMode, toggleLuma, sky, get physics() { return physics; }, get animals() { return animals; }, particles, sound };
+  window.__game = { emotes, doEmote, startRace, setPhoto, ach, get race() { return race; }, lightningStrike, get burning() { return burning; }, launch, renderGoal, coop, act, cam, state, get world() { return world; }, get player() { return player; }, give, setMode, toggleLuma, sky, get physics() { return physics; }, get animals() { return animals; }, particles, sound };
 }
 boot();

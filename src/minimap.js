@@ -1,7 +1,7 @@
 import { height, riverDist, R } from './terrain.js';
 
 // Minimap: terrain painted once, then buildings, resources, players, villagers and pings on top.
-const NODE_COL = { baum: '#3f7a3a', fels: '#b8b2a6', erz: '#d9824a', sand: '#f2e2b0', zinn: '#9fc0e0' };
+const NODE_COL = { baum: '#3f7a3a', fels: '#b8b2a6', erz: '#d9824a', sand: '#f2e2b0', zinn: '#9fc0e0', magnetit: '#a0503a' };
 export class Minimap {
   constructor(canvas) {
     this.c = canvas; this.g = canvas.getContext('2d'); this.S = canvas.width; this.span = (R + 4) * 2;

@@ -113,6 +113,10 @@ export function buildProcModels(TPL) {
   TPL.zinnmine = tinted(TPL.erzmine, '#8fa3bd', 0.35);
   TPL.bronzeofen = TPL.hochofen;
   TPL.bronzeband = tinted(TPL.eisenband, '#c9953c', 0.7, { metalness: 0.7, roughness: 0.35 });
+  TPL.item_eisenerz = tinted(TPL.item_erz, '#7a3a2a', 0.8, { roughness: 0.6 });
+  TPL.magnetit = tinted(TPL.eisenerz, '#5a3028', 0.7, { metalness: 0.35, roughness: 0.5 });
+  TPL.eisenmine = tinted(TPL.erzmine, '#7a4a3a', 0.35);
+  TPL.eisenhuette = tinted(TPL.hochofen, '#5a5a60', 0.45);
   TPL.feld = feld();
   TPL.fischerei = fischerei();
   TPL.sternwarte = sternwarte();
