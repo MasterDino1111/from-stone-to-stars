@@ -4,42 +4,90 @@ import { height } from './terrain.js';
 // Survivors who move into stone huts. They walk to machines near their hut and work there (30 % faster),
 // sleep at night and need food. Every client animates them; only the host's boost and hunger count.
 const NAMES = ['Mira', 'Jonas', 'Lea', 'Noah', 'Elif', 'Luca', 'Nina', 'Arda', 'Sofia', 'Tim', 'Yara', 'Ben', 'Aiko', 'Malik'];
-const SKIN = ['#e8b99a', '#c98e6a', '#8d5a3c', '#f1cfb4'], TUNIC = ['#a0583c', '#5f7f9a', '#7a8a4a', '#9a6a9a', '#c99a4a'], HAIR = ['#3a2a1e', '#6a4a2a', '#c9a060', '#1e1a18', '#8a3a24'];
+const SKIN = ['#f1cfb4', '#e8b99a', '#c98e6a', '#a86a48', '#8d5a3c', '#5e3a26'];
+const TUNIC = ['#a0583c', '#5f7f9a', '#7a8a4a', '#9a6a9a', '#c99a4a', '#4a6a7a', '#b04a4a'];
+const HAIR = ['#2a1e16', '#5a3a22', '#c9a060', '#1a1614', '#8a3a24', '#d8d0c8'];
+const PANTS = ['#5a4a3a', '#3a4a5a', '#6a5a3a', '#4a3a2a'];
+
+const M = c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.85, flatShading: true });
+const mesh = (geo, mat, x = 0, y = 0, z = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; return m; };
+
+// a two-part limb (upper + lower) with a joint in the middle; returns { root, joint }
+function limb(parent, x, y, z, upper, lower, w, matU, matL, end) {
+  const root = new THREE.Group(); root.position.set(x, y, z); parent.add(root);
+  root.add(mesh(new THREE.BoxGeometry(w, upper, w * 1.05).translate(0, -upper / 2, 0), matU));
+  const joint = new THREE.Group(); joint.position.y = -upper; root.add(joint);
+  joint.add(mesh(new THREE.BoxGeometry(w * 0.92, lower, w * 0.95).translate(0, -lower / 2, 0), matL));
+  if (end) { end.position.y = -lower; joint.add(end); }
+  return { root, joint };
+}
 
 function person(seed) {
-  const r = i => [SKIN, TUNIC, HAIR][i][(seed * (7 + i * 3)) % [SKIN, TUNIC, HAIR][i].length];
-  const M = c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.85, flatShading: true });
-  const skin = M(r(0)), tunic = M(r(1)), hair = M(r(2)), pants = M('#5a4a3a'), belt = M('#3a2a1a');
-  const g = new THREE.Group();
-  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.2, 0.5, 7), tunic); body.position.y = 0.72; g.add(body);
-  const bl = new THREE.Mesh(new THREE.CylinderGeometry(0.205, 0.205, 0.05, 7), belt); bl.position.y = 0.55; g.add(bl);
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.13, 8, 6), skin); head.position.y = 1.1; g.add(head);
-  const hr = new THREE.Mesh(new THREE.SphereGeometry(0.14, 8, 5, 0, Math.PI * 2, 0, Math.PI * 0.55), hair); hr.position.y = 1.12; hr.rotation.z = 0.25; g.add(hr);
-  const eyes = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.025, 0.12), M('#1a1a1a')); eyes.position.set(0.12, 1.12, 0); g.add(eyes);
-  const limb = (w, h, mat, x, y, z) => { const p = new THREE.Group(); p.position.set(x, y, z); const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, w), mat); m.position.y = -h / 2; p.add(m); g.add(p); return p; };
-  const legL = limb(0.1, 0.48, pants, 0, 0.5, -0.08), legR = limb(0.1, 0.48, pants, 0, 0.5, 0.08);
-  const armL = limb(0.08, 0.42, tunic, 0, 0.94, -0.21), armR = limb(0.08, 0.42, tunic, 0, 0.94, 0.21);
-  const tool = new THREE.Group(); tool.position.y = -0.4; armR.add(tool);
-  const th = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.5, 5), M('#8a6a42')); th.position.set(0.18, 0, 0); th.rotation.z = Math.PI / 2; tool.add(th);
-  const tb = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.14, 0.03), M('#c87a4a')); tb.position.set(0.42, 0.05, 0); tool.add(tb);
+  const pick = (a, k) => a[(seed * k + 3) % a.length];
+  const female = seed % 2 === 0, skin = M(pick(SKIN, 5)), tunicC = pick(TUNIC, 7), tunic = M(tunicC), hair = M(pick(HAIR, 3)), pants = M(pick(PANTS, 11));
+  const dark = M('#2a1e16'), shoe = M('#4a3220'), belt = M('#3a2a1a'), white = M('#f4f0ea');
+  const g = new THREE.Group(), body = new THREE.Group(); body.position.y = 0.52; g.add(body);
+  // torso: tunic with collar, belt with buckle and pouch, apron for some
+  body.add(mesh(new THREE.CylinderGeometry(0.15, 0.19, 0.46, 8).translate(0, 0.23, 0), tunic));
+  body.add(mesh(new THREE.TorusGeometry(0.1, 0.025, 4, 10).rotateX(Math.PI / 2), M(new THREE.Color(tunicC).multiplyScalar(0.75)), 0, 0.46, 0));
+  body.add(mesh(new THREE.CylinderGeometry(0.195, 0.195, 0.05, 8), belt, 0, 0.04, 0));
+  body.add(mesh(new THREE.BoxGeometry(0.06, 0.04, 0.04), M('#c9953c'), 0.19, 0.04, 0));
+  body.add(mesh(new THREE.BoxGeometry(0.1, 0.09, 0.05), M('#7a5032'), -0.05, -0.02, 0.18));
+  if (seed % 3 === 0) body.add(mesh(new THREE.BoxGeometry(0.03, 0.34, 0.26), white, 0.17, 0.1, 0));
+  // head with face
+  const head = new THREE.Group(); head.position.y = 0.56; body.add(head);
+  head.add(mesh(new THREE.CylinderGeometry(0.045, 0.05, 0.07, 6), skin, 0, -0.04, 0));
+  head.add(mesh(new THREE.SphereGeometry(0.125, 10, 8).scale(1, 1.08, 0.95), skin, 0, 0.09, 0));
+  head.add(mesh(new THREE.SphereGeometry(0.025, 5, 4), skin, 0.125, 0.07, 0));
+  for (const z of [-0.12, 0.12]) head.add(mesh(new THREE.SphereGeometry(0.028, 5, 4).scale(0.6, 1, 1), skin, 0, 0.08, z));
+  const eyes = [];
+  for (const z of [-0.045, 0.045]) { const e = new THREE.Group(); e.position.set(0.108, 0.115, z); head.add(e);
+    e.add(mesh(new THREE.SphereGeometry(0.02, 6, 4).scale(0.5, 1, 1), white)); e.add(mesh(new THREE.SphereGeometry(0.011, 5, 4), dark, 0.008, 0, 0)); eyes.push(e);
+    head.add(mesh(new THREE.BoxGeometry(0.01, 0.012, 0.035), hair, 0.115, 0.15, z)); }
+  head.add(mesh(new THREE.BoxGeometry(0.01, 0.012, 0.045), M('#8a4a3a'), 0.122, 0.03, 0));
+  // hair styles: short, ponytail, bun, beard
+  const style = seed % 4;
+  head.add(mesh(new THREE.SphereGeometry(0.135, 10, 6, 0, Math.PI * 2, 0, Math.PI * 0.5), hair, -0.01, 0.1, 0));
+  if (style === 1) { const tail = mesh(new THREE.CylinderGeometry(0.035, 0.02, 0.22, 6), hair, -0.13, 0.04, 0); tail.rotation.z = -0.4; head.add(tail); }
+  if (style === 2) head.add(mesh(new THREE.SphereGeometry(0.06, 7, 5), hair, -0.1, 0.18, 0));
+  if (style === 3 && !female) head.add(mesh(new THREE.SphereGeometry(0.08, 7, 5, 0, Math.PI * 2, Math.PI * 0.45, Math.PI * 0.5), hair, 0.04, 0.06, 0));
+  // straw hat or headscarf for some
+  if (seed % 5 === 1) { head.add(mesh(new THREE.CylinderGeometry(0.24, 0.26, 0.02, 12), M('#d9b860'), 0, 0.2, 0)); head.add(mesh(new THREE.CylinderGeometry(0.11, 0.13, 0.1, 10), M('#d9b860'), 0, 0.25, 0)); }
+  if (seed % 5 === 3) head.add(mesh(new THREE.SphereGeometry(0.14, 10, 6, 0, Math.PI * 2, 0, Math.PI * 0.55), M(pick(TUNIC, 13)), -0.01, 0.1, 0));
+  // arms with elbows and hands, legs with knees and shoes
+  const hand = () => mesh(new THREE.SphereGeometry(0.035, 6, 4), skin);
+  const shoeM = () => mesh(new THREE.BoxGeometry(0.14, 0.05, 0.08).translate(0.03, -0.02, 0), shoe);
+  const armL = limb(body, 0, 0.42, -0.2, 0.2, 0.2, 0.07, tunic, skin, hand());
+  const armR = limb(body, 0, 0.42, 0.2, 0.2, 0.2, 0.07, tunic, skin, hand());
+  const legL = limb(g, 0, 0.52, -0.08, 0.25, 0.25, 0.09, pants, pants, shoeM());
+  const legR = limb(g, 0, 0.52, 0.08, 0.25, 0.25, 0.09, pants, pants, shoeM());
+  // hammer for working
+  const tool = new THREE.Group(); tool.position.y = -0.2; armR.joint.add(tool);
+  const th = mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.34, 5), M('#8a6a42'), 0.14, 0, 0); th.rotation.z = Math.PI / 2; tool.add(th);
+  tool.add(mesh(new THREE.BoxGeometry(0.06, 0.1, 0.05), M('#8a8680'), 0.3, 0.03, 0));
+  // basket they carry home now and then
+  const basket = new THREE.Group(); basket.position.set(0.12, -0.18, 0); armL.joint.add(basket);
+  const bk = mesh(new THREE.CylinderGeometry(0.1, 0.08, 0.1, 8, 1, true), M('#b08a5a')); bk.material.side = THREE.DoubleSide; basket.add(bk);
+  basket.add(mesh(new THREE.SphereGeometry(0.06, 6, 4), M('#e8b04a'), 0, 0.04, 0)); basket.visible = false;
   // hunger bubble
   const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d');
   x.fillStyle = '#ffffff'; x.beginPath(); x.arc(32, 28, 24, 0, 7); x.fill(); x.fillStyle = '#e8463a'; x.font = 'bold 34px sans-serif'; x.textAlign = 'center'; x.fillText('!', 32, 41);
-  const bub = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), depthTest: false })); bub.scale.setScalar(0.35); bub.position.y = 1.5; bub.visible = false; g.add(bub);
-  g.traverse(o => { if (o.isMesh) o.castShadow = true; });
-  return { g, legL, legR, armL, armR, tool, bub, body };
+  const bub = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), depthTest: false })); bub.scale.setScalar(0.35); bub.position.y = 1.55; bub.visible = false; g.add(bub);
+  g.scale.setScalar(0.92 + (seed % 5) * 0.04);
+  return { g, body, head, eyes, armL, armR, legL, legR, tool, basket, bub };
 }
+
+const damp = (o, k, v, f) => { o.rotation[k] += (v - o.rotation[k]) * f; };
 
 export class Villagers {
   constructor(scene, world) { this.scene = scene; this.world = world; this.list = []; this.hungry = false; this.seed = 1; }
   sync() {
     const huts = this.world.buildings.filter(b => b.type === 'steinhuette');
-    // two per hut
     for (const h of huts) for (let k = 0; k < 2; k++) if (!this.list.some(v => v.hut === h && v.k === k)) {
       const p = person(this.seed++); this.scene.add(p.g);
       const pos = new THREE.Vector3(h.x + 1 + (k ? 0.7 : -0.7), h.y, h.z + 2.3);
       p.g.position.copy(pos);
-      this.list.push({ ...p, name: NAMES[(this.seed - 2) % NAMES.length], hut: h, k, pos, target: null, job: null, state: 'idle', t: Math.random() * 3, walk: 0, face: 0 });
+      this.list.push({ ...p, name: NAMES[(this.seed - 2) % NAMES.length], hut: h, k, pos, visY: pos.y, target: null, job: null, state: 'idle', t: Math.random() * 3, walk: 0, face: 0, spd: 0, blinkT: Math.random() * 4, lookT: 0, look: 0 });
     }
     for (const v of [...this.list]) if (!huts.includes(v.hut)) { this.scene.remove(v.g); this.list.splice(this.list.indexOf(v), 1); }
   }
@@ -56,34 +104,52 @@ export class Villagers {
   }
   update(dt, t, night, playerPos) {
     this.sync();
-    const boost = new Map();
+    const boost = new Map(), f = Math.min(1, dt * 10);
     for (const v of this.list) {
       v.t -= dt; v.bub.visible = this.hungry && Math.sin(t * 4) > -0.3;
       const sleep = night > 0.75;
       if (v.t <= 0) {
         v.t = 6 + Math.random() * 8;
         if (sleep) { v.job = null; v.state = 'walk'; v.target = new THREE.Vector3(v.hut.x + 1, v.hut.y, v.hut.z + 1.1); v.goal = 'sleep'; }
-        else { v.job = this.jobFor(v); v.state = 'walk';
+        else { const was = v.job; v.job = this.jobFor(v); v.state = 'walk'; v.basket.visible = !!was && !v.job;
           if (v.job) { const s = v.job.def.size, a = Math.random() * 6.28; v.target = new THREE.Vector3(v.job.x + s / 2 + Math.cos(a) * (s / 2 + 0.6), 0, v.job.z + s / 2 + Math.sin(a) * (s / 2 + 0.6)); v.goal = 'work'; }
           else { v.target = new THREE.Vector3(v.hut.x + 1 + (Math.random() - .5) * 6, 0, v.hut.z + 1 + (Math.random() - .5) * 6); v.goal = 'idle'; } }
       }
-      let moving = false;
+      let want = 0;
       if (v.state === 'walk' && v.target) {
         const d = new THREE.Vector3(v.target.x - v.pos.x, 0, v.target.z - v.pos.z), L = d.length();
-        if (L < 0.15) { v.state = v.goal; if (v.goal === 'sleep') v.g.visible = false; }
-        else { const sp = (this.hungry ? 0.9 : 1.6) * dt; v.pos.addScaledVector(d.normalize(), Math.min(L, sp)); v.face = Math.atan2(-d.z, d.x); moving = true; v.g.visible = true; }
+        if (L < 0.15) { v.state = v.goal; v.basket.visible = false; if (v.goal === 'sleep') v.g.visible = false; }
+        else { want = this.hungry ? 0.9 : 1.5; v.pos.addScaledVector(d.normalize(), Math.min(L, want * dt)); v.face = Math.atan2(-d.z, d.x); v.g.visible = true; }
       }
       if (!sleep && v.state === 'sleep') { v.g.visible = true; v.state = 'idle'; v.t = 0; }
-      v.pos.y = Math.max(0, height(v.pos.x, v.pos.z));
-      v.g.position.copy(v.pos);
-      let df = v.face - v.g.rotation.y; df = Math.atan2(Math.sin(df), Math.cos(df)); v.g.rotation.y += df * Math.min(1, dt * 8);
+      v.spd += (want - v.spd) * Math.min(1, dt * 6);
+      v.pos.y = Math.max(0, height(v.pos.x, v.pos.z)); v.visY += (v.pos.y - v.visY) * Math.min(1, dt * 10);
+      const moving = v.spd > 0.1, k = v.spd / 1.5;
+      v.walk += dt * v.spd * 6;
+      v.g.position.set(v.pos.x, v.visY + Math.abs(Math.sin(v.walk)) * 0.035 * k, v.pos.z);
       const working = v.state === 'work' && v.job && this.world.buildings.includes(v.job);
+      const near = playerPos && v.g.visible && v.pos.distanceTo(playerPos) < 3.5 && !working;
       if (working) { const b = v.job; v.face = Math.atan2(-(b.z + b.def.size / 2 - v.pos.z), b.x + b.def.size / 2 - v.pos.x); if (!this.hungry) boost.set(b.id, Math.min(1.9, (boost.get(b.id) || 1) + 0.3)); }
-      v.walk += dt * (moving ? 9 : 0);
-      const sw = moving ? Math.sin(v.walk) * 0.6 : 0, hit = working ? Math.max(0, Math.sin(t * 5 + v.k * 2)) * 1.6 : 0;
-      v.legL.rotation.z = sw; v.legR.rotation.z = -sw; v.armL.rotation.z = -sw * 0.8; v.armR.rotation.z = sw * 0.8 + hit;
-      if (playerPos && v.g.visible && v.pos.distanceTo(playerPos) < 3.5 && !working) { v.armL.rotation.z = 2.8 + Math.sin(t * 10) * 0.3; v.face = Math.atan2(-(playerPos.z - v.pos.z), playerPos.x - v.pos.x); }
-      v.tool.visible = working; v.body.position.y = 0.72 + (moving ? Math.abs(Math.cos(v.walk)) * 0.03 : Math.sin(t * 1.5 + v.k) * 0.008);
+      if (near) v.face = Math.atan2(-(playerPos.z - v.pos.z), playerPos.x - v.pos.x);
+      let df = v.face - v.g.rotation.y; df = Math.atan2(Math.sin(df), Math.cos(df)); v.g.rotation.y += df * Math.min(1, dt * 6);
+      // walk cycle with knees and elbows
+      const s = Math.sin(v.walk), c2 = Math.cos(v.walk);
+      damp(v.legL.root, 'z', s * 0.55 * k, f); damp(v.legR.root, 'z', -s * 0.55 * k, f);
+      damp(v.legL.joint, 'z', -Math.max(0, -c2) * 0.8 * k, f); damp(v.legR.joint, 'z', -Math.max(0, c2) * 0.8 * k, f);
+      let aL = -s * 0.45 * k, aR = s * 0.45 * k, eL = 0.25 + 0.2 * k, eR = 0.25 + 0.2 * k, lean = 0.06 * k + (this.hungry ? 0.15 : 0);
+      if (working) { const hit = Math.max(0, Math.sin(t * 4 + v.k * 2)); aR = 1.2 + hit * 1.1; eR = 0.9 - hit * 0.6; aL = 0.4; eL = 0.6; lean = 0.15; }
+      if (near) { aL = 2.7; eL = 0.3 + Math.sin(t * 9) * 0.35; }
+      if (v.basket.visible) { aL = 0.1; eL = 1.4; }
+      damp(v.armL.root, 'z', aL, f); damp(v.armR.root, 'z', aR, f); damp(v.armL.joint, 'z', eL, f); damp(v.armR.joint, 'z', eR, f);
+      damp(v.body, 'z', -lean, f);
+      v.body.position.y = 0.52 + (moving ? 0 : Math.sin(t * 1.6 + v.k) * 0.006);
+      v.body.scale.y = 1 + (moving ? 0 : Math.sin(t * 1.6 + v.k) * 0.012);
+      // look around now and then, blink every few seconds
+      v.lookT -= dt; if (v.lookT <= 0) { v.lookT = 2 + Math.random() * 4; v.look = moving || working ? 0 : (Math.random() - .5) * 1.4; }
+      damp(v.head, 'y', near ? 0 : v.look, Math.min(1, dt * 3)); damp(v.head, 'z', working ? -0.25 : 0, f);
+      v.blinkT -= dt; const blink = v.blinkT < 0.12; if (v.blinkT <= 0) v.blinkT = 2.5 + Math.random() * 3;
+      for (const e of v.eyes) e.scale.y = blink ? 0.15 : 1;
+      v.tool.visible = working;
     }
     this.world.boost = boost;
   }

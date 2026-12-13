@@ -259,10 +259,14 @@ function updatePlayer(dt) {
   stamina = Math.max(0, Math.min(1, stamina + dt * (player.sprint && moving ? -0.12 : 0.18)));
   $('stamina').style.width = (stamina * 100) + '%'; $('staminaBox').classList.toggle('hidden', stamina > 0.99);
   const ground = places?.kind ? places.ground(player.pos.x, player.pos.z) : Math.max(height(player.pos.x, player.pos.z), -0.2);
-  if (keys.Space && player.pos.y <= ground + 0.01) player.vy = 5.5;
+  if (keys.Space && player.onGround) { player.vy = 5.5; player.onGround = false; player.jumped = true; }
   player.vy -= (places?.gravity ?? 16) * dt; player.pos.y += player.vy * dt;
-  if (player.pos.y < ground) { if (player.vy < -6) landT = 0.25; player.pos.y = ground; player.vy = 0; }
-  const grounded = player.pos.y <= ground + 0.01;
+  if (player.pos.y < ground) { if (player.vy < -6) landT = 0.25; player.pos.y = ground; player.vy = 0; player.jumped = false; }
+  // walking downhill: stay glued to the ground instead of hopping off every little edge
+  else if (player.onGround && !player.jumped && player.vy <= 0 && player.pos.y - ground < 0.5) { player.pos.y = ground; player.vy = 0; }
+  const grounded = player.pos.y <= ground + 0.02; player.onGround = grounded;
+  // smoothed height for the model and the camera (the low-poly ground has small steps)
+  if (player.visY === undefined || !grounded || Math.abs(player.visY - player.pos.y) > 1) player.visY = player.pos.y; else player.visY += (player.pos.y - player.visY) * Math.min(1, dt * 12);
   player.speed += ((moving ? 1 : 0) - player.speed) * Math.min(1, dt * 10);
   const wet = !places?.kind && isWater(player.pos.x, player.pos.z), deep = !places?.kind && height(player.pos.x, player.pos.z) < -0.25;
   if (moving && grounded) player.walk += dt * (wet ? 5 : player.sprint ? 13 : 9.5);
@@ -270,7 +274,7 @@ function updatePlayer(dt) {
   const sw = Math.sin(player.walk) * 0.75 * player.speed, air = grounded ? 0 : 1;
   const bob = grounded ? Math.abs(Math.cos(player.walk)) * 0.05 * player.speed : 0;
   const breathe = Math.sin(performance.now() / 700) * 0.012 * (1 - player.speed);
-  player.obj.position.set(player.pos.x, player.pos.y + bob - (deep ? 0.45 : 0), player.pos.z);
+  player.obj.position.set(player.pos.x, player.visY + bob - (deep ? 0.45 : 0), player.pos.z);
   player.obj.rotation.y = player.face + (player.idle > 5 ? Math.sin(player.idle * 0.7) * 0.35 * Math.min(1, (player.idle - 5) / 2) : 0);
   if (player.legL) {
     player.legL.rotation.z = sw * (1 - air) + air * 0.5; player.legR.rotation.z = -sw * (1 - air) - air * 0.2;
@@ -286,6 +290,9 @@ function updatePlayer(dt) {
   }
   moreAnims(dt, moving, grounded, wet);
   if (player.emote) player.obj.position.y += emotes.apply(player, dt, clock.elapsedTime);
+  // blend every joint towards its new pose, so switching between walk, run, jump and idle never snaps
+  for (const k of ['legL', 'legR', 'armL', 'armR', 'body']) { const o = player[k]; if (!o) continue; const pr = player['_' + k] || (player['_' + k] = o.rotation.clone()), f = Math.min(1, dt * 16);
+    pr.x += (o.rotation.x - pr.x) * f; pr.y += (o.rotation.y - pr.y) * f; pr.z += (o.rotation.z - pr.z) * f; o.rotation.set(pr.x, pr.y, pr.z); }
   // footsteps on each half stride
   const stepIdx = Math.floor(player.walk / Math.PI);
   if (moving && grounded && stepIdx !== player.lastStep) { player.lastStep = stepIdx; sound.step(player.pos.x, player.pos.y, player.pos.z, wet);
@@ -299,7 +306,8 @@ function updatePlayer(dt) {
   headlamp.target.position.copy(headlamp.position).addScaledVector(fwd, 6).add(new THREE.Vector3(0, -1.4, 0));
   headlamp.intensity = (1 - sky.day) * 30;
   // camera
-  const tgt = photo ? photoTgt.clone() : new THREE.Vector3(player.pos.x, player.pos.y + 1.3, player.pos.z);
+  player.camY = player.camY === undefined || Math.abs(player.camY - player.pos.y) > 3 ? player.pos.y : player.camY + (player.pos.y - player.camY) * Math.min(1, dt * 5);
+  const tgt = photo ? photoTgt.clone() : new THREE.Vector3(player.pos.x, player.camY + 1.3, player.pos.z);
   const off = new THREE.Vector3(Math.sin(cam.yaw) * Math.cos(cam.pitch), Math.sin(cam.pitch), Math.cos(cam.yaw) * Math.cos(cam.pitch)).multiplyScalar(places?.kind === 'cave' ? Math.min(cam.dist, 4) : cam.dist);
   const want = tgt.clone().add(off);
   want.y = places?.kind ? Math.max(want.y, places.ground(want.x, want.z) + 0.6) : Math.max(want.y, height(want.x, want.z) + 0.6, 0.6);
