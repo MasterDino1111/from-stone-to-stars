@@ -1,5 +1,6 @@
 import {finishModels,shade} from './craft.js';
 import { createV10, v10Models } from './v10.js';
+import { createSocial } from './social.js';
 import {dressingRoom} from './dressing.js';
 import {catalog,unlockTech} from './catalog.js';
 import {baseHeight} from './terrain.js';
@@ -660,6 +661,7 @@ function findTarget() {
     if (b.type === 'sternwarte') txt = 'Sternwarte: durch das Teleskop schauen';
     if (b.type === 'rakete') txt = state.launched ? 'Die Rakete ist gestartet' : !state.capsuleFixed ? 'Rakete: zuerst die Kapsel reparieren' : !world.buildings.some(o => o.type === 'sternwarte') ? 'Rakete: zuerst eine Sternwarte bauen' : 'RAKETE STARTEN';
     if (d.kind === 'storage') { const n = Object.values(b.store).reduce((a, c) => a + c, 0); txt = b.type === 'verkauf' ? 'Erzverkauf: Laden öffnen und verkaufen' : `Kiste: ${n} Items herausnehmen`; }
+    if (b.type === 'ballon') txt = 'Heissluftballon: einsteigen und losfliegen';
     else if (d.kind === 'crafter') txt = `${d.name}: befüllen` + (b.out.length ? `, ${b.out.length} ${ITEMS[d.makes].name} nehmen` : '') + ` (${Object.entries(d.input).map(([k]) => `${ITEMS[k].name} ${b.buf[k] || 0}`).join(', ')})`;
     else if (d.kind === 'engine') txt = `Dampfmaschine: ${b.working ? 'läuft, Maschinen in der Nähe 50 % schneller' : 'braucht Holzkohle'} (Holzkohle ${b.buf.kohle || 0}), befüllen`;
     else if (d.kind === 'inserter') txt = 'Greifarm: nimmt hinten, legt vorne ab';
@@ -832,6 +834,10 @@ function countMade() {
 // ------------------------------------------------------------------ input
 const shown = id => !$(id).classList.contains('hidden');
 addEventListener('keydown', e => {
+  if(social?.isOpen){
+    if(e.code==='Escape'||(e.code==='KeyO'&&!e.target.matches?.('input,select'))){social.close();e.preventDefault();}
+    return;
+  }
   if($('journal').open){if(e.code==='KeyJ')$('journal').close();return;}
   if (e.target?.tagName === 'INPUT' || e.target?.tagName==='SELECT') { if(e.code==='Escape'&&shown('luma'))toggleLuma(false); return; }
   if (e.code==='F1') { e.preventDefault(); $('controls').classList.toggle('hidden'); return; }
@@ -839,6 +845,7 @@ addEventListener('keydown', e => {
   if (shown('start')) return;
   if (shown('pause')) { if (e.code === 'Escape') pause(false); return; }
   if (v10?.key(e)) { e.preventDefault(); return; }
+  if (e.code === 'KeyO') { social?.open(); return; }
   if (shown('trade') || shown('stats')) { if (e.code === 'Escape' || e.code === 'KeyU') { closeM('trade'); closeM('stats'); } return; }
   if (shown('emotes') || shown('achs')) { if (e.code === 'Escape' || e.code === 'KeyT') { closeM('emotes'); closeM('achs'); }
     const n = e.code.startsWith('Digit') ? (+e.code.slice(5) || 10) : 0; if (shown('emotes') && n) doEmote(EMOTES[n - 1].id); return; }
@@ -926,7 +933,7 @@ $('win2X').onclick = () => $('win2').classList.add('hidden');
 
 // ------------------------------------------------------------------ saving
 let visiting=false, saveTimer = null;
-function snapshot() { return { v: 1, money: state.money, up: state.up, disc: state.disc, dig: v10?.saveDig(), journey:state.journey,satiety, ruinRecovered: state.ruinRecovered, story: state.story, team: state.team, moon: places ? places.base : state.moon, profile: { ach: [...ach.done], local: { ...ach.local, emotes: undefined, emotesList: [...ach.local.emotes] }, looks: { suit: settings.suit, visor: settings.visor, patch: settings.patch, pet: settings.pet } }, time: sky.time, inv: state.inv, researched: state.researched, stats: state.stats, won: state.won, goals: state.goals, capsule: state.capsule, capsuleFixed: state.capsuleFixed, launched: state.launched, player: [player.pos.x, player.pos.z], cam, world: world.serialize() }; }
+function snapshot() { return { v: 1, money: state.money, week:state.week, visited:state.visited, outposts:state.outposts, up: state.up, disc: state.disc, dig: v10?.saveDig(), journey:state.journey,satiety, ruinRecovered: state.ruinRecovered, story: state.story, team: state.team, moon: places ? places.base : state.moon, profile: { ach: [...ach.done], local: { ...ach.local, emotes: undefined, emotesList: [...ach.local.emotes] }, looks: { suit: settings.suit, visor: settings.visor, patch: settings.patch, pet: settings.pet } }, time: sky.time, inv: state.inv, researched: state.researched, stats: state.stats, won: state.won, goals: state.goals, capsule: state.capsule, capsuleFixed: state.capsuleFixed, launched: state.launched, player: [player.pos.x, player.pos.z], cam, world: world.serialize() }; }
 async function doSave(manual = false) {
   if (coop.isGuest||visiting) return;
   const where = await saveGame(snapshot()); dirty = where==='Fehler';
@@ -1006,11 +1013,12 @@ let ach = new Achievements();
 const music = new Music(), stats = new Stats(), voice = new Voice(coop);
 let sprintOn = false, fpsN = 0, fpsT = 0, cullT = 0;
 let places = null, seasons = null, wfx = null, trader = null, storyT = 2, stamina = 1, bp = null, challenge = null, treasure = null, treasureObj = null, seasonInfo = { season: 0, winter: 0, growth: 1 }, landT = 0;
-let v10 = null;
+let v10 = null, social = null;
 let pfx = null, villagers = null, minimap = null, capsuleLight = null, floodHold = 0, floodWarned = false, hungerT = 60, launching = null;
 function loadExtra(d) {
   state.ruinRecovered=!!d.ruinRecovered;
   satiety = typeof d.satiety==='number' ? Math.max(0,Math.min(1,d.satiety)) : 1;
+  state.week=d.week||null;state.visited=d.visited||[];state.outposts=d.outposts||{};
   state.money = d.money || 0; state.up = d.up || {}; state.disc = d.disc || {}; if (v10) { v10.applyUpgrades(); v10.renderMoney(); v10.loadDig(d.dig); }
   state.journey=d.journey||{};state.story = d.story || []; state.team = d.team || { i: 0, base: null }; state.moon = d.moon || null;
   if (d.profile && !coop.isGuest) { for (const a of d.profile.ach || []) ach.done.add(a); Object.assign(ach.local, d.profile.local || {}); for (const e of d.profile.local?.emotesList || []) ach.local.emotes.add(e); ach.save();
@@ -1327,7 +1335,7 @@ function extrasTick(dt, t) {
   ports.update(t);
   // music follows day/night and epoch
   const ep = RESEARCH.some(r => r.epoch === 3 && state.researched.includes(r.id)) ? 3 : RESEARCH.some(r => r.epoch === 2 && state.researched.includes(r.id)) ? 2 : 1;
-  music.setOn(sound.enabled); music.update(1 - sky.day, ep);
+  music.setOn(sound.enabled); music.update(1 - sky.day, ep, places.kind === 'planet' ? v10?.planet?.p.biome.id : places.kind);
   // selfie: swing the camera in front of the astronaut, take the picture, swing back
   if (selfieT > 0) { selfieT -= dt; if (selfieT > 0.4) { cam.yaw += (player.face + Math.PI / 2 - 0.5 - cam.yaw) * Math.min(1, dt * 4); cam._d = cam._d ?? cam.dist; cam.dist += (3.2 - cam.dist) * Math.min(1, dt * 4); }
     else if (!cam._shot) { cam._shot = true; snapshot2('selfie'); } if (selfieT <= 0) { cam.dist = cam._d ?? cam.dist; delete cam._d; delete cam._shot; } }
@@ -1493,6 +1501,15 @@ coop.on('rtc', p => voice.onSignal(p));
 coop.on('treasure', p => setTreasure(p.x === null ? null : p));
 coop.on('race', p => { if (!race.active) { startRace(false); toast(`${p.name} hat ein Wettrennen gestartet!`); } });
 
+async function joinFriend(code) {
+  if(!/^[a-z0-9]{5}$/i.test(code)||places.kind||v10?.balloon)return toast('Kehre zum Beitreten zuerst auf die Insel zurück.',true);
+  if (coop.active) { toast('Verlasse zuerst das aktuelle Co-op-Spiel.', true); return; }
+  try { await doSave(); } catch (e) { /* keep going */ }
+  toast('Verbinde mit deinem Freund …');
+  const r = await coop.join(code, settings.name);
+  if (r.error) { toast(r.error, true); return; }
+  applySnap(r.snap); renderPeers(); ach.bump('coop'); toast(`Du spielst jetzt mit im Spiel ${code}`);
+}
 async function startHost() {
   const code = await coop.host(undefined, settings.name);
   if (!code) { toast('Co-op-Server nicht erreichbar', true); return false; }
@@ -1519,7 +1536,7 @@ function showJournal(){
  for(const k in keys)keys[k]=false; $('journal').showModal();
 }
 $('btnJournal').onclick=showJournal;
-function startGame() { closeM('start'); running = true; clock.getDelta(); sound.start(); sound.volume = settings.vol; sound.setEnabled(sound.enabled); music.vol = settings.music; music.start(sound.ctx, sound.ctx.destination); }
+function startGame() { closeM('start'); running = true; social.init(); clock.getDelta(); sound.start(); sound.volume = settings.vol; sound.setEnabled(sound.enabled); music.vol = settings.music; music.start(sound.ctx, sound.ctx.destination); }
 function pause(show) {
   if (show) { $('pCode').innerHTML = coop.active ? `Co-op-Code: <b>${coop.code}</b>` : 'Einzelspieler'; $('pInvite').textContent = coop.active ? 'Einladungslink kopieren' : 'Freunde einladen (Co-op)';
     $('pSave').classList.toggle('hidden', coop.isGuest); $('pMoon').classList.toggle('hidden', !state.launched); $('pVoice').classList.toggle('hidden', !coop.active); $('pVoice').textContent = voice.on ? 'Sprachchat aus' : 'Sprachchat an (Mikrofon)'; $('pRoles').classList.toggle('hidden', !coop.active); renderRoles(); openM('pause'); } else closeM('pause');
@@ -1614,6 +1631,7 @@ function initMenus() {
   $('pSave').onclick = () => { doSave(true); pause(false); };
   $('pMenu').onclick = () => backToMenu();
   $('btnMenu').onclick = () => pause(true);
+  if ($('btnFriends')) $('btnFriends').onclick = () => social?.open();
   $('chatIn').onkeydown = e => {
     e.stopPropagation();
     if (e.key === 'Enter') { const t = e.target.value.trim(); if (t) { chatLine(settings.name, t); coop.send('chat', { name: settings.name, text: t.slice(0, 200) }); } e.target.value = ''; e.target.blur(); closeM('chat'); }
@@ -1757,12 +1775,18 @@ async function boot() {
   pet.pos.copy(player.pos); applySuit();
   places = new Places(scene, { height, particles, sound, toast }); seasons = new Seasons(scene, TPL, terrain, sky, nature.grassMat); wfx = new WeatherFx(scene); trader = new Trader(scene, height);
   if (state.moon) Object.assign(places.base, state.moon), places.drawBase();
-  v10 = createV10({ scene, camera, player, state, give, toast, sound, particles, physics, nature, terrain, places, $, cv, models, coop, ach,
-    get world() { return world; }, act: a => act(a), setMode: m => setMode(m), getMode: () => mode, fade, markDirty: () => { dirty = true; },
+  v10 = createV10({ scene, camera, player, state, give, toast, sound, particles, physics, nature, terrain, places, $, cv, models, coop, get ach(){return ach;}, onPlanet:i=>social?.visitedPlanet(i),
+    keys, cam, get world() { return world; }, act: a => act(a), setMode: m => setMode(m), getMode: () => mode, fade, markDirty: () => { dirty = true; },
     spendItem: (k, n) => { if (coop.isGuest) coop.send('act', { a: { a: 'spend', k, n } }); state.inv[k] = Math.max(0, state.inv[k] - n); renderInv(); dirty = true; } });
+  social = createSocial({ state, settings, toast, give, $, sound, get ach(){return ach;}, coop, away:()=>visiting||coop.isGuest, persist:()=>{dirty=true;queueSave();}, get world() { return world; }, earn: n => v10.earn(n), saveSettings: () => applySettings(),
+    spendItem: (k, n) => { if (coop.isGuest) coop.send('act', { a: { a: 'spend', k, n } }); state.inv[k] = Math.max(0, state.inv[k] - n); renderInv(); dirty = true; },
+    place: () => places.kind === 'planet' ? 'auf ' + v10.planet.p.name : places.kind === 'moon' ? 'auf dem Mond' : places.kind === 'cave' ? 'im Ostberg' : 'auf der Insel',
+    joinRoom: code => joinFriend(code), ensureHost: async () => { if (coop.isHost) return coop.code; if (coop.active) { toast('Du bist gerade Gast in einem anderen Spiel.', true); return null; } return (await startHost()) ? coop.code : null; } });
+  music.onPiece = n => toast('♪ ' + n);
   setupTouch({ keys, cam, press: k => { dispatchEvent(new KeyboardEvent('keydown', { code: k })); setTimeout(() => dispatchEvent(new KeyboardEvent('keyup', { code: k })), 120); } });
   $('loading').textContent = 'Verbinde mit der Cloud …';
   const cloud = await initCloud();
+
   if(cloud.account)ach=new Achievements(cloud.suffix);
   const save = await loadGame();
   if (save && save.v === 1) {
@@ -1776,7 +1800,7 @@ async function boot() {
   } else $('play').textContent = 'Spielen';
   journey=expedition(scene,world,state);
   if(journey.blocked(player.pos.x,player.pos.z))player.pos.set(109,height(109,-2.5),-2.5);
-  accountMenu(save);applySuit();
+  accountMenu(save);applySuit();social.week();
   ruins=createRuins(world);
   $('loading').textContent = cloudReady() ? 'Lokale Sicherung und Cloud-Speicher' : (cloud.reason||'Cloud nicht erreichbar')+' · Spielstand auf diesem Gerät';
   $('play').disabled = false;
@@ -1788,7 +1812,7 @@ async function boot() {
   };
   $('reset').onclick = async () => { if (!$('reset').dataset.sure) { $('reset').dataset.sure = 1; $('reset').textContent = 'Wirklich alles löschen? Nochmals klicken.'; return; }
     await resetGame(); state.goals = []; location.reload(); };
-  window.__game = { get v10() { return v10; }, simFrames, throwSpear, eatFood, get satiety(){return satiety}, get trader() { return trader; }, get villagers() { return villagers; }, get places() { return places; }, goMoon, emotes, doEmote, startRace, setPhoto, ach, get race() { return race; }, lightningStrike, get burning() { return burning; }, launch, renderGoal, coop, act, cam, state, get world() { return world; }, get player() { return player; }, give, setMode, toggleLuma, sky, get physics() { return physics; }, get animals() { return animals; }, particles, sound };
+  window.__game = { get social(){return social;}, get v10() { return v10; }, simFrames, throwSpear, eatFood, get satiety(){return satiety}, get trader() { return trader; }, get villagers() { return villagers; }, get places() { return places; }, goMoon, emotes, doEmote, startRace, setPhoto, ach, get race() { return race; }, lightningStrike, get burning() { return burning; }, launch, renderGoal, coop, act, cam, state, get world() { return world; }, get player() { return player; }, give, setMode, toggleLuma, sky, get physics() { return physics; }, get animals() { return animals; }, particles, sound };
 }
 // Survival and recreational movement. The world save retains fullness.
 let satiety=1, spearCooldown=0, hudTimer=0;

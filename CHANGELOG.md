@@ -1,5 +1,16 @@
 # Changelog
 
+- v1.2 – Freunde und Musik
+  - Neue Musik: ruhiges, nostalgisches Klavier mit Hall und Pausen zwischen den Stücken. Zwölf Themen: Morgenwiese, Sonnige Felder, Abendlicht, Sternennacht, Tiefe Stollen, Mondstaub und eines für jeden Planeten.
+  - Gemeinschaft (O oder Knopf „Freunde“): eigener Freundescode, Freundesliste mit Online-Status und Ort, direkt beitreten, Einladungen, Geschenke (Rohstoffe oder Taler), Chat und Kartenansicht der Insel eines Freundes.
+  - Bestenlisten für Taler, Arten, Planeten, Wochen-Challenge und Erfolge, für alle oder nur unter Freunden.
+  - Wöchentliche Challenge für alle Spieler mit 500 Taler Belohnung.
+  - Handelsstation: Spieler verkaufen einander Rohstoffe zum selbst gewählten Preis. Der Erlös kommt per Post.
+  - Profilkarte mit Name, Freundescode und Statistik.
+  - Aussenposten auf Planeten: sammeln den Planeten-Rohstoff in Echtzeit, auch wenn du weg bist (3 Stufen).
+  - Chemielabor (Fleisch + Holzkohle → Seife) und Heissluftballon (Leertaste steigen, WASD lenken, E landen). Neue Forschung „Chemielabor und Heissluftballon“.
+  - Datenbank: neue Tabellen spieler, freunde, post, markt mit Zeilenschutz (Migration v1_1_freunde_markt).
+
 - v1.1 – Neue Welten und Spielkonten
   - Verfeinerte 3D-Modelle, Materialstrukturen, abgerundete Kanten und vorberechnete Kontaktschatten.
   - Spielkonten mit Benutzername, Passwort und einmaligem Rettungscode. Bisherige E-Mail-Konten bleiben nutzbar.

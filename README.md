@@ -1,4 +1,4 @@
-# Vom Stein zu den Sternen · v1.1
+# Vom Stein zu den Sternen · v1.2
 
 Fabrik- und Aufbauspiel: Zivilisation mit echter Wissenschaft neu aufbauen und die Förderbänder selbst erfinden.
 
@@ -39,3 +39,9 @@ Die beiden Tore liegen im Osten bei (94, 25) und (98, −25). Geh zwischen den F
 - `npm run build`: Produktions-Build für Vercel.
 - Die ursprünglichen GLB-Modelle bleiben erhalten; neue Modelle und Texturen werden in `src/procmodels.js` und `src/visuals.js` erstellt.
 - Bergstation: Auf der Minikarte findest du ein türkisfarbenes Rautensymbol im Nordwesten.
+
+## Gemeinschaft ab Version 1.2
+
+Mit O öffnest du die Freunde-Ansicht. Die Rangliste zeigt anderen Spielern deinen Spielnamen und deine Ergebnisse. Nur bestätigte Freunde sehen deine Inselkarte und deinen Raumcode. Für Handel und Geschenke musst du auf deiner eigenen Insel sein.
+
+Für ein neues Supabase-Projekt zuerst supabase/schema.sql und danach alle SQL-Dateien in supabase/migrations in zeitlicher Reihenfolge ausführen. Bereits angewandte Migrationen überspringen.

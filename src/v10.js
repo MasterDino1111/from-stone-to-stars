@@ -20,8 +20,9 @@ Object.assign(ITEMS, {
   ferrit: { name: 'Ferrit', color: '#6a5a58', model: 'item_ferrit', epoch: 4 },
   sporen: { name: 'Giftsporen', color: '#c050e0', model: 'item_sporen', epoch: 4 },
   obsidian: { name: 'Obsidian', color: '#2a2030', model: 'item_obsidian', epoch: 4 },
+  seife: { name: 'Seife', color: '#f4e8c8', model: 'item_seife', epoch: 2 },
 });
-Object.assign(ITEM_ICONS, { erde: '🟫', kobalt: '🔵', ferrit: '⬛', sporen: '🍄', obsidian: '🌋' });
+Object.assign(ITEM_ICONS, { seife: '🧼', erde: '🟫', kobalt: '🔵', ferrit: '⬛', sporen: '🍄', obsidian: '🌋' });
 Object.assign(BUILDINGS, {
   verkauf: { name: 'Erzverkauf', size: 2, scale: 1, kind: 'storage', cost: { holz: 20, stein: 12, kupfer: 4 },
     desc: 'Verkauft alles, was per Band hineinkommt, für Taler. Mit E: dein Inventar verkaufen und den Laden öffnen.' },
@@ -31,9 +32,13 @@ Object.assign(BUILDINGS, {
     desc: 'Wäscht 4 Sand und findet 1 Gold (10 Sekunden). So arbeiteten Goldwäscher am Klondike.' },
   tiefbohrer: { name: 'Tiefbohrer', size: 2, scale: 1, kind: 'producer', makes: 'erz', time: 3, near: 'erz', radius: 3, cost: { eisen: 6, kupfer: 8, stein: 10 },
     desc: 'Bohrt tief in ein Erzvorkommen und fördert alle 3 Sekunden 1 Erz. Muss neben Erz stehen.' },
+  chemielabor: { name: 'Chemielabor', size: 2, scale: 1, kind: 'crafter', input: { fleisch: 1, kohle: 1 }, makes: 'seife', time: 6, cost: { glas: 6, kupfer: 6, stein: 10 },
+    desc: 'Kocht aus Fett (1 Fleisch) und Asche (1 Holzkohle) Seife (6 Sekunden). Seife verkauft sich gut.' },
+  ballon: { name: 'Heissluftballon', size: 3, scale: 1, kind: 'fun', cost: { fell: 6, holz: 20, kupfer: 4 },
+    desc: 'Mit E einsteigen. Leertaste: höher steigen, WASD: lenken, E: landen. Von oben siehst du die ganze Insel.' },
 });
-Object.assign(BUILD_ICONS, { verkauf: '🪙', steinbrecher: '🔨', goldsieb: '🥇', tiefbohrer: '🛢️' });
-BUILD_GROUPS.splice(BUILD_GROUPS.length - 1, 0, { name: 'Bergbau', items: ['verkauf', 'steinbrecher', 'goldsieb', 'tiefbohrer'] });
+Object.assign(BUILD_ICONS, { verkauf: '🪙', steinbrecher: '🔨', goldsieb: '🥇', tiefbohrer: '🛢️', chemielabor: '⚗️', ballon: '🎈' });
+BUILD_GROUPS.splice(BUILD_GROUPS.length - 1, 0, { name: 'Bergbau', items: ['verkauf', 'steinbrecher', 'goldsieb', 'tiefbohrer'] }, { name: 'Wissenschaft', items: ['chemielabor', 'ballon'] });
 RESEARCH.push(
   { id: 'bergbau', unlocks: ['verkauf', 'steinbrecher', 'goldsieb'], cost: { holz: 15, stein: 15, kupfer: 3 }, needs: ['lehmofen'],
     fact: 'Beim Goldrausch am Klondike (1896) wuschen Tausende Goldsucher Sand in Pfannen. Gold ist schwer und bleibt unten liegen.',
@@ -42,10 +47,13 @@ RESEARCH.push(
     fact: 'Das tiefste Bohrloch der Welt, die Kola-Bohrung in Russland, reicht über 12 Kilometer in die Erde.',
     luma: 'Mit gehärtetem Eisen bohren wir tief in die Erzadern. Der Tiefbohrer fördert ohne Pause.' },
 );
-Object.assign(RESEARCH_NAMES, { bergbau: 'Bergbau-Handel', tiefbau: 'Tiefbohrer' });
+RESEARCH.push({ id: 'chemie', unlocks: ['chemielabor', 'ballon'], cost: { glas: 5, kupfer: 5, fell: 2 }, needs: ['glas'], epoch: 2,
+  fact: 'Seife entsteht, wenn Fett mit Lauge aus Holzasche reagiert. Die Babylonier kannten das schon vor 4500 Jahren. Warme Luft ist leichter als kalte: Darum steigt ein Heissluftballon.',
+  luma: 'Chemie! Aus Fett und Asche wird Seife. Und mit einem Fell-Ballon voll heisser Luft können wir fliegen, wie die Brüder Montgolfier 1783.' });
+Object.assign(RESEARCH_NAMES, { bergbau: 'Bergbau-Handel', tiefbau: 'Tiefbohrer', chemie: 'Chemielabor und Heissluftballon' });
 
 export const PRICE = { holz: 1, stein: 1, erde: 1, sand: 2, kohle: 3, erz: 3, zinn: 4, kupfer: 6, glas: 8, nahrung: 4, fleisch: 3, braten: 6, fell: 5,
-  bronze: 12, eisenerz: 6, eisen: 14, gold: 30, kristall: 40, chip: 60, mondstein: 25, kobalt: 35, ferrit: 30, sporen: 45, obsidian: 50 };
+  seife: 18, bronze: 12, eisenerz: 6, eisen: 14, gold: 30, kristall: 40, chip: 60, mondstein: 25, kobalt: 35, ferrit: 30, sporen: 45, obsidian: 50 };
 const UPGRADES = [
   { id: 'hacke', name: 'Spitzhacke', icon: '⛏️', max: 5, cost: [50, 120, 250, 500, 900], desc: l => `+${30 * l}% Chance auf ein Extra-Item beim Abbauen` },
   { id: 'band', name: 'Schnelle Bänder', icon: '⏩', max: 3, cost: [150, 400, 900], desc: l => `Alle Bänder ${20 * l}% schneller` },
@@ -112,6 +120,32 @@ function buildModels(TPL) {
     cyl(drill, .07, .07, 3.2, M('#9aa4ae', { m: .8, r: .2 }), 0, 1.7, 0, 6); const bit = mesh(new THREE.ConeGeometry(.16, .4, 6), M('#c0c8d0', { m: .9 }), 0, .2, 0); bit.rotation.x = Math.PI; drill.add(bit);
     box(g, .7, .6, .5, M('#c0392b'), .75, .5, .6); cyl(g, .08, .08, .7, M('#333'), .95, 1.1, .6, 6);
   });
+  TPL.item_seife = it(g => { g.add(mesh(new THREE.BoxGeometry(.3, .12, .2), M('#f4e8c8', { r: .5 }), 0, .07, 0)); g.add(mesh(new THREE.SphereGeometry(.05, 6, 4), M('#ffffff', { t: .7 }), .08, .16, 0)); });
+  TPL.chemielabor = it(g => {
+    box(g, 1.8, .08, 1.0, M('#7a5a3a'), 0, .9, 0); for (const [x, z] of [[-.8, -.4], [.8, -.4], [-.8, .4], [.8, .4]]) box(g, .08, .9, .08, woodD, x, .45, z);
+    box(g, 1.7, .05, .9, M('#d8d8d0'), 0, .3, 0);
+    const glass = (c) => M(c, { t: .55, r: .1, e: c, ei: .4 });
+    const flask = (x, z, c, h) => { const f = new THREE.Group(); f.position.set(x, .94, z); g.add(f); f.add(mesh(new THREE.SphereGeometry(.14, 10, 8), glass(c), 0, .14, 0)); f.add(mesh(new THREE.CylinderGeometry(.04, .04, h, 8), M('#cfefff', { t: .4 }), 0, .28 + h / 2, 0)); return f; };
+    flask(-.5, 0, '#6af07a', .2); flask(.05, .15, '#f0a040', .3); flask(.5, -.1, '#7ab0ff', .25);
+    const burner = cyl(g, .07, .09, .12, steel, .05, 1.0, .15, 8); burner.position.y = .97;
+    const bub = new THREE.Group(); bub.name = 'labor_blase'; bub.position.set(.05, 1.25, .15); g.add(bub);
+    for (let i = 0; i < 3; i++) bub.add(mesh(new THREE.SphereGeometry(.03, 5, 4), M('#ffffff', { t: .6 }), (i - 1) * .03, i * .08, 0));
+    box(g, .5, .5, .3, M('#5a7a8a', { m: .3 }), -.6, 1.2, -.35); cyl(g, .03, .03, .5, steel, .6, 1.2, -.3, 5);
+    box(g, .4, .04, .3, M('#f4e8c8'), .55, .3 + .06, 0);
+  });
+  TPL.ballon = it(g => {
+    box(g, 2.6, .1, 2.6, M('#8a7a5a'), 0, .05, 0);
+    for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; cyl(g, .03, .03, .5, woodD, Math.cos(a) * 1.1, .3, Math.sin(a) * 1.1, 4); }
+    const fly = new THREE.Group(); fly.name = 'ballon_flug'; g.add(fly);
+    const basket = M('#a0703a'); box(fly, .9, .6, .9, basket, 0, .4, 0); for (let i = 0; i < 4; i++) box(fly, .95, .04, .95, woodD, 0, .15 + i * .15, 0);
+    for (const [x, z] of [[-.4, -.4], [.4, -.4], [-.4, .4], [.4, .4]]) { const r = cyl(fly, .012, .012, 1.4, M('#c8b48a'), x * 1.4, 1.35, z * 1.4, 4); r.rotation.set(z * .5, 0, -x * .5); }
+    cyl(fly, .1, .14, .2, steel, 0, 1.05, 0, 8);
+    const fl = mesh(new THREE.ConeGeometry(.12, .45, 8), M('#ffb040', { e: '#ff7010', ei: 2.5, t: .85 }), 0, 1.35, 0); fl.name = 'ballon_flamme'; fly.add(fl);
+    const env = new THREE.Group(); env.position.y = 3.4; env.name = 'ballon_huelle'; fly.add(env);
+    const cols = ['#e8463a', '#ffd23a', '#3a8ae8', '#f4ebe0'];
+    for (let i = 0; i < 12; i++) { const seg = mesh(new THREE.SphereGeometry(1.7, 4, 12, i / 12 * Math.PI * 2, Math.PI * 2 / 12, 0, Math.PI * .78), M(cols[i % 4], { side: THREE.DoubleSide, r: .7 }), 0, 0, 0); seg.scale.y = 1.15; env.add(seg); }
+    env.add(mesh(new THREE.CylinderGeometry(.55, .35, .5, 12, 1, true), M('#e8463a', { side: THREE.DoubleSide }), 0, -1.75, 0));
+  });
   // spaceship
   TPL.raumschiff = it(g => {
     const hull = M('#e8ecf0', { m: .5, r: .3 }), acc = M('#ff6a3a', { m: .3, r: .4 }), glass = M('#60c8ff', { m: .1, r: .05, e: '#1a5a8a', ei: .6 });
@@ -126,7 +160,7 @@ function buildModels(TPL) {
     for (const [x, z] of [[-.7, 1.2], [.7, 1.2], [0, -1.4]]) { cyl(g, .05, .05, .8, M('#444'), x, .4, z, 5); cyl(g, .18, .2, .06, M('#444'), x, .03, z, 8); }
     g.add(mesh(new THREE.BoxGeometry(.5, .04, .9), acc, 0, 1.3 + .58, .2));
   });
-  for (const k of ['item_erde', 'item_kobalt', 'item_ferrit', 'item_sporen', 'item_obsidian', 'verkauf', 'steinbrecher', 'goldsieb', 'tiefbohrer', 'raumschiff']) TPL[k].traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+  for (const k of ['item_erde', 'item_kobalt', 'item_ferrit', 'item_sporen', 'item_obsidian', 'item_seife', 'verkauf', 'steinbrecher', 'goldsieb', 'tiefbohrer', 'raumschiff', 'chemielabor', 'ballon']) TPL[k].traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
 }
 
 // ---------------------------------------------------------------- planets
@@ -261,6 +295,14 @@ export class Planet {
     }});
     g.userData.legs = legs; g.userData.head = head; return g;
   }
+  drawOutpost(n) {
+    this.out?.removeFromParent(); const g = new THREE.Group(), x = 6, z = 1; g.position.set(x, planetH(this.p, x, z), z); this.g.add(g); this.out = g;
+    const st = M('#c8ccd2', { m: .5, r: .35 }), acc = M('#ff6a3a');
+    g.add(mesh(new THREE.CylinderGeometry(1.1, 1.2, .3, 10), st, 0, .15, 0)); g.add(mesh(new THREE.SphereGeometry(.8, 12, 8, 0, 6.3, 0, 1.6), M('#9fd8ff', { t: .6, e: '#2a6a9a', ei: .4 }), 0, .3, 0));
+    for (let k = 0; k < n; k++) { const d = new THREE.Group(); d.position.set(Math.cos(k * 2.1) * 1.8, 0, Math.sin(k * 2.1) * 1.8); g.add(d); d.add(mesh(new THREE.BoxGeometry(.6, .2, .6), st, 0, .1, 0));
+      for (const [a, b] of [[-.2, -.2], [.2, -.2], [0, .25]]) d.add(mesh(new THREE.CylinderGeometry(.03, .03, 1.6, 4), st, a, .9, b)); const bit = mesh(new THREE.CylinderGeometry(.06, .06, 1.8, 6), acc, 0, .9, 0); bit.name = 'bohr'; d.add(bit); }
+    g.add(mesh(new THREE.CylinderGeometry(.02, .02, 2, 4), st, -.9, 1.3, 0)); g.add(mesh(new THREE.SphereGeometry(.08, 6, 5), M('#7dff6a', { e: '#40ff40', ei: 2 }), -.9, 2.3, 0));
+  }
   ground(x, z) { return planetH(this.p, x - this.o.x, z - this.o.z); }
   blocked(x, z) { return Math.hypot(x - this.o.x, z - this.o.z) > PR - 2; }
   update(dt, t, player) {
@@ -278,6 +320,7 @@ export class Planet {
     for (const pl of this.plants) if (pl.sp.shape === 2 || pl.sp.shape === 0) pl.obj.rotation.z = Math.sin(t * 1.3 + pl.x) * .03;
     for (const n of this.nodes) { if (n.item === 'life' && n.amount > 0) { const b = n.obj.getObjectByName('blase'); if (b) b.position.y = .85 + Math.sin(t * 2 + n.x) * .08; } }
     const f = this.ship.getObjectByName('schiff_flamme'); if (f) f.visible = false;
+    this.out?.traverse(o => { if (o.name === 'bohr') o.rotation.y += dt * 6; });
   }
   dispose() { this.g.traverse(o => { if (o.isMesh || o.isPoints) { o.geometry?.dispose(); } }); this.g.removeFromParent(); }
 }
@@ -286,7 +329,7 @@ export class Planet {
 export function createV10(ctx) {
   const { scene, camera, player, state, give, toast, sound, particles, physics, nature, terrain, places, $, cv } = ctx;
   for (const k of Object.keys(ITEMS)) state.inv[k] ||= 0;
-  state.money ||= 0; state.up ||= {}; state.dig ||= []; state.disc ||= {}; state.life ??= 1;
+  state.money ||= 0; state.up ||= {}; state.dig ||= []; state.disc ||= {}; state.life ??= 1; state.outposts ||= {}; state.visited ||= [];
   const css = document.createElement('style');
   css.textContent = `#money{position:fixed;top:54px;left:50%;transform:translateX(-50%);padding:6px 12px;font-weight:800;font-size:15px;display:flex;gap:6px;align-items:center;cursor:pointer;z-index:4}
   #money b{color:#ffd23a}#lifeBar{position:fixed;left:50%;bottom:58px;transform:translateX(-50%);display:flex;gap:8px;align-items:center;padding:7px 12px;font-size:13px;font-weight:700}
@@ -427,7 +470,7 @@ export function createV10(ctx) {
     player.swing = 1; player.face = Math.atan2(-(hit.z - player.pos.z), hit.x - player.pos.x);
     if (s < 0) { const depth = -digAt(hit.x, hit.z); give('erde', 1); if (depth > 1 && Math.random() < .35) give('stein', 1); if (depth > 2.2 && Math.random() < .18) give(Math.random() < .7 ? 'erz' : 'zinn', 1); if (depth > 3.5 && Math.random() < .05) { give('gold', 1); toast('Ein Goldnugget in der Tiefe!'); } }
     else if (s > 0) ctx.spendItem(state.inv.erde > 0 ? 'erde' : 'stein', 1);
-    state.digDirty = true; ctx.markDirty();
+    state.digDirty = true; state.stats.gegraben = (state.stats.gegraben || 0) + 1; ctx.markDirty();
   }
   function remoteDig(a) { applyDig(a.x, a.z, a.s, a.p || 0, a.f); state.digDirty = true; }
   function setTool(t) {
@@ -473,11 +516,23 @@ export function createV10(ctx) {
   };
   places.leave = p => { if (places.kind === 'planet') leavePlanet(); orig.leave(p); };
   function leavePlanet() { if (!planet) return; planet.dispose(); planet = null; places.moon.visible = false; }
+  // ---- outposts on planets: extract the planet's resource over real time, even while you are away
+  const OUT_RATE = 45000;
+  function outpost(i) { const o = state.outposts[i]; if (!o) return null; const now = Date.now(), n = Math.floor((now - o.last) / OUT_RATE);
+    if (n > 0) { o.store = Math.min(30 * o.n, (o.store || 0) + n * o.n); o.last += n * OUT_RATE; } return o; }
+  function collectOutpost(i) { const o = outpost(i); if (!o || !o.store) return 0; const k = PLANETS[i].biome.res, n = o.store; o.store = 0; give(k, n); toast(`Aussenposten: ${n} ${ITEMS[k].name} abgeholt`); ctx.markDirty(); return n; }
+  function buildOutpost(i) { const o = outpost(i), lv = o ? o.n : 0; if (lv >= 3) return; const cost = 150 * (lv + 1), fe = 5 * (lv + 1);
+    if ((state.inv.eisen || 0) < fe) return toast(`Für den Aussenposten brauchst du ${fe} Eisen.`, true);
+    if (!spend(cost)) return; ctx.spendItem('eisen', fe);
+    if (o) o.n++; else state.outposts[i] = { n: 1, last: Date.now(), store: 0 };
+    toast(lv ? `Aussenposten auf Stufe ${lv + 1} ausgebaut` : `Aussenposten gebaut! Er sammelt ${ITEMS[PLANETS[i].biome.res].name}, auch wenn du weg bist.`); sound.jingle?.();
+    if (planet?.p.i === i) planet.drawOutpost(state.outposts[i].n); }
   function enterPlanet(i) {
     leavePlanet(); places.moon.visible = false; places.cave.visible = false;
     planet = new Planet(PLANETS[i], ctx); scene.add(planet.g); places.kind = 'planet'; state.planet = i;
     const sp = planet.ship.getWorldPosition(new THREE.Vector3()); player.pos.set(sp.x + 2.5, 0, sp.z + 2.5); player.pos.y = planet.ground(player.pos.x, player.pos.z); player.vy = 0;
-    state.life = Math.max(state.life, 1); const P = PLANETS[i];
+    state.life = Math.max(state.life, 1); const P = PLANETS[i]; ctx.onPlanet(i);ctx.markDirty();
+    if (state.outposts[i]) { planet.drawOutpost(state.outposts[i].n); setTimeout(() => {if(planet?.p.i===i)collectOutpost(i);}, 2500); }
     toast(`Willkommen auf ${P.name} (${P.biome.name})! ${P.biome.hazard ? `Achtung: ${P.biome.hazard}. Behalte die Lebenserhaltung im Blick.` : 'Hier ist die Luft atembar.'} Z scannt Tiere und Pflanzen.`);
     ctx.ach?.bump?.('planet');
   }
@@ -496,9 +551,11 @@ export function createV10(ctx) {
     const el = div('galaxy', 'v10m', `<div class="panel"><button class="x">×</button><h2>🚀 Galaxiekarte</h2><div class="sub">Wähle ein Ziel. Jeder Planet hat eigene Rohstoffe, Pflanzen und Tiere. Scanne mit <b>Z</b> neue Arten für Taler.</div>
       <div class="grid">${PLANETS.map(P => { const dd = d[P.i] || { f: [], a: [] }; const here = places.kind === 'planet' && planet?.p.i === P.i;
         return `<div class="card"><b>${P.biome.icon} ${P.name}</b><small>${P.biome.name} · Schwerkraft ${Math.round(P.biome.g * 100)}%<br>Rohstoff: ${ITEM_ICONS[P.biome.res] || ''} ${ITEMS[P.biome.res].name}<br>${P.biome.hazard ? '⚠️ ' + P.biome.hazard : '✅ Atembare Luft'}<br>Entdeckt: ${dd.f.length}/4 Pflanzen, ${dd.a.length}/3 Tiere</small><button class="go" data-p="${P.i}" ${here ? 'disabled' : ''}>${here ? 'Du bist hier' : 'Hinfliegen'}</button></div>`; }).join('')}
+      ${places.kind === 'planet' ? (() => { const i = planet.p.i, o = outpost(i), lv = o ? o.n : 0; return `<div class="card"><b>🏗️ Aussenposten hier ${'★'.repeat(lv)}${'☆'.repeat(3 - lv)}</b><small>${lv ? `Sammelt ${lv} ${ITEMS[planet.p.biome.res].name} pro 45 Sekunden (auch offline), Lager: ${o.store || 0}/${30 * lv}` : `Ein Bohrer, der ${ITEMS[planet.p.biome.res].name} sammelt, auch wenn du nicht hier bist.`}</small>${lv < 3 ? `<button class="go" data-o="build">${lv ? 'Ausbauen' : 'Bauen'}: ${150 * (lv + 1)} Taler + ${5 * (lv + 1)} Eisen</button>` : ''}${o?.store ? '<button class="go" data-o="take">Lager abholen</button>' : ''}</div>`; })() : ''}
       <div class="card"><b>🌍 Erde</b><small>Zurück zu deiner Insel und Fabrik.</small><button class="go" data-p="erde">Heimfliegen</button></div>
       <div class="card"><b>🌕 Mond</b><small>Zur Mondbasis.</small><button class="go" data-p="mond" ${places.kind === 'moon' ? 'disabled' : ''}>Hinfliegen</button></div></div></div>`);
     el.querySelector('.x').onclick = () => el.remove(); el.onclick = e => { if (e.target === el) el.remove(); };
+    el.querySelectorAll('[data-o]').forEach(b => b.onclick = () => { if (b.dataset.o === 'build') buildOutpost(planet.p.i); else collectOutpost(planet.p.i); openGalaxy(); });
     el.querySelectorAll('[data-p]').forEach(b => b.onclick = () => fly(b.dataset.p === 'erde' || b.dataset.p === 'mond' ? b.dataset.p : +b.dataset.p));
   }
   // planet node use: life bubbles refill, everything else goes through the normal harvest
@@ -528,9 +585,36 @@ export function createV10(ctx) {
       toast(n ? `Scanner: ${n} Erz-, Zinn- und Sandvorkommen in der Nähe leuchten auf.` : 'Scanner: Keine Erze in der Nähe.'); }
   }
 
+  // ================================================ HOT-AIR BALLOON
+  let balloon = null;
+  function startBalloon(b) {
+    if (balloon || places.kind) return; const part = b.obj.getObjectByName('ballon_flug'); if (!part) return;
+    scene.attach(part); setTool(0);
+    balloon = { b, part, pos: new THREE.Vector3(b.x + 1.5, 0, b.z + 1.5), base: b.y, alt: 0, phase: 'up', last: player.pos.clone(), dist: ctx.cam.dist, burn: 0 };
+    balloon.last.set(balloon.pos.x, b.y + .3, balloon.pos.z); player.pos.copy(balloon.last);
+    toast('Heissluftballon: Leertaste heizt (höher), WASD lenkt, E landet.'); ctx.cam.dist = Math.max(ctx.cam.dist, 13);
+  }
+  function balloonTick(dt, t) {
+    const B = balloon; if (!B) return;
+    const dx = player.pos.x - B.last.x, dz = player.pos.z - B.last.z;
+    B.pos.x += dx * .7 + Math.sin(t * .05) * dt * .4; B.pos.z += dz * .7 + Math.cos(t * .04) * dt * .3;
+    const r = Math.hypot(B.pos.x, B.pos.z * 1.08); if (r > 118) { B.pos.x *= 118 / r; B.pos.z *= 118 / r; }
+    const heat = ctx.keys.Space; B.burn = heat ? 1 : Math.max(0, B.burn - dt * 2);
+    if (B.phase === 'up') { B.alt = Math.min(heat ? 70 : Math.max(32, B.alt), B.alt + dt * (heat ? 6 : 3)); if (B.alt >= 32 && !heat) B.alt -= dt * .3; }
+    const gnd = Math.max(height(B.pos.x, B.pos.z), 0);
+    let y = Math.max(gnd + 1.2, B.base + B.alt);
+    if (B.phase === 'down') { B.alt = Math.max(gnd - B.base, B.alt - dt * 5); y = Math.max(gnd, B.base + B.alt);
+      if (y <= gnd + .05) { B.b.obj.attach(B.part); B.part.position.set(0, 0, 0); B.part.rotation.set(0, 0, 0);
+        player.pos.set(B.pos.x + 1.2, gnd, B.pos.z); player.vy = 0; ctx.cam.dist = B.dist; balloon = null; toast('Sanft gelandet! Der Ballon fliegt von allein zurück zu seinem Platz.'); state.stats.ballon = (state.stats.ballon || 0) + 1; return; } }
+    B.part.position.set(B.pos.x, y, B.pos.z); B.part.rotation.z = Math.sin(t * .7) * .03; B.part.rotation.x = Math.cos(t * .6) * .03;
+    const fl = B.part.getObjectByName('ballon_flamme'); if (fl) { fl.visible = B.burn > 0 || Math.random() < .3; fl.scale.setScalar(.6 + B.burn * .8 + Math.random() * .2); }
+    if (B.burn > .5 && Math.random() < dt * 4) sound.whoosh?.(B.pos.x, y + 1, B.pos.z);
+    player.pos.set(B.pos.x, y + .2, B.pos.z); player.vy = 0; player.visY = player.pos.y; B.last.copy(player.pos);
+  }
+
   // ================================================ per-frame
   function tick(dt, t) {
-    sellTick(dt); cursor();
+    sellTick(dt); cursor(); state.stats.zeit = (state.stats.zeit || 0) + dt; try { balloonTick(dt, t); } catch (e) { balloon = null; throw e; }
     if (holding && tool) { holdT -= dt; if (holdT <= 0) { holdT = .17; useTool(); } }
     scanT -= dt; if (pulseT > 0) { pulseT -= dt * .8; const r = (1 - pulseT) * (18 + 12 * lvl('scanner')); pulse.scale.setScalar(Math.max(.1, r)); pulse.position.set(player.pos.x, player.pos.y + .3, player.pos.z); pulse.material.opacity = Math.max(0, pulseT) * .8; if (pulseT <= 0) pulse.visible = false; }
     // life support on hostile planets
@@ -550,6 +634,7 @@ export function createV10(ctx) {
     for (const b of ctx.world.buildings) {
       if (b.type === 'verkauf') { const m = b.obj.getObjectByName('verkauf_muenze'); if (m) m.rotation.y = t * 1.5; }
       else if (b.type === 'steinbrecher' && b.working) { const j = b.obj.getObjectByName('steinbrecher_backe'); if (j) j.position.x = Math.sin(t * 18) * .08; if (Math.random() < dt * 4) particles.dust(b.x + .5, b.y + .8, b.z + .5, 3, '#b3aea4'); }
+      else if (b.type === 'chemielabor') { const bb = b.obj.getObjectByName('labor_blase'); if (bb) { bb.visible = b.working; bb.children.forEach((c, i) => { c.position.y = ((t * .6 + i * .33) % 1) * .3; }); } if (b.working && Math.random() < dt * 2) particles.smoke(b.x + 1, b.y + 1.5, b.z + 1, .15); }
       else if (b.type === 'goldsieb' && b.working) { const w = b.obj.getObjectByName('goldsieb_wiege'); if (w) w.rotation.z = Math.sin(t * 6) * .2; }
       else if (b.type === 'tiefbohrer' && b.working) { const d = b.obj.getObjectByName('tiefbohrer_bohrer'); if (d) { d.rotation.y += dt * 8; d.position.y = Math.sin(t * 2) * .15; } if (Math.random() < dt * 3) particles.dust(b.x + 1, b.y + .3, b.z + 1, 4, '#8a6a4a'); }
     }
@@ -560,6 +645,7 @@ export function createV10(ctx) {
   // ------------------------------------------------ keys
   function key(e) {
     if (isOpen()) { if (e.code === 'Escape' || e.code === 'KeyL') { closeAll(); return true; } return true; }
+    if (balloon) { if (e.code === 'KeyE') { balloon.phase = 'down'; toast('Landeanflug …'); return true; } if (e.code === 'KeyK' || e.code === 'KeyB') return true; }
     if (e.code === 'KeyK') { if (places.kind) { toast('Graben geht nur auf der Insel.', true); return true; } setTool((tool + 1) % 4); if (tool === 1) toast('Schaufel: Klick und halte, um zu graben. K wechselt zu Aufschütten und Ebnen.'); return true; }
     if (e.code === 'Escape' && tool) { setTool(0); return true; }
     if (e.code === 'KeyL') { openShop(); return true; }
@@ -567,7 +653,7 @@ export function createV10(ctx) {
     return false;
   }
   return { tick, key, harvestBonus, usePlace, openShop, openGalaxy, remoteDig, saveDig, loadDig, enterPlanet, fly, renderMoney, get tool() { return tool; }, get hit() { return hit; }, canDig, setTool, applyUpgrades,
-    useBuilding(b) { if (b.type !== 'verkauf') return false; openShop(); return true; },
+    useBuilding(b) { if (b.type === 'ballon') { startBalloon(b); return true; } if (b.type !== 'verkauf') return false; openShop(); return true; }, earn, get balloon() { return balloon; }, collectOutpost, buildOutpost,
     light(sun, hemi, sc, renderer) { if (places.kind !== 'planet' || !planet) return; const b = planet.p.biome; sc.background = new THREE.Color(b.sky); sc.fog.color.set(b.fog); sc.fog.near = 30; sc.fog.far = 190;
       sun.intensity = b.glow ? 1.2 : 2.6; sun.color.set(b.glow ? '#ffd0e0' : '#fff6e0'); hemi.intensity = b.glow ? .8 : .6; hemi.color.set(b.sky); hemi.groundColor.set(b.ground[1]); renderer.toneMappingExposure = 1; },
     get planet() { return planet; }, PLANETS };
