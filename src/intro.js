@@ -1,22 +1,12 @@
 import * as THREE from 'three';
+import { speakLuma } from './lumavoice.js';
 // Intro cutscene: the solar storm, the capsule falling to the island, the landing, LUMA and the goal.
 // In co-op the camera also shows the friends who are playing along.
 
-// LUMA's robot voice: a short electronic chirp, then speech with a low, flat, slightly fast voice
-let voiceOn = true, deVoice = null;
-const pickVoice = () => { const vs = speechSynthesis.getVoices?.() || []; deVoice = vs.find(v => /de(-|_)/i.test(v.lang) && /google|anna|helena|katja|markus|yannick|petra/i.test(v.name)) || vs.find(v => /^de/i.test(v.lang)) || null; };
-if (typeof speechSynthesis !== 'undefined') { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
+// LUMA's robot voice: the chosen preset from lumavoice.js
+let voiceOn = true;
 export function setLumaVoice(on) { voiceOn = on; if (!on && typeof speechSynthesis !== 'undefined') speechSynthesis.cancel(); }
-export function lumaSay(text, sound) {
-  if (!voiceOn || typeof speechSynthesis === 'undefined' || !text) return;
-  const ctx = sound?.ctx;
-  if (ctx) { const t = ctx.currentTime; for (let i = 0; i < 3; i++) { const o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'square'; o.frequency.setValueAtTime(900 + i * 300, t + i * .06); o.frequency.exponentialRampToValueAtTime(400 + i * 200, t + i * .06 + .05);
-    g.gain.setValueAtTime(.04, t + i * .06); g.gain.exponentialRampToValueAtTime(.0001, t + i * .06 + .05); o.connect(g); g.connect(ctx.destination); o.start(t + i * .06); o.stop(t + i * .06 + .06); } }
-  const clean = String(text).replace(/^LUMA:\s*/, '').replace(/[🎉🚀⚡☄️🎁✨🌍🌕📻]/gu, '').slice(0, 260);
-  speechSynthesis.cancel();
-  const u = new SpeechSynthesisUtterance(clean); u.lang = 'de-DE'; if (deVoice) u.voice = deVoice; u.pitch = .05; u.rate = 1.05; u.volume = .9;
-  setTimeout(() => speechSynthesis.speak(u), ctx ? 200 : 0);
-}
+export function lumaSay(text, sound) { if (!voiceOn) return; speakLuma(text, { ctx: sound?.ctx }); }
 
 const SCENES = [
   { d: 6.5, txt: 'Im Jahr 2187 trifft ein gewaltiger Sonnensturm die Erde.', luma: 'Warnung. Sonnensturm der höchsten Stufe. Alle Systeme auf der Erde fallen aus.' },

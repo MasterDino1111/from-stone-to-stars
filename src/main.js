@@ -2,6 +2,7 @@ import {finishModels,shade} from './craft.js';
 import { createV10, v10Models } from './v10.js';
 import { createV12, v12Models } from './v12.js';
 import { playIntro, lumaSay, setLumaVoice } from './intro.js';
+import { LUMA_VOICES, setLumaPreset, speakLuma } from './lumavoice.js';
 import { createSocial } from './social.js';
 import {dressingRoom} from './dressing.js';
 import {catalog,unlockTech} from './catalog.js';
@@ -118,7 +119,7 @@ const state = { journey:{}, inv: { fleisch: 0, braten: 0, fell: 0, holz: 0, stei
   stats: { holz: 0, stein: 0, erz: 0, sand: 0, zinn: 0, nahrung: 0, glas: 0, bronze: 0, made_kohle: 0, made_kupfer: 0, made_glas: 0, made_bronze: 0, made_eisen: 0, eisenerz: 0, eisen: 0, auto: 0, kisteKupfer: 0 },
   won: false, goals: [], story: [], team: { i: 0, base: null }, moon: null, capsule: { bronze: 0, glas: 0, kupfer: 0 }, capsuleFixed: false, launched: false, hungry: false, ruinRecovered: false };
 const coop = new Coop();
-const SET0 = { adaptive:true, name: '', vol: 0.8, music: 0.5, shadows: true, suit: 'weiss', visor: 'blau', patch: 'ch', pet: 'fuchs', quality: 'mittel', res: 1, shadowQ: 'mittel', grass: 0.6, view: 1, fov: 50, sens: 1, invertY: false, fps: false, shake: true, ui: 1, hints: true, map: true, effects: 1, selfEcho: true, sprintToggle: false, hunger: true, lumaVoice: true, intro: '' };
+const SET0 = { adaptive:true, name: '', vol: 0.8, music: 0.5, shadows: true, suit: 'weiss', visor: 'blau', patch: 'ch', pet: 'fuchs', quality: 'mittel', res: 1, shadowQ: 'mittel', grass: 0.6, view: 1, fov: 50, sens: 1, invertY: false, fps: false, shake: true, ui: 1, hints: true, map: true, effects: 1, selfEcho: true, sprintToggle: false, hunger: true, lumaVoice: true, lumaPreset: 'robo', intro: '' };
 const settings = (() => { try { return { ...SET0, ...JSON.parse(localStorage.getItem('vszs-settings') || '{}') }; } catch (e) { return { ...SET0 }; } })();
 if (!settings.name) settings.name = 'Astronaut ' + (10 + Math.floor(Math.random() * 90));
 let world, player, ruins, dirty = false;
@@ -1567,7 +1568,7 @@ const QUALITY = {
 };
 let lastShadow = '';
 function applySettings() {
-  setLumaVoice(settings.lumaVoice !== false); sound.volume = settings.vol; if (sound.master) sound.setEnabled(sound.enabled);
+  setLumaVoice(settings.lumaVoice !== false); setLumaPreset(settings.lumaPreset || 'robo'); sound.volume = settings.vol; if (sound.master) sound.setEnabled(sound.enabled);
   settings.shadows = settings.shadowQ !== 'aus';
   renderer.setPixelRatio(Math.min(devicePixelRatio, settings.res)); renderer.setSize(innerWidth, innerHeight);
   if (lastShadow !== settings.shadowQ) { lastShadow = settings.shadowQ; const sz = settings.shadowQ === 'hoch' ? 2048 : 1024; sun.shadow.mapSize.set(sz, sz); sun.shadow.map?.dispose(); sun.shadow.map = null; }
@@ -1598,8 +1599,9 @@ function renderGfx() {
     <div class="k">Steuerung</div>${rng('sens', 'Maus-Empfindlichkeit', 0.3, 2.5, 0.1, pct)}${chk('invertY', 'Kamera hoch/runter umkehren')}${chk('sprintToggle', 'Rennen umschalten statt halten')}
     <div class="k">Spielregeln</div>${chk('hunger','Hunger aktivieren')}
     <div class="k">Oberfläche</div>${rng('ui', 'Grösse der Anzeigen', 0.7, 1.3, 0.05, pct)}${chk('hints', 'Tasten-Hinweise unten anzeigen')}${chk('map', 'Minikarte anzeigen')}
-    <div class="k">LUMA</div>${chk('lumaVoice', 'LUMA spricht mit Roboterstimme')}
+    <div class="k">LUMA</div>${chk('lumaVoice', 'LUMA spricht mit Roboterstimme')}${sel('lumaPreset', 'LUMA-Stimme', LUMA_VOICES.map(v => [v.id, v.name]))}<label class="field row">Stimme testen<button type="button" id="lumaTest">🔊 Anhören</button></label>
     <div class="k">Sprachchat</div>${chk('selfEcho', 'Eigenes Echo in Höhlen hören')}`;
+  $('lumaTest').onclick = () => speakLuma('Hallo Astronaut. Ich bin LUMA. Gemeinsam bauen wir alles wieder auf.', { ctx: sound.ctx, preset: settings.lumaPreset });
   $('gfx').querySelectorAll('[data-s]').forEach(el => el.oninput = el.onchange = () => {
     const k = el.dataset.s; let v = el.type === 'checkbox' ? el.checked : el.tagName === 'SELECT' && !isNaN(+el.value) ? +el.value : el.type === 'range' ? +el.value : el.value;
     settings[k] = v;
