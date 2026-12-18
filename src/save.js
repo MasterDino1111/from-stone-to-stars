@@ -1,3 +1,7 @@
+import {emailFlow,loginError} from './signin.js';
+const fragment=new URLSearchParams(location.hash.slice(1)),query=new URLSearchParams(location.search);
+const callbackError=fragment.get('error_code')||query.get('error_code')||fragment.get('error')||query.get('error');
+const returning=fragment.has('access_token')||query.has('code');
 import { createClient } from '@supabase/supabase-js';
 
 const URL = import.meta.env.VITE_SUPABASE_URL;
@@ -70,7 +74,7 @@ export function accountMenu(save){
  el('account').onclick=()=>toggle(true);
  el('accountBack').onclick=()=>toggle(false);
  info.textContent=signed?'Angemeldet als '+user.email+(checked?'':' · Cloud gerade nicht erreichbar.'):
-   supabase?'Gib deine E-Mail-Adresse ein. Der Link meldet dich an oder erstellt beim ersten Mal dein Konto. Öffne ihn im Spielbrowser. Die Gastwelt bleibt auf diesem Gerät.':'Offline-Version · Gastspiel auf diesem Gerät. Für Konten öffne die Online-Version.';
+   supabase?'Gib deine E-Mail-Adresse ein. Öffne den Link aus der Mail, um dich anzumelden oder dein Konto zu erstellen. Die Gastwelt bleibt auf diesem Gerät.':'Offline-Version · Gastspiel auf diesem Gerät. Für Konten öffne die Online-Version.';
  for(const id of ['mail','emailLink'])el(id).classList.toggle('hidden',signed||!supabase);
  el('logout').classList.toggle('hidden',!signed);
  let guest;
@@ -87,16 +91,16 @@ export function accountMenu(save){
      cacheGame(guest);location.reload();
    };
  }
- form.onsubmit=async e=>{
-   e.preventDefault(); if(!supabase||signed||link.disabled)return;
-   link.disabled=true;msg.textContent='Sende …';
-   try{
-     const {error}=await supabase.auth.signInWithOtp({email:el('mail').value.trim(),options:{emailRedirectTo:location.origin+'/'}});
-     if(error)throw error;
-     msg.textContent='Prüfe dein Postfach und den Spamordner. Öffne den Link auf diesem Gerät.';
-   }catch{msg.textContent='Versand fehlgeschlagen. Prüfe die Adresse und versuche es später nochmals.';}
-   finally{link.disabled=false;}
- };
+ if(!signed&&supabase)emailFlow(supabase.auth,el);
+ else el('codeArea').classList.add('hidden');
+ if(callbackError||returning){
+   toggle(true);
+   const ok=!callbackError&&signed;
+   msg.classList.toggle('warning',!ok);
+   msg.textContent=ok?'Anmeldung bestätigt. Über „Zurück“ kommst du zum Spiel.':loginError({code:callbackError||'otp_expired',status:400},true);
+   for(const k of ['error','error_code','error_description','code'])query.delete(k);
+   history.replaceState(null,'',location.pathname+(query.size?'?'+query:''));
+ }
  el('logout').onclick=async()=>{
    const {error}=await supabase.auth.signOut({scope:'local'});
    if(error)msg.textContent='Abmelden fehlgeschlagen.';else location.reload();

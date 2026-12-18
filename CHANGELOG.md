@@ -1,5 +1,9 @@
 # Changelog
 
+- v0.9.1 – Bauen und Anmelden
+  - Suche über alle Baugruppen, Favoriten auf dem Gerät, Materialvergleich, Filter für sofort baubare Teile und direkte Links zur passenden LUMA-Forschung.
+  - Anmeldelink und optionaler Zahlencode, Wartezeit beim erneuten Versand, Hinweise für ungültige oder abgelaufene Links.
+
 - v0.9.0 – Die lebendige Insel
   - Gastspiel und passwortloses E-Mail-Konto mit separaten Speicherplätzen und optionaler Übernahme der Gastwelt.
   - Zwölf zweifarbige Anzüge, geteilte Expedition mit sechs Schritten und zwei Schatztruhen, Höhlenseen, Wasserfall, Vulkan, Schlucht, Kakteen, Palmen und Polarlichter.

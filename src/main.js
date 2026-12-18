@@ -1,3 +1,4 @@
+import {catalog,unlockTech} from './catalog.js';
 import {baseHeight} from './terrain.js';
 import {vehicle,expedition,resolveJourney,objective,landmarks} from './journey.js';
 let journey;
@@ -470,37 +471,105 @@ function toggleLuma(show = $('luma').classList.contains('hidden')) {
 
 // ------------------------------------------------------------------ build mode
 let mode = null, sel = null, rot = 0, ghost = null, hover = null, dragging = false, lastDrag = null;
-let category = 0;
-const groupTools = () => BUILD_GROUPS[category].items.filter(t => unlocked().includes(t));
-function nextGroup() { category = (category + 1) % BUILD_GROUPS.length; setMode('build', groupTools()[0] || null); }
-function setMode(m, s = null) {
-  if(m && places?.kind)return toast('Bauen ist auf der Insel möglich.');
-  if (s) { const i = BUILD_GROUPS.findIndex(g => g.items.includes(s)); if (i >= 0) category = i; }
-  $('tip').classList.toggle('hidden', !m || m === 'remove' || !s); $('vitals').classList.toggle('hidden', !!m || !settings.hunger || !running);
-  document.body.classList.toggle('building-mode',!!m);
-  mode = m; sel = s; grid.visible = !!m; $('bar').classList.toggle('hidden', !m); $('hint').classList.toggle('hidden', !!m); $('menuBtns').classList.toggle('hidden', !!m);
-  if (ghost) { scene.remove(ghost); ghost = null; }
-  if (m === 'build' && s) {
-    ghost = models.clone(s); ghost.scale.setScalar(BUILDINGS[s].scale);
-    ghost.traverse(o => { if (o.isMesh) { o.material = new THREE.MeshStandardMaterial({ color: '#8FD16A', transparent: true, opacity: 0.55, depthWrite: false }); o.castShadow = false; } });
-    scene.add(ghost);
-  }
-  renderBar();
+let category=0,readyOnly=false;
+let favorites=new Set();
+try{favorites=new Set(JSON.parse(localStorage.getItem('vszs-favorites')||'[]').filter(k=>Object.hasOwn(BUILDINGS,k)));}catch{}
+const price=t=>costFor(BUILDINGS[t].cost,'build',jobOf(null));
+const search=$('buildSearch');
+function groupTools(){
+ return catalog(category,search.value,favorites,new Set(unlocked()),t=>canAfford(price(t)),readyOnly);
 }
-function renderBar() {
-  if (!mode) return;
-  const list = groupTools();
-  const tools = list.map((t, i) => { const d = BUILDINGS[t];
-    const c = costFor(d.cost, 'build', jobOf(null));
-    return `<button class="tool ${sel === t && mode === 'build' ? 'on' : ''} ${canAfford(c) ? '' : 'poor'}" data-t="${t}" title="${d.desc}"><em>${i+1}</em><span class="bi">${BUILD_ICONS[t] || '⚙️'}</span><b>${d.name}</b><span class="cost">${materialCost(c)}</span></button>`; }).join('');
-  $('bar').innerHTML = `<div id="cats">${BUILD_GROUPS.map((g,i)=>`<button class="cat ${i===category && mode==='build'?'on':''}" data-group="${i}">${g.name}</button>`).join('')}<button class="cat x" data-remove="1">Abreissen <kbd>X</kbd></button></div><div id="tools">${mode==='remove'?'<div class="rmhint">Klicke auf ein Gebäude · die Hälfte des Materials kommt zurück.</div>':tools||'<div class="rmhint">Noch nichts in dieser Gruppe erfunden. Öffne LUMA mit Tab.</div>'}</div><div class="barhint"><kbd>Q</kbd> Gruppe · <kbd>R</kbd> Drehen · <kbd>Esc</kbd> Schliessen</div>`;
-  $('bar').querySelectorAll('.tool').forEach(b => b.onclick = () => setMode('build', b.dataset.t));
-  $('bar').querySelectorAll('[data-group]').forEach(b => b.onclick=()=>{category=+b.dataset.group;setMode('build',groupTools()[0]||null);});
-  $('bar').querySelector('[data-remove]').onclick=()=>setMode('remove');
-  if (sel && mode==='build') { const d=BUILDINGS[sel], input=d.input?Object.keys(d.input).map(k=>ITEMS[k].name).join(' + '):'—'; $('tip').innerHTML=`<h3>${BUILD_ICONS[sel]||''} ${d.name}</h3><p>${d.desc}</p>${d.makes?`<div class="io">${input} → <b>${ITEMS[d.makes].name}</b></div>`:''}<div class="cost">${materialCost(costFor(d.cost,'build',jobOf(null)))}</div>`; }
-
+function pickGroup(i){
+ category=i;search.value='';$('tools').scrollLeft=0;
+ chooseFirst();
 }
-
+function chooseFirst(){
+ const first=groupTools().find(t=>unlocked().includes(t));
+ setMode('build',first||null);
+}
+function nextGroup(){pickGroup((category+1)%BUILD_GROUPS.length);}
+function setMode(m,s=null){
+ if(m&&places?.kind)return toast('Bauen ist auf der Insel möglich.');
+ if(!m){search.value='';readyOnly=false;category=0;search.blur();}
+ if(s&&!mode){const i=BUILD_GROUPS.findIndex(g=>g.items.includes(s));if(i>=0)category=i;}
+ if(m==='build'&&s&&!groupTools().includes(s))s=null;
+ if(m==='build'&&s&&!unlocked().includes(s))s=null;
+ if(m==='build'&&!s&&!mode&&unlocked().length===0)category=0;
+ $('vitals').classList.toggle('hidden',!!m||!settings.hunger||!running);
+ document.body.classList.toggle('building-mode',!!m);
+ dragging=false;mode=m;sel=s;grid.visible=!!m;
+ $('bar').classList.toggle('hidden',!m);$('hint').classList.toggle('hidden',!!m);$('menuBtns').classList.toggle('hidden',!!m);
+ if(ghost){scene.remove(ghost);ghost.materialPreview.dispose();ghost=null;}
+ if(m==='build'&&s){
+   ghost=models.clone(s);ghost.scale.setScalar(BUILDINGS[s].scale);
+   ghost.materialPreview=new THREE.MeshStandardMaterial({color:'#8fd16a',transparent:true,opacity:.55,depthWrite:false});
+   ghost.traverse(o=>{if(o.isMesh){o.material=ghost.materialPreview;o.castShadow=false;}});
+   scene.add(ghost);
+ }
+ renderBar();
+ if(m)$('cats').querySelector('.on')?.scrollIntoView({inline:'nearest',block:'nearest'});
+ if(m&&document.activeElement!==search)$('tools').querySelector('.on')?.scrollIntoView({inline:'nearest',block:'nearest'});
+}
+function renderBar(){
+ if(!mode)return;
+ const list=groupTools(),known=new Set(unlocked()),remove=mode==='remove';
+ if(!remove&&sel&&!list.includes(sel)){chooseFirst();return;}
+ $('ready').setAttribute('aria-pressed',readyOnly);
+ $('removeBuild').setAttribute('aria-pressed',remove);
+ $('searchCount').textContent=remove?'':list.length+' Teile';
+ const categories=[{name:'★ Favoriten',items:[...favorites]},...BUILD_GROUPS];
+ const cats=$('cats'),tools=$('tools'),x=cats.scrollLeft,y=tools.scrollLeft;
+ cats.innerHTML=categories.map((g,i)=>`<button class="cat ${i-1===category&&!remove&&(!search.value||category===-1)?'on':''}" data-group="${i-1}">${g.name}<i>${g.items.filter(t=>known.has(t)).length}</i></button>`).join('');
+ cats.scrollLeft=x;
+ tools.innerHTML=remove?'<div class="rmhint">Gebäude anklicken, um die Hälfte des Materials zurückzubekommen. Esc beendet den Abriss.</div>':list.map((t,i)=>{
+   const d=BUILDINGS[t],locked=!known.has(t),c=price(t),ok=canAfford(c);
+   const tech=RESEARCH_NAMES[unlockTech(t)?.id];
+   return `<div class="part"><button class="tool ${sel===t?'on':''} ${locked?'locked':ok?'':'poor'}" data-t="${t}" title="${esc(d.desc)}"><em>${i<9&&!locked?i+1:''}</em><span class="bi">${BUILD_ICONS[t]||'⚙'}</span><b>${d.name}</b>${locked?`<span>🔒 ${tech} ↗</span>`:`<span class="cost">${materialCost(c)}</span>`}</button><button class="star" aria-label="${d.name} als Favorit" aria-pressed="${favorites.has(t)}" data-star="${t}">${favorites.has(t)?'★':'☆'}</button></div>`;
+ }).join('')||`<div class="rmhint">${category===-1&&!favorites.size?'Markiere Bauteile mit ☆, um sie hier zu sammeln.':readyOnly?'Nichts baubar. Schalte den Filter aus, um fehlendes Material zu sehen.':'Kein Treffer. Suche nach einem anderen Bauteil oder Rohstoff.'}</div>`;
+ tools.scrollLeft=y;
+ for(const row of [cats,tools])updatePages(row);
+ const tip=$('tip');tip.classList.toggle('hidden',!sel||remove);
+ if(!sel||remove)return;
+ const d=BUILDINGS[sel],c=price(sel),count=Math.min(...Object.entries(c).map(([k,v])=>Math.floor(state.inv[k]/v)));
+ tip.innerHTML=`<strong>${d.name} · ${d.size}×${d.size}</strong> <b>${count}× baubar</b> <span>${d.desc}</span><div class="cost">${Object.entries(c).map(([k,v])=>`<span class="${state.inv[k]<v?'miss':''}">${ITEMS[k].name} ${state.inv[k]}/${v}</span>`).join('')}${d.makes?`<span>→ ${ITEMS[d.makes].name}</span>`:''}</div>`;
+}
+search.onfocus=()=>{for(const k in keys)keys[k]=false;};
+search.oninput=()=>{if(category===-1)category=0;$('tools').scrollLeft=0;chooseFirst();};
+search.onkeydown=e=>{
+ if(e.key==='Escape'){e.preventDefault();search.value='';search.blur();chooseFirst();}
+ if(e.key==='Enter'){e.preventDefault();search.blur();$('tools').querySelector('.tool')?.click();}
+};
+$('bar').onclick=e=>{
+ const b=e.target.closest('button');if(!b)return;
+ const {t,group,star,page}=b.dataset;
+ if(page){const row=b.parentElement.querySelector('div');row.scrollBy({left:+page*row.clientWidth*.8,behavior:'smooth'});return;}
+ if(group!==undefined){pickGroup(+group);$('cats').querySelector('.on')?.scrollIntoView({inline:'nearest',block:'nearest'});}
+ if(star){
+   if(favorites.has(star))favorites.delete(star);else favorites.add(star);
+   try{localStorage.setItem('vszs-favorites',JSON.stringify([...favorites]));}catch{}
+   renderBar();
+ }
+ if(t){
+   if(unlocked().includes(t))setMode('build',t);
+   else{$('researchSearch').value=BUILDINGS[t].name;$('researchFilter').value='all';toggleLuma(true);}
+ }
+ if(b.id==='ready'){readyOnly=!readyOnly;chooseFirst();}
+ if(b.id==='removeBuild')removeOrBuild();
+ if(b.id==='closeBuild')setMode(null);
+ if(b.id==='rotateBuild')rot=(rot+1)%4;
+};
+function removeOrBuild(){if(mode==='remove')chooseFirst();else setMode('remove');}
+function updatePages(row){
+ const prev=row.previousElementSibling,next=row.nextElementSibling;
+ const fits=row.scrollWidth<=row.clientWidth+1;
+ prev.disabled=fits||row.scrollLeft<1;
+ next.disabled=fits||row.scrollLeft+row.clientWidth>=row.scrollWidth-1;
+}
+const resizeCatalog=new ResizeObserver(entries=>entries.forEach(({target})=>updatePages(target)));
+for(const id of ['cats','tools']){
+ const row=$(id);resizeCatalog.observe(row);row.onscroll=()=>updatePages(row);
+}
+for(const id of ['cats','tools'])$(id).onwheel=e=>{if(Math.abs(e.deltaY)>Math.abs(e.deltaX))$(id).scrollLeft+=e.deltaY;};
 function materialCost(c) { return Object.entries(c).map(([k,v])=>`<span class="${state.inv[k]<v?'miss':''}">${ITEM_ICONS[k]||''} ${v} ${ITEMS[k].name}</span>`).join(''); }
 const ray = new THREE.Raycaster(), mouse = new THREE.Vector2();
 function pickTerrain() {
@@ -790,7 +859,7 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyX') setMode(mode === 'remove' ? null : 'remove');
   if (e.code === 'KeyR' && mode === 'build') { rot = (rot + 1) % 4; }
   if (e.code === 'Escape') setMode(null);
-  if (mode && /^Digit[1-9]$/.test(e.code)) { const t = groupTools()[+e.code.slice(5) - 1]; if (t) setMode('build', t); }
+  if (mode && /^Digit[1-9]$/.test(e.code)) { const t = groupTools()[+e.code.slice(5) - 1]; if (t&&unlocked().includes(t)) setMode('build', t); }
   if (e.code === 'Space') e.preventDefault();
 });
 addEventListener('keyup', e => keys[e.code] = false);

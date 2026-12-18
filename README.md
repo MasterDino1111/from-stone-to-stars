@@ -1,4 +1,4 @@
-# Vom Stein zu den Sternen · v0.9.0
+# Vom Stein zu den Sternen · v0.9.1
 
 Fabrik- und Aufbauspiel: Zivilisation mit echter Wissenschaft neu aufbauen und die Förderbänder selbst erfinden.
 
@@ -9,6 +9,10 @@ Fabrik- und Aufbauspiel: Zivilisation mit echter Wissenschaft neu aufbauen und d
 ## Konto und Koop
 
 Im Startmenü ist der Gastmodus ohne E-Mail verfügbar. Für die passwortlose Anmeldung muss das Supabase-Projekt E-Mail-Login erlauben und die Spieladresse als Rücksprungziel akzeptieren. Eine bestehende lokale Gastwelt kann in ein leeres Konto kopiert werden. Der Host speichert die gemeinsame Welt. Wer beitritt, behält die eigene Welt.
+
+## Anmeldemails
+
+Für externe Empfänger in Supabase einen eigenen SMTP-Dienst mit bestätigtem Absender einrichten. Unter Authentication die Site URL und die erlaubten Weiterleitungen für https://from-stone-to-stars.vercel.app/ prüfen. Den Inhalt von `supabase/login-email.html` für „Confirm signup“ und „Magic Link“ hinterlegen, damit beide Mails Link und Code enthalten. Ein Git-Push überträgt diese Vorlagen nicht automatisch zu Supabase. Keine SMTP-Zugangsdaten im Frontend hinterlegen.
 
 ## Expedition und Bau
 

@@ -219,6 +219,64 @@
     body.building-mode #minimap{display:none}
   }
   @media(max-width:480px){#inv{max-width:calc(100vw - 180px)}#clock{top:115px}#radio{top:170px}}
+#bar{z-index:6;max-width:calc(100vw / var(--ui,1) - 16px);width:min(1060px,96vw);gap:8px;border:1px solid #8bbaaf55;background:linear-gradient(120deg,#102c32fa,#0c1925fa);box-shadow:0 10px 35px #0006}
+.buildRow{display:flex;gap:6px;align-items:center}
+.buildRow strong{font:600 19px Fredoka,sans-serif;margin:0 7px}
+.buildRow small{color:#b3cace;white-space:nowrap;margin-right:auto}
+#buildSearch{flex:1;min-width:60px;max-width:330px;background:#081821;border:1px solid #75a5a955;border-radius:8px;padding:7px 10px;color:white;font:inherit;font-size:13px}
+#bar button{cursor:pointer}
+#bar button:focus-visible,#buildSearch:focus{outline:2px solid #69dfca}
+#bar [aria-pressed=true],#cats .on{background:#22665e;color:#edfffa;border-color:#74d7bf}
+#removeBuild[aria-pressed=true]{background:#8c443a;border-color:salmon}
+#cats{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin;scrollbar-color:#507775 transparent}
+#tools{min-height:0;scrollbar-width:thin;scrollbar-color:#507775 transparent}
+#tools .part{position:relative;display:flex;flex:none}
+#tools .tool{padding:7px 9px;width:135px;min-height:94px;gap:4px}
+#tools .tool:hover{background:#20424a}
+#tools .tool.locked{color:#aed1d4;background:#091c25}
+#tools .tool em{left:8px;right:auto;color:#a2c4c9}
+#tools .bi{align-self:center}
+#tools .star{position:absolute;right:2px;top:2px;width:30px;height:29px;color:#c4dddd;font-size:20px;border:0;background:none;border-radius:6px}
+#tools .star[aria-pressed=true]{background:none;color:#ffd079}
+#tools .star:hover{background:#ffffff1c}
+#bar #tip{position:static;transform:none;width:auto;order:3;padding:6px 9px;font-size:12px;color:#c3d9d9;border-radius:5px;box-shadow:none}
+#tip strong{color:#fff}#tip>b{color:#f4c389;margin:0 10px}
+#bar .barhint{order:4}
+#bar #tip .cost{display:inline-flex;margin-left:8px}
+#accountForm{gap:10px}
+#accountForm input{width:100%;color:white;background:#0b1b23;border:1px solid #81bbae77;border-radius:9px;padding:12px;font-size:16px}
+#codeArea{padding:9px 12px;border:1px solid #75b0aa50;border-radius:10px;text-align:left}
+#codeArea summary{cursor:pointer;font-weight:700;color:#8fe2cf}
+#codeArea[open] summary{margin-bottom:10px}
+#codeArea div{display:flex;gap:6px}
+#mailCode{min-width:0;letter-spacing:2px}
+#accountForm #accountResult{color:#8de7cb;overflow-wrap:anywhere}
+#accountForm #accountResult.warning{color:#ffba99}
+#accountResult:empty{display:none}
+@media(max-width:760px),(max-height:550px){
+ .buildRow strong,.buildRow small,.buildRow button span,#bar .barhint{display:none}
+ #bar{padding:6px;gap:5px;bottom:6px}
+ #bar #tools .tool{min-height:77px;width:116px;padding:5px;gap:2px}
+ #tools .tool .bi{font-size:20px}
+ #bar button.cat{font-size:11px;padding:6px}
+ #buildSearch{font-size:12px;padding:6px}
+ #tip>span{display:none}
+}
+@media(max-width:480px){#bar #tip:not(.hidden){display:block!important}#bar #tip .cost{display:none}#bar #tools .tool{width:110px}#closeBuild{font-size:0!important}#closeBuild:after{content:'✕';font-size:13px}#removeBuild:before{content:'⚒'}#removeBuild{font-size:0!important}#removeBuild:before{font-size:13px}}
+@media(max-height:470px){#bar #tip:not(.hidden){display:none!important}#tools .tool .cost{flex-wrap:nowrap;overflow:hidden;max-width:100%}}
+#bar .catalogStrip{display:flex;gap:4px;align-items:stretch}
+.catalogStrip>div{min-width:0;flex:1;scrollbar-width:none!important}
+.catalogStrip>[data-page]{font-size:23px;width:25px;border-radius:8px;border:1px solid #86c8b947;background:#224045;color:#a2efda}
+.catalogStrip>[data-page]:hover{background:#2c655e}
+.catalogStrip>[data-page]:disabled{opacity:.35;cursor:default!important}
+body.building-mode #minimap{bottom:300px}
+body.building-mode #toast{bottom:300px;z-index:7}
+body.touch.building-mode #bar{z-index:9}
+body.touch.building-mode #joy{bottom:240px}
+body.touch.building-mode #tbtns{display:none}
+#bar #tip{zoom:1}
+@media(max-width:480px){#bar .catalogStrip>[data-page]{width:23px}#bar #tools .tool{width:106px}.buildRow{gap:4px}}
+@media(max-height:540px){body.building-mode #minimap,body.touch.building-mode #joy{display:none}}
 </style>
 
 </head>
@@ -227,10 +285,25 @@
 <div id="goal" class="panel"><div class="k" id="goalK">Ziel</div><h3 id="goalT"></h3><p id="goalP"></p><div class="bar"><div id="goalB"></div></div><div id="team"></div></div>
 <div id="prompt" class="panel hidden"></div>
 <div id="toast"></div>
-<div id="bar" class="panel hidden"></div>
+<div id="bar" class="panel hidden">
+  <div id="tip" class="panel hidden"></div>
+  <div class="buildRow">
+    <strong>Bauen</strong>
+    <input id="buildSearch" type="search" placeholder="Bauteil oder Rohstoff suchen" aria-label="Alle Baugruppen durchsuchen">
+    <small id="searchCount"></small>
+    <button id="ready" class="cat">Jetzt baubar</button>
+    <button id="rotateBuild" class="cat" title="Drehen (R)">↻ <span>Drehen</span></button>
+    <button id="removeBuild" class="cat" title="Abreissen (X)">✕ <span>Abriss</span></button>
+    <button id="closeBuild" class="cat" aria-label="Baumenü schliessen">Schliessen</button>
+  </div>
+  <div class="catalogStrip"><button data-page="-1" aria-label="Vorige Gruppen">‹</button><div id="cats"></div><button data-page="1" aria-label="Weitere Gruppen">›</button></div>
+  <div class="catalogStrip"><button data-page="-1" aria-label="Vorige Bauteile">‹</button><div id="tools"></div><button data-page="1" aria-label="Weitere Bauteile">›</button></div>
+  <div class="barhint">Q · Gruppe wechseln　 1–9 · Auswählen　 R · Drehen　 🔒 · Bei LUMA erforschen　 Esc · Schliessen</div>
+</div>
+
 <div id="hint" class="panel"><span class="keys" style="display:block;margin:0"><kbd>WASD</kbd>laufen · <kbd>E</kbd>benutzen · <kbd>B</kbd>bauen · <kbd>Tab</kbd>LUMA · <kbd>F</kbd>Speer · <kbd>H</kbd>essen · <kbd>T</kbd>Emotes · <kbd>J</kbd>Expedition · <kbd>F1</kbd>alle Tasten</span></div>
 <div id="vitals" class="panel hidden" title="Hunger: iss mit H"><span>🍖</span><div class="vb"><div id="food"></div></div><kbd>H</kbd></div>
-<div id="tip" class="panel hidden"></div>
+
 <div id="clock" class="panel"></div>
 <div id="coop" class="panel hidden"></div>
 <canvas id="minimap" width="190" height="190"></canvas>
@@ -260,7 +333,7 @@
 </dialog>
 <div id="start"  class="modal"><div class="box panel">
   <h1>Vom Stein<br>zu den Sternen</h1>
-  <div class="sub">Version 0.9 · Die lebendige Insel</div>
+  <div class="sub">Version 0.9.1 · Bauen und Anmelden</div>
   <div id="mMain" class="menu">
     <p>Deine Kapsel ist abgestürzt. Sammle Rohstoffe, erfinde mit LUMA neue Maschinen und entdecke die Insel – allein oder mit Freunden.</p>
     <button class="big" id="play" disabled>Lädt …</button>
@@ -277,10 +350,14 @@
     <h2>Mein Konto</h2>
     <p id="accountInfo"></p>
     <input id="mail" type="email" placeholder="E-Mail-Adresse" aria-label="E-Mail-Adresse" required autocomplete="email">
-    <button class="big" id="emailLink">Anmeldelink senden</button>
+    <button class="big" id="emailLink">Anmeldemail senden</button>
+    <p id="accountResult" role="status"></p>
+    <details id="codeArea"><summary>Zahlencode aus der Mail eingeben</summary>
+      <div><input id="mailCode" type="text" inputmode="numeric" autocomplete="one-time-code" placeholder="Code" maxlength="15" aria-label="Bestätigungscode">
+      <button class="mbtn" id="verifyMail" type="button">Bestätigen</button></div>
+    </details>
     <button class="mbtn hidden" type="button" id="importWorld">Gastwelt von diesem Gerät kopieren</button>
     <button class="mbtn hidden" type="button" id="logout">Abmelden</button>
-    <p id="accountResult" role="status"></p>
     <button class="mbtn" id="accountBack" type="button">Zurück</button>
   </form>
   <div id="mJoin" class="menu hidden">
