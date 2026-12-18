@@ -1,3 +1,4 @@
+import {reserved} from './mountain.js';
 import * as THREE from 'three';
 import { R as ISL, height, isWater, inIsland, riverDist } from './terrain.js';
 
@@ -48,7 +49,7 @@ export function buildGrass(scene) {
   let n = 0;
   for (let i = 0; i < COUNT * 3 && n < COUNT; i++) {
     const x = (Math.random() * 2 - 1) * ISL, z = (Math.random() * 2 - 1) * ISL, hy = height(x, z);
-    if (!inIsland(x, z) || hy < 0.45 || hy > 3.6 || isWater(x, z) || riverDist(x, z) < 3.4) continue;
+    if (reserved(x,z) || !inIsland(x, z) || hy < 0.45 || hy > 3.6 || isWater(x, z) || riverDist(x, z) < 3.4) continue;
     const slope = Math.abs(height(x + 0.5, z) - hy) + Math.abs(height(x, z + 0.5) - hy); if (slope > 0.35) continue;
     if (Math.hypot(x + 2.5, z - 2.5) < 2.2) continue;
     q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.random() * 6.28); const sc = 0.7 + Math.random() * 0.9;
@@ -75,7 +76,7 @@ export function buildGrass(scene) {
     const cx = (Math.random() * 2 - 1) * 34, cz = (Math.random() * 2 - 1) * 34;           // clustered meadows
     for (let k = 0; k < 12 && f < FC; k++) {
       const x = cx + (Math.random() - 0.5) * 4, z = cz + (Math.random() - 0.5) * 4, hy = height(x, z);
-      if (!inIsland(x, z) || hy < 0.5 || hy > 3.2 || riverDist(x, z) < 3.5) continue;
+      if (reserved(x,z) || !inIsland(x, z) || hy < 0.5 || hy > 3.2 || riverDist(x, z) < 3.5) continue;
       m.compose(p.set(x, hy, z), q.identity(), s.setScalar(0.8 + Math.random() * 0.6));
       flowers.setMatrixAt(f, m); stems.setMatrixAt(f, m); flowers.setColorAt(f, palette[Math.floor(Math.random() * palette.length)]);
       const key = Math.floor(x) + ',' + Math.floor(z); if (!tiles.has(key)) tiles.set(key, []); tiles.get(key).push(-1 - f);

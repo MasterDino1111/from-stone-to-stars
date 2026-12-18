@@ -1,3 +1,4 @@
+import {reserved} from './mountain.js';
 import * as THREE from 'three';
 import { BUILDINGS, ITEMS, DIRS, NODE_ITEM } from './data.js';
 import { height, isWater, inIsland } from './terrain.js';
@@ -59,6 +60,7 @@ export class World {
     const def = BUILDINGS[type]; let water = 0;
     for (const [tx, tz] of this.footprint(type, x, z)) {
       const cx = tx + 0.5, cz = tz + 0.5;
+      if(reserved(cx,cz)) return 'Felsmassiv und Zugänge freihalten';
       if (!inIsland(cx, cz)) return 'Ausserhalb der Insel';
       if (this.tiles.has(key(tx, tz)) || (def.kind === 'floor' && this.floors.has(key(tx, tz)))) return 'Feld ist belegt';
       if (this.nodeTiles.has(key(tx, tz))) return 'Hier steht ein Baum, Fels oder Erz';

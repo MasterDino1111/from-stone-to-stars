@@ -89,7 +89,7 @@ export class Trader {
     g.traverse(o => { if (o.isMesh) o.castShadow = true; }); g.visible = false; scene.add(g);
     this.g = g; this.height = height; this.state = 'away'; this.t = 200; this.offers = [];
     // dock spot: on the south beach
-    this.dock = new THREE.Vector3(10, 0, 84); this.sea = new THREE.Vector3(10, 0, 160);
+    this.dock = new THREE.Vector3(10, 0, 114); this.sea = new THREE.Vector3(10, 0, 160);
   }
   newOffers() {
     const want = ['holz', 'stein', 'kohle', 'kupfer', 'nahrung', 'sand', 'fell', 'braten'], give = ['glas', 'zinn', 'bronze', 'eisen', 'gold', 'kristall', 'chip'];

@@ -1,0 +1,35 @@
+// One grid drives the mountain shell, tunnel walls, map and collision.
+export const doors = [{x:94,z:25},{x:98,z:-25}];
+export const rooms = [[94,15,4.4],[85,7,4.6],[87,-9,4.8],[98,-15,4.3],[106,-5,4.7],[104,9,4.6],[96,0,4]];
+export const routes = [
+ [[94,26],[94,15],[88,12],[85,7],[84,0],[87,-9],[93,-11],[98,-15],[98,-26]],
+ [[94,15],[104,9],[108,3],[106,-5],[102,-11],[98,-15]],
+ [[85,7],[92,5],[96,0],[100,-4],[106,-5]],
+ [[87,-9],[92,-5],[96,0],[101,4],[104,9]]
+];
+function nearLine(x,z,[a,b],[c,d]){
+ const u=c-a,v=d-b,t=Math.max(0,Math.min(1,((x-a)*u+(z-b)*v)/(u*u+v*v)));
+ return Math.hypot(x-a-u*t,z-b-v*t)<2.25;
+}
+function classify(x,z){
+ if(Math.abs(z)>24||Math.abs(x-96)>17-.016*z*z+1.2*Math.sin(z*.51))return 0;
+ if(rooms.some(([a,b,r])=>Math.hypot(x-a,z-b)<r)||
+    routes.some(path=>path.some((p,i)=>i>0&&nearLine(x,z,path[i-1],p))))return 1;
+ return 2;
+}
+export const cells=[];
+const grid=new Map();
+for(let x=76;x<116;x++)for(let z=-24;z<24;z++){
+ const kind=classify(x+.5,z+.5);
+ if(kind){grid.set(x*100+z,kind);cells.push([x,z,kind]);}
+}
+export function cell(x,z){
+ if(x<76||x>=116||z< -24||z>=24)return 0;
+ return grid.get(Math.floor(x)*100+Math.floor(z))||0;
+}
+export const reserved=(x,z)=>!!cell(x,z)||doors.some(d=>Math.abs(x-d.x)<4&&Math.abs(z-d.z)<5);
+export function solid(x,z,r=.32){
+ return cell(x-r,z-r)===2||cell(x+r,z-r)===2||cell(x-r,z+r)===2||cell(x+r,z+r)===2;
+}
+export const roof=(x,z)=>5.6+.32*Math.sin(x*1.8+z*.4)+.24*Math.cos(z*1.7-x)+
+ Math.max(0,...rooms.map(([a,b])=>2.1-.4*Math.hypot(x-a,z-b)));

@@ -1,19 +1,10 @@
 import * as THREE from 'three';
-import { Fire } from './fire.js';
-
-// Two special places outside the island: a crystal cave inside the mountain and the Moon.
-// Each has its own ground, walls, light, collectibles and an exit.
+import { mountain } from './rockwork.js';
+import { solid } from './mountain.js';
 const M = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: o.r ?? 0.9, metalness: o.m ?? 0, flatShading: true, emissive: o.e || '#000', emissiveIntensity: o.ei ?? 1, side: o.side ?? THREE.FrontSide });
 const jitter = (geo, a) => { const p = geo.attributes.position; for (let i = 0; i < p.count; i++) p.setXYZ(i, p.getX(i) + (Math.random() - .5) * a, p.getY(i) + (Math.random() - .5) * a, p.getZ(i) + (Math.random() - .5) * a); geo.computeVertexNormals(); return geo; };
-export const CAVE = new THREE.Vector3(700, 0, 0), MOON = new THREE.Vector3(-1500, 0, 0);
-export const CAVE_DOORS = [new THREE.Vector3(-25, 0, -23), new THREE.Vector3(41, 0, 31)];
-const MR = 42, TW = 3;
-// tunnel system: chambers connected by tunnels (local coordinates)
-const CHAMBERS = [{ x: 0, z: 0, r: 9 }, { x: 26, z: 6, r: 8 }, { x: 18, z: -24, r: 9 }, { x: -22, z: -12, r: 7 }, { x: -4, z: 26, r: 8 }, { x: 44, z: -10, r: 6 }];
-const TUNNELS = [[0, 1], [1, 2], [2, 0], [0, 3], [0, 4], [1, 5], [2, 5]];
-// exits: chamber + direction, and where you come out on the island
-export const CAVE_EXITS = [{ ch: 0, dx: 0, dz: -1, door: 0 }, { ch: 5, dx: 1, dz: 0, door: 1 }];
-const segD = (px, pz, A, B) => { const vx = B.x - A.x, vz = B.z - A.z, t = Math.max(0, Math.min(1, ((px - A.x) * vx + (pz - A.z) * vz) / (vx * vx + vz * vz))); return Math.hypot(px - A.x - vx * t, pz - A.z - vz * t); };
+export const MOON = new THREE.Vector3(-1500,0,0);
+const MR=42;
 const CRATERS = Array.from({ length: 18 }, (_, i) => ({ x: Math.cos(i * 2.4) * (8 + (i * 7) % 30), z: Math.sin(i * 2.4) * (8 + (i * 11) % 30), r: 2 + (i * 5) % 6 }));
 const moonH = (x, z) => { let h = 0; for (const c of CRATERS) { const d = Math.hypot(x - c.x, z - c.z) / c.r; if (d < 1.3) h += d < 1 ? -0.6 * (1 - d * d) * c.r * 0.25 : 0.25 * Math.sin((d - 1) / 0.3 * Math.PI) * c.r * 0.12; } return h; };
 
@@ -21,67 +12,7 @@ export class Places {
   constructor(scene, { height, particles, sound, toast }) {
     this.scene = scene; this.height = height; this.p = particles; this.sound = sound; this.toast = toast;
     this.kind = null; this.nodes = []; this.base = { stage: 0, mondstein: 0, chip: 0, eisen: 0 };
-    this.buildDoor(); this.buildCave(); this.buildMoon();
-  }
-  buildDoor() { this.doorFires = []; CAVE_DOORS.forEach((d, i) => this.buildOneDoor(d, i ? 2.4 : -0.8)); }
-  buildOneDoor(D, ry) {
-    const g = new THREE.Group(), h = this.height(D.x, D.z); g.position.set(D.x, h, D.z); g.rotation.y = ry;
-    const rock = M('#7a756d'); for (let i = 0; i < 7; i++) { const a = i / 6 * Math.PI; const m = new THREE.Mesh(jitter(new THREE.DodecahedronGeometry(0.6, 0), 0.2), rock); m.position.set(Math.cos(a) * 1.3, Math.sin(a) * 1.6, 0); g.add(m); }
-    const hole = new THREE.Mesh(new THREE.CircleGeometry(1.15, 12, 0, Math.PI), new THREE.MeshBasicMaterial({ color: '#050508' })); hole.position.z = 0.05; g.add(hole);
-    this.doorFires.push(new Fire(g, -1.5, 0.9, 0.5, 0.45, 0), new Fire(g, 1.5, 0.9, 0.5, 0.45, 0));
-    for (const x of [-1.5, 1.5]) { const s = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.05, 0.9, 5), M('#5a3a22')); s.position.set(x, 0.45, 0.5); g.add(s); }
-    g.traverse(o => { if (o.isMesh) o.castShadow = true; }); this.scene.add(g);
-  }
-  // the walkable area (chambers + tunnels) in cave-local coordinates
-  walk(lx, lz, pad = 0) { return CHAMBERS.some(c => Math.hypot(lx - c.x, lz - c.z) < c.r - pad) || TUNNELS.some(([i, j]) => segD(lx, lz, CHAMBERS[i], CHAMBERS[j]) < TW / 2 - pad); }
-  buildCave() {
-    const g = new THREE.Group(); g.position.copy(CAVE); g.visible = false; this.cave = g;
-    const minX = -36, maxX = 56, minZ = -40, maxZ = 40, H = 4.6, PAD = 40;
-    // floor and a closed ceiling
-    const floor = new THREE.Mesh(new THREE.PlaneGeometry(maxX - minX + PAD, maxZ - minZ + PAD, 60, 54).rotateX(-Math.PI / 2), M('#5e564e'));
-    const fp = floor.geometry.attributes.position; for (let i = 0; i < fp.count; i++) fp.setY(i, (Math.random() - .5) * 0.08); floor.geometry.computeVertexNormals();
-    floor.position.set((minX + maxX) / 2, 0, (minZ + maxZ) / 2); floor.receiveShadow = true; g.add(floor);
-    const ceil = new THREE.Mesh(new THREE.PlaneGeometry(maxX - minX + PAD, maxZ - minZ + PAD, 40, 34).rotateX(Math.PI / 2), M('#2e2824', { side: THREE.DoubleSide }));
-    const cp = ceil.geometry.attributes.position; for (let i = 0; i < cp.count; i++) cp.setY(i, (Math.random() - .5) * 0.6); ceil.geometry.computeVertexNormals();
-    ceil.position.set((minX + maxX) / 2, H, (minZ + maxZ) / 2); g.add(ceil);
-    // rock walls: a ring of boulders along the edge of the walkable area
-    const spots = [];
-    for (let x = minX; x <= maxX; x += 1.1) for (let z = minZ; z <= maxZ; z += 1.1) {
-      if (this.walk(x, z, -0.2)) continue;                                   // inside: no rock
-      if (!this.walk(x, z, -1.6)) continue;                                  // far outside: not needed
-      spots.push([x + (Math.random() - .5) * 0.4, z + (Math.random() - .5) * 0.4]);
-    }
-    const rockGeo = jitter(new THREE.DodecahedronGeometry(1, 1), 0.25), wall = new THREE.InstancedMesh(rockGeo, M('#6a6158'), spots.length), mm = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
-    spots.forEach(([x, z], i) => { const sc = 0.9 + Math.random() * 0.5; q.setFromEuler(e.set(Math.random() * 3, Math.random() * 3, Math.random() * 3));
-      mm.compose(new THREE.Vector3(x, H / 2 - 0.2, z), q, new THREE.Vector3(sc, H / 2 + 0.4, sc)); wall.setMatrixAt(i, mm); });
-    wall.computeBoundingSphere(); wall.receiveShadow = true; g.add(wall);
-    // stalactites hanging from the ceiling inside the walkable area
-    const st = []; for (let k = 0; k < 220; k++) { const x = minX + Math.random() * (maxX - minX), z = minZ + Math.random() * (maxZ - minZ); if (this.walk(x, z, 0.6)) st.push([x, z]); }
-    const stal = new THREE.InstancedMesh(new THREE.ConeGeometry(0.16, 1, 5).rotateX(Math.PI), M('#544a42'), st.length);
-    st.forEach(([x, z], i) => { const h = 0.4 + Math.random() * 1.1; mm.compose(new THREE.Vector3(x, H - h / 2 - 0.1, z), q.identity(), new THREE.Vector3(1, h, 1)); stal.setMatrixAt(i, mm); }); g.add(stal);
-    // torches (light comes from the shared light pool, not from many point lights)
-    this.torches = []; this.lightSpots = [];
-    const torch = (x, z) => { const s2 = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 1.2, 5), M('#5a3a22')); s2.position.set(x, 0.6, z); g.add(s2);
-      this.torches.push({ fire: new Fire(g, x, 1.2, z, 0.5, 0), x: CAVE.x + x, z: CAVE.z + z }); this.lightSpots.push({ p: new THREE.Vector3(CAVE.x + x, 1.6, CAVE.z + z), i: 2.2, c: '#ffa257' }); };
-    for (const c of CHAMBERS) for (let k = 0; k < 2; k++) { const a = k * Math.PI + c.x * 0.1; torch(c.x + Math.cos(a) * (c.r - 1.2), c.z + Math.sin(a) * (c.r - 1.2)); }
-    for (const [i, j] of TUNNELS) { const A = CHAMBERS[i], B = CHAMBERS[j], len = Math.hypot(B.x - A.x, B.z - A.z), ang = Math.atan2(B.z - A.z, B.x - A.x), n = Math.floor(len / 10);
-      for (let k = 1; k <= n; k++) { const t = k / (n + 1); torch(A.x + (B.x - A.x) * t + Math.sin(ang) * (TW / 2 - 0.4), A.z + (B.z - A.z) * t - Math.cos(ang) * (TW / 2 - 0.4)); } }
-    const pool = new THREE.Mesh(new THREE.CircleGeometry(2.2, 20).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#2a5a7a', roughness: 0.05, metalness: 0.4 })); pool.position.set(CHAMBERS[1].x - 2, 0.05, CHAMBERS[1].z + 2); g.add(pool);
-    // crystals and gold veins
-    let idx = 0;
-    for (const c of CHAMBERS) for (let i = 0; i < 4 + Math.floor(c.r / 3); i++, idx++) { const gold = idx % 2 === 0, a = idx * 2.1, r = 2 + (idx * 1.7) % (c.r - 3), x = c.x + Math.cos(a) * r, z = c.z + Math.sin(a) * r;
-      const n = new THREE.Group(); n.position.set(x, 0, z);
-      if (gold) { const rock = new THREE.Mesh(jitter(new THREE.DodecahedronGeometry(0.45, 0), 0.12), M('#5a524a')); rock.position.y = 0.3; n.add(rock);
-        for (let k = 0; k < 5; k++) { const v = new THREE.Mesh(new THREE.DodecahedronGeometry(0.09, 0), M('#f0c040', { m: 0.9, r: 0.2, e: '#5a4010', ei: 0.6 })); v.position.set((Math.random() - .5) * 0.6, 0.2 + Math.random() * 0.4, (Math.random() - .5) * 0.6); n.add(v); } }
-      else { for (let k = 0; k < 4; k++) { const cc = new THREE.Mesh(new THREE.OctahedronGeometry(0.18).scale(0.6, 1.8, 0.6), M('#b48cff', { e: '#8a4aff', ei: 1.4, r: 0.1, m: 0.1 })); cc.position.set((Math.random() - .5) * 0.4, 0.3, (Math.random() - .5) * 0.4); cc.rotation.set((Math.random() - .5) * 0.6, 0, (Math.random() - .5) * 0.6); n.add(cc); }
-        this.lightSpots.push({ p: new THREE.Vector3(CAVE.x + x, 0.8, CAVE.z + z), i: 1, c: '#b48cff' }); }
-      g.add(n); this.nodes.push({ place: 'cave', obj: n, x: CAVE.x + x, z: CAVE.z + z, item: gold ? 'gold' : 'kristall', amount: 3, regrow: 0, name: gold ? 'Goldader' : 'Kristall' });
-    }
-    // glowing exits on the chamber wall
-    for (const ex of CAVE_EXITS) { const c = CHAMBERS[ex.ch], x = c.x + ex.dx * (c.r - 0.2), z = c.z + ex.dz * (c.r - 0.2);
-      const door = new THREE.Mesh(new THREE.CircleGeometry(1.3, 16), new THREE.MeshBasicMaterial({ color: '#dff0ff', side: THREE.DoubleSide })); door.position.set(x, 1.3, z); door.lookAt(c.x, 1.3, c.z); g.add(door);
-      this.lightSpots.push({ p: new THREE.Vector3(CAVE.x + c.x + ex.dx * (c.r - 1.5), 1.5, CAVE.z + c.z + ex.dz * (c.r - 1.5)), i: 2.5, c: '#cfe6ff' }); }
-    this.scene.add(g);
+    this.cave=mountain(this);this.buildMoon();
   }
   buildMoon() {
     const g = new THREE.Group(); g.position.copy(MOON); g.visible = false; this.moon = g;
@@ -126,24 +57,19 @@ export class Places {
     this.baseG.traverse(o => { if (o.isMesh) o.castShadow = true; });
   }
   get gravity() { return this.kind === 'moon' ? 2.7 : 16; }
-  ground(x, z) { if (this.kind === 'cave') return CAVE.y; return MOON.y + moonH(x - MOON.x, z - MOON.z); }
-  camOk(x, z) { return this.kind !== 'cave' || this.walk(x - CAVE.x, z - CAVE.z, 1.6); }
-  blocked(x, z) { if (this.kind === 'cave') return !this.walk(x - CAVE.x, z - CAVE.z, 0.5); return Math.hypot(x - MOON.x, z - MOON.z) > MR - 1; }
-  enter(kind, player) {
-    this.kind = kind; this.cave.visible = kind === 'cave'; this.moon.visible = kind === 'moon';
-    const c = kind === 'cave' ? CAVE : MOON, e = CAVE_EXITS[this.door || 0], ch = CHAMBERS[e.ch];
-    if (kind === 'cave') player.pos.set(c.x + ch.x + e.dx * (ch.r - 2.5), 0, c.z + ch.z + e.dz * (ch.r - 2.5)); else player.pos.set(c.x, 0, c.z + 7); player.pos.y = this.ground(player.pos.x, player.pos.z);
+  ground(x,z){return this.kind==='moon'?MOON.y+moonH(x-MOON.x,z-MOON.z):this.height(x,z);}
+  blocked(x,z){return this.kind==='moon'?Math.hypot(x-MOON.x,z-MOON.z)>MR-1:solid(x,z);}
+  enter(kind,player){
+    this.kind=kind;this.moon.visible=true;this.cave.visible=false;
+    player.pos.set(MOON.x,0,MOON.z+7);player.pos.y=this.ground(player.pos.x,player.pos.z);
   }
-  leave(player) {
-    const was = this.kind; this.kind = null; this.cave.visible = this.moon.visible = false;
-    if (was === 'cave') { const d = CAVE_DOORS[this.door || 0]; player.pos.set(d.x + 2, 0, d.z + 2); }
-    else { player.pos.set(2, 0, 7); }
-    player.pos.y = this.height(player.pos.x, player.pos.z);
+  leave(player){
+    this.kind=null;this.moon.visible=false;this.cave.visible=true;
+    player.pos.set(2,this.height(2,7),7);
   }
   // nearest thing to use; returns { txt, kind, node? }
   target(pos, state) {
-    if (!this.kind) { const i = CAVE_DOORS.findIndex(d => Math.hypot(pos.x - d.x, pos.z - d.z) < 3); return i >= 0 ? { txt: 'Tunnelsystem betreten', kind: 'enterCave', door: i } : null; }
-    if (this.kind === 'cave') for (const e of CAVE_EXITS) { const c = CHAMBERS[e.ch]; if (Math.hypot(pos.x - CAVE.x - c.x - e.dx * (c.r - 1), pos.z - CAVE.z - c.z - e.dz * (c.r - 1)) < 2.6) return { txt: e.door ? 'Ausgang zum Hochland im Osten' : 'Ausgang zum Berg', kind: 'leave', door: e.door }; }
+    if (!this.kind) return null;
     if (this.kind === 'moon') {
       if (Math.hypot(pos.x - MOON.x, pos.z - (MOON.z + 4)) < 2.6) return { txt: 'Mit der Landefähre zurück zur Erde', kind: 'leave' };
       const bp = this.baseG.getWorldPosition(new THREE.Vector3());
@@ -162,10 +88,9 @@ export class Places {
     return 'put';
   }
   update(dt, t, camera) {
-    if (!this.kind) for (const f of this.doorFires) f.update(dt, t, camera);
     for (const n of this.nodes) if (n.amount <= 0) { n.regrow -= dt; if (n.regrow <= 0) { n.amount = 3; n.obj.visible = true; } }
-    if (this.kind === 'cave') { const c = camera.position; for (const f of this.torches) { const near = Math.hypot(f.x - c.x, f.z - c.z) < 22; f.fire.group.visible = near; if (near) f.fire.update(dt, t, camera); }
-      if (Math.random() < dt * 0.4) this.sound.splash?.(CAVE.x + 24, 0, CAVE.z + 8, 0.15); }
+    if (this.kind !== 'moon') { const c = camera.position; for (const f of this.torches) { const near = Math.hypot(f.x - c.x, f.z - c.z) < 22; f.fire.group.visible = near; if (near) f.fire.update(dt, t, camera); }
+      if (this.kind==='cave' && Math.random()<dt*.4) this.sound.splash?.(96,1,0,.15); }
     if (this.kind === 'moon') this.earth.rotation.y += dt * 0.02;
   }
 }

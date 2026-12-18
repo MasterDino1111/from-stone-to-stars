@@ -1,3 +1,4 @@
+import {joint,animateRig} from './motion.js';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { ITEMS, BUILDINGS, RESEARCH, RESEARCH_NAMES, GOAL_COPPER, DIRS, NODE_ITEM, NODE_NAME, CAPSULE_NEED } from './data.js';
@@ -12,7 +13,9 @@ import { Emotes, EMOTES } from './emotes.js';
 import { Pet } from './pet.js';
 import { Music } from './music.js';
 import { Race, fmtTime } from './race.js';
-import { Places, CAVE_DOORS } from './places.js';
+import {cell,solid,reserved,roof} from './mountain.js';
+import {legacyHeight} from './terrain.js';
+import { Places } from './places.js';
 import { Voice } from './voice.js';
 import { Seasons, WeatherFx, Trader, STORY, TEAM_GOALS, Stats, DAYS_PER_SEASON } from './extras.js';
 import { setupTouch } from './touch.js';
@@ -137,22 +140,23 @@ function nodeCollider(n, on) {
 function genWorld() {
   world = new World(scene, models);
   const rnd = mulberry(1234); world.pick = rnd;
-  const free = (x, z) => inIsland(x + 0.5, z + 0.5) && !isWater(x + 0.5, z + 0.5) && height(x + 0.5, z + 0.5) > 0.4 && !world.nodeTiles.has(x + ',' + z) && Math.hypot(x - 1, z - 5) > 6;
-  const deco = (name, x, z, rot, tiles) => { const o = models.clone(name); o.position.set(x, height(x, z), z); o.rotation.y = rot; world.root.add(o);
+  const oldIsland=(x,z)=>Math.hypot(x,z*1.08)<80.5;
+  const free = (x, z) => oldIsland(x + 0.5, z + 0.5) && legacyHeight(x + 0.5, z + 0.5) > 0.4 && !world.nodeTiles.has(x + ',' + z) && Math.hypot(x - 1, z - 5) > 6;
+  const deco = (name, x, z, rot, tiles) => { const o = models.clone(name); o.position.set(x, legacyHeight(x, z), z); o.rotation.y = rot; world.root.add(o);
     for (const [tx, tz] of tiles) world.nodeTiles.set(tx + ',' + tz, { type: 'deco' }); };
   deco('kapselwrack', -2.5, 2.5, 0.6, [[-4, 1], [-3, 1], [-2, 1], [-4, 2], [-3, 2], [-2, 2], [-4, 3], [-3, 3], [-2, 3], [-1, 2], [-1, 3]]);
   deco('lagerfeuer', 3.5, 2.5, 0, [[3, 2]]);
   let n = 0;
   for (let i = 0; i < 5200 && n < 430; i++) {
-    const x = Math.floor((rnd() * 2 - 1) * R), z = Math.floor((rnd() * 2 - 1) * R);
-    if (!free(x, z) || height(x + .5, z + .5) > 3.3) continue;
+    const x = Math.floor((rnd() * 2 - 1) * 82), z = Math.floor((rnd() * 2 - 1) * 82);
+    if (!free(x, z) || legacyHeight(x + .5, z + .5) > 3.3) continue;
     const cl = Math.sin(x / 7) + Math.cos(z / 6) + 0.3;        // clustered forests
     if (cl < 0 && rnd() > 0.25) continue;
     world.addNode('baum', x, z, 0.75 + rnd() * 0.5, rnd() * 6.28, 6); n++;
   }
   n = 0;
   for (let i = 0; i < 3000 && n < 130; i++) {
-    const x = Math.floor((rnd() * 2 - 1) * R), z = Math.floor((rnd() * 2 - 1) * R);
+    const x = Math.floor((rnd() * 2 - 1) * 82), z = Math.floor((rnd() * 2 - 1) * 82);
     if (!free(x, z)) continue;
     world.addNode('fels', x, z, 0.7 + rnd() * 0.6, rnd() * 6.28, 8); n++;
   }
@@ -179,11 +183,20 @@ function genWorld() {
   }
   n = 0;
   for (let i = 0; i < 8000 && n < 70; i++) {    // sand piles along the beaches
-    const a = rnd() * 6.28, r = R * (0.8 + rnd() * 0.2), x = Math.floor(Math.cos(a) * r), z = Math.floor(Math.sin(a) * r / 1.08), h = height(x + .5, z + .5);
-    if (!inIsland(x + .5, z + .5) || h < 0.08 || h > 0.38 || world.nodeTiles.has(x + ',' + z)) continue;
+    const a = rnd() * 6.28, r = 82 * (0.8 + rnd() * 0.2), x = Math.floor(Math.cos(a) * r), z = Math.floor(Math.sin(a) * r / 1.08), h = legacyHeight(x + .5, z + .5);
+    if (!oldIsland(x + .5, z + .5) || h < 0.08 || h > 0.38 || world.nodeTiles.has(x + ',' + z)) continue;
     world.addNode('sand', x, z, 0.8 + rnd() * 0.5, rnd() * 6.28, 5); n++;
   }
   world.addNode('erz', 6, 9, 0.9, 1, 6); world.addNode('fels', 5, 8, 0.8, 2, 8); world.addNode('baum', -2, 9, 1, 0, 6); world.addNode('baum', 6, 3, 0.9, 1, 6);
+  // Append resources only after the old seeded sequence (save format wv3).
+  const outer=mulberry(807);
+  for(let i=0,count=0;i<5200&&count<440;i++){
+    const x=Math.floor((outer()*2-1)*R),z=Math.floor((outer()*2-1)*R);
+    const a=x+.5,b=z+.5,h=height(a,b);
+    if(Math.hypot(a,b*1.08)<82||!inIsland(a,b)||reserved(a,b)||world.nodeTiles.has(x+','+z)||h<.13)continue;
+    const type=h<.42?'sand':h>3?'zinn':outer()<.68?'baum':outer()<.4?'erz':'fels';
+    world.addNode(type,x,z,.8+outer()*.48,outer()*6.28,6);count++;
+  }
   world.onDeliver = (b, t) => { if (t === 'kupfer') state.stats.kisteKupfer++; anims.push(pulse(b.obj, b.def.scale)); sound.thud(b.x + .5, b.y, b.z + .5); };
   world.nodes.forEach((n, i) => { n.idx = i; nodeCollider(n, true); });
   world.onDrop = (t, x, y, z, vx, vz) => coop.isGuest ? null : physics.spawn(t, { x, y, z }, { x: vx, y: 0.5, z: vz }, false);
@@ -225,11 +238,12 @@ function makePlayer() {
   const part = n => o.getObjectByName(n);
   player = { obj: o, pos: new THREE.Vector3(1.5, 0, 5.5), vy: 0, face: 0, coolUntil: 0, walk: 0, speed: 0, swing: 0, lastStep: 0,
     legL: part('astro_leg_l'), legR: part('astro_leg_r'), armL: part('astro_arm_l'), armR: part('astro_arm_r'), body: part('astro_body') };
+  player.joints=[joint(player.legL,-.43,-1),joint(player.legR,-.43,-1),joint(player.armL,-.29,1),joint(player.armR,-.29,1)];
   player.pos.y = height(player.pos.x, player.pos.z);
 }
 function blocked(x, z) {
-  if (places?.kind) return places.blocked(x, z);
-  if (!inIsland(x, z)) return true;
+  if (places?.kind==='moon') return places.blocked(x,z);
+  if (!inIsland(x,z)||solid(x,z)) return true;
   const tx = Math.floor(x), tz = Math.floor(z);
   const b = world.at(tx, tz); if (b && b.def.kind !== 'belt' && !b.def.walk) return true;
   const n = world.nodeTiles.get(tx + ',' + tz);
@@ -248,13 +262,15 @@ function updatePlayer(dt) {
   }
   if (keys.ArrowLeft) cam.yaw += dt * 1.8; if (keys.ArrowRight) cam.yaw -= dt * 1.8;
   const moving = fx || fz;
+  player.sprint=false;
+  player.drive=THREE.MathUtils.damp(player.drive||0,moving?1:0,12,dt);
   if (moving && player.emote) emotes.stop(player);
   if (moving) {
     const l = Math.hypot(fx, fz); fx /= l; fz /= l;
     const s = Math.sin(cam.yaw), c = Math.cos(cam.yaw);
     const dx = fx * c + fz * s, dz = -fx * s + fz * c;
     const wet = !places?.kind && isWater(player.pos.x, player.pos.z) && !world.deckAt(player.pos.x, player.pos.z) ? 0.5 : 1;
-    player.sprint = (settings.sprintToggle ? sprintOn : keys.ShiftLeft) && stamina > 0.05 && !photo && (!settings.hunger || satiety > .18); const sp = (player.sprint ? 8.8 : 5.2) * wet * dt * (settings.hunger && satiety < .18 ? .72 : 1);
+    player.sprint = (settings.sprintToggle ? sprintOn : keys.ShiftLeft) && stamina > 0.05 && !photo && (!settings.hunger || satiety > .18); const sp = (player.sprint ? 8.8 : 5.2) * (.35+.65*player.drive) * wet * dt * (settings.hunger && satiety < .18 ? .72 : 1);
     const nx = player.pos.x + dx * sp, nz = player.pos.z + dz * sp;
     if (!blocked(nx, player.pos.z)) player.pos.x = nx;
     if (!blocked(player.pos.x, nz)) player.pos.z = nz;
@@ -271,6 +287,12 @@ function updatePlayer(dt) {
   if (player.pos.y < ground) { if (player.vy < -6) landT = 0.25; player.pos.y = ground; player.vy = 0; player.jumped = false; }
   // walking downhill: stay glued to the ground instead of hopping off every little edge
   else if (player.onGround && !player.jumped && player.vy <= 0 && player.pos.y - ground < 0.5) { player.pos.y = ground; player.vy = 0; }
+  if(places && places.kind!=='moon'){
+    const inside=cell(player.pos.x,player.pos.z)===1;
+    if(inside && !places.kind){toast('Ostberg · Folge den Fackeln. Gold leuchtet gelb, Kristalle blau.');setMode(null);}
+    places.kind=inside?'cave':null;
+    if(inside){const cap=roof(player.pos.x,player.pos.z)-2.1;if(player.pos.y>cap){player.pos.y=cap;player.vy=Math.min(player.vy,0);}}
+  }
   const grounded = player.pos.y <= ground + 0.02; player.onGround = grounded;
   // smoothed height for the model and the camera (the low-poly ground has small steps)
   if (player.visY === undefined || !grounded || Math.abs(player.visY - player.pos.y) > 1) player.visY = player.pos.y; else player.visY += (player.pos.y - player.visY) * Math.min(1, dt * 12);
@@ -312,16 +334,25 @@ function updatePlayer(dt) {
   const fwd = new THREE.Vector3(Math.cos(player.face), 0, -Math.sin(player.face));
   headlamp.position.set(player.pos.x, player.pos.y + 1.6, player.pos.z).addScaledVector(fwd, 0.25);
   headlamp.target.position.copy(headlamp.position).addScaledVector(fwd, 6).add(new THREE.Vector3(0, -1.4, 0));
-  headlamp.intensity = (1 - sky.day) * 30;
+  headlamp.intensity = places?.kind==='cave'?38:(1 - sky.day) * 30;
   // camera
   player.camY = player.camY === undefined || Math.abs(player.camY - player.pos.y) > 3 ? player.pos.y : player.camY + (player.pos.y - player.camY) * Math.min(1, dt * 5);
   const tgt = photo ? photoTgt.clone() : new THREE.Vector3(player.pos.x, player.camY + 1.3, player.pos.z);
   const off = new THREE.Vector3(Math.sin(cam.yaw) * Math.cos(cam.pitch), Math.sin(cam.pitch), Math.cos(cam.yaw) * Math.cos(cam.pitch)).multiplyScalar(places?.kind === 'cave' ? Math.min(cam.dist, 4) : cam.dist);
   const want = tgt.clone().add(off);
   want.y = places?.kind ? Math.max(want.y, places.ground(want.x, want.z) + 0.6) : Math.max(want.y, height(want.x, want.z) + 0.6, 0.6);
-  if (places?.kind === 'cave') { want.y = Math.min(want.y, 3.4);
-    for (let k = 0; k < 20 && !places.camOk(want.x, want.z) && want.distanceTo(tgt) > 2.2; k++) want.lerp(tgt, 0.12); }
-  camera.position.lerp(want, Math.min(1, dt * 10)); camera.lookAt(tgt);
+  camera.position.lerp(want, Math.min(1, dt * 10));
+  if(!photo && tgt.x>45 && Math.abs(tgt.z)<62){
+    // Clip the whole sight line, also when walking out around a bend.
+    const delta=camera.position.clone().sub(tgt), steps=Math.ceil(delta.length()/.16);
+    for(let i=1;i<=steps;i++){
+      const x=tgt.x+delta.x*i/steps,z=tgt.z+delta.z*i/steps;
+      if(solid(x,z,.19)||(cell(x,z)===1 && tgt.y+delta.y*i/steps>roof(x,z)-.55)){
+        camera.position.copy(tgt).addScaledVector(delta,(i-1)/steps);break;
+      }
+    }
+  }
+  camera.lookAt(tgt);
   if (world) updateCameraFade();
   sound.listener = { x: camera.position.x, y: camera.position.y, z: camera.position.z, rx: Math.cos(cam.yaw), rz: -Math.sin(cam.yaw) };
 }
@@ -408,6 +439,7 @@ let category = 0;
 const groupTools = () => BUILD_GROUPS[category].items.filter(t => unlocked().includes(t));
 function nextGroup() { category = (category + 1) % BUILD_GROUPS.length; setMode('build', groupTools()[0] || null); }
 function setMode(m, s = null) {
+  if(m && places?.kind)return toast('Bauen ist auf der Insel möglich.');
   if (s) { const i = BUILD_GROUPS.findIndex(g => g.items.includes(s)); if (i >= 0) category = i; }
   $('tip').classList.toggle('hidden', !m || m === 'remove' || !s); $('vitals').classList.toggle('hidden', !!m || !settings.hunger || !running);
   document.body.classList.toggle('building-mode',!!m);
@@ -486,7 +518,7 @@ function findTarget() {
   if (!places?.kind && ruins && !coop.isGuest && Math.hypot(p.x-ruins.x,p.z-ruins.z)<3.2) best={ruins:true};
   if (!places?.kind && trader?.near(p)) best = { trader: true };
   if (!places?.kind && treasure && Math.hypot(treasure.x - p.x, treasure.z - p.z) < 2) best = { treasure: true };
-  for (const b of world.buildings) { if (['belt','power','floor'].includes(b.def.kind) || b.type==='trampolin') continue;
+  if(!places?.kind) for (const b of world.buildings) { if (['belt','power','floor'].includes(b.def.kind) || b.type==='trampolin') continue;
     const s = b.def.size, d = Math.hypot(Math.max(Math.abs(b.x + s / 2 - p.x) - s / 2, 0), Math.max(Math.abs(b.z + s / 2 - p.z) - s / 2, 0));
     if (d < 1.4 && d < bd + 0.6) { bd = d; best = { building: b }; } }
   if (!places?.kind) for (const [i] of burning) { const n = world.nodes[i]; if (n && Math.hypot(n.x + .5 - p.x, n.z + .5 - p.z) < 3) { best = { fire: i }; break; } }
@@ -937,7 +969,6 @@ coop.on('ping', p => { makePing(p.x, p.z, p.name); toast(`${p.name} hat eine Ste
 // ------------------------------------------------------------------ v0.6: tunnels, moon, seasons, voice, trader, treasure, stats, blueprints
 function fade(fn) { $('flash').style.background = '#000'; $('flash').classList.add('on'); setTimeout(() => { fn(); $('flash').classList.remove('on'); setTimeout(() => $('flash').style.background = '', 400); }, 350); }
 function usePlace(t) {
-  if (t.kind === 'enterCave') fade(() => { places.door = t.door; places.enter('cave', player); toast('Das Tunnelsystem: 6 Kammern voller Gold und Kristalle. Leuchtende Ausgänge führen zurück.'); });
   if (t.kind === 'leave') fade(() => { if (t.door !== undefined) places.door = t.door; places.leave(player); });
   if (t.kind === 'node') { const n = t.node; n.amount--; player.swing = 1; pfx.use('fels');
     particles.chips(n.x, player.pos.y + 0.5, n.z, n.item === 'gold' ? '#f0c040' : n.item === 'kristall' ? '#b48cff' : '#c8c8cc', 10); sound.clink(n.x, player.pos.y, n.z);
@@ -952,16 +983,16 @@ function placesLight() {
   const k = places.kind;
   sky.clouds.visible = !k; if (k) sky.rainLines.visible = false;
   scene.background = k === 'cave' ? CAVE_BG : k === 'moon' ? MOON_BG : null; sky.dome.visible = k !== 'cave';
-  if (k === 'cave') { sun.intensity *= 0.02; hemi.intensity = 0.35; hemi.color.set('#ffd8b0'); hemi.groundColor.set('#3a2a20'); scene.fog.color.set('#0a0806'); scene.fog.near = 6; scene.fog.far = 38; }
+  if (k === 'cave') { const depth=THREE.MathUtils.smoothstep(24-Math.abs(player.pos.z),0,8);sun.intensity *= 1-.98*depth; hemi.intensity = .85-.45*depth; hemi.color.set('#ffd8b0'); hemi.groundColor.set('#3a2a20'); scene.fog.color.set('#0a0806'); scene.fog.near = 6; scene.fog.far = 38; }
   if (k === 'moon') { sun.intensity = 3; sun.color.set('#ffffff'); hemi.intensity = 0.25; scene.fog.near = 900; scene.fog.far = 2000; renderer.toneMappingExposure = 1; }
 }
 // extra animations: sprint, jump tuck, landing squash, idle variants, shiver in winter, wipe the visor in rain, look at the stars
 function moreAnims(dt, moving, grounded, wet) {
   const { body, armL, armR, legL, legR } = player; if (!legL || player.emote) return;
   armL.rotation.x = armR.rotation.x = 0;
-  if (player.sprint && moving && grounded) { body.rotation.z = -0.35; const sw = Math.sin(player.walk); armL.rotation.z = -sw * 1.3 + 0.3; armR.rotation.z = sw * 1.3 + 0.3; legL.rotation.z = sw * 1.1; legR.rotation.z = -sw * 1.1; }
-  if (!grounded && !wet) { legL.rotation.z = 0.9; legR.rotation.z = 0.5; armL.rotation.z = places?.kind === 'moon' ? 2.2 : 1.2; armR.rotation.z = places?.kind === 'moon' ? 2.2 : 1.2; }
-  if (landT > 0) { landT -= dt; player.obj.scale.set(1, 1 - Math.sin(landT / 0.25 * Math.PI) * 0.12, 1); } else player.obj.scale.set(1, 1, 1);
+  landT=Math.max(0,landT-dt);
+  animateRig(player,dt,grounded,wet,landT);
+  if(player.windup>0||!grounded)return;
   if (moving || player.swing > 0) return;
   const i = player.idle || 0, k = Math.floor(i / 10) % 4, ph = i % 10;
   if (i < 4) return;
@@ -1024,7 +1055,7 @@ function setTreasure(p) { treasure = p ? { x: p.x, z: p.z } : null; if (treasure
     g.position.set(treasure.x, height(treasure.x, treasure.z) + 0.04, treasure.z); g.rotation.y = 0.78; g.visible = false; scene.add(g); treasureObj = g; } }
 function newTreasure() { newTreasure.pending = false; if (coop.isGuest || treasure) return;
   for (let k = 0; k < 50; k++) { const x = (Math.random() * 2 - 1) * R * 0.8, z = (Math.random() * 2 - 1) * R * 0.8;
-    if (inIsland(x, z) && height(x, z) > 0.4 && !isWater(x, z)) { setTreasure({ x, z }); coop.send('treasure', { x, z }); toast('LUMA: „Ich habe eine Metall-Signatur im Boden entdeckt. Schatzsuche! Folge der Anzeige: warm oder kalt.“'); return; } } }
+    if (!reserved(x,z) && inIsland(x, z) && height(x, z) > 0.4 && !isWater(x, z)) { setTreasure({ x, z }); coop.send('treasure', { x, z }); toast('LUMA: „Ich habe eine Metall-Signatur im Boden entdeckt. Schatzsuche! Folge der Anzeige: warm oder kalt.“'); return; } } }
 function openStats() { stats.draw($('statsCanvas')); openM('stats'); clearInterval(openStats.iv); openStats.iv = setInterval(() => { if (!shown('stats')) clearInterval(openStats.iv); else stats.draw($('statsCanvas')); }, 1000); }
 function startChallenge(local) { challenge = { t: 600, base: state.stats.made_kupfer || 0 }; toast('Herausforderung: Stellt in 10 Minuten so viel Kupfer her wie möglich!'); if (local && coop.active) coop.send('chat', { name: '🏆 ' + settings.name, text: 'startet eine Herausforderung: 10 Minuten Kupfer!' }); }
 // blueprints: V, then click two corners to copy; click again to paste the copy (Esc ends)
@@ -1184,7 +1215,7 @@ function applySnap(d) {
   Object.assign(state.inv, d.inv); state.researched = d.researched || []; Object.assign(state.stats, d.stats); state.won = !!d.won; state.goals = d.goals || [];
   loadExtra(d);
   sky.time = d.time || sky.time; sky.rainTarget = d.rain || 0; sky.weatherTimer = 1e9;
-  if (d.player) { player.pos.set(d.player[0] + 1.2, 0, d.player[1] + 1.2); player.pos.y = height(player.pos.x, player.pos.z); }
+  if (d.player && inIsland(...d.player)) { player.pos.set(d.player[0] + 1.2, 0, d.player[1] + 1.2); player.pos.y = height(player.pos.x, player.pos.z); }
   renderInv(); renderGoal();
 }
 // other players: astronaut avatars with a floating name tag
@@ -1400,7 +1431,8 @@ function frame(dt, time, draw = true) {
     if (!places.kind) { scene.fog.near *= settings.view; scene.fog.far *= settings.view; }
     });
     safe(() => {
-    cullT -= dt; if (cullT <= 0) { cullT = 0.25; nature.cull(camera.position, 30 + 45 * settings.view, !!places.kind); }
+    cullT -= dt; if (cullT <= 0) { cullT = 0.25; nature.cull(camera.position, 30 + 45 * settings.view, !!places.kind);
+      for(const n of world.nodes)if(n.amount>0)n.obj.visible=!places.kind&&n.obj.position.distanceToSquared(camera.position)<(48+62*settings.view)**2; }
     });
     safe(() => {
     fpsN++; fpsT += dt; if (fpsT >= 0.5) { $('fps').textContent = Math.round(fpsN / fpsT) + ' FPS'; fpsN = 0; fpsT = 0; }
@@ -1442,10 +1474,11 @@ function frame(dt, time, draw = true) {
     extrasTick(dt, time);
     });
     safe(() => {
-    $('minimap').style.visibility = places.kind ? 'hidden' : '';
+    $('minimap').style.visibility = places.kind==='moon' ? 'hidden' : '';
     });
     safe(() => {
-    mapT -= dt; if (mapT <= 0 && !places.kind && !$('minimap').classList.contains('hidden')) { mapT = 0.15; minimap.draw(0.15, { world, player: player.pos, face: player.face, villagers: villagers.list, capsule: CAPSULE, ruins: !coop.isGuest&&!state.ruinRecovered ? ruins:null,
+    mapT -= dt; if (mapT<=0 && places.kind==='cave' && !$('minimap').classList.contains('hidden')) {mapT=.12;minimap.tunnels(player);}
+    if (mapT <= 0 && !places.kind && !$('minimap').classList.contains('hidden')) { mapT = 0.15; minimap.draw(0.15, { world, player: player.pos, face: player.face, villagers: villagers.list, capsule: CAPSULE, ruins: !coop.isGuest&&!state.ruinRecovered ? ruins:null,
       peers: [...coop.peers.entries()].map(([id, p]) => ({ pos: p.pos, color: SUIT[Math.max(0, [...avatars.keys()].indexOf(id)) % SUIT.length] })) }); }
     });
     safe(() => {
@@ -1501,7 +1534,7 @@ async function boot() {
   const save = await loadGame();
   if (save && save.v === 1) {
     Object.assign(state.inv, save.inv); state.researched = save.researched || []; Object.assign(state.stats, save.stats); state.won = !!save.won; state.goals = save.goals || []; loadExtra(save);
-    if (save.player) { player.pos.x = save.player[0]; player.pos.z = save.player[1]; player.pos.y = Math.max(world.ground(player.pos.x, player.pos.z), -.2); }
+    if (save.player && inIsland(...save.player) && !solid(...save.player)) { player.pos.x = save.player[0]; player.pos.z = save.player[1]; player.pos.y = Math.max(world.ground(player.pos.x, player.pos.z), -.2); }
     if (save.cam) Object.assign(cam, save.cam);
     if (save.time) sky.time = save.time;
     world.load(save.world || {});
@@ -1528,13 +1561,13 @@ function throwSpear(){
  if(!running||photo||places?.kind||mode||player.slide)return;
  if(!state.researched.includes('jagd'))return toast('Erforsche zuerst Speer und Grillstelle bei LUMA',true);
  if(spearCooldown>0)return;
- spearCooldown=.95;player.swing=1;
- const hit=animals.hunt(player.pos,player.face);
+ spearCooldown=.95;player.windup=.76;
+ const hit=null;
  const start=player.pos.clone().add(new THREE.Vector3(0,1.1,0));
  const end=hit?hit.pos.clone().add(new THREE.Vector3(0,hit.deer ? .65 : .28,0)):start.clone().add(new THREE.Vector3(Math.cos(player.face)*14,-.8,-Math.sin(player.face)*14));
  const g=new THREE.Group(), shaft=new THREE.Mesh(new THREE.CylinderGeometry(.018,.026,1.25,6),new THREE.MeshStandardMaterial({color:'#92613d',roughness:.92}));
  const point=new THREE.Mesh(new THREE.ConeGeometry(.065,.23,5),new THREE.MeshStandardMaterial({color:'#b1b6bb',roughness:.7}));point.position.y=.74;g.add(shaft,point);g.position.copy(start);g.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),end.clone().sub(start).normalize());scene.add(g);
- spears.push({g,start,end,t:0,hit});
+ spears.push({g,start,end,t:-.33,hit});
  sound.step(start.x,start.y,start.z,false);
 }
 function eatFood(){
@@ -1549,7 +1582,24 @@ function updateSurvival(dt){
  if(!shown('pause')&&!shown('luma')&&!shown('settings')&&settings.hunger&&!photo) satiety=Math.max(0,satiety-dt*(player.sprint ? .00085 : .0005));
  spearCooldown=Math.max(0,spearCooldown-dt);
  for(let i=spears.length-1;i>=0;i--){
-  const s=spears[i];s.t+=dt*3.5;s.g.position.lerpVectors(s.start,s.end,Math.min(1,s.t));s.g.position.y+=Math.sin(Math.min(1,s.t)*Math.PI)*.6;
+  const s=spears[i];
+  if(s.t<0){
+    s.t+=dt;
+    const hand=player.armR.localToWorld(new THREE.Vector3(.05,-.55,.02));
+    s.g.position.copy(hand);
+    const aim=new THREE.Vector3(Math.cos(player.face),.16,-Math.sin(player.face)).normalize();
+    s.g.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),aim);
+    if(s.t<0)continue;
+    s.t=0;s.start.copy(hand);
+    s.hit=places.kind?null:animals.hunt(player.pos,player.face);
+    if(s.hit)s.end.copy(s.hit.pos).add(new THREE.Vector3(0,s.hit.deer ? .65 : .28,0));
+    else s.end.copy(hand).addScaledVector(aim,14).setY(hand.y-.8);
+    s.duration=Math.max(.16,s.start.distanceTo(s.end)/21);
+  }
+  s.t+=dt/s.duration;
+  const tangent=s.end.clone().sub(s.start);tangent.y+=Math.PI*.6*Math.cos(s.t*Math.PI);
+  s.g.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),tangent.normalize());
+  s.g.position.lerpVectors(s.start,s.end,Math.min(1,s.t));s.g.position.y+=Math.sin(Math.min(1,s.t)*Math.PI)*.6;
   if(s.t>=1){scene.remove(s.g);s.g.traverse(o=>{if(o.isMesh){o.geometry.dispose();o.material.dispose();}});spears.splice(i,1);
    if(s.hit?.killed){const meat=s.hit.deer?3:1,hide=s.hit.deer?2:1;act({a:'give',k:'fleisch',n:meat});act({a:'give',k:'fell',n:hide});ach.bump('hunt');dirty=true;toast('Jagd erfolgreich · +'+meat+' Fleisch · +'+hide+' Fell');}
    else if(s.hit)toast('Treffer!');
@@ -1569,7 +1619,14 @@ function updateSlide(dt){
  else if(s.t<2.15){const u=s.t-1.15;player.pos.lerpVectors(s.top,s.end,u*u);}
  else {player.pos.lerpVectors(s.end,s.exit,Math.min(1,(s.t-2.15)*3));}
  player.obj.position.copy(player.pos);player.obj.rotation.y=player.face;
- if(player.legL){player.legL.rotation.z=.9;player.legR.rotation.z=.9;player.armL.rotation.z=1.8;player.armR.rotation.z=1.8;}
+ if(player.legL){
+   const climb=s.t<1.15,step=Math.sin(s.t*17);
+   player.legL.rotation.z=climb ? .35+.35*step:1.36;player.legR.rotation.z=climb ? .35-.35*step:1.36;
+   player.armL.rotation.z=climb?1.86-.57*step:2.52;player.armR.rotation.z=climb?1.86+.57*step:2.52;
+   player.joints[0](climb ? .6+.4*step:.2);player.joints[1](climb ? .6-.4*step:.2);
+   player.body.rotation.z=climb?-.09:.23;
+   if(!climb)player.obj.position.y-=.68;
+ }
  const look=player.pos.clone().add(new THREE.Vector3(0,1.1,0));camera.position.lerp(look.clone().add(new THREE.Vector3(Math.sin(cam.yaw)*5,3,Math.cos(cam.yaw)*5)),Math.min(1,dt*5));camera.lookAt(look);
  if(s.t>=2.5){player.slide=null;player.vy=0;player.visY=player.pos.y;player.onGround=false;if(isWater(player.pos.x,player.pos.z)){particles.splash(player.pos.x,player.pos.z,24,.8);sound.splash(player.pos.x,0,player.pos.z,.8);}}
 }

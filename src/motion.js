@@ -1,0 +1,60 @@
+import * as THREE from 'three';
+
+// Generate two bend poses from the original GLB rest pose. Only the player's
+// geometry is cloned. The renderer interpolates the poses on the GPU.
+export function joint(part,pivot,direction){
+ const meshes=[];
+ part.traverse(o=>{
+   if(!o.isMesh)return;
+   const g=o.geometry=o.geometry.clone();
+   const p=g.attributes.position;
+   g.morphAttributes.position=[.6,1.2].map(angle=>{
+     const bent=p.clone();
+     for(let i=0;i<p.count;i++){
+       const x=p.getX(i),y=p.getY(i)-pivot;
+       const a=direction*angle*THREE.MathUtils.smoothstep(-y,-.065,.065);
+       bent.setXY(i,x*Math.cos(a)-y*Math.sin(a),pivot+x*Math.sin(a)+y*Math.cos(a));
+     }
+     return bent;
+   });
+   o.updateMorphTargets();meshes.push(o);
+ });
+ return angle=>{
+   const t=THREE.MathUtils.clamp(angle/.6,0,2);
+   for(const o of meshes){o.morphTargetInfluences[0]=1-Math.abs(1-t);o.morphTargetInfluences[1]=Math.max(0,t-1);}
+ };
+}
+export function animateRig(p,dt,ground,wet,landing){
+ if(!p.joints||dt<=0)return;
+ const [kl,kr,el,er]=p.joints;
+ p.turn=THREE.MathUtils.damp(p.turn||0,THREE.MathUtils.clamp((p.face-(p.lastFace??p.face))/dt,-5,5),9,dt);
+ p.lastFace=p.face;
+ p.run=THREE.MathUtils.damp(p.run||0,p.sprint&&ground?p.speed:0,7,dt);
+ const run=p.run,v=p.speed,phase=p.walk;
+ const dip=Math.sin(Math.PI*Math.max(0,landing)/.25);
+ p.body.rotation.x=0;p.body.rotation.y=0;
+ if(p.emote||wet){for(const bend of p.joints)bend(0);return;}
+ const lift=THREE.MathUtils.clamp(p.vy/6,-1,1);
+ for(const [side,leg,arm,knee,elbow] of [[1,p.legL,p.armL,kl,el],[-1,p.legR,p.armR,kr,er]]){
+   const swing=Math.sin(phase)*side,up=Math.max(0,side*Math.cos(phase));
+   const bend=ground ? .08+v*up*(.58+.46*run)+dip*.86:.53+.32*side+.2*lift;
+   knee(bend);elbow(p.swing>0||p.windup>0?0:.1+run*.88+v*.14);
+   leg.rotation.z=ground?swing*v*(.53+.25*run)+bend*.48:(side*.4+.4*lift)+bend*.5;
+   if(ground&&v>.04&&!p.swing)arm.rotation.z=-swing*v*(.58+run*.32)-run*.42+dip*.58;
+   if(!ground)arm.rotation.z=.93-.56*lift;
+ }
+ p.body.rotation.x=p.turn*.028*v;
+ p.body.rotation.y=.11*Math.sin(phase)*v;
+ p.body.rotation.z=-.07*v-.13*run-.14*dip+(ground?0:-.09*lift);
+ p.obj.position.y-=dip*.105;
+ if(p.windup>0){
+   const t=1-p.windup/.76;
+   const draw=THREE.MathUtils.smoothstep(t,0,.34),release=THREE.MathUtils.smoothstep(t,.34,.55),recover=THREE.MathUtils.smoothstep(t,.55,1);
+   p.armR.rotation.z=(-1.9*draw+3.55*release)*(1-recover);
+   p.armR.rotation.x=-.68*(1-recover);
+   p.armL.rotation.z=1.2*(draw-release);
+   p.body.rotation.y=(.48*draw-.8*release)*(1-recover);
+   p.body.rotation.z=-.22*release*(1-recover);
+   p.windup=Math.max(0,p.windup-dt);
+ }
+}

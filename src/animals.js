@@ -1,3 +1,4 @@
+import {reserved} from './mountain.js';
 import * as THREE from 'three';
 import { height, isWater, inIsland, riverDist } from './terrain.js';
 
@@ -55,7 +56,7 @@ function fish() {
   g.add(mesh(SPH, m, 0, 0, 0, 0.2, 0.06, 0.04)); const t = mesh(CONE, m, -0.22, 0, 0, 0.06, 0.1, 0.02); t.rotation.z = Math.PI / 2; g.add(t); return g;
 }
 
-const free = (x, z) => inIsland(x, z) && !isWater(x, z) && height(x, z) > 0.4 && riverDist(x, z) > 3.2;
+const free = (x, z) => !reserved(x,z) && inIsland(x, z) && !isWater(x, z) && height(x, z) > 0.4 && riverDist(x, z) > 3.2;
 function randomLand(cx = 0, cz = 0, r = 70) { for (let i = 0; i < 100; i++) { const x = cx + (Math.random() * 2 - 1) * r, z = cz + (Math.random() * 2 - 1) * r; if (free(x, z)) return new THREE.Vector3(x, height(x, z), z); } return new THREE.Vector3(cx, height(cx, cz), cz); }
 
 export class Animals {

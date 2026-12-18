@@ -1,8 +1,9 @@
+import {cell} from './mountain.js';
 import * as THREE from 'three';
 import { grain } from './visuals.js';
 
-export const R = 82;          // island radius in tiles (meters)
-export const N = 200;          // grid is N x N tiles, centred on 0
+export const R = 126;          // island radius in tiles (meters)
+export const N = 264;          // grid is N x N tiles, centred on 0
 const HALF = N / 2;
 
 // deterministic value noise
@@ -20,7 +21,7 @@ export function riverDist(x, z) {
 }
 
 // height in meters at world (x, z). Water surface is at y = 0.
-export function height(x, z) {
+export function legacyHeight(x, z, R=82) {
   const r = Math.hypot(x, z * 1.08);
   let h = 1.2 - Math.pow(Math.max(0, r - R * 0.72) / (R * 0.28), 2) * 2.4;
   h += (vnoise(x / 9, z / 9) - 0.5) * 0.9 + (vnoise(x / 3.5, z / 3.5) - 0.5) * 0.25;
@@ -40,13 +41,28 @@ export function height(x, z) {
   return h;
 }
 
+export function height(x,z){
+ const r=Math.hypot(x,z*1.08);
+ if(r<59)return legacyHeight(x,z);
+ const edge=Math.min(1,Math.max(0,(r-59)/22));
+ // Blend the old shoreline into the extended land without changing central heights.
+ let h=legacyHeight(x,z,126);
+ if(r<81) h=legacyHeight(x,z)*(1-edge)+h*edge;
+ if(x>71&&x<121&&Math.abs(z)<35){
+   const blend=Math.min(1,(x-71)/6,(121-x)/6,(35-Math.abs(z))/7);
+   const floor=.64+1.48*Math.pow(z/25,2)+.09*Math.sin(x*.7+z*.5);
+   h+=(floor-h)*blend;
+ }
+ if(x< -65)h+=Math.min(1,(-65-x)/12)*(5*Math.exp(-((x+90)**2+(z+25)**2)/240)-2.8*Math.exp(-((x+87)**2+(z-24)**2)/145));
+ return h;
+}
 export const isWater = (x, z) => height(x, z) < 0.05;
 export const inIsland = (x, z) => Math.hypot(x, z * 1.08) < R - 1.5;
 export const tileCenter = t => t + 0.5;                // tile index -> world coord
 export const toTile = w => Math.floor(w);
 
 export function buildTerrain() {
-  const seg = N * 2, size = N;
+  const seg = N * 1.5, size = N;
   const geo = new THREE.PlaneGeometry(size, size, seg, seg);
   geo.rotateX(-Math.PI / 2);
   const pos = geo.attributes.position;
@@ -62,7 +78,8 @@ export function buildTerrain() {
     hy /= 3; xs /= 3; zs /= 3;
     const y0 = p.getY(i), y1 = p.getY(i + 1), y2 = p.getY(i + 2);
     const slope = Math.max(Math.abs(y0 - y1), Math.abs(y1 - y2), Math.abs(y0 - y2));
-    if (hy < -0.2) c.copy(riverDist(xs, zs) < 3.5 ? C.bed : C.deep);
+    if (cell(xs,zs)) c.set('#66594e');
+    else if (hy < -0.2) c.copy(riverDist(xs, zs) < 3.5 ? C.bed : C.deep);
     else if (hy < 0.35) c.copy(C.sand);
     else if (slope > 0.55 || hy > 3.4) c.copy(C.rock);
     else c.copy(hash(Math.floor(xs / 2), Math.floor(zs / 2)) > 0.5 ? C.grass : C.grass2);

@@ -57,3 +57,26 @@ test('ruins generate away from saved structures without changing resource-node o
  assert.ok(Math.hypot(r.x+26.5,r.z+37.5)>1);
  assert.ok(r.g.children.length>20);
 });
+
+import {cell,rooms,routes,solid,roof,doors} from '../src/mountain.js';
+import {joint} from '../src/motion.js';
+test('all tunnel centre lines clear the astronaut and meet outside terrain',()=>{
+ for(const path of routes)for(let i=1;i<path.length;i++){
+   const [a,b]=path[i-1],[c,d]=path[i];
+   for(let j=0;j<=100;j++){
+     const x=a+(c-a)*j/100,z=b+(d-b)*j/100;
+     assert.equal(solid(x,z,.38),false);
+     if(Math.abs(z)<24)assert.equal(cell(x,z),1);
+     assert.ok(roof(x,z)-height(x,z)>2.3);
+   }
+ }
+ assert.equal(rooms.length,7);
+ for(const {x,z} of doors)assert.ok(!cell(x,z)&&inIsland(x,z)&&!isWater(x,z));
+ assert.equal(cell(92,22),1);assert.ok(solid(89,22));
+});
+test('expanded land, mining reserve and joint flexion',()=>{
+ assert.ok(R>120&&inIsland(96,26));assert.ok(fixture().canPlace('kiste',96,0));
+ const leg=new THREE.Mesh(new THREE.BoxGeometry(.14,.8,.15).translate(0,-.4,0));
+ const bend=joint(leg,-.4,-1);bend(.6);assert.deepEqual(leg.morphTargetInfluences,[1,0]);
+ bend(0);assert.deepEqual(leg.morphTargetInfluences,[0,0]);
+});

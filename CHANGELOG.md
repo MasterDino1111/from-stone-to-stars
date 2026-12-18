@@ -1,5 +1,10 @@
 # Changelog
 
+- v0.8.0 – Unter dem Ostberg
+  - Grössere Insel mit neuem See, bewaldeten Gebieten und 440 zusätzlichen Rohstoffvorkommen.
+  - Zwei offene Bergportale, sieben verbundene Kammern, beleuchtete Stollen und eine eigene Tunnelkarte.
+  - Bewegliche Knie und Ellbogen, weichere Übergänge beim Sprinten und Landen sowie neue Bewegungen beim Speerwurf und an der Rutschbahn.
+
 - v0.7.1: Neue Horizonte (Wiederherstellung aus dem 0.7-Browserbuild)
   - Forschung, Speerjagd (Hasen und Rehe), nachwachsende Tierpopulation, Fleisch, Fell, Grillen, Hunger und Essen; Hunger in den Einstellungen abschaltbar.
   - Holzstege als eigene Bauebene mit darüberliegenden Förderbändern und Gebäuden; Spielplatz mit Rutschbahn und Trampolin.
