@@ -12,6 +12,7 @@
   "dependencies": {
     "@supabase/supabase-js": "^2.45.0",
     "cannon-es": "^0.20.0",
+    "mespeak": "^2.0.2",
     "three": "0.160.0"
   },
   "devDependencies": {

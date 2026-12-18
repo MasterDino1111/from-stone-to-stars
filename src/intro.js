@@ -1,11 +1,11 @@
 import * as THREE from 'three';
-import { speakLuma } from './lumavoice.js';
+import { speakLuma, stopLuma } from './lumavoice.js';
 // Intro cutscene: the solar storm, the capsule falling to the island, the landing, LUMA and the goal.
 // In co-op the camera also shows the friends who are playing along.
 
 // LUMA's robot voice: the chosen preset from lumavoice.js
 let voiceOn = true;
-export function setLumaVoice(on) { voiceOn = on; if (!on && typeof speechSynthesis !== 'undefined') speechSynthesis.cancel(); }
+export function setLumaVoice(on) { voiceOn = on; if (!on) stopLuma(); }
 export function lumaSay(text, sound) { if (!voiceOn) return; speakLuma(text, { ctx: sound?.ctx }); }
 
 const SCENES = [
@@ -38,7 +38,7 @@ export function playIntro({ scene, camera, renderer, player, capsule, peers = []
   const fog0 = scene.fog ? [scene.fog.near, scene.fog.far] : null; if (scene.fog) { scene.fog.near = 250; scene.fog.far = 900; }
   const total = SCENES.reduce((a, s) => a + s.d, 0); let t = 0, idx = -1, ended = false, lastT = performance.now();
   const ppos = () => player.pos.clone();
-  const end = () => { if (ended) return; ended = true; speechSynthesis?.cancel?.(); fadeEl.style.opacity = 1;
+  const end = () => { if (ended) return; ended = true; stopLuma(); fadeEl.style.opacity = 1;
     setTimeout(() => { ball.removeFromParent(); trail.forEach(m => m.removeFromParent()); if (fog0) { scene.fog.near = fog0[0]; scene.fog.far = fog0[1]; } ui.remove(); onEnd?.(); }, 700); };
   ui.querySelector('.skip').onclick = e => { e.stopPropagation(); end(); };
   const keyEnd = e => { if (e.code === 'Escape' || e.code === 'Space' || e.code === 'Enter') { removeEventListener('keydown', keyEnd, true); e.stopPropagation(); end(); } };
