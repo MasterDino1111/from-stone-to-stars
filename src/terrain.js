@@ -42,6 +42,25 @@ export function legacyHeight(x, z, R=82) {
 }
 
 export function height(x,z){
+ let h=baseHeight(x,z);
+ // Keep the resource seed independent of the newer terrain features.
+ if(z>64&&z<104&&x>17&&x<57){
+   const r=Math.hypot(x-37,z-84);
+   if(r<19)h=h*Math.min(1,Math.max(0,(r-7)/12))+Math.max(0,Math.min(8.2,9.1-(r-3)*.606));
+ }
+ if(z>57&&z<104&&x< -28&&x> -69){
+   // A fault splits the ridge. A natural saddle crosses it at z=80.
+   const d=Math.abs(x+48+2*Math.sin(z*.4));
+   const shoulder=Math.max(0,1-Math.abs(z-80)/23);
+   h+=shoulder*Math.max(0,1-d/16)*(9-12*Math.max(0,1-d/3)*Math.min(1,Math.max(0,(Math.abs(z-80)-1)/2)));
+ }
+ if(x>81&&x<113&&Math.abs(z)<19){
+   const r=Math.min(Math.hypot(x-87,z-15),Math.hypot(x-108,z+13));
+   if(r<2.9)h-=Math.min(2.5,(2.9-r)*1.35);
+ }
+ return h;
+}
+export function baseHeight(x,z){
  const r=Math.hypot(x,z*1.08);
  if(r<59)return legacyHeight(x,z);
  const edge=Math.min(1,Math.max(0,(r-59)/22));
@@ -81,6 +100,10 @@ export function buildTerrain() {
     if (cell(xs,zs)) c.set('#66594e');
     else if (hy < -0.2) c.copy(riverDist(xs, zs) < 3.5 ? C.bed : C.deep);
     else if (hy < 0.35) c.copy(C.sand);
+    else if(Math.hypot(xs-37,zs-84)<14)c.set(hy>7?'#42333c':'#664e4a');
+    else if(hy>5.2&&zs< -42)c.set('#e0eff5');
+    else if(zs< -46&&xs>26&&xs<86)c.set(hash(xs,zs)>.45?'#dab171':'#dfbb7a');
+    else if(xs< -53&&zs>4&&zs<59)c.set('#387d50');
     else if (slope > 0.55 || hy > 3.4) c.copy(C.rock);
     else c.copy(hash(Math.floor(xs / 2), Math.floor(zs / 2)) > 0.5 ? C.grass : C.grass2);
     c.multiplyScalar(.92 + vnoise(xs*.35,zs*.35)*.18);

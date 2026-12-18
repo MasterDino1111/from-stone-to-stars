@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 export const ITEM_ICONS={holz:'🪵',stein:'🪨',erz:'🟠',kohle:'⬛',kupfer:'🟤',sand:'🏜️',glas:'🔹',zinn:'⚪',bronze:'🟫',nahrung:'🌾',eisenerz:'🪨',eisen:'⚙️',gold:'🟡',kristall:'💎',chip:'▣',mondstein:'🌑',fleisch:'🥩',braten:'🍖',fell:'🟫'};
+import {groups,icons} from './workshop.js';
 export const BUILD_GROUPS=[
  {name:'Transport',items:['rutsche','lederband','bronzeband','elektroband','tunnel','greifarm','kiste']},
  {name:'Rohstoffe',items:['holzfaeller','steinbruch','erzmine','sandgrube','zinnmine','eisenmine']},
@@ -7,9 +8,9 @@ export const BUILD_GROUPS=[
  {name:'Energie',items:['wasserrad','dampfmaschine','solarpanel','strommast','lampe']},
  {name:'Dorf & Essen',items:['steinhuette','feld','fischerei','stall','brunnen','markt','schule','grillstelle']},
  {name:'Bauen & Spass',items:['steg','spielrutsche','trampolin']},
- {name:'Ziele',items:['sternwarte','rakete']}
+ ...groups,{name:'Ziele',items:['sternwarte','rakete']}
 ];
-export const BUILD_ICONS={rutsche:'↘️',lederband:'➡️',bronzeband:'⏩',elektroband:'⚡',tunnel:'🚇',greifarm:'🦾',kiste:'📦',holzfaeller:'🪓',steinbruch:'⛏️',erzmine:'🪨',sandgrube:'🏜️',zinnmine:'⛏️',eisenmine:'⛏️',meiler:'🔥',lehmofen:'🏺',glasofen:'🔷',bronzeofen:'⚱️',eisenhuette:'🏭',chipfabrik:'▣',wasserrad:'💧',dampfmaschine:'⚙️',solarpanel:'☀️',strommast:'⚡',lampe:'💡',steinhuette:'🏠',feld:'🌾',fischerei:'🎣',stall:'🐐',brunnen:'🪣',markt:'🏪',schule:'🏫',grillstelle:'🍖',steg:'🌉',spielrutsche:'🛝',trampolin:'◉',sternwarte:'🔭',rakete:'🚀'};
+export const BUILD_ICONS={...icons,rutsche:'↘️',lederband:'➡️',bronzeband:'⏩',elektroband:'⚡',tunnel:'🚇',greifarm:'🦾',kiste:'📦',holzfaeller:'🪓',steinbruch:'⛏️',erzmine:'🪨',sandgrube:'🏜️',zinnmine:'⛏️',eisenmine:'⛏️',meiler:'🔥',lehmofen:'🏺',glasofen:'🔷',bronzeofen:'⚱️',eisenhuette:'🏭',chipfabrik:'▣',wasserrad:'💧',dampfmaschine:'⚙️',solarpanel:'☀️',strommast:'⚡',lampe:'💡',steinhuette:'🏠',feld:'🌾',fischerei:'🎣',stall:'🐐',brunnen:'🪣',markt:'🏪',schule:'🏫',grillstelle:'🍖',steg:'🌉',spielrutsche:'🛝',trampolin:'◉',sternwarte:'🔭',rakete:'🚀'};
 // Small shared, deterministic material textures. Generate UVs for legacy GLB meshes
 // which currently have positions/normals only. Geometry and maps remain shared by clones.
 const hash=(x,y)=>{let n=Math.sin(x*127.1+y*311.7)*43758.5453;return n-Math.floor(n);};

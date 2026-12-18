@@ -37,6 +37,7 @@ export class Ports {
     const top = (px, pz) => Math.max(0, this.world.ground(px, pz)) + 0.06;
     if (d.kind === 'belt' || d.kind === 'inserter') {
       this.arrow(cx - dx * 0.75, cz - dz * 0.75, [dx, dz], IN); this.arrow(cx + dx * 0.75, cz + dz * 0.75, [dx, dz], OUT);
+      if(type==='filter'||type==='weiche')this.arrow(cx-dz*.75,cz+dx*.75,[-dz,dx],OUT);
       if (d.kind === 'inserter') { const l = label('Greifarm: nimmt hinten, legt vorne ab', '#ff9a3c'); l.position.set(cx, top(cx, cz) + 1.6, cz); this.g.add(l); }
       return;
     }

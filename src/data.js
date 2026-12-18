@@ -26,7 +26,9 @@ export const SEASONS = ['Frühling', 'Sommer', 'Herbst', 'Winter'];
 export const NODE_NAME = { baum: 'Baum', fels: 'Fels', erz: 'Erz', sand: 'Sand', zinn: 'Zinnerz', magnetit: 'Eisenerz' };
 
 // size = footprint in tiles; scale = model scale; kind = belt | producer | crafter | storage | power
+import {extraBuildings} from './workshop.js';
 export const BUILDINGS = {
+  ...extraBuildings,
   grillstelle: { name: 'Grillstelle', size: 1, scale: 1, kind: 'crafter', input: { fleisch: 1, holz: 1 }, makes: 'braten', time: 5, cost: { stein: 8, holz: 4 }, desc: 'Brät 1 Fleisch mit 1 Holz zu einem Braten.' },
   steg: { name: 'Holzsteg', size: 1, scale: 1, kind: 'floor', cost: { holz: 3 }, desc: 'Plattform über Wasser: darüber laufen und Gebäude darauf platzieren.' },
   spielrutsche: { name: 'Rutschbahn', size: 3, scale: 1, kind: 'fun', shore: true, cost: { holz: 24, kupfer: 4, fell: 2 }, desc: 'Mit E zur Leiter und hinunterrutschen, auch ins Wasser.' },
@@ -96,14 +98,14 @@ export const BUILDINGS = {
 };
 
 export const RESEARCH = [
-  { id: 'jagd', unlocks: ['grillstelle'], cost: { holz: 10, stein: 6 }, needs: [], fact: 'Archäologische Funde belegen, dass Holzspeere bereits in der Altsteinzeit genutzt wurden.', luma: 'Ein Speer und kontrolliertes Feuer helfen dir, Nahrung zu gewinnen. F wirft, H isst.' },
-  { id: 'stege', unlocks: ['steg'], cost: { holz: 15, stein: 4 }, needs: ['rutsche'], fact: 'Prähistorische Pfahlbauten gab es auch an Schweizer Seen.', luma: 'Mit Holzplattformen erschliessen wir Gewässer und verbinden Ufer.' },
+  { id: 'jagd', unlocks: ['gehege','grillstelle'], cost: { holz: 10, stein: 6 }, needs: [], fact: 'Archäologische Funde belegen, dass Holzspeere bereits in der Altsteinzeit genutzt wurden.', luma: 'Ein Speer und kontrolliertes Feuer helfen dir, Nahrung zu gewinnen. F wirft, H isst.' },
+  { id: 'stege', unlocks: ['angel','kanal','bootshaus','bruecke','steg'], cost: { holz: 15, stein: 4 }, needs: ['rutsche'], fact: 'Prähistorische Pfahlbauten gab es auch an Schweizer Seen.', luma: 'Mit Holzplattformen erschliessen wir Gewässer und verbinden Ufer.' },
   { id: 'spielplatz', unlocks: ['spielrutsche', 'trampolin'], cost: { holz: 20, fell: 3, kupfer: 2 }, needs: ['jagd', 'lehmofen'], fact: 'Eine Rutschbahn verwandelt Lageenergie in Bewegungsenergie.', luma: 'Nicht nur Maschinen gehören zur Zivilisation. Bauen wir auch Orte zum Spielen!' },
 
   { id: 'meiler', unlocks: ['meiler'], cost: { holz: 6, stein: 4 }, needs: [],
     fact: 'Echte Köhler haben jahrhundertelang so gearbeitet: Ein Meiler brennt bis zu zwei Wochen lang.',
     luma: 'Holz, das ohne Sauerstoff erhitzt wird, verbrennt nicht. Es wird zu Holzkohle: fast reiner Kohlenstoff, der viel heisser brennt.' },
-  { id: 'rutsche', unlocks: ['rutsche', 'kiste'], cost: { holz: 8 }, needs: [],
+  { id: 'rutsche', unlocks: ['boden','wand','tuer','dach','treppe','tisch','bank','rutsche', 'kiste'], cost: { holz: 8 }, needs: [],
     fact: 'Schon die Römer bauten Holzrinnen, um Baumstämme die Berge hinunterzuschicken.',
     luma: 'Die Schwerkraft arbeitet gratis. Eine Rinne mit Gefälle transportiert Dinge ganz ohne Kraft. Das ist dein erstes Förderband.' },
   { id: 'holzfaeller', unlocks: ['holzfaeller'], cost: { holz: 12, stein: 6 }, needs: ['rutsche'],
@@ -118,13 +120,13 @@ export const RESEARCH = [
   { id: 'erzmine', unlocks: ['erzmine'], cost: { stein: 16, kohle: 6, kupfer: 2 }, needs: ['lehmofen', 'holzfaeller'],
     fact: 'Das Erz Malachit ist grün, weil es Kupfer enthält. Darum werden alte Kupferdächer auch grün.',
     luma: 'Erzadern laufen tief in den Fels. Ein abgestützter Stollen macht das Graben sicher.' },
-  { id: 'wasserrad', unlocks: ['wasserrad', 'lederband'], cost: { holz: 20, stein: 12, kupfer: 5 }, needs: ['erzmine', 'steinbruch'],
+  { id: 'wasserrad', unlocks: ['bergband','weiche','wasserrad', 'lederband'], cost: { holz: 20, stein: 12, kupfer: 5 }, needs: ['erzmine', 'steinbruch'],
     fact: 'Wasserräder trieben über 2000 Jahre lang Mühlen, Sägen und Hämmer an.',
     luma: 'Fliessendes Wasser trägt Energie. Ein Wasserrad verwandelt sie in Drehung, und Rollen mit Leder tragen Lasten sogar bergauf.' },
   { id: 'dorf', unlocks: ['steinhuette', 'feld', 'fischerei'], cost: { holz: 30, stein: 20 }, needs: ['holzfaeller'], epoch: 2,
     fact: 'Weizen wurde vor etwa 10 000 Jahren gezüchtet. Erst dadurch konnten Menschen in festen Dörfern leben.',
     luma: 'Ich empfange Signale: Es gibt Überlebende! Baue ihnen Hütten und Felder, dann helfen sie dir an den Maschinen.' },
-  { id: 'glas', unlocks: ['sandgrube', 'glasofen'], cost: { stein: 20, kupfer: 6, kohle: 6 }, needs: ['wasserrad'], epoch: 2,
+  { id: 'glas', unlocks: ['fenster','sandgrube', 'glasofen'], cost: { stein: 20, kupfer: 6, kohle: 6 }, needs: ['wasserrad'], epoch: 2,
     fact: 'Sand ist vor allem Quarz. Bei etwa 1700 °C schmilzt er, und beim Abkühlen wird er durchsichtig, weil sich keine Kristalle bilden.',
     luma: 'Sand vom Strand, genug Hitze und etwas Geduld ergeben Glas. Damit kann ich Linsen schleifen.' },
   { id: 'zinn', unlocks: ['zinnmine'], cost: { stein: 20, kupfer: 10 }, needs: ['wasserrad'], epoch: 2,
@@ -139,7 +141,7 @@ export const RESEARCH = [
   { id: 'rakete', unlocks: ['rakete'], cost: { bronze: 30, glas: 15, kupfer: 30 }, needs: ['sternwarte'], epoch: 2,
     fact: 'Eine Rakete fliegt, weil sie Gas nach unten ausstösst. Nach Newtons drittem Gesetz drückt das Gas die Rakete mit gleicher Kraft nach oben.',
     luma: 'Repariere die Kapsel und setze sie auf eine Rakete. Dann bringe ich dich nach Hause, zurück zu den Sternen.' },
-  { id: 'eisen', unlocks: ['eisenmine', 'eisenhuette'], cost: { bronze: 15, kohle: 20, glas: 4 }, needs: ['bronze'], epoch: 3,
+  { id: 'eisen', unlocks: ['filter','schiene','lift','eisenmine', 'eisenhuette'], cost: { bronze: 15, kohle: 20, glas: 4 }, needs: ['bronze'], epoch: 3,
     fact: 'Eisen schmilzt erst bei 1538 °C. Darum kam die Eisenzeit nach der Bronzezeit: Man brauchte bessere Öfen mit Blasebälgen.',
     luma: 'Im Süden messe ich Magnetit, ein Eisenerz, das sogar Kompassnadeln ablenkt. Mit genug Hitze wird daraus Eisen.' },
   { id: 'dampf', unlocks: ['dampfmaschine'], cost: { eisen: 10, kupfer: 10 }, needs: ['eisen'], epoch: 3,
@@ -157,7 +159,7 @@ export const RESEARCH = [
   { id: 'dorf2', unlocks: ['brunnen', 'markt', 'schule'], cost: { stein: 30, holz: 30, glas: 4 }, needs: ['dorf', 'glas'], epoch: 2,
     fact: 'Die ersten Schulen gab es vor über 4000 Jahren in Mesopotamien. Die Kinder schrieben auf Tontafeln.',
     luma: 'Ein Dorf braucht mehr als Hütten: Wasser, einen Markt und eine Schule. Glückliche Bewohner arbeiten besser.' },
-  { id: 'strom', unlocks: ['solarpanel', 'strommast', 'lampe', 'elektroband', 'chipfabrik'], cost: { eisen: 20, kupfer: 20, glas: 10, gold: 2 }, needs: ['dampf'], epoch: 4,
+  { id: 'strom', unlocks: ['damm','solarpanel', 'strommast', 'lampe', 'elektroband', 'chipfabrik'], cost: { eisen: 20, kupfer: 20, glas: 10, gold: 2 }, needs: ['dampf'], epoch: 4,
     fact: 'Eine Solarzelle wandelt Licht direkt in Strom um. Albert Einstein bekam 1921 den Nobelpreis dafür, dass er diesen Effekt erklärte.',
     luma: 'Elektrizität! Mit Kupferdraht, Glas und Gold aus den Stollen des Ostbergs baue ich Solarzellen, Lampen und Chips. Jetzt kann ich wieder richtig denken.' },
 ];

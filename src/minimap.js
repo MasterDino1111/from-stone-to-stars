@@ -34,6 +34,8 @@ export class Minimap {
       g.fillRect(x-96,z,1.13,1.13);
     }
     g.fillStyle='#f9bd64';for(const d of doors)g.fillRect(d.x-98,d.z-1,4,2);
+    g.fillStyle='#ff7457';g.fillRect(11.5,-6.5,3,3);
+    g.fillStyle='#37b6ec';g.fillRect(-11,13,4,4);g.fillRect(10,-15,4,4);
     g.translate(player.pos.x-96,player.pos.z);g.rotate(-player.face);g.fillStyle='#3bfbda';g.strokeStyle='#032627';g.lineWidth=.45;
     g.beginPath();g.moveTo(2,0);g.lineTo(-1.5,1.3);g.lineTo(-1.5,-1.3);g.closePath();g.fill();g.stroke();g.restore();
   }
@@ -46,6 +48,9 @@ export class Minimap {
     for (const b of world.buildings) { const [x, y] = this.toMap(b.x, b.z), s = b.def.size / this.span * S;
       g.fillStyle = b.broken ? '#ff4a3a' : b.def.kind === 'belt' ? '#d9b07a' : b.def.kind === 'house' ? '#e8d8b0' : '#f08a3c'; g.fillRect(x, y, Math.max(1.5, s), Math.max(1.5, s)); }
     for(const d of doors){const [x,y]=this.toMap(d.x,d.z);g.fillStyle='#182732';g.strokeStyle='#ffd481';g.lineWidth=1.6;g.beginPath();g.arc(x,y,4,Math.PI,2*Math.PI);g.lineTo(x+4,y+3);g.lineTo(x-4,y+3);g.closePath();g.fill();g.stroke();}
+    for(const [x,z,c] of [[-89,-24,'#64ffe6'],[37,88,'#ff8032']]){
+      const [u,v]=this.toMap(x,z);g.fillStyle=c;g.strokeStyle='#1d2334';g.beginPath();g.moveTo(u,v-6);g.lineTo(u+5,v+4);g.lineTo(u-5,v+4);g.closePath();g.fill();g.stroke();
+    }
     if (ruins) {const [x,y]=this.toMap(ruins.x,ruins.z);g.fillStyle="#94efe0";g.beginPath();g.moveTo(x,y-5);g.lineTo(x+4,y);g.lineTo(x,y+5);g.lineTo(x-4,y);g.closePath();g.fill();}
     if (capsule) { const [x, y] = this.toMap(capsule.x, capsule.z); g.fillStyle = '#ffffff'; g.beginPath(); g.arc(x, y, 3, 0, 7); g.fill(); }
     for (const v of villagers) { const [x, y] = this.toMap(v.pos.x, v.pos.z); g.fillStyle = '#ffe0a0'; g.fillRect(x - 1, y - 1, 2, 2); }

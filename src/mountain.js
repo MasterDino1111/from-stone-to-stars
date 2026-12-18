@@ -13,6 +13,9 @@ function nearLine(x,z,[a,b],[c,d]){
 }
 function classify(x,z){
  if(Math.abs(z)>24||Math.abs(x-96)>17-.016*z*z+1.2*Math.sin(z*.51))return 0;
+ if(Math.hypot(x-87,z-15)<3.8||nearLine(x,z,[86,9],[87,15])||nearLine(x,z,[87,15],[94,15])||
+    Math.hypot(x-108,z+13)<3.3||nearLine(x,z,[104,-9],[108,-13])||
+    (x>105&&x<111.5&&z> -8&&z< .5))return 1;
  if(rooms.some(([a,b,r])=>Math.hypot(x-a,z-b)<r)||
     routes.some(path=>path.some((p,i)=>i>0&&nearLine(x,z,path[i-1],p))))return 1;
  return 2;

@@ -69,7 +69,7 @@
   .card button { border: 0; border-radius: 10px; padding: 8px; font-weight: 700; background: var(--accent); color: #1a1208; }
   .card button:disabled { background: rgba(255,255,255,.12); color: var(--quiet); cursor: default; }
 
-  #start .box, #win .box { width: min(520px, calc(100vw - 28px)); padding: 28px; text-align: center; }
+  #start .box, #win .box { max-height:94dvh;overflow:auto; width: min(520px, calc(100vw - 28px)); padding: 28px; text-align: center; }
   #start h1, #win h1 { font-size: 36px; line-height: 1.05; }
   #start .sub { color: var(--accent); font-weight: 700; margin: 8px 0 14px; }
   #start p, #win p { color: var(--quiet); line-height: 1.55; font-size: 14.5px; }
@@ -228,7 +228,7 @@
 <div id="prompt" class="panel hidden"></div>
 <div id="toast"></div>
 <div id="bar" class="panel hidden"></div>
-<div id="hint" class="panel"><span class="keys" style="display:block;margin:0"><kbd>WASD</kbd>laufen · <kbd>E</kbd>benutzen · <kbd>B</kbd>bauen · <kbd>Tab</kbd>LUMA · <kbd>F</kbd>Speer · <kbd>H</kbd>essen · <kbd>T</kbd>Emotes · <kbd>F1</kbd>alle Tasten</span></div>
+<div id="hint" class="panel"><span class="keys" style="display:block;margin:0"><kbd>WASD</kbd>laufen · <kbd>E</kbd>benutzen · <kbd>B</kbd>bauen · <kbd>Tab</kbd>LUMA · <kbd>F</kbd>Speer · <kbd>H</kbd>essen · <kbd>T</kbd>Emotes · <kbd>J</kbd>Expedition · <kbd>F1</kbd>alle Tasten</span></div>
 <div id="vitals" class="panel hidden" title="Hunger: iss mit H"><span>🍖</span><div class="vb"><div id="food"></div></div><kbd>H</kbd></div>
 <div id="tip" class="panel hidden"></div>
 <div id="clock" class="panel"></div>
@@ -243,19 +243,28 @@
 <div id="fps" class="hidden"></div>
 <div id="chatlog"></div>
 <div id="chat" class="hidden"><input id="chatIn" maxlength="200" placeholder="Nachricht an alle, Enter zum Senden"></div>
-<div id="menuBtns"><button id="btnMenu" title="Menü (Esc)">☰ Menü</button><button id="btnSound" title="Ton (M)">🔊 Ton</button><button id="btnSave" title="Speichern">💾 Speichern</button><button id="btnLuma" title="LUMA (Tab)">🧠 LUMA</button><button id="btnBuild" title="Bauen (B)">🔨 Bauen</button></div>
+<div id="menuBtns"><button id="btnMenu" title="Menü (Esc)">☰ Menü</button><button id="btnJournal" title="Expedition (J)">🧭 Reise</button><button id="btnSound" title="Ton (M)">🔊 Ton</button><button id="btnSave" title="Speichern">💾 Speichern</button><button id="btnLuma" title="LUMA (Tab)">🧠 LUMA</button><button id="btnBuild" title="Bauen (B)">🔨 Bauen</button></div>
 
 <div id="luma" class="modal hidden"><div class="box panel">
   <header><div class="eye"></div><div><h2>LUMA · Bordcomputer der Aurora</h2><p>Bring mir Rohstoffe, dann erkläre ich dir, wie man etwas Neues erfindet.</p></div><button class="close" id="lumaX">Schliessen (Tab)</button></header>
   <div id="researchTools"><input id="researchSearch" type="search" placeholder="Erfindungen suchen …" aria-label="Erfindungen suchen"><select id="researchFilter" aria-label="Forschungsstatus"><option value="all">Alle</option><option value="open">Verfügbar</option><option value="done">Erforscht</option></select><span id="researchProgress"></span></div><div id="cards"></div>
 </div></div>
 
-<div id="start" class="modal"><div class="box panel">
+<dialog id="journal" class="panel" style="margin:auto;padding:24px;width:min(460px,94vw);color:var(--ink);line-height:1.6">
+ <h2>Expedition · LUMAs Archiv</h2>
+ <p id="mission" style="color:#65efd1;margin:12px 0"></p>
+ <p id="where"></p><p>Bergdorf im Westen · −89 / −24<br>Vulkankrater im Süden · 37 / 88<br>Wasserfall am Nordtor · 98 / −26<br>Labor im Ostberg · 109 / −3<br>Unterirdischer See · 87 / 15</p>
+ <p style="margin:12px 0">Mit E sprechen und Material abgeben. Auf der Karte ist das Dorf türkis, der Vulkan orange und das Labor rot.</p>
+ <p id="records"></p>
+ <form method="dialog"><button class="big">Weiterspielen</button></form>
+</dialog>
+<div id="start"  class="modal"><div class="box panel">
   <h1>Vom Stein<br>zu den Sternen</h1>
-  <div class="sub">Version 0.8.1 · Hoch und tief im Ostberg</div>
+  <div class="sub">Version 0.9 · Die lebendige Insel</div>
   <div id="mMain" class="menu">
     <p>Deine Kapsel ist abgestürzt. Sammle Rohstoffe, erfinde mit LUMA neue Maschinen und entdecke die Insel – allein oder mit Freunden.</p>
     <button class="big" id="play" disabled>Lädt …</button>
+    <button class="mbtn" id="account" disabled>Mein Konto</button>
     <button class="mbtn" id="mHost" disabled>Co-op: Spiel hosten</button>
     <button class="mbtn" id="mJoinOpen" disabled>Co-op: Beitreten</button>
     <button class="mbtn" data-open="settings">Einstellungen und Anzug</button>
@@ -264,6 +273,16 @@
     <div id="loading"></div>
     <button class="small" id="reset">Neues Spiel beginnen (Spielstand löschen)</button>
   </div>
+  <form id="accountForm" class="menu hidden">
+    <h2>Mein Konto</h2>
+    <p id="accountInfo"></p>
+    <input id="mail" type="email" placeholder="E-Mail-Adresse" aria-label="E-Mail-Adresse" required autocomplete="email">
+    <button class="big" id="emailLink">Anmeldelink senden</button>
+    <button class="mbtn hidden" type="button" id="importWorld">Gastwelt von diesem Gerät kopieren</button>
+    <button class="mbtn hidden" type="button" id="logout">Abmelden</button>
+    <p id="accountResult" role="status"></p>
+    <button class="mbtn" id="accountBack" type="button">Zurück</button>
+  </form>
   <div id="mJoin" class="menu hidden">
     <p>Gib den Code ein, den dir dein Freund geschickt hat.</p>
     <input id="joinCode" maxlength="5" placeholder="ABCDE" autocomplete="off">
@@ -302,7 +321,7 @@
 
 <div id="controls" class="modal hidden"><div class="sbox panel menu" style="width:min(560px,calc(100vw - 28px))">
   <h2>Steuerung</h2><p>Die beiden goldenen Torzeichen im Osten markieren die Stollen. Geh direkt hinein. Im Berg zeigen goldene Balken die Ausgänge auf der Karte.</p>
-  <div class="keys"><kbd>WASD</kbd><span>laufen, <kbd>Leertaste</kbd> springen</span><kbd>E</kbd><span>Baum, Fels oder Erz abbauen, Maschinen befüllen, Kisten leeren</span><kbd>Tab</kbd><span>LUMA öffnen und erfinden</span><kbd>B</kbd><span>Baumodus, <kbd>R</kbd> drehen, Maus ziehen für Bandstrecken</span><kbd>X</kbd><span>Abrissmodus</span><kbd>M</kbd><span>Ton an/aus (mit Kopfhörern am schönsten)</span><kbd>Esc</kbd><span>Menü</span><kbd>N</kbd><span>Minikarte an/aus</span><kbd>G</kbd><span>Stelle markieren (sehen alle im Co-op)</span><kbd>Shift</kbd><span>Rennen (Ausdauer)</span><kbd>T</kbd><span>Emote-Rad (dann 1–0 oder klicken)</span><kbd>U</kbd><span>Produktions-Statistik</span><kbd>V</kbd><span>Blaupause: 2 Ecken klicken, dann Kopie platzieren</span><kbd>C</kbd><span>Mikrofon stumm (Sprachchat)</span><kbd>Y</kbd><span>bei Sternschnuppen: Wunsch</span><kbd>P</kbd><span>Fotomodus: WASD fliegen, Q/E hoch/runter, F Foto</span><kbd>F</kbd><span>Speer werfen (nach der Erfindung „Speer und Grillstelle“), zielt auf Tiere vor dir</span><kbd>H</kbd><span>essen: Braten, Nahrung oder rohes Fleisch</span><kbd>Q</kbd><span>im Baumodus: nächste Gruppe</span><kbd>F1</kbd><span>diese Übersicht</span><kbd>Enter</kbd><span>Chat im Co-op</span><kbd>Maus</kbd><span>rechte Taste ziehen: Kamera drehen, Mausrad: Zoom</span></div>
+  <div class="keys"><kbd>WASD</kbd><span>laufen, <kbd>Leertaste</kbd> springen</span><kbd>E</kbd><span>Baum, Fels oder Erz abbauen, Maschinen befüllen, Kisten leeren</span><kbd>Tab</kbd><span>LUMA öffnen und erfinden</span><kbd>B</kbd><span>Baumodus, <kbd>R</kbd> drehen, Maus ziehen für Bandstrecken</span><kbd>X</kbd><span>Abrissmodus</span><kbd>M</kbd><span>Ton an/aus (mit Kopfhörern am schönsten)</span><kbd>Esc</kbd><span>Menü</span><kbd>N</kbd><span>Minikarte an/aus</span><kbd>G</kbd><span>Stelle markieren (sehen alle im Co-op)</span><kbd>Shift</kbd><span>Rennen (Ausdauer)</span><kbd>T</kbd><span>Emote-Rad (dann 1–0 oder klicken)</span><kbd>U</kbd><span>Produktions-Statistik</span><kbd>V</kbd><span>Blaupause: 2 Ecken klicken, dann Kopie platzieren</span><kbd>C</kbd><span>Mikrofon stumm (Sprachchat)</span><kbd>Y</kbd><span>bei Sternschnuppen: Wunsch</span><kbd>P</kbd><span>Fotomodus: WASD fliegen, Q/E hoch/runter, F Foto</span><kbd>F</kbd><span>Speer werfen (nach der Erfindung „Speer und Grillstelle“), zielt auf Tiere vor dir</span><kbd>H</kbd><span>essen: Braten, Nahrung oder rohes Fleisch</span><kbd>Q</kbd><span>im Baumodus: nächste Gruppe</span><kbd>J</kbd><span>Expeditionsbuch und Standorte</span><kbd>F1</kbd><span>diese Übersicht</span><kbd>Enter</kbd><span>Chat im Co-op</span><kbd>Maus</kbd><span>rechte Taste ziehen: Kamera drehen, Mausrad: Zoom</span></div>
   <button class="big" data-close="controls">Zurück</button>
 </div></div>
 

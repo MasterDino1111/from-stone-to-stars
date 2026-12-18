@@ -1,5 +1,12 @@
 # Changelog
 
+- v0.9.0 – Die lebendige Insel
+  - Gastspiel und passwortloses E-Mail-Konto mit separaten Speicherplätzen und optionaler Übernahme der Gastwelt.
+  - Zwölf zweifarbige Anzüge, geteilte Expedition mit sechs Schritten und zwei Schatztruhen, Höhlenseen, Wasserfall, Vulkan, Schlucht, Kakteen, Palmen und Polarlichter.
+  - 19 Bauteile in den Gruppen Logistik, Hausbau und Hof & See. Angelspiel, Boot, Güterlore, beweglicher Lastenlift, Stauwasser, Bewässerung und Hasenzucht.
+  - Gemeinsame Darstellung entfernter Rohstoffe und automatische Auflösungsanpassung. Koop überträgt Änderungen und regelmässige Vollabgleiche. Gastspiele überschreiben beim Schliessen keine eigene Welt mehr.
+  - LUMA-Suche nach Bauteilen und bessere Kamerasicht in engen Stollen.
+
 - v0.8.1 – Hoch und tief im Ostberg
   - Schultern und Hüften folgen dem Anzug auch beim Schwimmen und bei Emotes.
   - Zwei erhöhte Stollen, eine tiefe Kristallkammer und Höhenfarben auf dem Tunnelplan.

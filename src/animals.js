@@ -24,7 +24,7 @@ function butterfly() {
   const L = new THREE.Mesh(geo, m), Rr = new THREE.Mesh(geo, m); Rr.scale.z = -1; g.add(L, Rr, mesh(CYL, M('#2A2F36'), 0, 0, 0, 0.008, 0.07, 0.008));
   g.children[2].rotation.z = Math.PI / 2; g.userData.wings = [L, Rr]; return g;
 }
-function rabbit() {
+export function rabbit() {
   const g = new THREE.Group(), fur = M('#9C8467'), light = M('#E9E4DA');
   const body = new THREE.Group(); g.add(body);
   body.add(mesh(SPH, fur, 0, 0.16, 0, 0.2, 0.15, 0.13));
@@ -51,7 +51,7 @@ function deer(antlers) {
     L.add(mesh(SPH, fur, 0, -0.08, 0, 0.11, 0.22, 0.09)); L.add(mesh(CYL, fur, 0, -0.45, 0, 0.032, 0.8, 0.032)); L.add(mesh(SPH, dark, 0, -0.84, 0, 0.04, 0.03, 0.04)); g.add(L); legs.push(L); });
   g.userData.legs = legs; g.userData.neck = neck; return g;
 }
-function fish() {
+export function fish() {
   const g = new THREE.Group(), m = M('#9FB6C4', { metalness: 0.5, roughness: 0.3 });
   g.add(mesh(SPH, m, 0, 0, 0, 0.2, 0.06, 0.04)); const t = mesh(CONE, m, -0.22, 0, 0, 0.06, 0.1, 0.02); t.rotation.z = Math.PI / 2; g.add(t); return g;
 }
@@ -105,7 +105,7 @@ export class Animals {
     for (const f of this.flocks) {
       f.ang += f.speed * dt; const c = f.center, cx = Math.cos(f.ang) * f.r, cz = Math.sin(f.ang * 1.3) * f.r;
       for (const b of f.birds) {
-        b.o.visible = day > 0.25 && rain < 0.6;
+        b.o.visible = day > 0.25 && rain < 0.6&&Math.hypot(cx-player.x,cz-player.z)<55;
         const x = cx + b.off.x + Math.sin(t * 0.7 + b.ph) * 1.5, y = c.y + b.off.y + Math.sin(t + b.ph) * 0.8, z = cz + b.off.z + Math.cos(t * 0.6 + b.ph) * 1.5;
         const dir = new THREE.Vector3(x - b.o.position.x, y - b.o.position.y, z - b.o.position.z);
         b.o.position.set(x, y, z); if (dir.lengthSq() > 1e-6) b.o.rotation.y = Math.atan2(-dir.z, dir.x);
@@ -121,7 +121,7 @@ export class Animals {
     }
     // butterflies
     for (const b of this.butterflies) {
-      b.o.visible = day > 0.4 && rain < 0.3;
+      b.o.visible = day > 0.4 && rain < 0.3&&b.pos.distanceToSquared(player)<18**2;
       const toHome = b.home.clone().add(new THREE.Vector3(0, 0.7, 0)).sub(b.pos);
       b.vel.add(new THREE.Vector3((Math.random() - 0.5) * 6, (Math.random() - 0.5) * 4, (Math.random() - 0.5) * 6).multiplyScalar(dt)).addScaledVector(toHome, dt * 0.5).multiplyScalar(0.97);
       b.vel.clampLength(0, 1.2); b.pos.addScaledVector(b.vel, dt); b.pos.y = Math.max(b.pos.y, height(b.pos.x, b.pos.z) + 0.25);
@@ -136,6 +136,9 @@ export class Animals {
     // rabbits: hop around, flee from the player
     for (const r of this.rabbits) {
       if (!this.revive(r, dt)) continue;
+      const close=r.o.position.distanceToSquared(player)<36**2;
+      r.o.children.forEach(o=>o.visible=close);
+      if(!close)continue;
       const o = r.o, d = Math.hypot(player.x - o.position.x, player.z - o.position.z);
       if (d < 4 && !r.flee) { r.flee = true; const away = new THREE.Vector3(o.position.x - player.x, 0, o.position.z - player.z).normalize().multiplyScalar(7);
         const tgt = o.position.clone().add(away); if (free(tgt.x, tgt.z)) r.target.copy(tgt); else r.target.copy(randomLand(r.home.x, r.home.z, 8)); r.rest = 0; }
@@ -150,6 +153,9 @@ export class Animals {
     // deer: graze, wander, run away
     for (const k of this.deer) {
       if (!this.revive(k, dt)) continue;
+      const close=k.o.position.distanceToSquared(player)<50**2;
+      k.o.children.forEach(o=>o.visible=close);
+      if(!close)continue;
       const o = k.o, d = Math.hypot(player.x - o.position.x, player.z - o.position.z);
       k.call -= dt; if (k.call < 0) { k.call = 25 + Math.random() * 40; this.sound?.deer(o.position.x, o.position.y, o.position.z); }
       if (d < 8 && k.speed < 3) { const away = new THREE.Vector3(o.position.x - player.x, 0, o.position.z - player.z).normalize().multiplyScalar(16);

@@ -39,14 +39,15 @@ export const VISORS = [{ id: 'blau', name: 'Nachtblau', c: '#1b2a44' }, { id: 's
 export const PETS = [{ id: '', name: 'Keiner' }, { id: 'fuchs', name: 'Fuchs' }, { id: 'roboter', name: 'Roboter', ach: 'erfinder' }];
 
 export class Achievements {
-  constructor() {
-    try { this.done = new Set(JSON.parse(localStorage.getItem('vszs-ach') || '[]')); this.local = { doused: 0, raced: 0, photos: 0, coop: 0, highfive: 0, bestRace: 0, ...JSON.parse(localStorage.getItem('vszs-achl') || '{}') }; }
+  constructor(suffix="") {
+    this.suffix=suffix;
+    try { this.done = new Set(JSON.parse(localStorage.getItem('vszs-ach'+this.suffix) || '[]')); this.local = { doused: 0, raced: 0, photos: 0, coop: 0, highfive: 0, bestRace: 0, ...JSON.parse(localStorage.getItem('vszs-achl'+this.suffix) || '{}') }; }
     catch (e) { this.done = new Set(); this.local = { doused: 0, raced: 0, photos: 0, coop: 0, highfive: 0, bestRace: 0 }; }
     this.local.emotes = new Set(this.local.emotesList || []);
   }
   has(id) { return !id || this.done.has(id); }
   bump(k, v = 1) { if (k === 'emote') this.local.emotes.add(v); else this.local[k] = (this.local[k] || 0) + v; this.save(); }
-  save() { try { localStorage.setItem('vszs-ach', JSON.stringify([...this.done])); localStorage.setItem('vszs-achl', JSON.stringify({ ...this.local, emotes: undefined, emotesList: [...this.local.emotes] })); } catch (e) { /* ignore */ } }
+  save() { try { localStorage.setItem('vszs-ach'+this.suffix, JSON.stringify([...this.done])); localStorage.setItem('vszs-achl'+this.suffix, JSON.stringify({ ...this.local, emotes: undefined, emotesList: [...this.local.emotes] })); } catch (e) { /* ignore */ } }
   // returns newly unlocked achievements
   check(ctx) {
     const fresh = [];

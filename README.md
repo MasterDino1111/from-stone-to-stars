@@ -1,10 +1,20 @@
-# Vom Stein zu den Sternen · v0.8.0
+# Vom Stein zu den Sternen · v0.9.0
 
 Fabrik- und Aufbauspiel: Zivilisation mit echter Wissenschaft neu aufbauen und die Förderbänder selbst erfinden.
 
 - `npm install` und `npm run dev` zum lokalen Spielen
 - Cloud-Speicher: Supabase (Tabelle in `supabase/schema.sql`, anonyme Anmeldung aktiviert)
 - Umgebungsvariablen: `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`
+
+## Konto und Koop
+
+Im Startmenü ist der Gastmodus ohne E-Mail verfügbar. Für die passwortlose Anmeldung muss das Supabase-Projekt E-Mail-Login erlauben und die Spieladresse als Rücksprungziel akzeptieren. Eine bestehende lokale Gastwelt kann in ein leeres Konto kopiert werden. Der Host speichert die gemeinsame Welt. Wer beitritt, behält die eigene Welt.
+
+## Expedition und Bau
+
+Mit J öffnest du das Expeditionsbuch. Beginne im Bergdorf im Westen mit acht Holz und vier Stein. Folge den Einträgen bis zum Archiv. Am Nordtor gehst du durch den Wasserfall.
+
+Die LUMA-Suche findet auch die Namen der freischaltbaren Bauteile. Holzrutsche und Kiste schalten die ersten Hausbauteile frei, Holzstege die Angel und das Boot, Eisen die Gleise. Verlege die Gleise in Fahrtrichtung und steige mit E ein. Sortierer leiten Metalle und Erze nach rechts. Beim Wehr ist die Seite hinter dem Bauwerk der Stauraum.
 
 ## Ostberg
 

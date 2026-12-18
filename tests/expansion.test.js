@@ -1,0 +1,87 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import * as T from 'three';
+import {World} from '../src/sim.js';
+import {RESEARCH} from '../src/data.js';
+import {workshop,extraBuildings} from '../src/workshop.js';
+import {Changes,Quality} from '../src/performance.js';
+import {expedition,resolveJourney} from '../src/journey.js';
+import {height} from '../src/terrain.js';
+import {solid} from '../src/mountain.js';
+const models={};workshop(models);
+const make=()=>new World(new T.Scene(),{clone:k=>models[k]?.clone()||new T.Group()});
+const run=(w,n)=>{for(let i=0;i<n;i++)w.step(.05,i*.05);};
+test('all new buildings have models, research and persistent state',()=>{
+ const w=make(),ids=Object.keys(extraBuildings);
+ assert.equal(ids.length,19);
+ for(const [i,key] of ids.entries()){
+   assert.ok(RESEARCH.some(r=>r.unlocks.includes(key)));
+   assert.ok(models[key].children.length);
+   w.place(key,i*3,13,i%4);
+ }
+ run(w,3);
+ const copy=make();copy.load(JSON.parse(JSON.stringify(w.serialize())));run(copy,4);
+ assert.equal(copy.buildings.length,ids.length);
+});
+test('side selection, blocked filters and alternating outputs conserve items',()=>{
+ for(const type of ['filter','weiche']){
+   const w=make(),b=w.place(type,0,0),f=w.place('kiste',1,0),r=w.place('kiste',0,1);
+   for(const k of ['holz','erz','kupfer','stein']){w.insert(b,k);run(w,12);}
+   assert.deepEqual(f.store,type==='filter'?{holz:1,stein:1}:{holz:1,kupfer:1});
+   assert.equal(r.store.erz,1);
+   w.remove(r);w.remove(f);w.insert(b,'gold');run(w,12);assert.equal(b.item.type,'gold');
+ }
+});
+test('dam powers at night, channel doubles field speed, lift raises cargo',()=>{
+ const w=make();w.daylight=0;
+ const dam=w.place('damm',0,0);w.place('kanal',2,2);
+ const farm=w.place('feld',3,2),lift=w.place('lift',6,2);
+ w.insert(lift,'holz');run(w,20);
+ assert.ok(w.hasElec(farm)&&farm.timer>1.9&&lift.rise>1);
+ assert.ok(w.ground(6.5,2.5)>lift.y+1);
+ dam.broken=true;run(w,1);assert.ok(!w.hasElec(farm));
+});
+test('host sends changes only and regularly repairs missing updates',()=>{
+ const c=new Changes(),w=make();w.nodes=Array.from({length:1132},()=>({amount:6}));
+ const b=w.place('kiste',1,1),first=c.packet(w);
+ assert.ok(!first.delta);assert.equal(first.n.length,1132);
+ assert.ok(JSON.stringify(c.packet(w)).length<JSON.stringify(first).length*.03);
+ w.nodes[21].amount--;b.store.holz=2;
+ const next=c.packet(w);assert.deepEqual(next.n,[[21,5]]);assert.equal(next.b.length,1);
+ w.remove(b);assert.deepEqual(c.packet(w).removed,[b.id]);
+ assert.ok(Array.from({length:8},()=>c.packet(w)).some(p=>!p.delta));
+});
+test('dynamic resolution uses sustained frame times and respects the set maximum',()=>{
+ const q=new Quality();let r=1;
+ for(let i=0;i<130;i++)r=q.sample(.05,r,1);
+ assert.ok(r<1&&r>=.6);
+ for(let i=0;i<2000;i++)r=q.sample(.015,r,1);
+ assert.equal(r,1);
+});
+test('village, volcano and laboratory unlock in sequence with reachable door',()=>{
+ const w=make(),s={},j=expedition(w.scene,w,{journey:s});
+ assert.ok(j.blocked(109,-3.3));
+ assert.ok(resolveJourney(s,'dorf',0,{}).error);
+ assert.ok(resolveJourney(s,'archiv',0,{}).error);
+ const stock={holz:8,stein:4,nahrung:4,kupfer:4,glas:2};
+ for(const k of ['dorf','dorf','vulkan','labor','archiv','archiv'])assert.ok(!resolveJourney(s,k,0,stock).error);
+ assert.equal(s.step,6);
+ for(let z=-2.5;z>=-5.8;z-=.1){assert.ok(!j.blocked(109,z)&&!solid(109,z));}
+ assert.ok(!resolveJourney(s,'truhe',0,stock).error);
+ assert.ok(resolveJourney(s,'truhe',0,stock).error);
+ assert.ok(height(87,15)<0&&height(108,-13)<0);
+});
+test('five rabbits per pen, train follows corners and stops at end',()=>{
+ const w=make(),s={},j=expedition(w.scene,w,{journey:s});
+ for(let n=0;n<5;n++)assert.ok(!resolveJourney(s,'gehege',7,{nahrung:3}).error);
+ assert.ok(resolveJourney(s,'gehege',7,{nahrung:3}).error);
+ const a=w.place('schiene',0,0);w.place('schiene',1,0,1);w.place('schiene',1,1);
+ const p={pos:new T.Vector3()};j.ride(p,a);
+ for(let i=0;i<20;i++)j.travel(p,.05);
+ assert.equal(p.vehicle,null);assert.equal(p.pos.z,1.5);assert.equal(p.pos.x,1.5);
+});
+test('reservoir extends upstream and drains after dam removal',()=>{
+ const w=make(),dam=w.place('damm',-87,24);
+ assert.ok(w.pools.size>3&&w.waterAt(-88,24)>0);
+ w.remove(dam);assert.equal(w.waterAt(-88,24),0);
+});

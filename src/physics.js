@@ -58,6 +58,7 @@ export class Physics {
   remove(it) { this.world.removeBody(it.body); this.scene.remove(it.mesh); this.items = this.items.filter(o => o !== it); }
 
   step(dt, playerPos, collect) {
+    if(!this.items.length)return;
     this.player.position.set(playerPos.x, playerPos.y + 0.45, playerPos.z);
     for (const it of this.items) {
       const b = it.body, p = b.position;

@@ -5,7 +5,7 @@ import {grain} from './visuals.js';
 import {Fire} from './fire.js';
 
 export function mountain(places){
- const root=new THREE.Group();places.scene.add(root);
+ const root=new THREE.Group();places.scene.add(root);places.mountain=root;
  const pos=[],colors=[],uv=[];
  const peak=(x,z)=>8.6+Math.max(0,16-Math.hypot(x-94,(z+4)*.8),12-Math.hypot(x-100,z-12))+
     Math.sin(x*.94+z*.34)*.85+Math.sin(z*.78)*.7;
@@ -86,6 +86,7 @@ export function mountain(places){
  rooms.forEach(([cx,cz,r],i)=>{
    for(let j=0;j<5;j++){
      const angle=j*1.257+i,x=cx+(r-1.25)*Math.cos(angle),z=cz+(r-1.25)*Math.sin(angle);
+     if(Math.abs(x-109)<2.1&&Math.abs(z+5)<2.1)continue;
      const gold=(i+j)%3===0&&i!==6;
      const cluster=new THREE.Group();root.add(cluster);cluster.position.set(x,height(x,z),z);
      const mat=new THREE.MeshStandardMaterial({color:gold?'#f6bf48':'#8be6fc',emissive:gold?'#785012':i===6?'#5f3fb0':'#13678a',flatShading:true});

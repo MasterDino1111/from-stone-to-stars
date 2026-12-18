@@ -37,6 +37,10 @@ export class World {
   harvest(n) {
     if (n.amount <= 0) return null;
     n.amount--;
+    if(n.type!=='baum'&&n.amount>0){
+      n.obj.scale.y=n.baseScale*(.45+.55*n.amount/n.max);
+      n.obj.scale.x=n.baseScale*(.68+.32*n.amount/n.max);
+    }
     if (n.amount <= 0) { n.regrow = 50; this.onDeplete(n); }
     return NODE_ITEM[n.type];
   }
@@ -48,9 +52,17 @@ export class World {
   // ---------------------------------------------------------------- placement
   footprint(type, x, z) { const s = BUILDINGS[type].size, t = []; for (let i = 0; i < s; i++) for (let j = 0; j < s; j++) t.push([x + i, z + j]); return t; }
   deckAt(x, z) { return this.floors.get(key(Math.floor(x), Math.floor(z))); }
-  ground(x, z) { const deck = this.deckAt(x, z); return Math.max(height(x, z), deck ? deck.y + .14 : -Infinity); }
+  ground(x, z) {
+    const deck=this.deckAt(x,z),b=this.at(Math.floor(x),Math.floor(z));
+    if(b?.type==='lift')return b.y+.2+(b.rise||0);
+    if(b?.type==='treppe'){const [dx,dz]=DIRS[b.rot];return b.y+.18*Math.ceil(5*(.5+dx*(x-b.x-.5)+dz*(z-b.z-.5)));}
+    if(b?.type==='angel'||b?.type==='bootshaus')return b.y+.23;
+    return Math.max(height(x, z), deck ? deck.y + .14 : -Infinity);
+  }
   placementY(type, x, z) {
     const d = BUILDINGS[type], s = d.size;
+    if(type==='boden')return height(x+.5,z+.5);
+    if(['angel','bootshaus','bruecke','kanal'].includes(type))return Math.max(0,height(x+.5,z+.5));
     if (d.kind === 'floor') return Math.max(.35, height(x + .5, z + .5));
     if (d.water) return 0;
     if (d.kind === 'belt') return this.ground(x + s / 2, z + s / 2);
@@ -67,7 +79,8 @@ export class World {
       if (isWater(cx, cz) && !this.deckAt(cx, cz)) water++;
     }
     if (def.water && water === 0) return 'Muss am Fluss stehen';
-    if (!def.water && !def.shore && def.kind !== 'floor' && water > 0) return 'Baue zuerst einen Holzsteg';
+    if(type==='boden'&&water)return 'Auf Wasser brauchst du einen Holzsteg';
+    if (!def.water && !def.span && !def.shore && def.kind !== 'floor' && water > 0) return 'Baue zuerst einen Holzsteg';
     if (def.shore && water === def.size ** 2) return 'Die Leiter braucht festen Boden';
     return null;
   }
@@ -85,7 +98,7 @@ export class World {
     obj.traverse(o => o.userData.building = b);
     this.root.add(obj); b.obj = obj;
     for (const [tx, tz] of this.footprint(type, x, z)) (def.kind === 'floor' ? this.floors : this.tiles).set(key(tx, tz), b);
-    this.buildings.push(b);
+    this.buildings.push(b);if(type==="damm")this.rebuildReservoirs();
     if (def.kind === 'belt') this.refreshBeltLook(b);
     this.onPlace(b, !!state);
     return b;
@@ -94,7 +107,7 @@ export class World {
     for (const [tx, tz] of this.footprint(b.type, b.x, b.z)) (b.def.kind === 'floor' ? this.floors : this.tiles).delete(key(tx, tz));
     this.root.remove(b.obj); this.onRemove(b);
     if (b.item?.mesh) this.itemRoot.remove(b.item.mesh);
-    this.buildings = this.buildings.filter(o => o !== b);
+    this.buildings = this.buildings.filter(o => o !== b);if(b.type==="damm")this.rebuildReservoirs();
     const refund = {}; for (const [k, v] of Object.entries(b.def.cost)) refund[k] = Math.ceil(v / 2);
     if (b.item) refund[b.item.type] = (refund[b.item.type] || 0) + 1;
     for (const [k, v] of Object.entries(b.store)) refund[k] = (refund[k] || 0) + v;
@@ -102,7 +115,7 @@ export class World {
     for (const [k, v] of Object.entries(b.buf)) refund[k] = (refund[k] || 0) + v;
     return refund;
   }
-  setRot(b, rot) { b.rot = rot; b.obj.rotation.y = -rot * Math.PI / 2; this.refreshBeltLook(b); }
+  setRot(b, rot) { b.rot = rot; b.obj.rotation.y = -rot * Math.PI / 2; this.refreshBeltLook(b);if(b.type==="damm")this.rebuildReservoirs(); }
   refreshBeltLook(b) {
     if (b.def.kind !== 'belt') return;
     const [dx, dz] = DIRS[b.rot];
@@ -123,13 +136,13 @@ export class World {
   // electric network: solar panels (by day) feed relays; anything within range of a powered node has power
   elecNodes() {
     if (this._elecT === this.tick) return this._elec;
-    const on = this.buildings.filter(b => b.type === 'solarpanel' && this.daylight > 0.2), seen = new Set(on);
+    const on = this.buildings.filter(b => (b.type==='damm'&&!b.broken)||b.type === 'solarpanel' && this.daylight > 0.2), seen = new Set(on);
     for (let i = 0; i < on.length; i++) for (const m of this.buildings) if (m.def.relay && !seen.has(m) && Math.hypot(m.x - on[i].x, m.z - on[i].z) <= on[i].def.radius) { seen.add(m); on.push(m); }
     this._elec = on; this._elecT = this.tick; return on;
   }
   hasElec(b) { return this.elecNodes().some(p => Math.hypot(p.x + p.def.size / 2 - b.x - b.def.size / 2, p.z + p.def.size / 2 - b.z - b.def.size / 2) <= p.def.radius); }
   powered(b) {
-    return this.buildings.some(w => w.type === 'wasserrad' && Math.hypot(w.x + 1 - b.x - 0.5, w.z + 1 - b.z - 0.5) <= w.def.radius);
+    return this.buildings.some(w => (w.type === 'wasserrad'||w.type==='damm') && Math.hypot(w.x + 1 - b.x - 0.5, w.z + 1 - b.z - 0.5) <= w.def.radius);
   }
 
   // can building b take item type t right now?
@@ -170,6 +183,25 @@ export class World {
     return m;
   }
 
+  // Recalculate local storage lakes only after a change to the dam network.
+  rebuildReservoirs(){
+    this.pools=new Map();
+    for(const b of this.buildings){
+      if(b.type!=='damm'||b.broken)continue;
+      const [dx,dz]=DIRS[b.rot];
+      const wet=new Set();
+      for(let d=0;d<8;d++)for(let side=-3;side<=3;side++){
+        const x=b.x+1-dx*(d+.5)-dz*(side+.5),z=b.z+1-dz*(d+.5)+dx*(side+.5);
+        const level=.52*(1-d/8)*(1-Math.max(0,Math.abs(side+.5)-1)*.26);
+        const tile=key(Math.floor(x),Math.floor(z));
+        if(height(x,z)>=level)continue;
+        if(d>0&&![0,1,-1].some(k=>wet.has(key(Math.floor(x+dx+dz*k),Math.floor(z+dz-dx*k)))))continue;
+        wet.add(tile);
+        this.pools.set(tile,Math.max(level,this.pools.get(tile)||0));
+      }
+    }
+  }
+  waterAt(x,z){return Math.max(this.floodLevel,this.pools?.get(key(Math.floor(x),Math.floor(z)))||0);}
   // ---------------------------------------------------------------- simulation step
   step(dt, time) {
     this.tick = (this.tick || 0) + 1; this.daylight = this.daylight ?? 1;
@@ -177,8 +209,8 @@ export class World {
     for (const n of this.nodes) if (n.amount <= 0 && !n.removed) { n.regrow -= dt; if (n.regrow <= 0) { n.amount = n.max; this.onRegrow(n); } }
     for (const b of this.buildings) {
       const d = b.def;
-      b.flooded = !d.water && d.kind !== 'belt' && b.y < this.floodLevel - 0.02;
-      const halt = b.broken || b.flooded || (d.elec && !this.hasElec(b)), vb = this.boost.get(b.id), bdt = dt * (vb ? vb + Math.min(3, happy) * 0.05 : 1) * (eng.get(b.id) || 1) * (b.type === 'feld' ? this.growth ?? 1 : 1);
+      b.flooded = !d.water && d.kind !== 'belt' && b.y < (this.pools?.size?this.waterAt(b.x,b.z):this.floodLevel) - 0.02;
+      const halt = b.broken || b.flooded || (d.elec && !this.hasElec(b)), vb = this.boost.get(b.id), bdt = dt * (vb ? vb + Math.min(3, happy) * 0.05 : 1) * (eng.get(b.id) || 1) * (b.type === 'feld' ? (this.growth??1)*(this.buildings.some(c=>c.type==='kanal'&&!c.broken&&Math.hypot(c.x-b.x,c.z-b.z)<=6)?2:1) : 1);
       if (d.kind === 'engine') {
         if (b.timer > 0) { b.timer -= dt; b.working = !halt; }
         else if ((b.buf.kohle || 0) > 0 && !halt) { b.buf.kohle--; b.timer = d.time; b.working = true; } else b.working = false;
@@ -220,11 +252,22 @@ export class World {
         if (exit) { b.item.prog = 1; b.stuck = true; continue; }
       }
       if (b.item.prog >= 1) {
-        const tgt = this.at(b.x + dx, b.z + dz);
+        let tgt = this.at(b.x + dx, b.z + dz);
+        if(b.type==='filter'||b.type==='weiche'){
+          const right=this.at(b.x-dz,b.z+dx);
+          const metal=['erz','eisenerz','kupfer','zinn','bronze','eisen','gold'].includes(b.item.type);
+          if(b.type==='filter')tgt=metal?right:tgt;
+          else{
+            const options=b.side?[right,tgt]:[tgt,right];
+            tgt=options.find(o=>o&&this.accepts(o,b.item.type));
+            if(tgt)b.side=tgt!==right;
+          }
+          if(!tgt){b.stuck=true;continue;}
+        }
         if (!tgt) {   // nothing in front: the item tumbles off the end
           const ex = b.x + 0.5 + dx * 0.55, ez = b.z + 0.5 + dz * 0.55;
           this.itemRoot.remove(b.item.mesh);
-          this.onDrop(b.item.type, ex, b.y + b.def.top + 0.15, ez, dx * speed * 1.2, dz * speed * 1.2);
+          this.onDrop(b.item.type, ex, b.y + b.def.top + (b.rise||0) + 0.15, ez, dx * speed * 1.2, dz * speed * 1.2);
           b.item = null; continue;
         }
         if (tgt !== b && this.accepts(tgt, b.item.type)) {
@@ -239,15 +282,20 @@ export class World {
       if (b.def.kind !== 'belt' || !b.item) continue;
       const [dx, dz] = DIRS[b.rot], u = b.item.prog - 0.5;
       const x = b.x + 0.5 + dx * u, z = b.z + 0.5 + dz * u;
-      b.item.mesh.position.set(x, b.y + b.def.top, z);
+      b.item.mesh.position.set(x,b.y+b.def.top+(b.type==='lift'?b.rise||0:u*Math.sin(b.obj.rotation.z)),z);
       b.item.mesh.rotation.y = -b.rot * Math.PI / 2;
     }
     // animations
     for (const b of this.buildings) {
+      if(b.type==='lift'){
+        b.rise=3*(b.item?b.item.prog:(1-Math.cos(time*1.6))*.5);
+        const car=b.obj.getObjectByName('car');if(car)car.position.y=.1+b.rise;
+      }
       if (b.type === 'grillstelle' && b.working) { const spit = b.obj.getObjectByName('grill_spit'); if (spit) spit.rotation.x = time * 2; }
       if (b.type === 'dampfmaschine' && b.working) b.obj.getObjectByName('dampfmaschine_schwungrad')?.rotation.set(0, 0, -time * 3);
       if (b.type === 'greifarm') { b.swing = Math.max(0, (b.swing || 0) - dt * 1.6); const ry = Math.sin((1 - b.swing) * Math.PI) * Math.PI; for (const n of ['greifarm_drehteil', 'greifarm_arm_unten', 'greifarm_arm_oben']) { const o = b.obj.getObjectByName(n); if (o) o.rotation.y = ry; } }
       if (b.type === 'wasserrad') b.obj.getObjectByName('wasserrad_rad')?.rotation.set(0, 0, -time * 0.9);
+      if(!b.obj.visible||!['meiler','lehmofen','eisenhuette','bronzeofen','glasofen','grillstelle'].includes(b.type))continue;
       const glow = b.obj.getObjectByName(b.type + '_glut') || b.obj.getObjectByName('lehmofen_glut');
       if (glow) glow.visible = b.working;
       const smoke = b.obj.getObjectByName('meiler_rauch');
@@ -258,20 +306,21 @@ export class World {
   // ---------------------------------------------------------------- save / load
   serialize() {
     return {
-      buildings: this.buildings.map(b => ({ id: b.id, t: b.type, x: b.x, z: b.z, r: b.rot, item: b.item?.type || null, buf: b.buf, out: b.out, store: b.store, timer: b.timer, broken: !!b.broken })),
+      buildings: this.buildings.map(b => ({ id: b.id, t: b.type, x: b.x, z: b.z, r: b.rot, item: b.item?.type || null, prog:b.item?.prog||0,side:!!b.side, buf: b.buf, out: b.out, store: b.store, timer: b.timer, broken: !!b.broken })),
       wv: 3, nodes: this.nodes.map(n => [n.amount, Math.min(9999, Math.round(n.regrow))]),
     };
   }
   load(data) {
     for (const b of [...this.buildings]) this.remove(b);
-    for (const s of [...(data.buildings || [])].sort((a,b)=>Number(b.t==="steg")-Number(a.t==="steg"))) {
+    for (const s of [...(data.buildings || [])].sort((a,b)=>Number(BUILDINGS[b.t].kind==="floor")-Number(BUILDINGS[a.t].kind==="floor"))) {
       const b = this.place(s.t, s.x, s.z, s.r, { id: s.id, buf: s.buf || {}, out: s.out || [], store: s.store || {}, timer: s.timer || 0, broken: !!s.broken });
-      if (s.item) b.item = { type: s.item, prog: 0, mesh: this.itemMesh(s.item) };
+      b.side=!!s.side;if (s.item) b.item = { type: s.item, prog: s.prog||0, mesh: this.itemMesh(s.item) };
     }
     // a bigger island can put new trees where old buildings stand: clear them
     for (const b of this.buildings) for (const [tx, tz] of this.footprint(b.type, b.x, b.z)) { const n = this.nodeTiles.get(key(tx, tz)); if (n && n.obj) this.removeNode(n); }
     if (data.wv !== 3) return;   // node data from the smaller island does not match any more
     (data.nodes || []).forEach(([a, r], i) => { if (this.nodes[i]?.removed) return; const n = this.nodes[i]; if (!n) return; const was = n.amount; n.amount = a; n.regrow = r;
+      if(n.type!=='baum'&&a>0){n.obj.scale.y=n.baseScale*(.45+.55*a/n.max);n.obj.scale.x=n.baseScale*(.68+.32*a/n.max);}
       if (a <= 0 && was > 0) this.onDeplete(n, true); if (a > 0 && was <= 0) this.onRegrow(n); });
   }
 }

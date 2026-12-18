@@ -43,6 +43,10 @@ export class Sky {
           vec3 sp = floor(d * 380.0); float s = h(sp);
           float tw = 0.6 + 0.4 * sin(time * 2.0 + s * 50.0);
           col += vec3(step(0.9965, s) * tw * night * (1.0 - cloud) * smoothstep(0.0, 0.25, y));
+          float arch = .44+.115*sin(6.*d.x+time*.11)+.06*sin(12.*d.z-time*.18);
+          float curtain = exp(-abs(y-arch)*14.)*(.55+.4*sin(d.x*56.+d.z*29.+time*.8));
+          col += mix(vec3(.04,.83,.54),vec3(.40,.2,.92),smoothstep(arch-.03,arch+.09,y))*curtain*night*(1.-cloud)*smoothstep(.0,.6,-d.z);
+          col += vec3(.94,.23,.08)*pow(sd,6.)*exp(-abs(y)*7.)*exp(-abs(sunDir.y)*5.);
           col = mix(col, vec3(dot(col, vec3(0.33))) * 0.8, cloud * 0.55);
           if (d.y < 0.0) col = mix(col, horizon * 0.8, clamp(-d.y * 4.0, 0.0, 1.0));
           gl_FragColor = vec4(col, 1.0);
