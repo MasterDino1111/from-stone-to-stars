@@ -58,7 +58,7 @@ test('ruins generate away from saved structures without changing resource-node o
  assert.ok(r.g.children.length>20);
 });
 
-import {cell,rooms,routes,solid,roof,doors} from '../src/mountain.js';
+import {cell,cells,rooms,routes,solid,roof,doors} from '../src/mountain.js';
 import {joint} from '../src/motion.js';
 test('all tunnel centre lines clear the astronaut and meet outside terrain',()=>{
  for(const path of routes)for(let i=1;i<path.length;i++){
@@ -79,4 +79,38 @@ test('expanded land, mining reserve and joint flexion',()=>{
  const leg=new THREE.Mesh(new THREE.BoxGeometry(.14,.8,.15).translate(0,-.4,0));
  const bend=joint(leg,-.4,-1);bend(.6);assert.deepEqual(leg.morphTargetInfluences,[1,0]);
  bend(0);assert.deepEqual(leg.morphTargetInfluences,[0,0]);
+});
+
+import {readFileSync} from 'node:fs';
+import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js';
+import {bindSuit} from '../src/motion.js';
+test('real suit keeps shoulder and hip anchors attached in swim, lean and float poses',async()=>{
+ const bytes=readFileSync(new URL('../public/models/astronaut_rig.glb',import.meta.url));
+ const {scene}=await new GLTFLoader().parseAsync(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.length),'');
+ const part=name=>scene.getObjectByName('astro_'+name);
+ const actor={body:part('body'),armL:part('arm_l'),armR:part('arm_r'),legL:part('leg_l'),legR:part('leg_r')};
+ const limbs=[actor.armL,actor.armR,actor.legL,actor.legR];
+ const anchors=limbs.map(o=>o.position.clone());
+ bindSuit(actor);
+ for(const angle of [0,-.5,.35,-1.3]){
+   actor.body.rotation.set(.1,.4,angle);
+   for(const [i,limb] of limbs.entries()){
+     limb.rotation.z=Math.sin(i+angle)*2;
+     const actual=limb.getWorldPosition(new THREE.Vector3());
+     assert.ok(actual.distanceTo(actor.torso.localToWorld(anchors[i].clone()))<1e-6);
+   }
+ }
+});
+test('both side routes climb and descend, with dry floors and headroom',()=>{
+ for(const path of routes.slice(0,2)){
+   const elevations=path.map(([x,z])=>height(x,z));
+   const crest=Math.max(...elevations);
+   assert.ok(crest-elevations[0]>3.4&&crest-elevations.at(-1)>3.4);
+   assert.ok(crest-height(96,0)>4);
+ }
+ for(const [a,b,k] of cells)if(k===1){
+   const x=a+.5,z=b+.5;
+   assert.ok(height(x,z)>.1&&roof(x,z)-height(x,z)>2.8);
+   assert.ok(Math.hypot(height(x+.5,z)-height(x-.5,z),height(x,z+.5)-height(x,z-.5))<.85);
+ }
 });

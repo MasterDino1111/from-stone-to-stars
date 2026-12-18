@@ -1,4 +1,4 @@
-import {joint,animateRig} from './motion.js';
+import {bindSuit,joint,animateRig} from './motion.js';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { ITEMS, BUILDINGS, RESEARCH, RESEARCH_NAMES, GOAL_COPPER, DIRS, NODE_ITEM, NODE_NAME, CAPSULE_NEED } from './data.js';
@@ -238,6 +238,7 @@ function makePlayer() {
   const part = n => o.getObjectByName(n);
   player = { obj: o, pos: new THREE.Vector3(1.5, 0, 5.5), vy: 0, face: 0, coolUntil: 0, walk: 0, speed: 0, swing: 0, lastStep: 0,
     legL: part('astro_leg_l'), legR: part('astro_leg_r'), armL: part('astro_arm_l'), armR: part('astro_arm_r'), body: part('astro_body') };
+  bindSuit(player);
   player.joints=[joint(player.legL,-.43,-1),joint(player.legR,-.43,-1),joint(player.armL,-.29,1),joint(player.armR,-.29,1)];
   player.pos.y = height(player.pos.x, player.pos.z);
 }
@@ -289,13 +290,13 @@ function updatePlayer(dt) {
   else if (player.onGround && !player.jumped && player.vy <= 0 && player.pos.y - ground < 0.5) { player.pos.y = ground; player.vy = 0; }
   if(places && places.kind!=='moon'){
     const inside=cell(player.pos.x,player.pos.z)===1;
-    if(inside && !places.kind){toast('Ostberg · Folge den Fackeln. Gold leuchtet gelb, Kristalle blau.');setMode(null);}
+    if(inside && !places.kind){toast('Ostberg · Helle Wege auf der Karte führen in höhere Stollen, dunkle in die Tiefe.');setMode(null);}
     places.kind=inside?'cave':null;
     if(inside){const cap=roof(player.pos.x,player.pos.z)-2.1;if(player.pos.y>cap){player.pos.y=cap;player.vy=Math.min(player.vy,0);}}
   }
   const grounded = player.pos.y <= ground + 0.02; player.onGround = grounded;
   // smoothed height for the model and the camera (the low-poly ground has small steps)
-  if (player.visY === undefined || !grounded || Math.abs(player.visY - player.pos.y) > 1) player.visY = player.pos.y; else player.visY += (player.pos.y - player.visY) * Math.min(1, dt * 12);
+  if (places?.kind === 'cave' || player.visY === undefined || !grounded || Math.abs(player.visY - player.pos.y) > 1) player.visY = player.pos.y; else player.visY += (player.pos.y - player.visY) * Math.min(1, dt * 12);
   player.speed += ((moving ? 1 : 0) - player.speed) * Math.min(1, dt * 10);
   const deck = world.deckAt(player.pos.x, player.pos.z);
   const wet = !places?.kind && !deck && isWater(player.pos.x, player.pos.z), deep = wet && height(player.pos.x, player.pos.z) < -0.25;
@@ -312,11 +313,11 @@ function updatePlayer(dt) {
     player.swing = Math.max(0, player.swing - dt * 3.2);
     const chop = player.swing > 0 ? Math.sin((1 - player.swing) * Math.PI) * 2.2 : 0;
     player.armR.rotation.z = sw * 0.8 + air * -0.9 + chop; player.armR.rotation.x = -air * 0.4 - breathe * 2;
-    player.body.rotation.z = -player.speed * 0.08 + chop * 0.06; player.body.position.y = breathe;
+    player.body.rotation.z = -player.speed * 0.08 + chop * 0.06; player.body.position.y = player.hipHeight + breathe;
     if (deep) { const st = performance.now() / 300; player.armL.rotation.z = Math.sin(st) * 1.6 + 1.2; player.armR.rotation.z = Math.sin(st + Math.PI) * 1.6 + 1.2; player.body.rotation.z = -0.5;
       if (Math.random() < dt * 4) particles.splash(player.pos.x, player.pos.z, 3, 0.3); }
     // idle: now and then check the wrist display
-    if (player.idle > 8 && (player.idle % 12) < 2) { player.armL.rotation.z = 1.3; player.armL.rotation.x = 0.9; }
+    if (!wet && player.idle > 8 && (player.idle % 12) < 2) { player.armL.rotation.z = 1.3; player.armL.rotation.x = 0.9; }
   }
   moreAnims(dt, moving, grounded, wet);
   if (player.emote) player.obj.position.y += emotes.apply(player, dt, clock.elapsedTime);
@@ -347,7 +348,7 @@ function updatePlayer(dt) {
     const delta=camera.position.clone().sub(tgt), steps=Math.ceil(delta.length()/.16);
     for(let i=1;i<=steps;i++){
       const x=tgt.x+delta.x*i/steps,z=tgt.z+delta.z*i/steps;
-      if(solid(x,z,.19)||(cell(x,z)===1 && tgt.y+delta.y*i/steps>roof(x,z)-.55)){
+      if(solid(x,z,.19)||(cell(x,z)===1 && (tgt.y+delta.y*i/steps>roof(x,z)-.55 || tgt.y+delta.y*i/steps<height(x,z)+.35))){
         camera.position.copy(tgt).addScaledVector(delta,(i-1)/steps);break;
       }
     }
@@ -992,7 +993,7 @@ function moreAnims(dt, moving, grounded, wet) {
   armL.rotation.x = armR.rotation.x = 0;
   landT=Math.max(0,landT-dt);
   animateRig(player,dt,grounded,wet,landT);
-  if(player.windup>0||!grounded)return;
+  if(wet||player.windup>0||!grounded)return;
   if (moving || player.swing > 0) return;
   const i = player.idle || 0, k = Math.floor(i / 10) % 4, ph = i % 10;
   if (i < 4) return;
@@ -1235,6 +1236,7 @@ function avatarFor(id, name) {
   o.traverse(m => { if (m.isMesh) { m.material = m.material.clone(); const c = m.material.color; if (c && c.r > 0.55 && c.g > 0.55 && c.b > 0.55) c.lerp(col, 0.6); } });
   const part = n => o.getObjectByName(n);
   a = { obj: o, tag: nameTag(name), name, pos: new THREE.Vector3(), face: 0, legL: part('astro_leg_l'), legR: part('astro_leg_r'), armL: part('astro_arm_l'), armR: part('astro_arm_r'), body: part('astro_body') };
+  bindSuit(a);
   o.add(a.tag); scene.add(o); avatars.set(id, a); return a;
 }
 function updateAvatars(dt) {

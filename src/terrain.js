@@ -1,4 +1,4 @@
-import {cell} from './mountain.js';
+import {cell,relief} from './mountain.js';
 import * as THREE from 'three';
 import { grain } from './visuals.js';
 
@@ -50,7 +50,7 @@ export function height(x,z){
  if(r<81) h=legacyHeight(x,z)*(1-edge)+h*edge;
  if(x>71&&x<121&&Math.abs(z)<35){
    const blend=Math.min(1,(x-71)/6,(121-x)/6,(35-Math.abs(z))/7);
-   const floor=.64+1.48*Math.pow(z/25,2)+.09*Math.sin(x*.7+z*.5);
+   const floor=.64+relief(x,z)+1.48*Math.pow(z/25,2)+.09*Math.sin(x*.7+z*.5);
    h+=(floor-h)*blend;
  }
  if(x< -65)h+=Math.min(1,(-65-x)/12)*(5*Math.exp(-((x+90)**2+(z+25)**2)/240)-2.8*Math.exp(-((x+87)**2+(z-24)**2)/145));

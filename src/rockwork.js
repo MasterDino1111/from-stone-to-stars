@@ -19,7 +19,7 @@ export function mountain(places){
  }
  for(const [x,z,k] of cells){
    const corners=[[x,z],[x+1,z],[x+1,z+1],[x,z+1]];
-   const top=corners.map(([a,b])=>[a,peak(a,b),b]);
+   const top=corners.map(([a,b])=>[a,Math.max(peak(a,b),roof(a,b)+1.2),b]);
    const arch=corners.map(([a,b])=>[a,roof(a,b),b]);
    face(...top,top[0][1]>20?'#e5eef0':top[0][1]>15?'#9a9a96':'#777e73');
    if(k===1)face(...arch,'#554f54');

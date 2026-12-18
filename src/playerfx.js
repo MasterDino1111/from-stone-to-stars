@@ -47,13 +47,13 @@ export class PlayerFx {
     this.tools = { axe: axe(), pick: pick() };
     for (const t of Object.values(this.tools)) { t.position.set(0.05, -0.55, 0.02); t.visible = false; player.armR.add(t); }
     // tool on the back when not in use
-    this.back = axe(); this.back.scale.setScalar(0.9); this.back.position.set(-0.42, 1.25, 0.12); this.back.rotation.set(0, 0, 1.9); player.body.add(this.back);
+    this.back = axe(); this.back.scale.setScalar(0.9); this.back.position.set(-0.42, 1.25, 0.12); this.back.rotation.set(0, 0, 1.9); player.torso.add(this.back);
     // Swiss patch on the left upper arm, facing outwards
     const sp = swissPatch(); sp.position.set(0.03, -0.12, -0.12); sp.rotation.y = Math.PI; player.armL.add(sp); this.patch = sp;
     // antenna + blinking light on the backpack
-    const ant = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.35, 4), M('#cccccc', { m: 0.8, r: 0.3 })); ant.position.set(-0.3, 1.52, -0.14); player.body.add(ant);
-    this.led = new THREE.Mesh(new THREE.SphereGeometry(0.022, 6, 4), new THREE.MeshBasicMaterial({ color: '#ff4a3a', toneMapped: false })); this.led.position.set(-0.3, 1.7, -0.14); player.body.add(this.led);
-    this.chest = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.03, 0.06), new THREE.MeshBasicMaterial({ color: '#5fe0ff', toneMapped: false })); this.chest.position.set(0.245, 1.15, -0.06); player.body.add(this.chest);
+    const ant = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.35, 4), M('#cccccc', { m: 0.8, r: 0.3 })); ant.position.set(-0.3, 1.52, -0.14); player.torso.add(ant);
+    this.led = new THREE.Mesh(new THREE.SphereGeometry(0.022, 6, 4), new THREE.MeshBasicMaterial({ color: '#ff4a3a', toneMapped: false })); this.led.position.set(-0.3, 1.7, -0.14); player.torso.add(this.led);
+    this.chest = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.03, 0.06), new THREE.MeshBasicMaterial({ color: '#5fe0ff', toneMapped: false })); this.chest.position.set(0.245, 1.15, -0.06); player.torso.add(this.chest);
     // footprints
     this.prints = []; const pg = new THREE.PlaneGeometry(0.13, 0.24).rotateX(-Math.PI / 2);
     for (let i = 0; i < 50; i++) { const m = new THREE.Mesh(pg, new THREE.MeshBasicMaterial({ color: '#7a6440', transparent: true, opacity: 0, depthWrite: false })); m.renderOrder = 1; scene.add(m); this.prints.push({ m, t: 0 }); }

@@ -31,5 +31,12 @@ export const reserved=(x,z)=>!!cell(x,z)||doors.some(d=>Math.abs(x-d.x)<4&&Math.
 export function solid(x,z,r=.32){
  return cell(x-r,z-r)===2||cell(x+r,z-r)===2||cell(x-r,z+r)===2||cell(x+r,z+r)===2;
 }
-export const roof=(x,z)=>5.6+.32*Math.sin(x*1.8+z*.4)+.24*Math.cos(z*1.7-x)+
+// Stagger the high galleries so the two side paths crest at different
+// points. Both descend into the crystal basin. Portals stay level.
+export function relief(x,z){
+ const t=Math.min(1,Math.max(0,(21-Math.abs(z))/6));
+ const ridge=(a,b)=>Math.exp(-(((x-a)/9)**2+((z-b)/8)**2));
+ return t*t*(3-2*t)*(5.1*ridge(87,-9)+4.7*ridge(104,9)-.65*ridge(96,0));
+}
+export const roof=(x,z)=>5.6+relief(x,z)+.32*Math.sin(x*1.8+z*.4)+.24*Math.cos(z*1.7-x)+
  Math.max(0,...rooms.map(([a,b])=>2.1-.4*Math.hypot(x-a,z-b)));

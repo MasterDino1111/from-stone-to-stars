@@ -1,5 +1,9 @@
 # Changelog
 
+- v0.8.1 – Hoch und tief im Ostberg
+  - Schultern und Hüften folgen dem Anzug auch beim Schwimmen und bei Emotes.
+  - Zwei erhöhte Stollen, eine tiefe Kristallkammer und Höhenfarben auf dem Tunnelplan.
+
 - v0.8.0 – Unter dem Ostberg
   - Grössere Insel mit neuem See, bewaldeten Gebieten und 440 zusätzlichen Rohstoffvorkommen.
   - Zwei offene Bergportale, sieben verbundene Kammern, beleuchtete Stollen und eine eigene Tunnelkarte.

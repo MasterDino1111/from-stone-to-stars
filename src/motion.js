@@ -1,5 +1,30 @@
 import * as THREE from 'three';
 
+// The GLB stores five siblings, with the torso origin at the feet.
+// Keep the authored attachment space for tools, but animate about the hips.
+export function bindSuit(actor){
+ const torso=actor.torso=actor.body;
+ const pivot=new THREE.Group();
+ pivot.name='suit_hips';
+ actor.hipHeight=(actor.legL.position.y+actor.legR.position.y)/2;
+ pivot.position.y=actor.hipHeight;
+ torso.parent.add(pivot);
+ pivot.add(torso);
+ torso.position.y=-actor.hipHeight;
+ actor.body=pivot;
+ const seal=new THREE.SphereGeometry(1,10,7);
+ const rubber=new THREE.MeshStandardMaterial({color:0x36455b,roughness:.68});
+ for(const limb of [actor.armL,actor.armR,actor.legL,actor.legR]){
+   torso.add(limb);
+   const shoulder=limb===actor.armL||limb===actor.armR;
+   const socket=new THREE.Mesh(seal,rubber);
+   socket.position.copy(limb.position);
+   if(shoulder)socket.position.z*=.87;
+   socket.scale.set(.096,.098,shoulder?.115:.098);
+   torso.add(socket);
+ }
+}
+
 // Generate two bend poses from the original GLB rest pose. Only the player's
 // geometry is cloned. The renderer interpolates the poses on the GPU.
 export function joint(part,pivot,direction){

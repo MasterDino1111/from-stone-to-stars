@@ -28,7 +28,11 @@ export class Minimap {
     const g=this.g,s=this.S/58;
     g.clearRect(0,0,this.S,this.S);g.save();g.translate(this.S/2,this.S/2);g.scale(s,s);
     g.fillStyle='#14212a';g.beginPath();g.arc(0,0,29,0,7);g.fill();
-    g.fillStyle='#a5b4b8';for(const [x,z,k] of cells)if(k===1)g.fillRect(x-96,z,1.13,1.13);
+    for(const [x,z,k] of cells)if(k===1){
+      const h=height(x+.5,z+.5);
+      g.fillStyle=h<1.5?'#507593':h<2.6?'#7499ac':h<3.7?'#99bac3':h<4.8?'#c3dbd2':'#fff2cd';
+      g.fillRect(x-96,z,1.13,1.13);
+    }
     g.fillStyle='#f9bd64';for(const d of doors)g.fillRect(d.x-98,d.z-1,4,2);
     g.translate(player.pos.x-96,player.pos.z);g.rotate(-player.face);g.fillStyle='#3bfbda';g.strokeStyle='#032627';g.lineWidth=.45;
     g.beginPath();g.moveTo(2,0);g.lineTo(-1.5,1.3);g.lineTo(-1.5,-1.3);g.closePath();g.fill();g.stroke();g.restore();
