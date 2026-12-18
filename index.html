@@ -277,6 +277,46 @@ body.touch.building-mode #tbtns{display:none}
 #bar #tip{zoom:1}
 @media(max-width:480px){#bar .catalogStrip>[data-page]{width:23px}#bar #tools .tool{width:106px}.buildRow{gap:4px}}
 @media(max-height:540px){body.building-mode #minimap,body.touch.building-mode #joy{display:none}}
+#atelier{display:grid;grid-template-columns:42% minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);gap:16px;padding:20px;width:min(960px,95vw);height:min(650px,93dvh);zoom:1;background:linear-gradient(125deg,#102633,#11242b 63%,#11212d);border:1px solid #6fa3ab66}
+#atelier header,.displayName,#turns,#dressOptions nav{display:flex;align-items:center;gap:6px}
+#atelier header{grid-column:1/-1;justify-content:space-between}
+#atelier h2{font:600 26px Fredoka,sans-serif;margin:0}
+#atelier button{cursor:pointer}
+#atelier header button{padding:9px 24px;width:auto;font-size:15px}
+#mirror{border:1px solid #90ded639;display:grid;grid-template-rows:auto minmax(0,1fr) auto;border-radius:16px;background:radial-gradient(ellipse at center,#325766,#142f3c 63%,#0b1c29);overflow:hidden;min-height:0}
+.displayName{justify-content:space-between;font-size:13px;padding:14px 16px 0;color:#8debd7}
+#poseName{font-size:12px;color:#c4d5de}
+#suitView{width:100%;height:100%;min-height:0;touch-action:none;cursor:grab}
+#suitView:active{cursor:grabbing}
+#turns{justify-content:center;padding:0 5px 12px}
+#turns button,#dressOptions nav button,#poses button,#stopPose{color:#d8ebf1;border:1px solid #8cc7cc33;background:#abc4de0c;border-radius:9px;font-weight:700;font-size:13px;padding:9px 12px}
+#turns button:hover,#poses button:hover,#atelier .sw:hover,#stopPose:hover{background:#77d2d526}
+#dressOptions{min-height:0;display:flex;flex-direction:column;gap:10px}
+#dressOptions nav button{flex:1}
+#atelier [aria-pressed=true],#atelier .sw.on{background:#205151;border-color:#89e3cd;color:#bffae8}
+#dressScroll{overflow-y:auto;min-height:0;scrollbar-color:#54777b transparent;padding-right:5px}
+#atelier .field{width:100%}
+#atelier .sw{padding:7px 9px}
+#atelier .sw i{width:15px;height:15px}
+#atelier .sw.locked{opacity:.57}
+#atelier .k{margin:14px 0 7px;letter-spacing:.06em;color:#edc18c}
+#poses{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin:14px 0}
+#poses button{display:flex;align-items:center;gap:9px;text-align:left}
+#poses span{font-size:23px}
+#posePanel p{font-size:14px;line-height:1.5;color:#b7cfd4}
+#stopPose{width:100%}#stopPose:disabled{opacity:.45}
+@media(max-width:680px) and (orientation:portrait){
+ #atelier{grid-template-columns:1fr;grid-template-rows:auto 41% minmax(0,1fr);padding:12px;gap:9px;height:96dvh}
+ #atelier h2{font-size:21px}
+ .displayName{padding:6px 12px 0}#turns{padding-bottom:5px}
+ #turns button,#poses button,#dressOptions nav button{padding:6px 8px}
+ #poses button{font-size:12px}#poses span{font-size:18px}
+}
+@media(max-height:500px) and (orientation:landscape){
+ #atelier{padding:9px;gap:8px;height:97dvh}#atelier h2{font-size:18px}
+ #turns button,#dressOptions nav button{padding:5px 7px;font-size:11px}
+ #turns{padding-bottom:5px}.displayName{padding:5px;font-size:11px}
+}
 </style>
 
 </head>
@@ -333,7 +373,7 @@ body.touch.building-mode #tbtns{display:none}
 </dialog>
 <div id="start"  class="modal"><div class="box panel">
   <h1>Vom Stein<br>zu den Sternen</h1>
-  <div class="sub">Version 0.9.1 · Bauen und Anmelden</div>
+  <div class="sub">Version 0.9.2 · Dein Astronaut</div>
   <div id="mMain" class="menu">
     <p>Deine Kapsel ist abgestürzt. Sammle Rohstoffe, erfinde mit LUMA neue Maschinen und entdecke die Insel – allein oder mit Freunden.</p>
     <button class="big" id="play" disabled>Lädt …</button>
@@ -386,15 +426,29 @@ body.touch.building-mode #tbtns{display:none}
   <button class="mbtn" id="pMenu">Zum Hauptmenü</button>
 </div></div>
 
-<div id="settings" class="modal hidden"><div class="sbox panel menu" style="width:min(520px,calc(100vw - 28px));max-height:92vh;overflow:auto">
-  <h2>Einstellungen</h2>
+<div id="settings" class="modal hidden">
+ <section id="atelier" class="panel" aria-label="Charakter und Einstellungen">
+  <header><h2>Dein Astronaut</h2><button class="big" data-close="settings">Fertig</button></header>
+  <aside id="mirror">
+   <div class="displayName"><strong id="suitLabel"></strong><span id="poseName">Standpose</span></div>
+   <canvas id="suitView" aria-label="3D-Vorschau, zum Drehen ziehen"></canvas>
+   <div id="turns"><button id="leftTurn" aria-label="Nach links drehen">↶</button><button id="resetTurn">Vorne</button><button id="suitZoom">Details</button><button id="rightTurn" aria-label="Nach rechts drehen">↷</button></div>
+  </aside>
+  <div id="dressOptions">
+   <nav><button data-section="looks">Anzug</button><button data-section="posePanel">Emotes</button><button data-section="gameOptions">Spiel</button></nav>
+   <div id="dressScroll">
+    <div id="looks"></div>
+    <div id="posePanel" class="hidden"><p>Probiere die Bewegungen aus. Im Spiel öffnet <kbd>T</kbd> das Emote-Rad.</p><div id="poses"></div><button id="stopPose">Zur Standpose</button></div>
+    <div id="gameOptions" class="menu hidden">
   <label class="field">Dein Name (für Co-op)<input type="text" id="setName" maxlength="18"></label>
   <label class="field">Lautstärke<input type="range" id="setVol" min="0" max="100"></label>
   <label class="field">Musik<input type="range" id="setMusic" min="0" max="100"></label>
   <div id="gfx"></div>
-  <div id="looks"></div>
-  <button class="big" data-close="settings">Fertig</button>
-</div></div>
+    </div>
+   </div>
+  </div>
+ </section>
+</div>
 
 <div id="controls" class="modal hidden"><div class="sbox panel menu" style="width:min(560px,calc(100vw - 28px))">
   <h2>Steuerung</h2><p>Die beiden goldenen Torzeichen im Osten markieren die Stollen. Geh direkt hinein. Im Berg zeigen goldene Balken die Ausgänge auf der Karte.</p>

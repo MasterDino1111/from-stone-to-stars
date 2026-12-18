@@ -1,3 +1,4 @@
+import {dressingRoom} from './dressing.js';
 import {catalog,unlockTech} from './catalog.js';
 import {baseHeight} from './terrain.js';
 import {vehicle,expedition,resolveJourney,objective,landmarks} from './journey.js';
@@ -1262,9 +1263,23 @@ SUIT_COLORS.push(...skins);
 const suitHex = () => (SUIT_COLORS.find(c => c.id === settings.suit) || SUIT_COLORS[0]).c;
 function tintSuit(obj, hex) {
   const col = new THREE.Color(hex);
-  obj.traverse(m => { if (!m.isMesh || m.material.name?.startsWith('visor')) return;
+  obj.traverse(m => { if (!m.isMesh || m.userData.fixedColor || m.material.name?.startsWith('visor')) return;
     if (!m.userData.base) { m.material = m.material.clone(); m.userData.base = m.material.color.clone(); }
     const b = m.userData.base; if (b.r > 0.55 && b.g > 0.55 && b.b > 0.55) m.material.color.copy(b).multiply(col); });
+}
+let dressing;
+function updateDressing(key){
+ if(!dressing)return;
+ $('suitLabel').textContent=SUIT_COLORS.find(s=>s.id===settings.suit)?.name||'Anzug';
+ dressing.sync(settings,suitHex(),(VISORS.find(v=>v.id===settings.visor)||VISORS[0]).c,key);
+}
+function showSection(section){
+ for(const b of document.querySelectorAll('[data-section]')){
+   const on=b.dataset.section===section;
+   b.setAttribute('aria-pressed',on);$(b.dataset.section).classList.toggle('hidden',!on);
+ }
+ $('dressScroll').scrollTop=0;
+ if(section!=='posePanel')dressing?.stop();
 }
 function applySuit() {
   if (!player) return;
@@ -1277,7 +1292,9 @@ function renderLooks() {
     return `<button class="sw ${settings[key] === x.id ? 'on' : ''} ${ok ? '' : 'locked'}" data-k="${key}" data-v="${x.id}" title="${ok ? x.name : 'Gesperrt: Erfolg „' + r.name + '“ (' + r.desc + ')'}">${kind === 'c' ? `<i style="background:${x.c}"></i>` : ''}${x.name}${ok ? '' : ' 🔒'}</button>`; }).join('');
   $('looks').innerHTML = `<div class="k">Anzugfarbe</div><div class="sws">${sw(SUIT_COLORS, 'suit', 'c')}</div><div class="k">Visier</div><div class="sws">${sw(VISORS, 'visor', 'c')}</div>
     <div class="k">Abzeichen</div><div class="sws">${sw(PATCHES, 'patch')}</div><div class="k">Begleiter</div><div class="sws">${sw(PETS, 'pet')}</div>`;
-  $('looks').querySelectorAll('.sw').forEach(b => b.onclick = () => { if (b.classList.contains('locked')) { toast(b.title, true); return; } settings[b.dataset.k] = b.dataset.v; applySettings(); applySuit(); renderLooks();if(running&&!visiting){dirty=true;queueSave();} });
+  $('looks').querySelectorAll('.sw').forEach(b => b.onclick = () => { if (b.classList.contains('locked')) { toast(b.title, true); return; } settings[b.dataset.k] = b.dataset.v;
+    try{localStorage.setItem('vszs-settings',JSON.stringify(settings));}catch{}
+    applySuit();updateDressing(b.dataset.k);renderLooks();if(running&&!visiting){dirty=true;queueSave();} });
 }
 function openAchs() {
   $('achList').innerHTML = ACH.map(a => `<div class="ach ${ach.has(a.id) ? 'got' : ''}"><b>${ach.has(a.id) ? '🏆' : '🔒'} ${a.name}</b><span>${a.desc}</span><em>Belohnung: ${a.reward}</em></div>`).join('');
@@ -1469,7 +1486,17 @@ async function startHost() {
 }
 
 // ------------------------------------------------------------------ menus
-const openM = id => $(id).classList.remove('hidden'), closeM = id => $(id).classList.add('hidden');
+function openM(id){
+ $(id).classList.remove('hidden');
+ if(id==='settings'){
+   dressing??=dressingRoom(models.clone('astronaut_rig'),tintSuit);
+   showSection('looks');$('resetTurn').click();updateDressing();dressing.draw(0);
+ }
+}
+function closeM(id){
+ $(id).classList.add('hidden');
+ if(id==='settings')dressing?.stop();
+}
 function showJournal(){
  const j=state.journey;
  $('mission').textContent=objective(j);
@@ -1536,6 +1563,7 @@ function renderGfx() {
   });
 }
 function initMenus() {
+ for(const b of document.querySelectorAll('[data-section]'))b.onclick=()=>showSection(b.dataset.section);
   $('goal').onclick=()=> $('goal').classList.toggle('mini');
   $('researchSearch').oninput=renderLuma; $('researchFilter').onchange=renderLuma;
   renderGfx();
@@ -1677,7 +1705,8 @@ function frame(dt, time, draw = true) {
     if (Math.floor(time * 2) !== Math.floor((time - dt) * 2)) renderGoal();
     });
   }
-  if (draw) safe(() => renderer.render(scene, camera));
+  if(draw&&dressing&&shown('settings'))safe(()=>dressing.draw(dt));
+  else if (draw) safe(() => renderer.render(scene, camera));
 }
 let lastFrameSeconds=.016;
 function loop() {

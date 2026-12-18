@@ -21,7 +21,7 @@ function bubble(text) {
   g.font = '64px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, 64, 62);
   const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), depthTest: false, transparent: true })); sp.scale.setScalar(0.6); sp.renderOrder = 11; return sp;
 }
-function swissFlag() {
+export function swissFlag() {
   const g = new THREE.Group();
   const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.03, 1.8, 6), new THREE.MeshStandardMaterial({ color: '#d8d8d8', metalness: 0.7, roughness: 0.3 })); pole.position.y = 0.9; g.add(pole);
   const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'); x.fillStyle = '#d52b1e'; x.fillRect(0, 0, 64, 64); x.fillStyle = '#fff'; x.fillRect(26, 13, 12, 38); x.fillRect(13, 26, 38, 12);
@@ -29,7 +29,7 @@ function swissFlag() {
   cloth.position.set(0.32, 1.45, 0); cloth.name = 'cloth'; g.add(cloth); g.traverse(o => { if (o.isMesh) o.castShadow = true; });
   return g;
 }
-const DIPPER = [[0, 0], [1, 0.15], [2, 0.1], [3, 0.35], [3.3, 1.3], [4.4, 1.5], [4.6, 0.55]];
+export const DIPPER = [[0, 0], [1, 0.15], [2, 0.1], [3, 0.35], [3.3, 1.3], [4.4, 1.5], [4.6, 0.55]];
 
 export class Emotes {
   constructor(scene, particles, sound) { this.scene = scene; this.p = particles; this.sound = sound; this.flags = []; this.fx = []; }

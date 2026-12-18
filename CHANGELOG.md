@@ -1,5 +1,9 @@
 # Changelog
 
+- v0.9.2 – Dein Astronaut
+  - Drehbare 3D-Vorschau mit Detailansicht für Visier und Abzeichen, Anzugfarben und Begleitern.
+  - Alle zehn Emotes lokal ausprobieren, auch vor dem Spielstart.
+
 - v0.9.1 – Bauen und Anmelden
   - Suche über alle Baugruppen, Favoriten auf dem Gerät, Materialvergleich, Filter für sofort baubare Teile und direkte Links zur passenden LUMA-Forschung.
   - Anmeldelink und optionaler Zahlencode, Wartezeit beim erneuten Versand, Hinweise für ungültige oder abgelaufene Links.

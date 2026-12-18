@@ -40,8 +40,8 @@ export class PlayerFx {
     // reflective visor
     const pm = new THREE.PMREMGenerator(renderer), env = pm.fromScene(new RoomEnvironment(), 0.04).texture;
     this.visors = [];
-    player.obj.traverse(o => { if (o.isMesh && o.material.name?.startsWith('visor')) { this.visors.push(o);
-      o.material = new THREE.MeshPhysicalMaterial({ color: '#1b2a44', metalness: 0.95, roughness: 0.06, clearcoat: 1, clearcoatRoughness: 0.05, envMap: env, envMapIntensity: 1.6, emissive: '#0a1428', flatShading: false });
+    player.obj.traverse(o => { if (o.isMesh && o.material.name?.startsWith('visor')) { this.visors.push(o); o.position.x += 0.078; // Clear the outer helmet shell.
+      o.material = new THREE.MeshPhysicalMaterial({ name: 'visor', color: '#1b2a44', metalness: 0.95, roughness: 0.06, clearcoat: 1, clearcoatRoughness: 0.05, envMap: env, envMapIntensity: 1.6, emissive: '#0a1428', flatShading: false });
     } });
     // tools in the right hand (arm pivot at shoulder, hand ~0.56 m below)
     this.tools = { axe: axe(), pick: pick() };
@@ -49,7 +49,7 @@ export class PlayerFx {
     // tool on the back when not in use
     this.back = axe(); this.back.scale.setScalar(0.9); this.back.position.set(-0.42, 1.25, 0.12); this.back.rotation.set(0, 0, 1.9); player.torso.add(this.back);
     // Swiss patch on the left upper arm, facing outwards
-    const sp = swissPatch(); sp.position.set(0.03, -0.12, -0.12); sp.rotation.y = Math.PI; player.armL.add(sp); this.patch = sp;
+    const sp = swissPatch(); sp.position.set(0.03, -0.12, -0.125); sp.userData.fixedColor = true; sp.rotation.y = Math.PI; player.armL.add(sp); this.patch = sp;
     // antenna + blinking light on the backpack
     const ant = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.35, 4), M('#cccccc', { m: 0.8, r: 0.3 })); ant.position.set(-0.3, 1.52, -0.14); player.torso.add(ant);
     this.led = new THREE.Mesh(new THREE.SphereGeometry(0.022, 6, 4), new THREE.MeshBasicMaterial({ color: '#ff4a3a', toneMapped: false })); this.led.position.set(-0.3, 1.7, -0.14); player.torso.add(this.led);
