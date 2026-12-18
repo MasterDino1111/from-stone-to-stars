@@ -1,4 +1,4 @@
-# Vom Stein zu den Sternen · v0.9.2
+# Vom Stein zu den Sternen · v0.9.3
 
 Fabrik- und Aufbauspiel: Zivilisation mit echter Wissenschaft neu aufbauen und die Förderbänder selbst erfinden.
 
@@ -8,7 +8,7 @@ Fabrik- und Aufbauspiel: Zivilisation mit echter Wissenschaft neu aufbauen und d
 
 ## Konto und Koop
 
-Im Startmenü ist der Gastmodus ohne E-Mail verfügbar. Für die passwortlose Anmeldung muss das Supabase-Projekt E-Mail-Login erlauben und die Spieladresse als Rücksprungziel akzeptieren. Eine bestehende lokale Gastwelt kann in ein leeres Konto kopiert werden. Der Host speichert die gemeinsame Welt. Wer beitritt, behält die eigene Welt.
+Im Startmenü ist der Gastmodus ohne E-Mail verfügbar. Angemeldete Spieler können unter „Mein Konto“ ein Passwort für spätere Anmeldungen festlegen. Bei vergessenem Passwort erneut den Mail-Link verwenden. Für die passwortlose Anmeldung muss das Supabase-Projekt E-Mail-Login erlauben und die Spieladresse als Rücksprungziel akzeptieren. Eine bestehende lokale Gastwelt kann in ein leeres Konto kopiert werden. Der Host speichert die gemeinsame Welt. Wer beitritt, behält die eigene Welt.
 
 ## Anmeldemails
 

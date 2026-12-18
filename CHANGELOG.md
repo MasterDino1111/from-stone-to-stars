@@ -1,5 +1,8 @@
 # Changelog
 
+- v0.9.3 – Schneller anmelden
+  - Optionales Passwort für bestehende Konten und gemeinsame Versandpause in mehreren Tabs.
+
 - v0.9.2 – Dein Astronaut
   - Drehbare 3D-Vorschau mit Detailansicht für Visier und Abzeichen, Anzugfarben und Begleitern.
   - Alle zehn Emotes lokal ausprobieren, auch vor dem Spielstart.

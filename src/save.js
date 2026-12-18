@@ -74,7 +74,7 @@ export function accountMenu(save){
  el('account').onclick=()=>toggle(true);
  el('accountBack').onclick=()=>toggle(false);
  info.textContent=signed?'Angemeldet als '+user.email+(checked?'':' · Cloud gerade nicht erreichbar.'):
-   supabase?'Gib deine E-Mail-Adresse ein. Öffne den Link aus der Mail, um dich anzumelden oder dein Konto zu erstellen. Die Gastwelt bleibt auf diesem Gerät.':'Offline-Version · Gastspiel auf diesem Gerät. Für Konten öffne die Online-Version.';
+   supabase?'Für ein neues Konto oder bei vergessenem Passwort nutze den Anmeldelink. Mit Passwort kannst du dich ohne Mail anmelden. Die Gastwelt bleibt auf diesem Gerät.':'Offline-Version · Gastspiel auf diesem Gerät. Für Konten öffne die Online-Version.';
  for(const id of ['mail','emailLink'])el(id).classList.toggle('hidden',signed||!supabase);
  el('logout').classList.toggle('hidden',!signed);
  let guest;
@@ -91,7 +91,7 @@ export function accountMenu(save){
      cacheGame(guest);location.reload();
    };
  }
- if(!signed&&supabase)emailFlow(supabase.auth,el);
+ if(supabase)emailFlow(supabase.auth,el,signed);
  else el('codeArea').classList.add('hidden');
  if(callbackError||returning){
    toggle(true);
