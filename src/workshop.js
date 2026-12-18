@@ -1,3 +1,4 @@
+import {chamfer} from './craft.js';
 import * as T from 'three';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
@@ -48,7 +49,7 @@ export function bake(g){
  for(const o of [...g.children]){
    if(!o.isMesh||o.name)continue;
    o.updateMatrix();
-   const geo=o.geometry.toNonIndexed().applyMatrix4(o.matrix);
+   chamfer(o);const geo=(o.geometry.index?o.geometry.toNonIndexed():o.geometry.clone()).applyMatrix4(o.matrix);
    const colors=new Float32Array(geo.attributes.position.count*3);
    for(let i=0;i<colors.length;i+=3)o.material.color.toArray(colors,i);
    geo.setAttribute('color',new T.BufferAttribute(colors,3));list.push(geo);g.remove(o);

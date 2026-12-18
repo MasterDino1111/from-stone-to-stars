@@ -1,3 +1,4 @@
+import {detail} from './craft.js';
 import {reserved} from './mountain.js';
 import * as THREE from 'three';
 import { height, isWater, inIsland, riverDist } from './terrain.js';
@@ -6,7 +7,7 @@ const M = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, flatShading:
 const mesh = (g, m, x = 0, y = 0, z = 0, sx = 1, sy = 1, sz = 1) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.scale.set(sx, sy, sz); o.castShadow = true; return o; };
 const SPH = new THREE.IcosahedronGeometry(1, 1), CYL = new THREE.CylinderGeometry(1, 1, 1, 6), CONE = new THREE.ConeGeometry(1, 1, 5);
 
-function bird(color, size = 1) {
+export function bird(color, size = 1) {
   const g = new THREE.Group(), m = M(color), w = M(color);
   g.add(mesh(SPH, m, 0, 0, 0, 0.18 * size, 0.09 * size, 0.08 * size));
   g.add(mesh(SPH, m, 0.14 * size, 0.03 * size, 0, 0.06 * size, 0.06 * size, 0.06 * size));
@@ -15,12 +16,20 @@ function bird(color, size = 1) {
   w.side = THREE.DoubleSide;
   const L = new THREE.Mesh(wingGeo, w), Rr = new THREE.Mesh(wingGeo, w); L.scale.setScalar(size); Rr.scale.set(size, size, -size);
   g.add(L, Rr); g.userData.wings = [L, Rr];
+  detail(g,(b,p)=>{
+    for(const z of [-1,1]){
+      p(0x132638,.167*size,.046*size,z*.047*size,.012*size,.012*size,.012*size);
+      p(0x3b4850,-.19*size,.02*size,z*.036*size,.13*size,.018*size,.045*size,0,z*.2);
+    }
+  });
   return g;
 }
-function butterfly() {
+export function butterfly() {
   const g = new THREE.Group(), c = ['#F2C14E', '#E8743B', '#5FA8E8', '#FFFFFF', '#B07CE8'][Math.floor(Math.random() * 5)];
-  const geo = new THREE.CircleGeometry(0.06, 5); geo.rotateX(-Math.PI / 2); geo.translate(0, 0, 0.06);
-  const m = M(c, { side: THREE.DoubleSide, emissive: c, emissiveIntensity: 0.15 });
+  const geo = new THREE.CircleGeometry(0.06, 12);
+  const tint=[];for(let i=0;i<14;i++)tint.push(...(i===0?[1,1,1]:i%3===1?[.14,.19,.25]:[.8,.64,.8]));
+  geo.setAttribute('color',new THREE.Float32BufferAttribute(tint,3)); geo.rotateX(-Math.PI / 2); geo.translate(0, 0, 0.06);
+  const m = M(c, { side: THREE.DoubleSide, vertexColors:true, emissive: c, emissiveIntensity: 0.15 });
   const L = new THREE.Mesh(geo, m), Rr = new THREE.Mesh(geo, m); Rr.scale.z = -1; g.add(L, Rr, mesh(CYL, M('#2A2F36'), 0, 0, 0, 0.008, 0.07, 0.008));
   g.children[2].rotation.z = Math.PI / 2; g.userData.wings = [L, Rr]; return g;
 }
@@ -32,9 +41,18 @@ export function rabbit() {
   [0.04, -0.04].forEach(z => { const e = mesh(SPH, fur, 0.15, 0.4, z, 0.025, 0.1, 0.02); e.rotation.z = 0.25; body.add(e); });
   body.add(mesh(SPH, light, -0.2, 0.2, 0, 0.05, 0.05, 0.05));
   body.add(mesh(SPH, M('#111'), 0.24, 0.29, 0.05, 0.012, 0.012, 0.012), mesh(SPH, M('#111'), 0.24, 0.29, -0.05, 0.012, 0.012, 0.012));
+  detail(body,(b,p)=>{
+    for(const z of [-1,1]){
+      p(0xf3ad99,.173,.402,.04*z,.011,.068,.013,0,0,.25);
+      p(0xd6b695,-.09,.11,.102*z,.099,.11,.062);
+      p(0xf0ddbc,.129,.035,.069*z,.076,.038,.039);
+      p(0xf5e9d9,.232,.249,.026*z,.035,.034,.032);
+    }
+    p(0xd47a70,.265,.263,0,.014,.012,.016);
+  });
   g.userData.body = body; return g;
 }
-function deer(antlers) {
+export function deer(antlers) {
   const g = new THREE.Group(), fur = M('#A8703F'), belly = M('#E3CFA8'), dark = M('#3A2A1E');
   g.add(mesh(SPH, fur, 0, 0.95, 0, 0.55, 0.26, 0.22));
   g.add(mesh(SPH, belly, 0, 0.82, 0, 0.45, 0.13, 0.17));
@@ -49,11 +67,27 @@ function deer(antlers) {
   const legs = [];
   [[0.35, 0.12], [0.35, -0.12], [-0.38, 0.12], [-0.38, -0.12]].forEach(([x, z]) => { const L = new THREE.Group(); L.position.set(x, 0.85, z);
     L.add(mesh(SPH, fur, 0, -0.08, 0, 0.11, 0.22, 0.09)); L.add(mesh(CYL, fur, 0, -0.45, 0, 0.032, 0.8, 0.032)); L.add(mesh(SPH, dark, 0, -0.84, 0, 0.04, 0.03, 0.04)); g.add(L); legs.push(L); });
+  detail(neck,(b,p)=>{
+    for(const z of [-1,1]){
+      p(0x282128,.317,.472,z*.078,.019,.02,.011);
+      p(0xffffff,.326,.478,z*.085,.006,.006,.006);
+      p(0xf4ce96,.238,.545,z*.073,.016,.052,.015,.55*z);
+      p(0xf6d59e,.36,.409,z*.027,.076,.031,.035);
+    }
+    p(0xd6aa76,.122,.22,0,.095,.24,.081,0,0,-.5);
+  });
+  detail(g,(b,p)=>{for(const z of [-1,1])for(let i=0;i<7;i++){
+    const x=-.32+i*.078,y=.08+.057*(i%2);
+    p(0xf3d994,x,.95+y,z*.218*Math.sqrt(1-(x/.55)**2-(y/.26)**2),.036,.026,.017);
+  }});
   g.userData.legs = legs; g.userData.neck = neck; return g;
 }
 export function fish() {
   const g = new THREE.Group(), m = M('#9FB6C4', { metalness: 0.5, roughness: 0.3 });
-  g.add(mesh(SPH, m, 0, 0, 0, 0.2, 0.06, 0.04)); const t = mesh(CONE, m, -0.22, 0, 0, 0.06, 0.1, 0.02); t.rotation.z = Math.PI / 2; g.add(t); return g;
+  g.add(mesh(SPH, m, 0, 0, 0, 0.2, 0.06, 0.04)); const t = mesh(CONE, m, -0.22, 0, 0, 0.06, 0.1, 0.02); t.rotation.z = Math.PI / 2; g.add(t);
+  detail(g,(b,p)=>{for(const z of [-1,1])p(0x172735,.133,.015,z*.033,.012,.014,.009);
+    p(0xcb8051,-.02,.051,0,.067,.042,.009,0,0,-.35);});
+  return g;
 }
 
 const free = (x, z) => !reserved(x,z) && inIsland(x, z) && !isWater(x, z) && height(x, z) > 0.4 && riverDist(x, z) > 3.2;

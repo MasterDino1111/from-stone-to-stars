@@ -41,7 +41,17 @@ export function legacyHeight(x, z, R=82) {
   return h;
 }
 
-export function height(x,z){
+// v1.0 terraforming: per-metre height offsets (dig and fill), added on top of the generated terrain
+export const DIGW = N + 1, DIG = new Float32Array(DIGW * DIGW), digState = { on: false };
+export function digAt(x, z) {
+  const fx = x + HALF, fz = z + HALF, ix = Math.floor(fx), iz = Math.floor(fz);
+  if (ix < 0 || iz < 0 || ix >= N || iz >= N) return 0;
+  const tx = fx - ix, tz = fz - iz, o = iz * DIGW + ix, a = DIG[o], b = DIG[o + 1], c = DIG[o + DIGW], d = DIG[o + DIGW + 1];
+  return a + (b - a) * tx + (c - a) * tz + (a - b - c + d) * tx * tz;
+}
+export function height(x, z) { return digState.on ? height0(x, z) + digAt(x, z) : height0(x, z); }
+export const HALF_N = HALF;
+export function height0(x,z){
  let h=baseHeight(x,z);
  // Keep the resource seed independent of the newer terrain features.
  if(z>64&&z<104&&x>17&&x<57){

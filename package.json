@@ -1,7 +1,7 @@
 {
   "name": "vom-stein-zu-den-sternen",
   "private": true,
-  "version": "0.9.3",
+  "version": "1.1.0",
   "type": "module",
   "scripts": {
     "dev": "vite",

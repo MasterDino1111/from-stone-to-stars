@@ -1,3 +1,4 @@
+import {detail} from './craft.js';
 import * as THREE from 'three';
 import { height } from './terrain.js';
 
@@ -22,7 +23,7 @@ function limb(parent, x, y, z, upper, lower, w, matU, matL, end) {
   return { root, joint };
 }
 
-function person(seed) {
+export function person(seed) {
   const pick = (a, k) => a[(seed * k + 3) % a.length];
   const female = seed % 2 === 0, skin = M(pick(SKIN, 5)), tunicC = pick(TUNIC, 7), tunic = M(tunicC), hair = M(pick(HAIR, 3)), pants = M(pick(PANTS, 11));
   const dark = M('#2a1e16'), shoe = M('#4a3220'), belt = M('#3a2a1a'), white = M('#f4f0ea');
@@ -74,6 +75,13 @@ function person(seed) {
   x.fillStyle = '#ffffff'; x.beginPath(); x.arc(32, 28, 24, 0, 7); x.fill(); x.fillStyle = '#e8463a'; x.font = 'bold 34px sans-serif'; x.textAlign = 'center'; x.fillText('!', 32, 41);
   const bub = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), depthTest: false })); bub.scale.setScalar(0.35); bub.position.y = 1.55; bub.visible = false; g.add(bub);
   g.scale.setScalar(0.92 + (seed % 5) * 0.04);
+  detail(body,(b,p,t,h)=>{
+    const scarf=[0x208a88,0xc14931,0xf2aa41,0x40639c][seed%4];
+    h(scarf,0,.45,0,.121,.028,Math.PI/2);
+    b(scarf,.155,.36,.043,.03,.19,.063,.2,0,.26);
+    for(let i=0;i<3;i++)p(0xeec17c,.184,.128+i*.057,0,.011,.011,.011);
+  });
+  detail(basket,(b,p,t,h)=>{for(const y of [-.028,.014,.045])h(0x794429,0,y,0,.096+y*.17,.007,Math.PI/2);});
   return { g, body, head, eyes, armL, armR, legL, legR, tool, basket, bub };
 }
 

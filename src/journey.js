@@ -52,6 +52,19 @@ export function vehicle(train){
    else box(g,light,0,.35,side*.56,1.36,.06,.13,.23);
  }
  if(train){box(g,dark,.53,.6,0,.42,.55,.64);box(g,amber,.53,1,0,.18,.5,.18);box(g,dark,.53,1.28,0,.25,.1,.25);}
+ if(train){
+   for(const side of [-1,1]){
+     for(const x of [-.5,.5])box(g,amber,x,0,.435*side,.102,.102,.034);
+     box(g,light,0,.31,.474*side,1.6,.04,.026);
+     box(g,dark,-.59,.78,side*.338,.062,.62,.062);
+     box(g,dark,-.062,.78,side*.338,.062,.62,.062);
+   }
+   box(g,rust,-.32,1.103,0,.88,.11,.99);
+   box(g,mint,.752,.702,0,.05,.141,.21);
+ }else{
+   for(const x of [-.51,0,.51])box(g,'#d79f63',x,.37,0,.22,.067,.796);
+   for(const s of [-1,1])box(g,amber,0,.5,s*.42,1.686,.048,.097);
+ }
  return bake(g);
 }
 export function expedition(scene,world,state){

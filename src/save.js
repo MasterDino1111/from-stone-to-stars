@@ -1,3 +1,4 @@
+import {spielkonto} from './spielkonto.js';
 import {emailFlow,loginError} from './signin.js';
 const fragment=new URLSearchParams(location.hash.slice(1)),query=new URLSearchParams(location.search);
 const callbackError=fragment.get('error_code')||query.get('error_code')||fragment.get('error')||query.get('error');
@@ -73,7 +74,7 @@ export function accountMenu(save){
  el('account').textContent=signed?'Mein Konto · Angemeldet':'Gast · Anmelden oder Konto erstellen';
  el('account').onclick=()=>toggle(true);
  el('accountBack').onclick=()=>toggle(false);
- info.textContent=signed?'Angemeldet als '+user.email+(checked?'':' · Cloud gerade nicht erreichbar.'):
+ info.textContent=signed?'Angemeldet als '+(user.app_metadata?.spielname||user.email)+(checked?'':' · Cloud gerade nicht erreichbar.'):
    supabase?'Für ein neues Konto oder bei vergessenem Passwort nutze den Anmeldelink. Mit Passwort kannst du dich ohne Mail anmelden. Die Gastwelt bleibt auf diesem Gerät.':'Offline-Version · Gastspiel auf diesem Gerät. Für Konten öffne die Online-Version.';
  for(const id of ['mail','emailLink'])el(id).classList.toggle('hidden',signed||!supabase);
  el('logout').classList.toggle('hidden',!signed);
@@ -91,7 +92,7 @@ export function accountMenu(save){
      cacheGame(guest);location.reload();
    };
  }
- if(supabase)emailFlow(supabase.auth,el,signed);
+ if(supabase){emailFlow(supabase.auth,el,signed);spielkonto(supabase,el,user,toggle);if(user?.app_metadata?.spielname)info.textContent+=' Speichere deinen Rettungscode privat. Ohne ihn kannst du ein vergessenes Passwort nicht zurücksetzen.';}
  else el('codeArea').classList.add('hidden');
  if(callbackError||returning){
    toggle(true);

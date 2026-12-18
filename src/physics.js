@@ -23,6 +23,7 @@ export class Physics {
     const H = Math.ceil(R + 4), S = H * 2, data = [];
     for (let i = 0; i <= S; i++) { const col = []; for (let j = 0; j <= S; j++) col.push(height(-H + i, H - j)); data.push(col); }
     const hf = new CANNON.Heightfield(data, { elementSize: 1 });
+    this.hf = hf; this.hfH = H;
     const ground = new CANNON.Body({ mass: 0 }); ground.addShape(hf);
     ground.position.set(-H, 0, H); ground.quaternion.setFromEuler(-Math.PI / 2, 0, 0);
     this.world.addBody(ground);

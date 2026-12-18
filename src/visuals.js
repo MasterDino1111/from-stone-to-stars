@@ -20,11 +20,17 @@ export function grain(kind) {
  const n=128,data=new Uint8Array(n*n*4);
  for(let y=0;y<n;y++)for(let x=0;x<n;x++){
    let v=218+hash(x,y)*24;
-   if(kind==='wood')v=202+22*Math.sin(x*.35+Math.sin(y*.065)*2)+hash(x,y)*21;
+   if(kind==='wood'){
+     const rings=x*.39+1.4*Math.sin(y*.098)+2*Math.sin(x*.098+y*.049);
+     v=226+10*Math.cos(rings)+hash(x,y)*14-32*Math.pow(.5+.5*Math.sin(rings*2),9);
+   }
+   if(kind==='metal')v=237+hash(x,2)*12+hash(x,y)*6;
+   if(kind==='cell')v=(x%32<2||y%48<2)?255:175+hash(x,y)*15+(x%4===0?19:0);
+   if(kind==='leaf')v=216+hash(x>>2,y>>2)*28+hash(x,y)*10;
    if(kind==='stone')v=212+12*Math.sin(x*.31+y*.27)+hash(x,y)*26;
    if(kind==='cloth')v=224+((x+y)%4<2?14:0)+hash(x,y)*10;
    if(kind==='terrain')v=218+hash(x,y)*30+7*Math.sin(x*.27)*Math.sin(y*.31);
-   const i=(y*n+x)*4;data[i]=data[i+1]=data[i+2]=Math.round(v);data[i+3]=255;
+   const i=(y*n+x)*4;data[i]=data[i+1]=data[i+2]=Math.min(255,Math.round(v));data[i+3]=255;
  }
  const t=new THREE.DataTexture(data,n,n);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.magFilter=THREE.LinearFilter;t.minFilter=THREE.LinearMipmapLinearFilter;t.generateMipmaps=true;t.colorSpace=THREE.SRGBColorSpace;t.needsUpdate=true;textureCache.set(kind,t);return t;
 }
@@ -44,17 +50,22 @@ export function enhanceModels(templates){
   if(!o.isMesh)return;
   for(const m of [].concat(o.material)){
     const name=m.name?.toLowerCase()||'';
-    const kind=/wood|bark|thatch|rope/.test(name)?'wood':/stone|rock|moss/.test(name)?'stone':/white|suit|cloth/.test(name)?'cloth':null;
-    if(kind){addProjectionUV(o.geometry);if(!seen.has(m)&&!m.map){m.map=grain(kind);m.roughness=Math.max(m.roughness,.7);m.needsUpdate=true;}}
+    const kind=/wood|bark|thatch|rope/.test(name)?'wood':/stone|rock|moss|clay|earth|coal/.test(name)?'stone':/white|suit|cloth|leather/.test(name)?'cloth':/cell/.test(name)?'cell':/leaf|pine/.test(name)?'leaf':m.metalness>.32?'metal':null;
+    if(kind){
+      addProjectionUV(o.geometry);
+      if(!seen.has(m)&&!m.map){
+        m.map=grain(kind);
+        if(kind==='metal'||kind==='cell'){
+          m.metalness=Math.min(.69,m.metalness);m.roughness=.34;
+          if(kind==='cell')m.color.set('#407bd5');
+        }else{
+          m.roughness=Math.max(m.roughness,.74);
+          if(kind==='stone'||kind==='wood'){m.bumpMap=m.map;m.bumpScale=kind==='wood'?.004:.009;}
+        }
+        m.needsUpdate=true;
+      }
+    }
     seen.add(m);
   }
  });
- // Add useful surface details to the existing solar-panel and storage models,
- // without touching the named animated parts of legacy assets.
- const dark=new THREE.MeshStandardMaterial({color:'#324551',metalness:.55,roughness:.48});
- const rivet=new THREE.SphereGeometry(.025,6,4);
- const crate=templates.kiste;
- if(crate){const bb=new THREE.Box3().setFromObject(crate);for(const x of [bb.min.x+.07,bb.max.x-.07])for(const z of [bb.min.z+.07,bb.max.z-.07]){
-   const m=new THREE.Mesh(rivet,dark);m.position.set(x,bb.max.y+.01,z);crate.add(m);
- }}
 }

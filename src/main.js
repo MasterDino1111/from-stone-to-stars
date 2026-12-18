@@ -1,3 +1,5 @@
+import {finishModels,shade} from './craft.js';
+import { createV10, v10Models } from './v10.js';
 import {dressingRoom} from './dressing.js';
 import {catalog,unlockTech} from './catalog.js';
 import {baseHeight} from './terrain.js';
@@ -91,7 +93,9 @@ const models = {
 };
 async function loadModels() {
   const loader = new GLTFLoader(); let done = 0;
-  await Promise.all(MODEL_NAMES.map(n => new Promise((res, rej) => loader.load(`/models/${n}.glb`, g => {
+  // models can also come embedded in the page (window.__EMB, base64 GLB), for hosts that cannot serve .glb files
+  const fromEmb = (n, ok, fail) => { try { const b = atob(window.__EMB[n]), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); loader.parse(u.buffer, '', ok, fail); } catch (e) { fail(e); } };
+  await Promise.all(MODEL_NAMES.map(n => new Promise((res, rej) => (window.__EMB?.[n] ? (u, ok, p, fail) => fromEmb(n, ok, fail) : loader.load.bind(loader))(`${import.meta.env.BASE_URL}models/${n}.glb`, g => {
     g.scene.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true;
       const m = o.material; if (m.emissive && m.emissive.r + m.emissive.g + m.emissive.b > 0.05) { m.emissiveIntensity = 1.5; o.castShadow = false; }
       if (m.name?.startsWith('glass')) { m.transparent = true; m.opacity = 0.55; }
@@ -102,7 +106,8 @@ async function loadModels() {
     TPL[n] = g.scene; done++; $('loading').textContent = `Modelle ${done} / ${MODEL_NAMES.length}`; res();
   }, undefined, rej))));
   buildProcModels(TPL);
-  workshop(TPL);enhanceModels(TPL);
+  workshop(TPL);v10Models(TPL);finishModels(TPL);enhanceModels(TPL);
+  const shaded=new WeakSet();for(const g of Object.values(TPL))shade(g,shaded);
 }
 
 // ------------------------------------------------------------------ state
@@ -256,7 +261,7 @@ function makePlayer() {
   player.pos.y = height(player.pos.x, player.pos.z);
 }
 function blocked(x, z) {
-  if (places?.kind==='moon') return places.blocked(x,z);
+  if (places?.kind==='moon'||places?.kind==='planet') return places.blocked(x,z);
   if (!inIsland(x,z)||solid(x,z)||journey?.blocked(x,z)) return true;
   const tx = Math.floor(x), tz = Math.floor(z);
   const b = world.at(tx, tz); if (b && b.def.kind !== 'belt' && !b.def.walk) return true;
@@ -304,7 +309,7 @@ function updatePlayer(dt) {
   if (player.pos.y < ground) { if (player.vy < -6) landT = 0.25; player.pos.y = ground; player.vy = 0; player.jumped = false; }
   // walking downhill: stay glued to the ground instead of hopping off every little edge
   else if (player.onGround && !player.jumped && player.vy <= 0 && player.pos.y - ground < 0.5) { player.pos.y = ground; player.vy = 0; }
-  if(places && places.kind!=='moon'){
+  if(places && places.kind!=='moon' && places.kind!=='planet'){
     const inside=cell(player.pos.x,player.pos.z)===1;
     if(inside && !places.kind){toast('Ostberg · Helle Wege auf der Karte führen in höhere Stollen, dunkle in die Tiefe.');setMode(null);}
     places.kind=inside?'cave':null;
@@ -315,7 +320,7 @@ function updatePlayer(dt) {
   if (places?.kind === 'cave' || player.visY === undefined || !grounded || Math.abs(player.visY - player.pos.y) > 1) player.visY = player.pos.y; else player.visY += (player.pos.y - player.visY) * Math.min(1, dt * 12);
   player.speed += ((moving ? 1 : 0) - player.speed) * Math.min(1, dt * 10);
   const deck = player.vehicle||world.deckAt(player.pos.x,player.pos.z)||['bootshaus','angel'].includes(world.at(Math.floor(player.pos.x),Math.floor(player.pos.z))?.type);
-  const wet = places?.kind!=='moon' && !deck && isWater(player.pos.x, player.pos.z), deep = wet && height(player.pos.x, player.pos.z) < -0.25;
+  const wet = places?.kind!=='moon' && places?.kind!=='planet' && !deck && isWater(player.pos.x, player.pos.z), deep = wet && height(player.pos.x, player.pos.z) < -0.25;
   if (moving && grounded) player.walk += dt * (wet ? 5 : player.sprint ? 13 : 9.5);
   player.idle = moving || player.swing > 0 ? 0 : (player.idle || 0) + dt;
   const sw = Math.sin(player.walk) * 0.75 * player.speed, air = grounded ? 0 : 1;
@@ -654,7 +659,7 @@ function findTarget() {
     if (b.type === 'spielrutsche') txt = 'Rutschbahn: hochklettern & rutschen';
     if (b.type === 'sternwarte') txt = 'Sternwarte: durch das Teleskop schauen';
     if (b.type === 'rakete') txt = state.launched ? 'Die Rakete ist gestartet' : !state.capsuleFixed ? 'Rakete: zuerst die Kapsel reparieren' : !world.buildings.some(o => o.type === 'sternwarte') ? 'Rakete: zuerst eine Sternwarte bauen' : 'RAKETE STARTEN';
-    if (d.kind === 'storage') { const n = Object.values(b.store).reduce((a, c) => a + c, 0); txt = `Kiste: ${n} Items herausnehmen`; }
+    if (d.kind === 'storage') { const n = Object.values(b.store).reduce((a, c) => a + c, 0); txt = b.type === 'verkauf' ? 'Erzverkauf: Laden öffnen und verkaufen' : `Kiste: ${n} Items herausnehmen`; }
     else if (d.kind === 'crafter') txt = `${d.name}: befüllen` + (b.out.length ? `, ${b.out.length} ${ITEMS[d.makes].name} nehmen` : '') + ` (${Object.entries(d.input).map(([k]) => `${ITEMS[k].name} ${b.buf[k] || 0}`).join(', ')})`;
     else if (d.kind === 'engine') txt = `Dampfmaschine: ${b.working ? 'läuft, Maschinen in der Nähe 50 % schneller' : 'braucht Holzkohle'} (Holzkohle ${b.buf.kohle || 0}), befüllen`;
     else if (d.kind === 'inserter') txt = 'Greifarm: nimmt hinten, legt vorne ab';
@@ -711,10 +716,12 @@ function interact(t = target) {
     if (n.amount > 0) anims.push(wobble(n.obj));
     const toP = new THREE.Vector3(player.pos.x - cx, 0, player.pos.z - cz).normalize();
     physics.spawn(k, { x: cx + toP.x * 0.7, y: hitY + 0.3, z: cz + toP.z * 0.7 }, { x: toP.x * 2 + (Math.random() - .5), y: 3.5, z: toP.z * 2 + (Math.random() - .5) });
+    v10?.harvestBonus(k, { x: cx + toP.x * 0.6, y: hitY, z: cz + toP.z * 0.6 });
     if (jobOf(null) === 'sammler' && Math.random() < 0.4) physics.spawn(k, { x: cx + toP.x * 0.5, y: hitY + 0.5, z: cz + toP.z * 0.5 }, { x: toP.x * 1.5 + (Math.random() - .5), y: 4, z: toP.z * 1.5 + (Math.random() - .5) });
     return;
   }
   player.coolUntil = performance.now() + 250;
+  if (v10?.useBuilding(t.building)) return;
   act({ a: 'use', id: t.building.id });
 }
 // building use: fill machines, take products, empty chests (runs on host / solo)
@@ -741,6 +748,7 @@ function hostEv(e) { if (coop.isHost) coop.send('ev', { e }); }
 function note(to, msg, bad = false) { if (!to) { toast(msg, bad); if (bad) sound.error(); } else coop.send('deny', { to, msg, bad }); }
 function act(a) { if (coop.isGuest) { coop.send('act', { a }); return; } applyAct(a, null); }
 function applyAct(a, from) {
+  if (a.a === 'dig') { if (from !== null) v10?.remoteDig(a); hostEv({ ...a, by: from ?? coop.id }); dirty = true; return; }
   if(!a||typeof a.a!=='string')return;
   const who = from ? (coop.peers.get(from)?.name || 'Mitspieler') : null;
   if(a.a==='journey'){
@@ -830,6 +838,7 @@ addEventListener('keydown', e => {
   if (shown('settings') || shown('controls') || shown('achs')) { if (e.code === 'Escape') closeM('achs'); if (e.code === 'Escape') { closeM('settings'); closeM('controls'); } return; }
   if (shown('start')) return;
   if (shown('pause')) { if (e.code === 'Escape') pause(false); return; }
+  if (v10?.key(e)) { e.preventDefault(); return; }
   if (shown('trade') || shown('stats')) { if (e.code === 'Escape' || e.code === 'KeyU') { closeM('trade'); closeM('stats'); } return; }
   if (shown('emotes') || shown('achs')) { if (e.code === 'Escape' || e.code === 'KeyT') { closeM('emotes'); closeM('achs'); }
     const n = e.code.startsWith('Digit') ? (+e.code.slice(5) || 10) : 0; if (shown('emotes') && n) doEmote(EMOTES[n - 1].id); return; }
@@ -917,7 +926,7 @@ $('win2X').onclick = () => $('win2').classList.add('hidden');
 
 // ------------------------------------------------------------------ saving
 let visiting=false, saveTimer = null;
-function snapshot() { return { v: 1, journey:state.journey,satiety, ruinRecovered: state.ruinRecovered, story: state.story, team: state.team, moon: places ? places.base : state.moon, profile: { ach: [...ach.done], local: { ...ach.local, emotes: undefined, emotesList: [...ach.local.emotes] }, looks: { suit: settings.suit, visor: settings.visor, patch: settings.patch, pet: settings.pet } }, time: sky.time, inv: state.inv, researched: state.researched, stats: state.stats, won: state.won, goals: state.goals, capsule: state.capsule, capsuleFixed: state.capsuleFixed, launched: state.launched, player: [player.pos.x, player.pos.z], cam, world: world.serialize() }; }
+function snapshot() { return { v: 1, money: state.money, up: state.up, disc: state.disc, dig: v10?.saveDig(), journey:state.journey,satiety, ruinRecovered: state.ruinRecovered, story: state.story, team: state.team, moon: places ? places.base : state.moon, profile: { ach: [...ach.done], local: { ...ach.local, emotes: undefined, emotesList: [...ach.local.emotes] }, looks: { suit: settings.suit, visor: settings.visor, patch: settings.patch, pet: settings.pet } }, time: sky.time, inv: state.inv, researched: state.researched, stats: state.stats, won: state.won, goals: state.goals, capsule: state.capsule, capsuleFixed: state.capsuleFixed, launched: state.launched, player: [player.pos.x, player.pos.z], cam, world: world.serialize() }; }
 async function doSave(manual = false) {
   if (coop.isGuest||visiting) return;
   const where = await saveGame(snapshot()); dirty = where==='Fehler';
@@ -997,10 +1006,12 @@ let ach = new Achievements();
 const music = new Music(), stats = new Stats(), voice = new Voice(coop);
 let sprintOn = false, fpsN = 0, fpsT = 0, cullT = 0;
 let places = null, seasons = null, wfx = null, trader = null, storyT = 2, stamina = 1, bp = null, challenge = null, treasure = null, treasureObj = null, seasonInfo = { season: 0, winter: 0, growth: 1 }, landT = 0;
+let v10 = null;
 let pfx = null, villagers = null, minimap = null, capsuleLight = null, floodHold = 0, floodWarned = false, hungerT = 60, launching = null;
 function loadExtra(d) {
   state.ruinRecovered=!!d.ruinRecovered;
   satiety = typeof d.satiety==='number' ? Math.max(0,Math.min(1,d.satiety)) : 1;
+  state.money = d.money || 0; state.up = d.up || {}; state.disc = d.disc || {}; if (v10) { v10.applyUpgrades(); v10.renderMoney(); v10.loadDig(d.dig); }
   state.journey=d.journey||{};state.story = d.story || []; state.team = d.team || { i: 0, base: null }; state.moon = d.moon || null;
   if (d.profile && !coop.isGuest) { for (const a of d.profile.ach || []) ach.done.add(a); Object.assign(ach.local, d.profile.local || {}); for (const e of d.profile.local?.emotesList || []) ach.local.emotes.add(e); ach.save();
     if (d.profile.looks) Object.assign(settings, d.profile.looks); } state.capsule = d.capsule || { bronze: 0, glas: 0, kupfer: 0 }; state.capsuleFixed = !!d.capsuleFixed; state.launched = !!d.launched; if (state.capsuleFixed) capsuleGlow(); }
@@ -1123,6 +1134,7 @@ coop.on('ping', p => { makePing(p.x, p.z, p.name); toast(`${p.name} hat eine Ste
 // ------------------------------------------------------------------ v0.6: tunnels, moon, seasons, voice, trader, treasure, stats, blueprints
 function fade(fn) { $('flash').style.background = '#000'; $('flash').classList.add('on'); setTimeout(() => { fn(); $('flash').classList.remove('on'); setTimeout(() => $('flash').style.background = '', 400); }, 350); }
 function usePlace(t) {
+  if (v10?.usePlace(t)) return;
   if (t.kind === 'leave') fade(() => { if (t.door !== undefined) places.door = t.door; places.leave(player); });
   if (t.kind === 'node') { const n = t.node; n.amount--; player.swing = 1; pfx.use('fels');
     particles.chips(n.x, player.pos.y + 0.5, n.z, n.item === 'gold' ? '#f0c040' : n.item === 'kristall' ? '#b48cff' : '#c8c8cc', 10); sound.clink(n.x, player.pos.y, n.z);
@@ -1136,8 +1148,9 @@ const CAVE_BG = new THREE.Color('#060504'), MOON_BG = new THREE.Color('#000000')
 function placesLight() {
   const k = places.kind;
   sky.clouds.visible = !k; if (k) sky.rainLines.visible = false;
-  scene.background = k === 'cave' ? CAVE_BG : k === 'moon' ? MOON_BG : null; sky.dome.visible = k !== 'cave';
+  scene.background = k === 'cave' ? CAVE_BG : k === 'moon' ? MOON_BG : null; sky.dome.visible = k !== 'cave' && k !== 'planet';
   if (k === 'cave') { const depth=THREE.MathUtils.smoothstep(24-Math.abs(player.pos.z),0,8);sun.intensity *= 1-.98*depth; hemi.intensity = .85-.45*depth; hemi.color.set('#ffd8b0'); hemi.groundColor.set('#3a2a20'); scene.fog.color.set('#0a0806'); scene.fog.near = 6; scene.fog.far = 38; }
+  if (k === 'planet') v10?.light(sun, hemi, scene, renderer);
   if (k === 'moon') { sun.intensity = 3; sun.color.set('#ffffff'); hemi.intensity = 0.25; scene.fog.near = 900; scene.fog.far = 2000; renderer.toneMappingExposure = 1; }
 }
 // extra animations: sprint, jump tuck, landing squash, idle variants, shiver in winter, wipe the visor in rain, look at the stars
@@ -1364,6 +1377,7 @@ function applySync(p) {
   const br = new Set(p.broken || []); for (const b of world.buildings) b.broken = br.has(b.id);
 }
 function applyEv(e) {
+  if (e.a === 'dig') { if (e.by !== coop.id) v10?.remoteDig(e); return; }
   if (e.a === 'harvest') { const n = world.nodes[e.i]; if (!n || n.amount <= 0) return; world.harvest(n); if (e.by !== coop.id) hitFx(n); }
   if (e.a === 'place' && !world.byId(e.id)) { if (world.canPlace(e.t, e.x, e.z)) return; world.place(e.t, e.x, e.z, e.r, null, e.id); }
   if (e.a === 'rot') { const b = world.byId(e.id); if (b) world.setRot(b, e.r); }
@@ -1633,6 +1647,7 @@ function frame(dt, time, draw = true) {
     safe(() => {
     placesLight();
     });
+    safe(() => { if (v10) { if (mode && v10.tool) v10.setTool(0); v10.tick(dt, time); } });
     safe(() => {
     if (!places.kind) { scene.fog.near *= settings.view; scene.fog.far *= settings.view; }
     });
@@ -1682,7 +1697,7 @@ function frame(dt, time, draw = true) {
     extrasTick(dt, time);
     });
     safe(() => {
-    $('minimap').style.visibility = places.kind==='moon' ? 'hidden' : '';
+    $('minimap').style.visibility = places.kind==='moon'||places.kind==='planet' ? 'hidden' : '';
     });
     safe(() => {
     mapT -= dt; if (mapT<=0 && places.kind==='cave' && !$('minimap').classList.contains('hidden')) {mapT=.12;minimap.tunnels(player);}
@@ -1742,6 +1757,9 @@ async function boot() {
   pet.pos.copy(player.pos); applySuit();
   places = new Places(scene, { height, particles, sound, toast }); seasons = new Seasons(scene, TPL, terrain, sky, nature.grassMat); wfx = new WeatherFx(scene); trader = new Trader(scene, height);
   if (state.moon) Object.assign(places.base, state.moon), places.drawBase();
+  v10 = createV10({ scene, camera, player, state, give, toast, sound, particles, physics, nature, terrain, places, $, cv, models, coop, ach,
+    get world() { return world; }, act: a => act(a), setMode: m => setMode(m), getMode: () => mode, fade, markDirty: () => { dirty = true; },
+    spendItem: (k, n) => { if (coop.isGuest) coop.send('act', { a: { a: 'spend', k, n } }); state.inv[k] = Math.max(0, state.inv[k] - n); renderInv(); dirty = true; } });
   setupTouch({ keys, cam, press: k => { dispatchEvent(new KeyboardEvent('keydown', { code: k })); setTimeout(() => dispatchEvent(new KeyboardEvent('keyup', { code: k })), 120); } });
   $('loading').textContent = 'Verbinde mit der Cloud …';
   const cloud = await initCloud();
@@ -1770,7 +1788,7 @@ async function boot() {
   };
   $('reset').onclick = async () => { if (!$('reset').dataset.sure) { $('reset').dataset.sure = 1; $('reset').textContent = 'Wirklich alles löschen? Nochmals klicken.'; return; }
     await resetGame(); state.goals = []; location.reload(); };
-  window.__game = { simFrames, throwSpear, eatFood, get satiety(){return satiety}, get trader() { return trader; }, get villagers() { return villagers; }, get places() { return places; }, goMoon, emotes, doEmote, startRace, setPhoto, ach, get race() { return race; }, lightningStrike, get burning() { return burning; }, launch, renderGoal, coop, act, cam, state, get world() { return world; }, get player() { return player; }, give, setMode, toggleLuma, sky, get physics() { return physics; }, get animals() { return animals; }, particles, sound };
+  window.__game = { get v10() { return v10; }, simFrames, throwSpear, eatFood, get satiety(){return satiety}, get trader() { return trader; }, get villagers() { return villagers; }, get places() { return places; }, goMoon, emotes, doEmote, startRace, setPhoto, ach, get race() { return race; }, lightningStrike, get burning() { return burning; }, launch, renderGoal, coop, act, cam, state, get world() { return world; }, get player() { return player; }, give, setMode, toggleLuma, sky, get physics() { return physics; }, get animals() { return animals; }, particles, sound };
 }
 // Survival and recreational movement. The world save retains fullness.
 let satiety=1, spearCooldown=0, hudTimer=0;

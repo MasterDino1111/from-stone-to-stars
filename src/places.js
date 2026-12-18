@@ -1,3 +1,4 @@
+import {detail} from './craft.js';
 import * as THREE from 'three';
 import { mountain } from './rockwork.js';
 import { solid } from './mountain.js';
@@ -36,7 +37,19 @@ export class Places {
     const lander = new THREE.Group(); lander.position.set(0, moonH(0, 0), 4);
     lander.add(new THREE.Mesh(new THREE.CylinderGeometry(0.8, 1.1, 1.3, 8), M('#e8e8e8', { m: 0.4, r: 0.4 }))); lander.children[0].position.y = 1.4;
     lander.add(Object.assign(new THREE.Mesh(new THREE.ConeGeometry(0.8, 0.9, 8), M('#f2f2f2', { m: 0.3 })), {})); lander.children[1].position.y = 2.5;
-    for (let i = 0; i < 4; i++) { const a = i / 4 * Math.PI * 2 + 0.78, leg = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.3, 5), M('#c9953c', { m: 0.7 })); leg.position.set(Math.cos(a) * 1, 0.55, Math.sin(a) * 1); leg.rotation.set(Math.sin(a) * 0.5, 0, -Math.cos(a) * 0.5); lander.add(leg); }
+    for (let i = 0; i < 4; i++) { const a = i / 4 * Math.PI * 2 + 0.78, leg = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.3, 5), M('#c9953c', { m: 0.7 })); leg.position.set(Math.cos(a) * 1, 0.55, Math.sin(a) * 1); leg.rotation.set(-Math.sin(a) * 0.5, 0, Math.cos(a) * 0.5); lander.add(leg); }
+    detail(lander,(b,p,t,h)=>{
+      t(0x293548,0,.77,0,1.09,.19,1.09);
+      h(0xf9af47,0,.84,0,1.082,.039,Math.PI/2);
+      for(let i=0;i<4;i++){
+        const a=i*Math.PI/2;
+        b(0x132e4b,.846*Math.sin(a),1.695,.846*Math.cos(a),.62,.32,.144,0,a);
+        b(0x72dbf7,.92*Math.sin(a),1.72,.92*Math.cos(a),.46,.19,.026,0,a);
+        t(0x515662,1.3*Math.cos(a+.78),.049,1.3*Math.sin(a+.78),.193,.097,.193);
+      }
+      for(const x of [-.214,.214])b(0xdb9545,x,.657,1.056,.043,1.29,.044,-.24);
+      for(let i=0;i<6;i++)b(0xa5b8bd,0,.16+i*.2,1.18-i*.048,.449,.04,.04);
+    });
     g.add(lander); this.lander = lander;
     this.baseG = new THREE.Group(); this.baseG.position.set(8, moonH(8, -6), -6); g.add(this.baseG); this.drawBase();
     for (let i = 0; i < 26; i++) { const a = i * 2.39, r = 6 + (i * 3.7) % (MR - 8), px = Math.cos(a) * r, pz = Math.sin(a) * r;
@@ -54,6 +67,18 @@ export class Places {
     if (st >= 3) { for (let i = 0; i < 3; i++) { const sp = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.04, 0.8), M('#2a3a6a', { m: 0.6, r: 0.2 })); sp.position.set(2.2, 1.6 + i * 0.02, -1.5 + i * 1.5); sp.rotation.x = -0.4; this.baseG.add(sp); }
       const ant = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 2.4, 5), M('#cccccc', { m: 0.8 })); ant.position.set(-1, 2.6, 0); this.baseG.add(ant);
       const flag = new THREE.Mesh(new THREE.PlaneGeometry(0.6, 0.4), M('#d52b1e', { side: THREE.DoubleSide })); flag.position.set(-0.68, 3.5, 0); this.baseG.add(flag); }
+    detail(this.baseG,(b,p,t,h)=>{
+      h(0xe89c36,0,.155,0,2.88,.026,Math.PI/2);
+      if(st>=1)h(0x344454,-1,.66,0,1.31,.064,Math.PI/2);
+      if(st>=2)for(const s of [-1,1]){
+        b(0x284769,2.2,.826,s*.806,1.34,.369,.046);
+        for(let i=0;i<3;i++)b(0x7dd4f1,1.794+i*.405,.838,s*.835,.339,.255,.02);
+      }
+      if(st>=3){
+        b(0x515866,2.2,1.43,0,.082,.47,3.14);
+        b(0xffffff,-.68,3.5,0,.07,.26,.012);b(0xffffff,-.68,3.5,0,.26,.07,.012);
+      }
+    });
     this.baseG.traverse(o => { if (o.isMesh) o.castShadow = true; });
   }
   get gravity() { return this.kind === 'moon' ? 2.7 : 16; }

@@ -1,5 +1,17 @@
 # Changelog
 
+- v1.1 – Neue Welten und Spielkonten
+  - Verfeinerte 3D-Modelle, Materialstrukturen, abgerundete Kanten und vorberechnete Kontaktschatten.
+  - Spielkonten mit Benutzername, Passwort und einmaligem Rettungscode. Bisherige E-Mail-Konten bleiben nutzbar.
+
+- v1.0 – Graben, Handeln, Fliegen
+  - Welt umformen (wie Foundry): Schaufel mit K. Graben, Aufschütten und Ebnen mit Linksklick. Wer tief gräbt, findet Stein, Erz und manchmal Gold. Unter Meereshöhe entsteht ein Teich. Alles wird gespeichert und im Koop übertragen.
+  - Bergbau-Firma (wie MineMogul): Taler als Währung. Neue Forschung „Bergbau-Handel“ mit Erzverkauf (verkauft alles, was per Band ankommt), Steinbrecher (Stein → Sand) und Goldsieb (Sand → Gold). „Tiefbohrer“ fördert ohne Pause Erz.
+  - Minen-Laden (L): Inventar verkaufen, Rohstoffe kaufen und fünf Upgrades: Spitzhacke, Schnelle Bänder, Grosse Schaufel, Sauerstofftank, Tiefenscanner.
+  - Planeten (wie No Man's Sky): Auf dem Mond wartet ein Raumschiff. Die Galaxiekarte führt zu sechs Welten: Eis, Wüste, Gift, Urwald, Vulkan und eine exotische Welt, jede mit eigenen Pflanzen, Tieren, Schwerkraft und einem eigenen Rohstoff (Kobalt, Ferrit, Giftsporen, Kristall, Obsidian, Gold).
+  - Scanner (Z): Auf Planeten neue Pflanzen- und Tierarten entdecken und Taler verdienen. Auf der Insel leuchten Erzvorkommen in der Nähe auf.
+  - Lebenserhaltung auf gefährlichen Welten: Sauerstoffblasen und das Raumschiff füllen sie auf.
+
 - v0.9.3 – Schneller anmelden
   - Optionales Passwort für bestehende Konten und gemeinsame Versandpause in mehreren Tabs.
 

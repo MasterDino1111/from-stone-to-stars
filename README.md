@@ -1,10 +1,18 @@
-# Vom Stein zu den Sternen · v0.9.3
+# Vom Stein zu den Sternen · v1.1
 
 Fabrik- und Aufbauspiel: Zivilisation mit echter Wissenschaft neu aufbauen und die Förderbänder selbst erfinden.
 
 - `npm install` und `npm run dev` zum lokalen Spielen
 - Cloud-Speicher: Supabase (Tabelle in `supabase/schema.sql`, anonyme Anmeldung aktiviert)
 - Umgebungsvariablen: `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`
+
+## Modelle
+Die GLB-Dateien unter public/models sind die Ausgangsmodelle. Beim Laden ergänzt src/craft.js die Geometrie und berechnet Schattierungen. src/visuals.js erzeugt Materialstrukturen. Die Einzelmodelle im separaten GLB-Paket sind fertige Exporte und dürfen nicht nochmals durch diese Verarbeitung laufen. Bewegungen und Spezialeffekte laufen im Spielcode.
+
+## Spielkonto ohne Mail
+„Konto erstellen“ öffnet die Registrierung mit 3–20 Zeichen im Namen und mindestens 12 Zeichen im Passwort. Gross- und Kleinschreibung des Namens sind gleichwertig. Unter „Mein Konto“ einen Rettungscode erzeugen und sicher aufbewahren. Jeder neue Code ersetzt den vorigen. Ein verbrauchter Code muss ersetzt werden.
+
+Für eine eigene Installation die SQL-Migration unter supabase/migrations ausführen und die Edge Function spielkonto mit JWT-Prüfung bereitstellen. Sie verwendet für die Passwortanmeldung intern den reservierten Namensraum @spieler.invalid. Nur serverseitige Supabase-Umgebungsvariablen für die Verwaltung nutzen. Bestehende E-Mail-Konten bleiben separat.
 
 ## Konto und Koop
 

@@ -1,3 +1,4 @@
+import {detail} from './craft.js';
 import * as THREE from 'three';
 import { height } from './terrain.js';
 
@@ -19,6 +20,16 @@ function fox() {
   const legs = [];
   for (const [x, z] of [[0.18, -0.08], [0.18, 0.08], [-0.18, -0.08], [-0.18, 0.08]]) { const l = new THREE.Group(); l.position.set(x, 0.25, z); const m = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.25, 0.05), dark); m.position.y = -0.12; l.add(m); g.add(l); legs.push(l); }
   g.traverse(o => { if (o.isMesh) o.castShadow = true; });
+  detail(head,(b,p)=>{
+    for(const z of [-1,1]){
+      p(0xffefd5,.078,-.032,z*.084,.081,.049,.061,0,z*.32);
+      p(0x542e24,.005,.145,z*.07,.014,.043,.023);
+      p(0xffffff,.116,.037,z*.07,.006,.006,.006);
+      p(0x8a3d23,.097,.059,z*.058,.012,.009,.028);
+    }
+  });
+  detail(g,(b,p,t)=>{t(0x126176,.239,.39,0,.148,.061,.143,0,0,-.98);p(0xffb943,.35,.278,0,.029,.041,.042);});
+  for(const leg of legs)detail(leg,(b,p)=>p(0x392e29,.018,-.215,0,.055,.036,.036));
   return { g, head, tail, legs, hover: 0 };
 }
 function robot() {
@@ -31,6 +42,10 @@ function robot() {
   const beam = new THREE.Mesh(new THREE.ConeGeometry(0.3, 0.6, 12, 1, true), new THREE.MeshBasicMaterial({ color: '#5fe0ff', transparent: true, opacity: 0.12, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
   beam.position.y = 0.3; beam.rotation.x = Math.PI; g.add(beam);
   g.traverse(o => { if (o.isMesh && o !== beam) o.castShadow = true; });
+  detail(g,(b,p,t,h)=>{
+    for(const s of [-1,1]){t(0xff922e,0,.72,s*.187,.065,.052,.065,Math.PI/2);t(0x233747,0,.72,s*.216,.04,.02,.04,Math.PI/2);}
+    h(0x64edff,0,.617,0,.176,.009,Math.PI/2);
+  });
   return { g, head: body, tail: tip, legs: [], hover: 1, beam };
 }
 

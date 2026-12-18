@@ -1,3 +1,4 @@
+import {detail} from './craft.js';
 import * as THREE from 'three';
 import { SEASONS, ITEMS } from './data.js';
 
@@ -80,12 +81,31 @@ export class WeatherFx {
 export class Trader {
   constructor(scene, height) {
     const g = new THREE.Group(), wood = new THREE.MeshStandardMaterial({ color: '#7a5032', roughness: 0.9, flatShading: true });
-    const hull = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 0.8, 5, 8, 1).rotateZ(Math.PI / 2).scale(1, 0.6, 0.6), wood); hull.position.y = 0.3; g.add(hull);
+    const stations=[[-2.56,.12,.9],[-2.1,.63,.78],[-1.2,.74,.76],[1.1,.74,.76],[2.1,.63,.78],[2.87,.028,1.16]];
+    const sides=[],indices=[];
+    for(const [x,w,y] of stations){
+      const i=sides.length/3;
+      sides.push(x,y,-w,x,.21,-w*.74,x,-.18,0,x,.21,w*.74,x,y,w);
+      if(i)for(let j=i;j<i+5;j++){const next=j===i+4?i:j+1;indices.push(j-5,j,next,next,next-5,j-5);}
+    }
+    const hullGeo=new THREE.BufferGeometry();
+    hullGeo.setAttribute('position',new THREE.Float32BufferAttribute(sides,3));hullGeo.setIndex(indices);hullGeo.computeVertexNormals();
+    const plank=wood.clone();plank.side=THREE.DoubleSide;
+    g.add(new THREE.Mesh(hullGeo,plank));
     const deck = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.1, 1.3), new THREE.MeshStandardMaterial({ color: '#b08a5a', flatShading: true })); deck.position.set(0, 0.75, 0); g.add(deck);
     const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.09, 5, 6), wood); mast.position.y = 3; g.add(mast);
     const sail = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 3, 6, 6), new THREE.MeshStandardMaterial({ color: '#f2ead8', side: THREE.DoubleSide, roughness: 0.9 })); sail.position.set(0.1, 3.3, 0); sail.rotation.y = Math.PI / 2; g.add(sail); this.sail = sail;
     const flag = new THREE.Mesh(new THREE.PlaneGeometry(0.6, 0.35), new THREE.MeshStandardMaterial({ color: '#3fb8ff', side: THREE.DoubleSide })); flag.position.set(0.3, 5.4, 0); g.add(flag);
     for (let i = 0; i < 3; i++) { const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.2, 0.45, 8), wood); bar.position.set(-1.2 + i * 0.6, 1.0, 0.25); g.add(bar); }
+    detail(g,(b,p,t,h)=>{
+      for(const z of [-.647,.647]){
+        b(0x663921,0,1.13,z,4.2,.065,.078);
+        for(let i=0;i<8;i++)b(0x8e5a32,-2.03+i*.58,.95,z,.06,.415,.062);
+      }
+      for(const y of [1.8,4.8])b(0x643c27,.1,y,0,.08,.08,2.86);
+      for(let i=0;i<3;i++)for(const y of [.876,1.136])h(0x364554,-1.2+i*.6,y,.25,.218,.017,Math.PI/2);
+      for(const s of [-1,1])b(0xd5b17a,.95*s,2.79,0,.03,4.44,.03,0,0,s*.435);
+    });
     g.traverse(o => { if (o.isMesh) o.castShadow = true; }); g.visible = false; scene.add(g);
     this.g = g; this.height = height; this.state = 'away'; this.t = 200; this.offers = [];
     // dock spot: on the south beach
