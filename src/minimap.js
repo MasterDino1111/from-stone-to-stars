@@ -23,7 +23,7 @@ export class Minimap {
   toWorld(i, j) { return [(i / this.S - 0.5) * this.span, (j / this.S - 0.5) * this.span]; }
   toMap(x, z) { return [(x / this.span + 0.5) * this.S, (z / this.span + 0.5) * this.S]; }
   ping(x, z, color = '#ff5a4a') { this.pings.push({ x, z, color, t: 12 }); }
-  draw(dt, { world, player, face, peers, villagers, capsule }) {
+  draw(dt, { world, player, face, peers, villagers, capsule, ruins }) {
     const g = this.g, S = this.S;
     g.clearRect(0, 0, S, S); g.save();
     g.beginPath(); g.arc(S / 2, S / 2, S / 2 - 1, 0, 7); g.clip();
@@ -31,6 +31,7 @@ export class Minimap {
     for (const n of world.nodes) { if (n.amount <= 0) continue; const [x, y] = this.toMap(n.x + .5, n.z + .5); g.fillStyle = NODE_COL[n.type] || '#fff'; g.fillRect(x - 1, y - 1, n.type === 'baum' ? 2 : 3, n.type === 'baum' ? 2 : 3); }
     for (const b of world.buildings) { const [x, y] = this.toMap(b.x, b.z), s = b.def.size / this.span * S;
       g.fillStyle = b.broken ? '#ff4a3a' : b.def.kind === 'belt' ? '#d9b07a' : b.def.kind === 'house' ? '#e8d8b0' : '#f08a3c'; g.fillRect(x, y, Math.max(1.5, s), Math.max(1.5, s)); }
+    if (ruins) {const [x,y]=this.toMap(ruins.x,ruins.z);g.fillStyle="#94efe0";g.beginPath();g.moveTo(x,y-5);g.lineTo(x+4,y);g.lineTo(x,y+5);g.lineTo(x-4,y);g.closePath();g.fill();}
     if (capsule) { const [x, y] = this.toMap(capsule.x, capsule.z); g.fillStyle = '#ffffff'; g.beginPath(); g.arc(x, y, 3, 0, 7); g.fill(); }
     for (const v of villagers) { const [x, y] = this.toMap(v.pos.x, v.pos.z); g.fillStyle = '#ffe0a0'; g.fillRect(x - 1, y - 1, 2, 2); }
     for (const p of this.pings) { p.t -= dt; const [x, y] = this.toMap(p.x, p.z), r = 4 + (1 - (p.t % 1)) * 6;

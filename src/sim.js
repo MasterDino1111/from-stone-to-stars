@@ -7,6 +7,7 @@ const key = (x, z) => x + ',' + z;
 export class World {
   constructor(scene, models) {
     this.scene = scene; this.models = models;
+    this.floors = new Map(); // deck layer below machines
     this.tiles = new Map();          // tile key -> building
     this.buildings = [];
     this.nodes = [];                 // resource nodes {type, x, z, amount, max, regrow, obj}
@@ -45,17 +46,27 @@ export class World {
 
   // ---------------------------------------------------------------- placement
   footprint(type, x, z) { const s = BUILDINGS[type].size, t = []; for (let i = 0; i < s; i++) for (let j = 0; j < s; j++) t.push([x + i, z + j]); return t; }
+  deckAt(x, z) { return this.floors.get(key(Math.floor(x), Math.floor(z))); }
+  ground(x, z) { const deck = this.deckAt(x, z); return Math.max(height(x, z), deck ? deck.y + .14 : -Infinity); }
+  placementY(type, x, z) {
+    const d = BUILDINGS[type], s = d.size;
+    if (d.kind === 'floor') return Math.max(.35, height(x + .5, z + .5));
+    if (d.water) return 0;
+    if (d.kind === 'belt') return this.ground(x + s / 2, z + s / 2);
+    return Math.max(...this.footprint(type, x, z).map(([tx, tz]) => this.ground(tx + .5, tz + .5)));
+  }
   canPlace(type, x, z) {
     const def = BUILDINGS[type]; let water = 0;
     for (const [tx, tz] of this.footprint(type, x, z)) {
       const cx = tx + 0.5, cz = tz + 0.5;
       if (!inIsland(cx, cz)) return 'Ausserhalb der Insel';
-      if (this.tiles.has(key(tx, tz))) return 'Feld ist belegt';
+      if (this.tiles.has(key(tx, tz)) || (def.kind === 'floor' && this.floors.has(key(tx, tz)))) return 'Feld ist belegt';
       if (this.nodeTiles.has(key(tx, tz))) return 'Hier steht ein Baum, Fels oder Erz';
-      if (isWater(cx, cz)) water++;
+      if (isWater(cx, cz) && !this.deckAt(cx, cz)) water++;
     }
     if (def.water && water === 0) return 'Muss am Fluss stehen';
-    if (!def.water && water > 0) return 'Nicht im Wasser';
+    if (!def.water && !def.shore && def.kind !== 'floor' && water > 0) return 'Baue zuerst einen Holzsteg';
+    if (def.shore && water === def.size ** 2) return 'Die Leiter braucht festen Boden';
     return null;
   }
   place(type, x, z, rot = 0, state = null, forceId = null) {
@@ -64,23 +75,21 @@ export class World {
     const b = { id, type, x, z, rot, def, item: null, prog: 0, buf: {}, out: [], timer: 0, store: {}, working: false };
     if (state) Object.assign(b, state, { id });
     const s = def.size, cx = x + s / 2, cz = z + s / 2;
-    let hy = -1e9; for (const [tx, tz] of this.footprint(type, x, z)) hy = Math.max(hy, height(tx + 0.5, tz + 0.5));
-    if (def.water) hy = 0.0;
-    b.y = def.kind === 'belt' ? height(cx, cz) : hy;
+    b.y = this.placementY(type, x, z);
     const obj = this.models.clone(type);
     obj.scale.setScalar(def.scale);
     obj.position.set(cx, b.y, cz);
     obj.rotation.y = -rot * Math.PI / 2;
     obj.traverse(o => o.userData.building = b);
     this.root.add(obj); b.obj = obj;
-    for (const [tx, tz] of this.footprint(type, x, z)) this.tiles.set(key(tx, tz), b);
+    for (const [tx, tz] of this.footprint(type, x, z)) (def.kind === 'floor' ? this.floors : this.tiles).set(key(tx, tz), b);
     this.buildings.push(b);
     if (def.kind === 'belt') this.refreshBeltLook(b);
     this.onPlace(b, !!state);
     return b;
   }
   remove(b) {
-    for (const [tx, tz] of this.footprint(b.type, b.x, b.z)) this.tiles.delete(key(tx, tz));
+    for (const [tx, tz] of this.footprint(b.type, b.x, b.z)) (b.def.kind === 'floor' ? this.floors : this.tiles).delete(key(tx, tz));
     this.root.remove(b.obj); this.onRemove(b);
     if (b.item?.mesh) this.itemRoot.remove(b.item.mesh);
     this.buildings = this.buildings.filter(o => o !== b);
@@ -95,7 +104,7 @@ export class World {
   refreshBeltLook(b) {
     if (b.def.kind !== 'belt') return;
     const [dx, dz] = DIRS[b.rot];
-    const h0 = height(b.x + 0.5 - dx * 0.5, b.z + 0.5 - dz * 0.5), h1 = height(b.x + 0.5 + dx * 0.5, b.z + 0.5 + dz * 0.5);
+    const h0 = this.ground(b.x + 0.5 - dx * 0.49, b.z + 0.5 - dz * 0.49), h1 = this.ground(b.x + 0.5 + dx * 0.49, b.z + 0.5 + dz * 0.49);
     b.obj.rotation.z = Math.atan2(h1 - h0, 1);  // tilt along flow (local x after y-rotation)
     b.obj.rotation.order = 'YZX';
   }
@@ -198,7 +207,7 @@ export class World {
       if (d.power && !this.powered(b)) speed = 0;
       if (d.elec && !this.hasElec(b)) speed = 0;
       if (b.type === 'rutsche') {
-        const hNext = height(b.x + 0.5 + dx, b.z + 0.5 + dz), hHere = height(b.x + 0.5, b.z + 0.5);
+        const hNext = this.ground(b.x + 0.5 + dx, b.z + 0.5 + dz), hHere = this.ground(b.x + 0.5, b.z + 0.5);
         if (hNext > hHere + 0.12 && b.item.prog >= 0.5) speed = 0;   // can't go uphill
       }
       b.stuck = speed === 0;
@@ -213,7 +222,7 @@ export class World {
         if (!tgt) {   // nothing in front: the item tumbles off the end
           const ex = b.x + 0.5 + dx * 0.55, ez = b.z + 0.5 + dz * 0.55;
           this.itemRoot.remove(b.item.mesh);
-          this.onDrop(b.item.type, ex, height(ex, ez) + b.def.top + 0.15, ez, dx * speed * 1.2, dz * speed * 1.2);
+          this.onDrop(b.item.type, ex, b.y + b.def.top + 0.15, ez, dx * speed * 1.2, dz * speed * 1.2);
           b.item = null; continue;
         }
         if (tgt !== b && this.accepts(tgt, b.item.type)) {
@@ -228,11 +237,12 @@ export class World {
       if (b.def.kind !== 'belt' || !b.item) continue;
       const [dx, dz] = DIRS[b.rot], u = b.item.prog - 0.5;
       const x = b.x + 0.5 + dx * u, z = b.z + 0.5 + dz * u;
-      b.item.mesh.position.set(x, height(x, z) + b.def.top, z);
+      b.item.mesh.position.set(x, b.y + b.def.top, z);
       b.item.mesh.rotation.y = -b.rot * Math.PI / 2;
     }
     // animations
     for (const b of this.buildings) {
+      if (b.type === 'grillstelle' && b.working) { const spit = b.obj.getObjectByName('grill_spit'); if (spit) spit.rotation.x = time * 2; }
       if (b.type === 'dampfmaschine' && b.working) b.obj.getObjectByName('dampfmaschine_schwungrad')?.rotation.set(0, 0, -time * 3);
       if (b.type === 'greifarm') { b.swing = Math.max(0, (b.swing || 0) - dt * 1.6); const ry = Math.sin((1 - b.swing) * Math.PI) * Math.PI; for (const n of ['greifarm_drehteil', 'greifarm_arm_unten', 'greifarm_arm_oben']) { const o = b.obj.getObjectByName(n); if (o) o.rotation.y = ry; } }
       if (b.type === 'wasserrad') b.obj.getObjectByName('wasserrad_rad')?.rotation.set(0, 0, -time * 0.9);
@@ -252,7 +262,7 @@ export class World {
   }
   load(data) {
     for (const b of [...this.buildings]) this.remove(b);
-    for (const s of data.buildings || []) {
+    for (const s of [...(data.buildings || [])].sort((a,b)=>Number(b.t==="steg")-Number(a.t==="steg"))) {
       const b = this.place(s.t, s.x, s.z, s.r, { id: s.id, buf: s.buf || {}, out: s.out || [], store: s.store || {}, timer: s.timer || 0, broken: !!s.broken });
       if (s.item) b.item = { type: s.item, prog: 0, mesh: this.itemMesh(s.item) };
     }

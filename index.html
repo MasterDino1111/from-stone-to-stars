@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Vom Stein zu den Sternen</title>
+<meta name="claude:search" content="Ein 3D-Fabrik- und Aufbauspiel im Browser: Ein Astronaut baut auf einer Insel mit Förderbändern, Maschinen und Erfindungen die Zivilisation von der Steinzeit bis zum Mond wieder auf. Low-Poly-Grafik, jagen, bauen, rutschen. Ähnlich wie Factorio.">
+
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
@@ -151,8 +153,74 @@
   #gfx { width: 100%; text-align: left; display: flex; flex-direction: column; gap: 6px; } #gfx .k { font-size: 12px; font-weight: 700; color: var(--accent); margin-top: 8px; }
   #gfx em { font-style: normal; color: var(--ink); float: right; } #gfx select { font: inherit; background: rgba(0,0,0,.3); color: var(--ink); border: 1px solid var(--line); border-radius: 8px; padding: 4px 6px; }
   .modal .sbox { max-height: 92vh; overflow: auto; }
+  /* v0.7: clearer HUD */
+  #inv { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 5px; width: min(620px, calc(50vw - 140px)); max-width: none; }
+  .chip { min-width: 0; padding: 5px 8px 5px 6px; gap: 6px; font-size: 14.5px; }
+  .chip .ic { font-size: 17px; line-height: 1; width: 20px; text-align: center; flex: none; }
+  .chip small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 66px; }
+  #bar { flex-direction: column; gap: 7px; width: min(980px, max(560px, calc(100vw - 440px))); overflow: visible; }
+  #cats { display: flex; gap: 4px; flex-wrap: wrap; align-items: center; }
+  .cat { border: 1px solid var(--line); background: rgba(255,255,255,.05); color: var(--ink); border-radius: 10px; padding: 5px 10px; font-weight: 700; font-size: 12.5px; }
+  .cat:hover { background: rgba(255,255,255,.1); } .cat.on { border-color: var(--accent); background: rgba(240,138,60,.2); }
+  .cat i { font-style: normal; margin-left: 6px; background: rgba(255,255,255,.12); border-radius: 6px; padding: 0 5px; font-size: 11px; }
+  .cat.x { margin-left: auto; } .cat kbd { font-family: inherit; background: var(--ink); color: #11151d; border-radius: 5px; padding: 0 5px; margin-left: 4px; font-size: 11px; }
+  #tools { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; min-height: 92px; }
+  .tool { width: 124px; position: relative; display: flex; flex-direction: column; gap: 3px; }
+  .tool em { position: absolute; right: 8px; top: 6px; }
+  .tool .bi { font-size: 24px; line-height: 1.1; color: inherit; }
+  .tool .cost, #tip .cost { display: flex; flex-wrap: wrap; gap: 3px; }
+  .tool .cost span, #tip .cost span { font-size: 11px; font-weight: 700; color: var(--ink); background: rgba(255,255,255,.08); border-radius: 6px; padding: 1px 5px; }
+  .tool .cost span.miss, #tip .cost span.miss { color: #ffb4a8; background: rgba(255,107,91,.15); }
+  .rmhint { padding: 14px; color: var(--quiet); font-size: 13.5px; }
+  .barhint { font-size: 11.5px; color: var(--quiet); } .barhint kbd { font-family: inherit; background: rgba(255,255,255,.85); color: #11151d; border-radius: 5px; padding: 0 5px; font-weight: 700; }
+  #tip { position: fixed; left: 50%; bottom: 200px; transform: translateX(-50%); width: min(440px, calc(100vw - 28px)); padding: 12px 15px; pointer-events: none; z-index: 5; }
+  #tip h3 { font-size: 17px; margin-bottom: 4px; } #tip p { margin: 0 0 8px; font-size: 13px; color: var(--quiet); line-height: 1.45; }
+  #tip .io { font-size: 13px; font-weight: 700; margin-bottom: 8px; padding: 6px 9px; border-radius: 9px; background: rgba(63,184,255,.1); color: #cfe6ff; }
+  #tip .io b { color: var(--accent); } #tip small { color: var(--quiet); margin-left: auto; font-size: 11.5px; }
+  #vitals { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); display: flex; align-items: center; gap: 8px; padding: 7px 12px; font-size: 13px; font-weight: 700; }
+  #vitals .vb { width: 150px; height: 9px; border-radius: 5px; background: rgba(0,0,0,.4); overflow: hidden; } #food { height: 100%; width: 100%; background: #8fd16a; transition: width .5s, background .5s; }
+  #vitals kbd { font-family: inherit; background: var(--ink); color: #11151d; border-radius: 6px; padding: 1px 6px; font-size: 11.5px; }
+  #staminaBox { bottom: 62px; }
+  #goal { cursor: pointer; } #goal .k::after { content: ' ▾'; color: var(--quiet); } #goal.mini .k::after { content: ' ▸ (klicken zum Aufklappen)'; }
+  #goal.mini p, #goal.mini .bar, #goal.mini #team { display: none; } #goal.mini { width: auto; max-width: 300px; }
+  #hint { max-width: min(560px, calc(50vw - 120px)); line-height: 1.6; }
+  #menuBtns button { padding: 8px 11px; }
   @media (max-width: 800px) { #goal { width: 220px; } #hint { display: none; } .tool { width: 104px; } }
+  /* 0.7.1: compact field-console design, calm dark surfaces and clear status colours */
+  :root{--panel:rgba(13,26,33,.9);--line:rgba(190,221,220,.2);--ink:#f1f5ef;--quiet:#b6cac9;--accent:#f1b86d;--good:#8ed9b0;--bad:#ff7967}
+  .panel{border-radius:13px;box-shadow:0 6px 24px #07151d32}
+  #start .box{border:1px solid #9bd4c64d;background:linear-gradient(145deg,rgba(14,31,38,.97),rgba(25,48,49,.9));box-shadow:0 24px 80px #0007}
+  #start h1{letter-spacing:-.04em;line-height:.94;text-shadow:0 5px 20px #0006}
+  #start .sub{letter-spacing:.07em;text-transform:uppercase;color:#d9b991;font-size:11px;margin:12px 0}
+  #start .big,.menu button.big{border-radius:9px}
+  button:focus-visible{outline:2px solid #8ed9b0;outline-offset:2px}
+  #inv{width:max-content;max-width:min(calc(50vw - 144px),620px);grid-template-columns:repeat(auto-fit,minmax(84px,1fr));min-width:120px;max-height:148px;overflow:auto}
+  .emptyInv{font-size:12px;color:var(--quiet);padding:4px 8px}
+  .chip{background:#cadfd411;border:1px solid #bad7ca16}
+  #bar{width:min(970px,calc(100vw - 32px));padding:11px;background:#0d2029f3}
+  #cats .cat{border-radius:7px;padding:7px 10px;white-space:nowrap}
+  .cat.on{background:#598b7b44;border-color:#8ed9b0;color:#b6ebd1}
+  #tools .tool{width:126px;min-height:99px;background:#a9c8c20d;border-color:#bad7ca18;border-radius:8px}
+  #tools .tool.on{border-color:#f1b86d;background:#f1b86d17}
+  #tools .tool.poor{opacity:1} #tools .tool.poor .bi{opacity:.65}
+  #tip{bottom:212px;border-left:3px solid #f1b86d;background:#10242eee}
+  #menuBtns button{border:1px solid #b6d6d334;border-radius:8px;background:#10242bdc;color:#edf8ee}
+  #goal{border-top:2px solid #e6ae6c} #vitals{padding:9px 12px}
+  @media(max-width:800px){#inv{max-width:55vw;grid-template-columns:repeat(auto-fit,minmax(72px,1fr))}#bar{width:calc(100vw - 16px);bottom:8px;padding:7px}#cats{flex-wrap:nowrap;overflow:auto}#tip{bottom:159px;max-width:92vw}#tools .tool{width:112px}#goal{width:190px}#vitals{bottom:80px}.touch #vitals{bottom:112px}}
+  @media(max-width:480px){#goal{width:150px;padding:8px}#goal p{font-size:11px}#tip{display:none!important}#inv{max-width:48vw}.chip small{max-width:48px}.chip{font-size:12px}}
+  #researchTools{display:flex;gap:8px;align-items:center;padding:0 0 12px;flex-wrap:wrap}#researchTools input,#researchTools select{font:inherit;color:var(--ink);background:#152d35;border:1px solid var(--line);border-radius:8px;padding:8px 11px;min-width:0}#researchTools input{flex:1}#researchProgress{font-size:12px;color:var(--quiet)}
+  #radio{top:190px;z-index:3}
+  body.building-mode #minimap{bottom:214px;width:140px;height:140px}
+  @media(max-width:800px){
+    #clock{top:88px;font-size:11px;white-space:nowrap;padding:6px 9px}
+    #inv{max-width:min(calc(100vw - 215px),55vw);max-height:78px;min-width:85px}
+    #radio{top:170px;font-size:12px;width:calc(100vw - 36px)}
+    #radio .msg{font-size:13px}
+    body.building-mode #minimap{display:none}
+  }
+  @media(max-width:480px){#inv{max-width:calc(100vw - 180px)}#clock{top:115px}#radio{top:170px}}
 </style>
+
 </head>
 <body>
 <div id="inv" class="panel"></div>
@@ -160,7 +228,9 @@
 <div id="prompt" class="panel hidden"></div>
 <div id="toast"></div>
 <div id="bar" class="panel hidden"></div>
-<div id="hint" class="panel"><span class="keys" style="display:block;margin:0"><kbd>WASD</kbd>laufen · <kbd>E</kbd>sammeln/benutzen · <kbd>Tab</kbd>LUMA · <kbd>B</kbd>bauen · <kbd>R</kbd>drehen · <kbd>X</kbd>abreissen · <kbd>M</kbd>Ton · <kbd>N</kbd>Karte · <kbd>G</kbd>Markieren · <kbd>Shift</kbd>Rennen · <kbd>T</kbd>Emotes · <kbd>P</kbd>Foto · <kbd>U</kbd>Statistik · <kbd>V</kbd>Blaupause · <kbd>Esc</kbd>Menü<br>Rechte Maustaste ziehen: Kamera · Mausrad: Zoom</span></div>
+<div id="hint" class="panel"><span class="keys" style="display:block;margin:0"><kbd>WASD</kbd>laufen · <kbd>E</kbd>benutzen · <kbd>B</kbd>bauen · <kbd>Tab</kbd>LUMA · <kbd>F</kbd>Speer · <kbd>H</kbd>essen · <kbd>T</kbd>Emotes · <kbd>F1</kbd>alle Tasten</span></div>
+<div id="vitals" class="panel hidden" title="Hunger: iss mit H"><span>🍖</span><div class="vb"><div id="food"></div></div><kbd>H</kbd></div>
+<div id="tip" class="panel hidden"></div>
 <div id="clock" class="panel"></div>
 <div id="coop" class="panel hidden"></div>
 <canvas id="minimap" width="190" height="190"></canvas>
@@ -173,18 +243,18 @@
 <div id="fps" class="hidden"></div>
 <div id="chatlog"></div>
 <div id="chat" class="hidden"><input id="chatIn" maxlength="200" placeholder="Nachricht an alle, Enter zum Senden"></div>
-<div id="menuBtns"><button id="btnMenu">Menü</button><button id="btnSound">Ton an</button><button id="btnSave">Speichern</button><button id="btnLuma">LUMA</button><button id="btnBuild">Bauen</button></div>
+<div id="menuBtns"><button id="btnMenu" title="Menü (Esc)">☰ Menü</button><button id="btnSound" title="Ton (M)">🔊 Ton</button><button id="btnSave" title="Speichern">💾 Speichern</button><button id="btnLuma" title="LUMA (Tab)">🧠 LUMA</button><button id="btnBuild" title="Bauen (B)">🔨 Bauen</button></div>
 
 <div id="luma" class="modal hidden"><div class="box panel">
   <header><div class="eye"></div><div><h2>LUMA · Bordcomputer der Aurora</h2><p>Bring mir Rohstoffe, dann erkläre ich dir, wie man etwas Neues erfindet.</p></div><button class="close" id="lumaX">Schliessen (Tab)</button></header>
-  <div id="cards"></div>
+  <div id="researchTools"><input id="researchSearch" type="search" placeholder="Erfindungen suchen …" aria-label="Erfindungen suchen"><select id="researchFilter" aria-label="Forschungsstatus"><option value="all">Alle</option><option value="open">Verfügbar</option><option value="done">Erforscht</option></select><span id="researchProgress"></span></div><div id="cards"></div>
 </div></div>
 
 <div id="start" class="modal"><div class="box panel">
   <h1>Vom Stein<br>zu den Sternen</h1>
-  <div class="sub">Version 0.6.3 · Von der Steinzeit bis zum Mond</div>
+  <div class="sub">Version 0.7.1 · Neue Horizonte</div>
   <div id="mMain" class="menu">
-    <p>Deine Kapsel ist abgestürzt. Die Erde hat alle Technik vergessen. Sammle Rohstoffe, erfinde mit LUMA neue Maschinen und baue die ersten Förderbänder der neuen Welt, allein oder mit Freunden.</p>
+    <p>Deine Kapsel ist abgestürzt. Sammle Rohstoffe, erfinde mit LUMA neue Maschinen und entdecke die Insel – allein oder mit Freunden.</p>
     <button class="big" id="play" disabled>Lädt …</button>
     <button class="mbtn" id="mHost" disabled>Co-op: Spiel hosten</button>
     <button class="mbtn" id="mJoinOpen" disabled>Co-op: Beitreten</button>
@@ -232,7 +302,7 @@
 
 <div id="controls" class="modal hidden"><div class="sbox panel menu" style="width:min(560px,calc(100vw - 28px))">
   <h2>Steuerung</h2>
-  <div class="keys"><kbd>WASD</kbd><span>laufen, <kbd>Leertaste</kbd> springen</span><kbd>E</kbd><span>Baum, Fels oder Erz abbauen, Maschinen befüllen, Kisten leeren</span><kbd>Tab</kbd><span>LUMA öffnen und erfinden</span><kbd>B</kbd><span>Baumodus, <kbd>R</kbd> drehen, Maus ziehen für Bandstrecken</span><kbd>X</kbd><span>Abrissmodus</span><kbd>M</kbd><span>Ton an/aus (mit Kopfhörern am schönsten)</span><kbd>Esc</kbd><span>Menü</span><kbd>N</kbd><span>Minikarte an/aus</span><kbd>G</kbd><span>Stelle markieren (sehen alle im Co-op)</span><kbd>Shift</kbd><span>Rennen (Ausdauer)</span><kbd>T</kbd><span>Emote-Rad (dann 1–0 oder klicken)</span><kbd>U</kbd><span>Produktions-Statistik</span><kbd>V</kbd><span>Blaupause: 2 Ecken klicken, dann Kopie platzieren</span><kbd>C</kbd><span>Mikrofon stumm (Sprachchat)</span><kbd>Y</kbd><span>bei Sternschnuppen: Wunsch</span><kbd>P</kbd><span>Fotomodus: WASD fliegen, Q/E hoch/runter, F Foto</span><kbd>Enter</kbd><span>Chat im Co-op</span><kbd>Maus</kbd><span>rechte Taste ziehen: Kamera drehen, Mausrad: Zoom</span></div>
+  <div class="keys"><kbd>WASD</kbd><span>laufen, <kbd>Leertaste</kbd> springen</span><kbd>E</kbd><span>Baum, Fels oder Erz abbauen, Maschinen befüllen, Kisten leeren</span><kbd>Tab</kbd><span>LUMA öffnen und erfinden</span><kbd>B</kbd><span>Baumodus, <kbd>R</kbd> drehen, Maus ziehen für Bandstrecken</span><kbd>X</kbd><span>Abrissmodus</span><kbd>M</kbd><span>Ton an/aus (mit Kopfhörern am schönsten)</span><kbd>Esc</kbd><span>Menü</span><kbd>N</kbd><span>Minikarte an/aus</span><kbd>G</kbd><span>Stelle markieren (sehen alle im Co-op)</span><kbd>Shift</kbd><span>Rennen (Ausdauer)</span><kbd>T</kbd><span>Emote-Rad (dann 1–0 oder klicken)</span><kbd>U</kbd><span>Produktions-Statistik</span><kbd>V</kbd><span>Blaupause: 2 Ecken klicken, dann Kopie platzieren</span><kbd>C</kbd><span>Mikrofon stumm (Sprachchat)</span><kbd>Y</kbd><span>bei Sternschnuppen: Wunsch</span><kbd>P</kbd><span>Fotomodus: WASD fliegen, Q/E hoch/runter, F Foto</span><kbd>F</kbd><span>Speer werfen (nach der Erfindung „Speer und Grillstelle“), zielt auf Tiere vor dir</span><kbd>H</kbd><span>essen: Braten, Nahrung oder rohes Fleisch</span><kbd>Q</kbd><span>im Baumodus: nächste Gruppe</span><kbd>F1</kbd><span>diese Übersicht</span><kbd>Enter</kbd><span>Chat im Co-op</span><kbd>Maus</kbd><span>rechte Taste ziehen: Kamera drehen, Mausrad: Zoom</span></div>
   <button class="big" data-close="controls">Zurück</button>
 </div></div>
 

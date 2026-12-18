@@ -1,5 +1,14 @@
 # Changelog
 
+- v0.7.1: Neue Horizonte (Wiederherstellung aus dem 0.7-Browserbuild)
+  - Forschung, Speerjagd (Hasen und Rehe), nachwachsende Tierpopulation, Fleisch, Fell, Grillen, Hunger und Essen; Hunger in den Einstellungen abschaltbar.
+  - Holzstege als eigene Bauebene mit darüberliegenden Förderbändern und Gebäuden; Spielplatz mit Rutschbahn und Trampolin.
+  - Vier neue Erfolge und Anzugfarben, neue Handelsangebote, zusätzliche Touch-Steuerung und Fehlerkorrektur für Items am Inselrand.
+  - Neu: detaillierte Low-Poly-Spielplatz- und Grillmodelle, gemeinsame prozedurale Holz-, Gesteins- und Stofftexturen, feinere Terrainfarben.
+  - Neu: gruppiertes Baumenü, Materialbedarf, kompakteres Inventar, HUD, ein- und ausklappbare Ziele, LUMA-Forschungssuche und Filter.
+  - Neu: verfallene Bergstation mit einmaligem Forschungslager; Markierung auf der Minikarte (Einzelspieler/Host).
+  - Automatisierte Tests für Daten, Bau-Ebenen, Produktion, Tierjagd, Modelle und Bergstation.
+
 - v0.6.3: Spiel bleibt nicht mehr stehen
   - Fehler behoben: Wenn der Fuchs nach ein bis zwei Minuten Stillstand zu graben anfing, blieb das ganze Spiel stehen
   - Jeder Teil eines Bildes läuft jetzt für sich: Ein Fehler in einem Teil hält nie mehr das ganze Spiel an, sondern wird kurz angezeigt

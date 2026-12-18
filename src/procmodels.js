@@ -175,6 +175,8 @@ const itemKristall = () => { const g = new THREE.Group(); g.add(mesh(new THREE.O
 const itemMond = () => { const g = new THREE.Group(); g.add(mesh(jitter(new THREE.DodecahedronGeometry(0.14, 0), 0.03).translate(0, 0.12, 0), M('#c8c8cc'))); return g; };
 
 export function buildProcModels(TPL) {
+  wood.name='wood';woodD.name='wood_dark';woodL.name='wood_light';stone.name='stone';stoneD.name='stone_dark';cloth.name='cloth';straw.name='thatch';
+  Object.assign(TPL,{steg:deckModel(),grillstelle:grillModel(),spielrutsche:playgroundSlide(),trampolin:trampoline(),item_fleisch:meat("#ba655a"),item_braten:meat("#92502c"),item_fell:hide()});
   TPL.sandhaufen = sandhaufen();
   TPL.item_sand = itemSand();
   TPL.item_nahrung = itemNahrung();
@@ -199,3 +201,55 @@ export function buildProcModels(TPL) {
   for (const k of ['sandhaufen', 'item_sand', 'item_nahrung', 'sandgrube', 'feld', 'fischerei', 'sternwarte'])
     TPL[k].traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
 }
+
+// New low-poly structures, with individual boards, braces, bolts and material variations.
+const rust = M('#b76b41', {m:.55,r:.5}), iron = M('#384a51',{m:.65,r:.4}), teal = M('#488f8c'), pale = M('#edc594');
+function deckModel() {
+  const g=new THREE.Group();
+  for(let i=0;i<6;i++) g.add(box(.152,.12,.99,[wood,woodL,woodD][i%3],-.416+i*.166,.08,0));
+  for(const x of [-.36,.36]) for(const z of [-.36,.36]) {
+    g.add(cyl(.055,.075,2.15,woodD,x,-.97,z,6));
+    g.add(cyl(.075,.075,.07,iron,x,.17,z,7));
+  }
+  for(const z of [-.35,.35]) g.add(box(.96,.12,.12,woodD,0,-.05,z));
+  return g;
+}
+function grillModel() {
+  const g=new THREE.Group();
+  for(let i=0;i<11;i++){const a=i/11*Math.PI*2;g.add(mesh(jitter(new THREE.DodecahedronGeometry(.135),.02), i%2?stone:stoneD,Math.sin(a)*.32,.12,Math.cos(a)*.32));}
+  g.add(cyl(.29,.33,.09,M('#432d25'),0,.06,0,12));
+  for(let i=0;i<8;i++){const a=i*2.4;g.add(mesh(new THREE.DodecahedronGeometry(.075),M(i%2?'#ec7d32':'#702b17',{e:'#da4a18',ei:.4}),Math.sin(a)*.22,.11,Math.cos(a)*.22));}
+  for(const x of [-.39,.39]) {g.add(cyl(.035,.05,.62,woodD,x,.31,0));g.add(box(.08,.08,.19,iron,x,.59,0));}
+  const spit=new THREE.Group();spit.name='grill_spit';spit.position.y=.58;
+  spit.add(mesh(new THREE.CylinderGeometry(.025,.025,.96,8).rotateZ(Math.PI/2),iron));
+  spit.add(mesh(new THREE.SphereGeometry(.17,9,6).scale(1.7,.75,1),M('#9b4d2c',{r:.85})));
+  for(const x of [-.14,0,.14])spit.add(box(.027,.27,.03,M('#d99754'),x,0,.035));
+  spit.add(box(.05,.22,.04,woodL,.53,.09,0));g.add(spit);return g;
+}
+function playgroundSlide(){
+  const g=new THREE.Group(), rail=M('#b8c3c5',{r:.38,m:.5});
+  for(const z of [-.43,.43]){
+    for(const x of [-1.15,-.75])g.add(box(.12,2.2,.12,woodD,x,1.1,z));
+    g.add(box(.12,.74,.12,woodD,.95,.37,z));
+    const ladder=box(.07,2.4,.07,iron,-1.37,1.04,z);ladder.rotation.z=-.15;g.add(ladder);
+    const r=box(2.65,.13,.09,teal,.1,1.24,z);r.rotation.z=-.69;g.add(r);
+    g.add(box(.76,.1,.1,woodL,-.98,2.08,z));
+  }
+  for(let i=0;i<8;i++)g.add(box(.1,.065,.83,woodL,-1.5+i*.035,.24+i*.24,0));
+  const ramp=box(2.63,.08,.82,rail,.1,1.24,0);ramp.rotation.z=-.69;g.add(ramp);
+  g.add(box(.78,.12,.92,wood,-1.02,2.13,0));
+  for(const z of [-.42,.42]){g.add(box(.08,.65,.08,woodD,-1.12,2.42,z));g.add(box(.78,.08,.08,teal,-1.03,2.72,z));}
+  return g;
+}
+function trampoline(){
+ const g=new THREE.Group();const mat=M('#233b43',{r:.95});
+ g.add(cyl(.84,.84,.075,mat,0,.38,0,28));g.add(mesh(new THREE.TorusGeometry(.88,.09,8,32).rotateX(Math.PI/2),teal,0,.41,0));
+ for(let i=0;i<10;i++){const a=i/10*Math.PI*2;const x=Math.cos(a),z=Math.sin(a);
+   g.add(cyl(.037,.05,.4,iron,x*.78,.2,z*.78,7));
+   const spring=box(.22,.028,.036,rust,x*.78,.4,z*.78,-a);g.add(spring);
+ }
+ for(let i=0;i<3;i++) g.add(mesh(new THREE.TorusGeometry(.29+i*.18,.008,4,24).rotateX(Math.PI/2),M('#57747a'),0,.424,0));
+ return g;
+}
+function meat(c){const g=new THREE.Group();g.add(mesh(new THREE.DodecahedronGeometry(.16).scale(1.5,.65,1),M(c),0,.11,0));g.add(cyl(.04,.04,.16,pale,.08,.1,.02,7));return g;}
+function hide(){const g=new THREE.Group();const sh=new THREE.Shape();sh.moveTo(-.22,-.14);sh.lineTo(-.11,-.19);sh.lineTo(0,-.1);sh.lineTo(.19,-.18);sh.lineTo(.25,.06);sh.lineTo(.1,.17);sh.lineTo(-.14,.15);sh.closePath();g.add(mesh(new THREE.ShapeGeometry(sh).rotateX(-Math.PI/2),M('#b49067'),0,.07,0));return g;}

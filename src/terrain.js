@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { grain } from './visuals.js';
 
 export const R = 82;          // island radius in tiles (meters)
 export const N = 200;          // grid is N x N tiles, centred on 0
@@ -65,11 +66,13 @@ export function buildTerrain() {
     else if (hy < 0.35) c.copy(C.sand);
     else if (slope > 0.55 || hy > 3.4) c.copy(C.rock);
     else c.copy(hash(Math.floor(xs / 2), Math.floor(zs / 2)) > 0.5 ? C.grass : C.grass2);
+    c.multiplyScalar(.92 + vnoise(xs*.35,zs*.35)*.18);
     for (let k = 0; k < 3; k++) { cols[(i + k) * 3] = c.r; cols[(i + k) * 3 + 1] = c.g; cols[(i + k) * 3 + 2] = c.b; }
   }
   g.setAttribute('color', new THREE.BufferAttribute(cols, 3));
   g.computeVertexNormals();
-  const mesh = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.95 }));
+  const tex=grain('terrain').clone();tex.repeat.set(100,100);tex.needsUpdate=true;
+  const mesh = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, map:tex, flatShading: true, roughness: 0.95 }));
   mesh.receiveShadow = true;
   mesh.name = 'terrain';
 
