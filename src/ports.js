@@ -27,14 +27,14 @@ export class Ports {
   constructor(scene, world) { this.scene = scene; this.world = world; this.g = new THREE.Group(); scene.add(this.g); this.key = ''; }
   clear() { this.g.traverse(o => { if (o.isSprite) { o.material.map.dispose(); o.material.dispose(); } }); this.g.clear(); this.key = ''; }
   arrow(x, z, dir, mat, y) {
-    const m = new THREE.Mesh(arrowGeo, mat); m.position.set(x, y ?? Math.max(0, height(x, z)) + 0.06, z);
+    const m = new THREE.Mesh(arrowGeo, mat); m.position.set(x, y ?? Math.max(0, this.world.ground(x, z)) + 0.06, z);
     m.rotation.y = -Math.atan2(dir[1], dir[0]); m.renderOrder = 6; this.g.add(m); return m;
   }
   show(type, x, z, rot, b = null) {
     const key = `${type},${x},${z},${rot},${b?.out?.length || 0}`; if (key === this.key) return; this.clear(); this.key = key;
     const d = BUILDINGS[type]; if (!d) return;
     const s = d.size, cx = x + s / 2, cz = z + s / 2, [dx, dz] = DIRS[rot];
-    const top = (px, pz) => Math.max(0, height(px, pz)) + 0.06;
+    const top = (px, pz) => Math.max(0, this.world.ground(px, pz)) + 0.06;
     if (d.kind === 'belt' || d.kind === 'inserter') {
       this.arrow(cx - dx * 0.75, cz - dz * 0.75, [dx, dz], IN); this.arrow(cx + dx * 0.75, cz + dz * 0.75, [dx, dz], OUT);
       if (d.kind === 'inserter') { const l = label('Greifarm: nimmt hinten, legt vorne ab', '#ff9a3c'); l.position.set(cx, top(cx, cz) + 1.6, cz); this.g.add(l); }

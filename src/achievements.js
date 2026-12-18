@@ -1,5 +1,7 @@
 // Achievements with small rewards (suit colours, patches, the robot companion).
 export const ACH = [
+  ...[['jaeger','Jäger','hunt','Jagdgrün'], ['grill','Grillmeister','cook','Glut'], ['rutschen','Rutschpartie','slide','Lagune'], ['himmel','Himmelsstürmer','bounce','Polarlicht']].map(([id,name,key,color])=>({id,name,desc:'Meistere die neue Aktivität',check:c=>c.local[key]>=1,reward:'Anzugfarbe '+color})),
+
   { id: 'holz100', name: 'Holzfäller', desc: '100 Holz gesammelt', check: c => c.stats.holz >= 100, reward: 'Anzugfarbe Waldgrün' },
   { id: 'erfinder', name: 'Erfinder', desc: '5 Dinge erfunden', check: c => c.state.researched.length >= 5, reward: 'Begleiter Roboter' },
   { id: 'genie', name: 'Genie', desc: '12 Dinge erfunden', check: c => c.state.researched.length >= 12, reward: 'Abzeichen Atom' },
@@ -21,6 +23,8 @@ export const ACH = [
   { id: 'highfive', name: 'Gib mir fünf', desc: 'Ein High Five im Co-op', check: c => c.local.highfive >= 1, reward: 'Abzeichen Herz' },
 ];
 export const SUIT_COLORS = [
+  {id:'jagdgruen',name:'Jagdgrün',c:'#647d48',ach:'jaeger'}, {id:'glut',name:'Glut',c:'#f59063',ach:'grill'}, {id:'lagune',name:'Lagune',c:'#36b6b0',ach:'rutschen'}, {id:'polarlicht',name:'Polarlicht',c:'#b49df4',ach:'himmel'},
+
   { id: 'weiss', name: 'Weiss', c: '#f2f2f2' }, { id: 'grau', name: 'Mondgrau', c: '#b8bcc4' }, { id: 'sand', name: 'Sand', c: '#e6d5b0' },
   { id: 'gruen', name: 'Waldgrün', c: '#5f8f4a', ach: 'holz100' }, { id: 'orange', name: 'Signalorange', c: '#ff8a3c', ach: 'fabrik' }, { id: 'kupfer', name: 'Kupfer', c: '#c87a4a', ach: 'band50' },
   { id: 'schwarz', name: 'Kohleschwarz', c: '#3a3a40', ach: 'kohle' }, { id: 'bronze', name: 'Bronze', c: '#c9953c', ach: 'bronze' }, { id: 'blau', name: 'Himmelblau', c: '#7fb7ff', ach: 'dorf' },

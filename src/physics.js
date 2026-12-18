@@ -71,7 +71,7 @@ export class Physics {
         b.wakeUp();
         if (!it.wet) { it.wet = true; this.onSplash(p.x, p.z, Math.min(1.5, Math.abs(b.velocity.y) / 4)); }
       } else if (p.y > 0.3) it.wet = false;
-      if (p.y < -5 || Math.hypot(p.x, p.z) > 70) { this.remove(it); continue; }
+      if (p.y < -5 || Math.hypot(p.x, p.z) > R + 12) { this.remove(it); continue; }
       // pickup: magnet when the player is close and the item has settled a bit
       const dx = playerPos.x - p.x, dz = playerPos.z - p.z, dy = playerPos.y + 0.8 - p.y, d = Math.hypot(dx, dy, dz);
       if (it.age > 0.7 && (d < 2.6 || it.magnet)) {

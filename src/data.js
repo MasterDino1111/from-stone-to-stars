@@ -1,5 +1,8 @@
 // Game data: items, buildings, research. All numbers are prototype starting values.
 export const ITEMS = {
+  fleisch: { name: 'Rohes Fleisch', color: '#c56a65', model: 'item_fleisch' },
+  braten: { name: 'Braten', color: '#a46a37', model: 'item_braten' },
+  fell: { name: 'Fell', color: '#d3aa84', model: 'item_fell' },
   holz: { name: 'Holz', color: '#B07A45', model: 'item_holz' },
   stein: { name: 'Stein', color: '#9A948A', model: 'item_stein' },
   erz: { name: 'Erz', color: '#B5653A', model: 'item_erz' },
@@ -24,6 +27,11 @@ export const NODE_NAME = { baum: 'Baum', fels: 'Fels', erz: 'Erz', sand: 'Sand',
 
 // size = footprint in tiles; scale = model scale; kind = belt | producer | crafter | storage | power
 export const BUILDINGS = {
+  grillstelle: { name: 'Grillstelle', size: 1, scale: 1, kind: 'crafter', input: { fleisch: 1, holz: 1 }, makes: 'braten', time: 5, cost: { stein: 8, holz: 4 }, desc: 'Brät 1 Fleisch mit 1 Holz zu einem Braten.' },
+  steg: { name: 'Holzsteg', size: 1, scale: 1, kind: 'floor', cost: { holz: 3 }, desc: 'Plattform über Wasser: darüber laufen und Gebäude darauf platzieren.' },
+  spielrutsche: { name: 'Rutschbahn', size: 3, scale: 1, kind: 'fun', shore: true, cost: { holz: 24, kupfer: 4, fell: 2 }, desc: 'Mit E zur Leiter und hinunterrutschen, auch ins Wasser.' },
+  trampolin: { name: 'Trampolin', size: 2, scale: 1, kind: 'fun', walk: true, cost: { holz: 8, fell: 4 }, desc: 'Hüpfe auf dem Trampolin. Halte Leertaste für einen besonders hohen Sprung.' },
+
   rutsche: { name: 'Holzrutsche', size: 1, scale: 1, kind: 'belt', speed: 1.1, top: 0.25, cost: { holz: 1 },
     desc: 'Transportiert Items. Läuft nur geradeaus oder bergab.' },
   lederband: { name: 'Lederband', size: 1, scale: 1, kind: 'belt', speed: 2.4, top: 0.47, power: true, cost: { holz: 2, kupfer: 1 },
@@ -88,6 +96,10 @@ export const BUILDINGS = {
 };
 
 export const RESEARCH = [
+  { id: 'jagd', unlocks: ['grillstelle'], cost: { holz: 10, stein: 6 }, needs: [], fact: 'Archäologische Funde belegen, dass Holzspeere bereits in der Altsteinzeit genutzt wurden.', luma: 'Ein Speer und kontrolliertes Feuer helfen dir, Nahrung zu gewinnen. F wirft, H isst.' },
+  { id: 'stege', unlocks: ['steg'], cost: { holz: 15, stein: 4 }, needs: ['rutsche'], fact: 'Prähistorische Pfahlbauten gab es auch an Schweizer Seen.', luma: 'Mit Holzplattformen erschliessen wir Gewässer und verbinden Ufer.' },
+  { id: 'spielplatz', unlocks: ['spielrutsche', 'trampolin'], cost: { holz: 20, fell: 3, kupfer: 2 }, needs: ['jagd', 'lehmofen'], fact: 'Eine Rutschbahn verwandelt Lageenergie in Bewegungsenergie.', luma: 'Nicht nur Maschinen gehören zur Zivilisation. Bauen wir auch Orte zum Spielen!' },
+
   { id: 'meiler', unlocks: ['meiler'], cost: { holz: 6, stein: 4 }, needs: [],
     fact: 'Echte Köhler haben jahrhundertelang so gearbeitet: Ein Meiler brennt bis zu zwei Wochen lang.',
     luma: 'Holz, das ohne Sauerstoff erhitzt wird, verbrennt nicht. Es wird zu Holzkohle: fast reiner Kohlenstoff, der viel heisser brennt.' },
@@ -150,7 +162,7 @@ export const RESEARCH = [
     luma: 'Elektrizität! Mit Kupferdraht, Glas und Gold aus der Höhle baue ich Solarzellen, Lampen und Chips. Jetzt kann ich wieder richtig denken.' },
 ];
 
-export const RESEARCH_NAMES = { meiler: 'Kohlemeiler', rutsche: 'Holzrutsche und Kiste', holzfaeller: 'Holzfäller-Posten', steinbruch: 'Steinbruch',
+export const RESEARCH_NAMES = { jagd: 'Speer und Grillstelle', stege: 'Holzsteg', spielplatz: 'Spielplatz', meiler: 'Kohlemeiler', rutsche: 'Holzrutsche und Kiste', holzfaeller: 'Holzfäller-Posten', steinbruch: 'Steinbruch',
   lehmofen: 'Lehmofen', erzmine: 'Erzmine', wasserrad: 'Wasserrad und Lederband', dorf: 'Dorf: Hütte, Feld, Fischerei', glas: 'Glas', zinn: 'Zinnmine',
   bronze: 'Bronze', sternwarte: 'Sternwarte', rakete: 'Rakete', eisen: 'Eisen', dampf: 'Dampfmaschine', greifarm: 'Greifarm', tunnel: 'Bandtunnel', stall: 'Ziegenstall', dorf2: 'Brunnen, Markt und Schule', strom: 'Elektrizität' };
 export const CAPSULE_NEED = { bronze: 20, glas: 15, kupfer: 20 };

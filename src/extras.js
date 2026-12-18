@@ -92,7 +92,7 @@ export class Trader {
     this.dock = new THREE.Vector3(10, 0, 84); this.sea = new THREE.Vector3(10, 0, 160);
   }
   newOffers() {
-    const want = ['holz', 'stein', 'kohle', 'kupfer', 'nahrung', 'sand'], give = ['glas', 'zinn', 'bronze', 'eisen', 'gold', 'kristall', 'chip'];
+    const want = ['holz', 'stein', 'kohle', 'kupfer', 'nahrung', 'sand', 'fell', 'braten'], give = ['glas', 'zinn', 'bronze', 'eisen', 'gold', 'kristall', 'chip'];
     const pick = a => a[Math.floor(Math.random() * a.length)];
     this.offers = Array.from({ length: 3 }, () => { const w = pick(want), g = pick(give); return { w, wn: 10 + Math.floor(Math.random() * 4) * 5, g, gn: 1 + Math.floor(Math.random() * 3) }; });
   }

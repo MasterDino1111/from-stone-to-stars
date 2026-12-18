@@ -78,6 +78,26 @@ export class Animals {
     this.fish = fish(); this.fish.visible = false; scene.add(this.fish); this.fishT = -1; this.nextFish = 5;
   }
 
+  hunt(pos, face) {
+    const fwd = new THREE.Vector3(Math.cos(face), 0, -Math.sin(face));
+    let best = null, score = Infinity;
+    for (const [list, deer] of [[this.rabbits, false], [this.deer, true]]) for (const a of list) {
+      if (!a.o.visible) continue;
+      const d = a.o.position.clone().sub(pos); d.y = 0; const range = d.length();
+      if (range > 16 || range < .05 || d.normalize().dot(fwd) < .68) continue;
+      if (range < score) { best = { a, deer }; score = range; }
+    }
+    if (!best) return null;
+    const {a, deer} = best; a.hp = (a.hp ?? (deer ? 2 : 1)) - 1;
+    const killed = a.hp <= 0; if (killed) { a.o.visible = false; a.respawn = 45; }
+    return { pos: a.o.position.clone(), killed, deer };
+  }
+  revive(a, dt) {
+    if (a.o.visible) return true;
+    a.respawn -= dt;
+    if (a.respawn <= 0) { const p = randomLand(); a.o.position.copy(p); a.target.copy(p); if (a.home) a.home.copy(p); a.hp = undefined; a.o.visible = true; }
+    return false;
+  }
   update(dt, t, player, env) {
     const day = env.day, rain = env.rain;
     // songbird flocks
@@ -114,6 +134,7 @@ export class Animals {
     }
     // rabbits: hop around, flee from the player
     for (const r of this.rabbits) {
+      if (!this.revive(r, dt)) continue;
       const o = r.o, d = Math.hypot(player.x - o.position.x, player.z - o.position.z);
       if (d < 4 && !r.flee) { r.flee = true; const away = new THREE.Vector3(o.position.x - player.x, 0, o.position.z - player.z).normalize().multiplyScalar(7);
         const tgt = o.position.clone().add(away); if (free(tgt.x, tgt.z)) r.target.copy(tgt); else r.target.copy(randomLand(r.home.x, r.home.z, 8)); r.rest = 0; }
@@ -127,6 +148,7 @@ export class Animals {
     }
     // deer: graze, wander, run away
     for (const k of this.deer) {
+      if (!this.revive(k, dt)) continue;
       const o = k.o, d = Math.hypot(player.x - o.position.x, player.z - o.position.z);
       k.call -= dt; if (k.call < 0) { k.call = 25 + Math.random() * 40; this.sound?.deer(o.position.x, o.position.y, o.position.z); }
       if (d < 8 && k.speed < 3) { const away = new THREE.Vector3(o.position.x - player.x, 0, o.position.z - player.z).normalize().multiplyScalar(16);

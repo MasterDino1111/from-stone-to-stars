@@ -6,7 +6,7 @@ export function setupTouch({ keys, cam, press }) {
   const ui = document.createElement('div'); ui.id = 'touchui';
   ui.innerHTML = `<div id="joy"><div id="knob"></div></div>
     <div id="tbtns"><button data-k="KeyE">E</button><button data-k="Space">⤒</button><button data-k="ShiftLeft" data-hold="1">🏃</button>
-    <button data-k="KeyB">🔨</button><button data-k="KeyT">😀</button><button data-k="Escape">☰</button></div>`;
+    <button data-k="KeyB">🔨</button><button data-k="KeyT">😀</button><button data-k="KeyF">🏹</button><button data-k="KeyH">🍖</button><button data-k="KeyQ">↻</button><button data-k="Escape">☰</button></div>`;
   document.body.appendChild(ui);
   const joy = ui.querySelector('#joy'), knob = ui.querySelector('#knob');
   let jid = null, cx = 0, cy = 0, lid = null, lx = 0, ly = 0;
