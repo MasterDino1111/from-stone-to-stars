@@ -1,5 +1,15 @@
 # Changelog
 
+- v1.3 – Abenteuer
+  - Intro-Cutscene: Sonnensturm, Absturz der Kapsel, Landung und das Ziel. Im Koop sieht man die Mitspieler. Jederzeit im Pausenmenü: „Intro ansehen“.
+  - LUMA spricht mit Roboterstimme (abschaltbar in den Einstellungen).
+  - Bergdorf mit vier Überlebenden (Hanna, Oskar, Lina, Ruedi), Aufgaben, Belohnungen und Häusern, die wieder aufgebaut werden.
+  - Dorfbewohner so gross wie der Spieler und detaillierter, Steinhütten grösser (3×3).
+  - Weihnachten (im Dezember): Baum zum Schmücken, 12 versteckte Geschenke, Schneefall, Weihnachtsanzug.
+  - Kochtopf mit Rezepten und Kräften (Tempo, Glück, Luft). Tauchen mit Q: Korallen, Perlen, versunkene Kisten.
+  - Telegraf mit Morse-Rätseln und Schatzkiste, Blitzableiter (Maschinen doppelt so schnell), Sternbilder-Spiel in der Sternwarte.
+  - Basis-Module auf Planeten (B), Meteoritenschauer in der Nacht, zahme Alien-Begleiter.
+
 - v1.2 – Freunde und Musik
   - Neue Musik: ruhiges, nostalgisches Klavier mit Hall und Pausen zwischen den Stücken. Zwölf Themen: Morgenwiese, Sonnige Felder, Abendlicht, Sternennacht, Tiefe Stollen, Mondstaub und eines für jeden Planeten.
   - Gemeinschaft (O oder Knopf „Freunde“): eigener Freundescode, Freundesliste mit Online-Status und Ort, direkt beitreten, Einladungen, Geschenke (Rohstoffe oder Taler), Chat und Kartenansicht der Insel eines Freundes.

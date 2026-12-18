@@ -74,7 +74,15 @@ export function person(seed) {
   const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d');
   x.fillStyle = '#ffffff'; x.beginPath(); x.arc(32, 28, 24, 0, 7); x.fill(); x.fillStyle = '#e8463a'; x.font = 'bold 34px sans-serif'; x.textAlign = 'center'; x.fillText('!', 32, 41);
   const bub = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), depthTest: false })); bub.scale.setScalar(0.35); bub.position.y = 1.55; bub.visible = false; g.add(bub);
-  g.scale.setScalar(0.92 + (seed % 5) * 0.04);
+  // v1.3: as tall as the player, with more detail: rosy cheeks, smile, eyelids, sleeves, boots, a satchel strap
+  g.scale.setScalar((0.92 + (seed % 5) * 0.04) * 1.36);
+  for (const z of [-0.075, 0.075]) head.add(mesh(new THREE.SphereGeometry(0.022, 5, 4).scale(.4, .7, 1), M('#e88a7a'), 0.108, 0.06, z));
+  const smile = mesh(new THREE.TorusGeometry(0.025, 0.006, 4, 8, Math.PI), M('#7a3a2a'), 0.124, 0.035, 0); smile.rotation.set(0, Math.PI / 2, Math.PI); head.add(smile);
+  for (const e of eyes) { const lid = mesh(new THREE.SphereGeometry(0.021, 6, 3, 0, Math.PI * 2, 0, Math.PI / 2).scale(.55, 1, 1.05), skin, 0, 0.002, 0); lid.name = 'lid'; lid.scale.y = .15; e.add(lid); }
+  for (const z of [-0.2, 0.2]) body.add(mesh(new THREE.CylinderGeometry(0.05, 0.045, 0.06, 6), M(new THREE.Color(tunicC).multiplyScalar(.8)), 0, 0.24, z));
+  const strap = mesh(new THREE.BoxGeometry(0.03, 0.55, 0.02), belt, 0.15, 0.24, 0); strap.rotation.x = 0.55; body.add(strap);
+  body.add(mesh(new THREE.BoxGeometry(0.06, 0.13, 0.16), M('#8a5a32'), 0.0, 0.0, -0.21));
+  for (const L of [legL, legR]) L.joint.add(mesh(new THREE.CylinderGeometry(0.058, 0.06, 0.12, 6), shoe, 0, -0.2, 0));
   detail(body,(b,p,t,h)=>{
     const scarf=[0x208a88,0xc14931,0xf2aa41,0x40639c][seed%4];
     h(scarf,0,.45,0,.121,.028,Math.PI/2);
@@ -93,7 +101,7 @@ export class Villagers {
     const huts = this.world.buildings.filter(b => b.type === 'steinhuette');
     for (const h of huts) for (let k = 0; k < 2; k++) if (!this.list.some(v => v.hut === h && v.k === k)) {
       const p = person(this.seed++); this.scene.add(p.g);
-      const pos = new THREE.Vector3(h.x + 1 + (k ? 0.7 : -0.7), h.y, h.z + 2.3);
+      const pos = new THREE.Vector3(h.x + 1.5 + (k ? 0.9 : -0.9), h.y, h.z + 3.4);
       p.g.position.copy(pos);
       this.list.push({ ...p, name: NAMES[(this.seed - 2) % NAMES.length], hut: h, k, pos, visY: pos.y, target: null, job: null, state: 'idle', t: Math.random() * 3, walk: 0, face: 0, spd: 0, blinkT: Math.random() * 4, lookT: 0, look: 0 });
     }
@@ -118,10 +126,10 @@ export class Villagers {
       const sleep = night > 0.75;
       if (v.t <= 0) {
         v.t = 6 + Math.random() * 8;
-        if (sleep) { v.job = null; v.state = 'walk'; v.target = new THREE.Vector3(v.hut.x + 1, v.hut.y, v.hut.z + 1.1); v.goal = 'sleep'; }
+        if (sleep) { v.job = null; v.state = 'walk'; v.target = new THREE.Vector3(v.hut.x + 1.5, v.hut.y, v.hut.z + 1.6); v.goal = 'sleep'; }
         else { const was = v.job; v.job = this.jobFor(v); v.state = 'walk'; v.basket.visible = !!was && !v.job;
           if (v.job) { const s = v.job.def.size, a = Math.random() * 6.28; v.target = new THREE.Vector3(v.job.x + s / 2 + Math.cos(a) * (s / 2 + 0.6), 0, v.job.z + s / 2 + Math.sin(a) * (s / 2 + 0.6)); v.goal = 'work'; }
-          else { v.target = new THREE.Vector3(v.hut.x + 1 + (Math.random() - .5) * 6, 0, v.hut.z + 1 + (Math.random() - .5) * 6); v.goal = 'idle'; } }
+          else { v.target = new THREE.Vector3(v.hut.x + 1.5 + (Math.random() - .5) * 7, 0, v.hut.z + 1.5 + (Math.random() - .5) * 7); v.goal = 'idle'; } }
       }
       let want = 0;
       if (v.state === 'walk' && v.target) {

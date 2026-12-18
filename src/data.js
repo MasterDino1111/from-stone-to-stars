@@ -63,7 +63,7 @@ export const BUILDINGS = {
     desc: 'Mischt 3 Kupfer mit 1 Zinnerz zu 1 Bronze (8 Sekunden). Bronze ist härter als Kupfer.' },
   bronzeband: { name: 'Bronzeband', size: 1, scale: 1, kind: 'belt', speed: 3.8, top: 0.47, power: true, cost: { holz: 1, bronze: 1 },
     desc: 'Das schnellste Band. Braucht ein Wasserrad in der Nähe.' },
-  steinhuette: { name: 'Steinhütte', size: 2, scale: 0.52, kind: 'house', cost: { stein: 20, holz: 12 },
+  steinhuette: { name: 'Steinhütte', size: 3, scale: 0.8, kind: 'house', cost: { stein: 20, holz: 12 },
     desc: 'Zwei Überlebende ziehen ein und helfen an Maschinen in der Nähe (30 % schneller). Sie brauchen Nahrung.' },
   feld: { name: 'Weizenfeld', size: 2, scale: 1, kind: 'producer', makes: 'nahrung', time: 10, cost: { holz: 6 },
     desc: 'Lässt Weizen wachsen: alle 10 Sekunden 1 Nahrung.' },
