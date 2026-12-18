@@ -1,12 +1,7 @@
 import * as THREE from 'three';
-import { speakLuma, stopLuma } from './lumavoice.js';
 // Intro cutscene: the solar storm, the capsule falling to the island, the landing, LUMA and the goal.
 // In co-op the camera also shows the friends who are playing along.
 
-// LUMA's robot voice: the chosen preset from lumavoice.js
-let voiceOn = true;
-export function setLumaVoice(on) { voiceOn = on; if (!on) stopLuma(); }
-export function lumaSay(text, sound) { if (!voiceOn) return; speakLuma(text, { ctx: sound?.ctx }); }
 
 const SCENES = [
   { d: 6.5, txt: 'Im Jahr 2187 trifft ein gewaltiger Sonnensturm die Erde.', luma: 'Warnung. Sonnensturm der höchsten Stufe. Alle Systeme auf der Erde fallen aus.' },
@@ -38,7 +33,7 @@ export function playIntro({ scene, camera, renderer, player, capsule, peers = []
   const fog0 = scene.fog ? [scene.fog.near, scene.fog.far] : null; if (scene.fog) { scene.fog.near = 250; scene.fog.far = 900; }
   const total = SCENES.reduce((a, s) => a + s.d, 0); let t = 0, idx = -1, ended = false, lastT = performance.now();
   const ppos = () => player.pos.clone();
-  const end = () => { if (ended) return; ended = true; stopLuma(); fadeEl.style.opacity = 1;
+  const end = () => { if (ended) return; ended = true;  fadeEl.style.opacity = 1;
     setTimeout(() => { ball.removeFromParent(); trail.forEach(m => m.removeFromParent()); if (fog0) { scene.fog.near = fog0[0]; scene.fog.far = fog0[1]; } ui.remove(); onEnd?.(); }, 700); };
   ui.querySelector('.skip').onclick = e => { e.stopPropagation(); end(); };
   const keyEnd = e => { if (e.code === 'Escape' || e.code === 'Space' || e.code === 'Enter') { removeEventListener('keydown', keyEnd, true); e.stopPropagation(); end(); } };
@@ -48,7 +43,7 @@ export function playIntro({ scene, camera, renderer, player, capsule, peers = []
     if (ended) return; const now = performance.now(), dt = Math.min(.05, (now - lastT) / 1000); lastT = now; t += dt;
     let acc = 0, k = 0; for (; k < SCENES.length; k++) { if (t < acc + SCENES[k].d) break; acc += SCENES[k].d; }
     if (k >= SCENES.length) { removeEventListener('keydown', keyEnd, true); end(); return; }
-    if (k !== idx) { idx = k; cap.style.opacity = 0; setTimeout(() => { cap.textContent = SCENES[k].txt; cap.style.opacity = 1; }, 350); lumaSay(SCENES[k].luma, sound); }
+    if (k !== idx) { idx = k; cap.style.opacity = 0; setTimeout(() => { cap.textContent = SCENES[k].txt; cap.style.opacity = 1; }, 350); }
     const u = (t - acc) / SCENES[k].d, P = ppos();
     if (scene.fog && k <= 2) { scene.fog.near = 250; scene.fog.far = 900; } else if (scene.fog && fog0) { scene.fog.near = fog0[0]; scene.fog.far = fog0[1]; }
     if (k <= 1) { // high above the island, slowly turning; the sky flickers like a solar storm

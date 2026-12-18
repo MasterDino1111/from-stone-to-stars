@@ -1,9 +1,7 @@
 import {finishModels,shade} from './craft.js';
 import { createV10, v10Models } from './v10.js';
 import { createV12, v12Models } from './v12.js';
-import { playIntro, lumaSay, setLumaVoice } from './intro.js';
-import { LUMA_VOICES, setLumaPreset, speakLuma, preloadLuma } from './lumavoice.js';
-window.__luma = { speakLuma, LUMA_VOICES };
+import { playIntro } from './intro.js';
 import { createSocial } from './social.js';
 import {dressingRoom} from './dressing.js';
 import {catalog,unlockTech} from './catalog.js';
@@ -120,7 +118,7 @@ const state = { journey:{}, inv: { fleisch: 0, braten: 0, fell: 0, holz: 0, stei
   stats: { holz: 0, stein: 0, erz: 0, sand: 0, zinn: 0, nahrung: 0, glas: 0, bronze: 0, made_kohle: 0, made_kupfer: 0, made_glas: 0, made_bronze: 0, made_eisen: 0, eisenerz: 0, eisen: 0, auto: 0, kisteKupfer: 0 },
   won: false, goals: [], story: [], team: { i: 0, base: null }, moon: null, capsule: { bronze: 0, glas: 0, kupfer: 0 }, capsuleFixed: false, launched: false, hungry: false, ruinRecovered: false };
 const coop = new Coop();
-const SET0 = { adaptive:true, name: '', vol: 0.8, music: 0.5, shadows: true, suit: 'weiss', visor: 'blau', patch: 'ch', pet: 'fuchs', quality: 'mittel', res: 1, shadowQ: 'mittel', grass: 0.6, view: 1, fov: 50, sens: 1, invertY: false, fps: false, shake: true, ui: 1, hints: true, map: true, effects: 1, selfEcho: true, sprintToggle: false, hunger: true, lumaVoice: true, lumaPreset: 'robo', intro: '' };
+const SET0 = { adaptive:true, name: '', vol: 0.8, music: 0.5, shadows: true, suit: 'weiss', visor: 'blau', patch: 'ch', pet: 'fuchs', quality: 'mittel', res: 1, shadowQ: 'mittel', grass: 0.6, view: 1, fov: 50, sens: 1, invertY: false, fps: false, shake: true, ui: 1, hints: true, map: true, effects: 1, selfEcho: true, sprintToggle: false, hunger: true, intro: '' };
 const settings = (() => { try { return { ...SET0, ...JSON.parse(localStorage.getItem('vszs-settings') || '{}') }; } catch (e) { return { ...SET0 }; } })();
 if (!settings.name) settings.name = 'Astronaut ' + (10 + Math.floor(Math.random() * 90));
 let world, player, ruins, dirty = false;
@@ -421,7 +419,6 @@ const costText = c => Object.entries(c).map(([k, v]) => `${v} ${ITEMS[k].name}`)
 function give(k, n = 1, count = true) { state.inv[k] += n; if (count) stats.log(k, n); if (count && state.stats[k] !== undefined) state.stats[k] += n; renderInv(k); dirty = true; }
 
 function toast(msg, bad = false) {
-  if (/^LUMA:/.test(msg)) lumaSay(msg, sound);
   const d = document.createElement('div'); d.textContent = msg; if (bad) d.className = 'bad';
   $('toast').appendChild(d); setTimeout(() => d.remove(),msg.length>60?6500:2600);
   while ($('toast').children.length > 3) $('toast').firstChild.remove();
@@ -1226,7 +1223,7 @@ function v6Tick(dt, t) {
     toast(`${v.name}: ${wish ? `„Ich wünsche mir einen ${BUILDINGS[wish].name}!“` : '„Danke, wir haben alles, was wir brauchen!“'}`); }
   for (const v of villagers.list) if (v.wishShown > 0) v.wishShown -= dt;
 }
-function radio(who, msg) { if (/LUMA/i.test(who)) lumaSay(msg, sound); const el = $('radio'); el.innerHTML = `<div class="who">📻 ${who}</div><div class="msg"></div>`; el.classList.remove('hidden'); const m = el.querySelector('.msg'); let i = 0;
+function radio(who, msg) { const el = $('radio'); el.innerHTML = `<div class="who">📻 ${who}</div><div class="msg"></div>`; el.classList.remove('hidden'); const m = el.querySelector('.msg'); let i = 0;
   clearInterval(radio.iv); radio.iv = setInterval(() => { m.textContent = msg.slice(0, ++i); if (i % 3 === 0) sound.click(); if (i >= msg.length) { clearInterval(radio.iv); setTimeout(() => el.classList.add('hidden'), 9000); } }, 28); }
 function openTrader() {
   $('tradeList').innerHTML = trader.offers.map((o, i) => `<div class="offer"><span>${o.wn} ${ITEMS[o.w].name}</span><b>→</b><span>${o.gn} ${ITEMS[o.g].name}</span><button data-o="${i}" ${state.inv[o.w] >= o.wn ? '' : 'disabled'}>Tauschen</button></div>`).join('');
@@ -1546,7 +1543,6 @@ function showJournal(){
 }
 $('btnJournal').onclick=showJournal;
 function startGame() { closeM('start'); running = true; social.init(); clock.getDelta(); sound.start(); sound.volume = settings.vol; sound.setEnabled(sound.enabled); music.vol = settings.music; music.start(sound.ctx, sound.ctx.destination);
-  setLumaVoice(settings.lumaVoice !== false && sound.enabled);
   if (settings.intro !== 'v13') { settings.intro = 'v13'; applySettings(); setTimeout(() => showIntro(), coop.isGuest ? 1200 : 300); } }
 function showIntro() {
   if (places?.kind) return; running = false; document.body.classList.add('photo');
@@ -1569,7 +1565,7 @@ const QUALITY = {
 };
 let lastShadow = '';
 function applySettings() {
-  setLumaVoice(settings.lumaVoice !== false); setLumaPreset(settings.lumaPreset || 'robo'); sound.volume = settings.vol; if (sound.master) sound.setEnabled(sound.enabled);
+  sound.volume = settings.vol; if (sound.master) sound.setEnabled(sound.enabled);
   settings.shadows = settings.shadowQ !== 'aus';
   renderer.setPixelRatio(Math.min(devicePixelRatio, settings.res)); renderer.setSize(innerWidth, innerHeight);
   if (lastShadow !== settings.shadowQ) { lastShadow = settings.shadowQ; const sz = settings.shadowQ === 'hoch' ? 2048 : 1024; sun.shadow.mapSize.set(sz, sz); sun.shadow.map?.dispose(); sun.shadow.map = null; }
@@ -1600,9 +1596,7 @@ function renderGfx() {
     <div class="k">Steuerung</div>${rng('sens', 'Maus-Empfindlichkeit', 0.3, 2.5, 0.1, pct)}${chk('invertY', 'Kamera hoch/runter umkehren')}${chk('sprintToggle', 'Rennen umschalten statt halten')}
     <div class="k">Spielregeln</div>${chk('hunger','Hunger aktivieren')}
     <div class="k">Oberfläche</div>${rng('ui', 'Grösse der Anzeigen', 0.7, 1.3, 0.05, pct)}${chk('hints', 'Tasten-Hinweise unten anzeigen')}${chk('map', 'Minikarte anzeigen')}
-    <div class="k">LUMA</div>${chk('lumaVoice', 'LUMA spricht mit Roboterstimme')}${sel('lumaPreset', 'LUMA-Stimme', LUMA_VOICES.map(v => [v.id, (v.g === 'm' ? '♂ ' : '♀ ') + v.name]))}<label class="field row">Stimme testen<button type="button" id="lumaTest">🔊 Anhören</button></label>
     <div class="k">Sprachchat</div>${chk('selfEcho', 'Eigenes Echo in Höhlen hören')}`;
-  $('lumaTest').onclick = () => speakLuma('Hallo Astronaut. Ich bin LUMA. Gemeinsam bauen wir alles wieder auf.', { ctx: sound.ctx, preset: settings.lumaPreset });
   $('gfx').querySelectorAll('[data-s]').forEach(el => el.oninput = el.onchange = () => {
     const k = el.dataset.s; let v = el.type === 'checkbox' ? el.checked : el.tagName === 'SELECT' && !isNaN(+el.value) ? +el.value : el.type === 'range' ? +el.value : el.value;
     settings[k] = v;

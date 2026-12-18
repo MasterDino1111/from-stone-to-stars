@@ -2,7 +2,7 @@
 
 - v1.3 – Abenteuer
   - Intro-Cutscene: Sonnensturm, Absturz der Kapsel, Landung und das Ziel. Im Koop sieht man die Mitspieler. Jederzeit im Pausenmenü: „Intro ansehen“.
-  - LUMA spricht mit Roboterstimme (abschaltbar in den Einstellungen).
+  - LUMA spricht nicht mehr (Stimme wieder entfernt).
   - Bergdorf mit vier Überlebenden (Hanna, Oskar, Lina, Ruedi), Aufgaben, Belohnungen und Häusern, die wieder aufgebaut werden.
   - Dorfbewohner so gross wie der Spieler und detaillierter, Steinhütten grösser (3×3).
   - Weihnachten (im Dezember): Baum zum Schmücken, 12 versteckte Geschenke, Schneefall, Weihnachtsanzug.
