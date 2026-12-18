@@ -410,6 +410,7 @@ function nextGroup() { category = (category + 1) % BUILD_GROUPS.length; setMode(
 function setMode(m, s = null) {
   if (s) { const i = BUILD_GROUPS.findIndex(g => g.items.includes(s)); if (i >= 0) category = i; }
   $('tip').classList.toggle('hidden', !m || m === 'remove' || !s); $('vitals').classList.toggle('hidden', !!m || !settings.hunger || !running);
+  document.body.classList.toggle('building-mode',!!m);
   mode = m; sel = s; grid.visible = !!m; $('bar').classList.toggle('hidden', !m); $('hint').classList.toggle('hidden', !!m); $('menuBtns').classList.toggle('hidden', !!m);
   if (ghost) { scene.remove(ghost); ghost = null; }
   if (m === 'build' && s) {
