@@ -1599,7 +1599,7 @@ function renderGfx() {
     <div class="k">Steuerung</div>${rng('sens', 'Maus-Empfindlichkeit', 0.3, 2.5, 0.1, pct)}${chk('invertY', 'Kamera hoch/runter umkehren')}${chk('sprintToggle', 'Rennen umschalten statt halten')}
     <div class="k">Spielregeln</div>${chk('hunger','Hunger aktivieren')}
     <div class="k">Oberfläche</div>${rng('ui', 'Grösse der Anzeigen', 0.7, 1.3, 0.05, pct)}${chk('hints', 'Tasten-Hinweise unten anzeigen')}${chk('map', 'Minikarte anzeigen')}
-    <div class="k">LUMA</div>${chk('lumaVoice', 'LUMA spricht mit Roboterstimme')}${sel('lumaPreset', 'LUMA-Stimme', LUMA_VOICES.map(v => [v.id, v.name]))}<label class="field row">Stimme testen<button type="button" id="lumaTest">🔊 Anhören</button></label>
+    <div class="k">LUMA</div>${chk('lumaVoice', 'LUMA spricht mit Roboterstimme')}${sel('lumaPreset', 'LUMA-Stimme', LUMA_VOICES.map(v => [v.id, (v.g === 'm' ? '♂ ' : '♀ ') + v.name]))}<label class="field row">Stimme testen<button type="button" id="lumaTest">🔊 Anhören</button></label>
     <div class="k">Sprachchat</div>${chk('selfEcho', 'Eigenes Echo in Höhlen hören')}`;
   $('lumaTest').onclick = () => speakLuma('Hallo Astronaut. Ich bin LUMA. Gemeinsam bauen wir alles wieder auf.', { ctx: sound.ctx, preset: settings.lumaPreset });
   $('gfx').querySelectorAll('[data-s]').forEach(el => el.oninput = el.onchange = () => {
