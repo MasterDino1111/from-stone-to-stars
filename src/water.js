@@ -38,6 +38,7 @@ export function buildWater(skyUniforms) {
       void main(){
         vec2 uv = vW.xz / uSpan + 0.5; vec4 T = texture2D(uHeight, uv);
         float ground = (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) ? -6.0 : T.r;
+        if (ground > 0.1) discard;   // land from the start: pits dug there stay dry
         float flow = T.g; float depth = 0.02 - ground;
         float e = 0.08; float h0 = waves(vW.xz, flow);
         vec3 n = normalize(vec3(-(waves(vW.xz + vec2(e,0.0), flow) - h0) / e * 0.55, 1.0, -(waves(vW.xz + vec2(0.0,e), flow) - h0) / e * 0.55));

@@ -1,5 +1,6 @@
 // Game data: items, buildings, research. All numbers are prototype starting values.
 export const ITEMS = {
+  diamant:{name:'Diamant',color:'#c8f4ff',model:'item_kristall',epoch:3},
   mondgestein:{name:'Mondgestein',color:'#b8b8c0',model:'item_stein',epoch:4},
   helium3:{name:'Helium-3',color:'#9fe6ff',model:'item_glas',epoch:4},
   rohoel:{name:'Rohöl',color:'#72564c',model:'item_rohoel',epoch:4},

@@ -1,5 +1,11 @@
 # Changelog
 
+- v2.3 – Tief und hoch
+  - Graben bis 60 m tief und Aufschütten bis 40 m hoch (vorher 7 m / 6 m), Schaufel gräbt schneller.
+  - Gruben auf dem Land bleiben trocken, Wasser gibt es nur dort, wo von Anfang an Wasser war.
+  - Erdschichten mit eigener Farbe: Erdreich, Lehm, Grauer Fels, Schiefer, Basalt und Tiefengestein. Beim Erreichen einer neuen Schicht sagt das Spiel, was es dort gibt.
+  - Mineralien je nach Tiefe: Stein und Erz, Zinn und Kohle, Eisenerz und Gold, Kristalle, ab 25 m Diamanten, ab 40 m Obsidian. Diamanten (neu) verkaufen sich für 120 Taler.
+
 - v2.2 – Stadt, Mond und Überblick
   - 📘 Handbuch (F1): Durchsuchbar mit allen Gebäuden, Kosten, Rezepten und der Forschung, die sie freischaltet.
   - 🌳 Forschungsbaum: Grafisch mit Linien zwischen den Erfindungen (erforscht, jetzt möglich, gesperrt).

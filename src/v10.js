@@ -22,7 +22,7 @@ Object.assign(ITEMS, {
   obsidian: { name: 'Obsidian', color: '#2a2030', model: 'item_obsidian', epoch: 4 },
   seife: { name: 'Seife', color: '#f4e8c8', model: 'item_seife', epoch: 2 },
 });
-Object.assign(ITEM_ICONS, { seife: '🧼', erde: '🟫', kobalt: '🔵', ferrit: '⬛', sporen: '🍄', obsidian: '🌋' });
+Object.assign(ITEM_ICONS, { diamant: '💎', seife: '🧼', erde: '🟫', kobalt: '🔵', ferrit: '⬛', sporen: '🍄', obsidian: '🌋' });
 Object.assign(BUILDINGS, {
   verkauf: { name: 'Erzverkauf', size: 2, scale: 1, kind: 'storage', cost: { holz: 20, stein: 12, kupfer: 4 },
     desc: 'Verkauft alles, was per Band hineinkommt, für Taler. Mit E: dein Inventar verkaufen und den Laden öffnen.' },
@@ -52,7 +52,7 @@ RESEARCH.push({ id: 'chemie', unlocks: ['chemielabor', 'ballon'], cost: { glas: 
   luma: 'Chemie! Aus Fett und Asche wird Seife. Und mit einem Fell-Ballon voll heisser Luft können wir fliegen, wie die Brüder Montgolfier 1783.' });
 Object.assign(RESEARCH_NAMES, { bergbau: 'Bergbau-Handel', tiefbau: 'Tiefbohrer', chemie: 'Chemielabor und Heissluftballon' });
 
-export const PRICE = {rohoel:4,treibstoff:12, ersatzteil: 24, holz: 1, stein: 1, erde: 1, sand: 2, kohle: 3, erz: 3, zinn: 4, kupfer: 6, glas: 8, nahrung: 4, fleisch: 3, braten: 6, fell: 5,
+export const PRICE = {diamant:120,rohoel:4,treibstoff:12, ersatzteil: 24, holz: 1, stein: 1, erde: 1, sand: 2, kohle: 3, erz: 3, zinn: 4, kupfer: 6, glas: 8, nahrung: 4, fleisch: 3, braten: 6, fell: 5,
   seife: 18, bronze: 12, eisenerz: 6, eisen: 14, gold: 30, kristall: 40, chip: 60, mondstein: 25, kobalt: 35, ferrit: 30, sporen: 45, obsidian: 50 };
 const UPGRADES = [
   { id: 'hacke', name: 'Spitzhacke', icon: '⛏️', max: 5, cost: [50, 120, 250, 500, 900], desc: l => `+${30 * l}% Chance auf ein Extra-Item beim Abbauen` },
@@ -408,14 +408,14 @@ export function createV10(ctx) {
   }
   // dig or fill at x,z. s = -1 dig, +1 fill, 0 flatten towards y
   function applyDig(x, z, s, power, fy) {
-    const r = 1.7 + .45 * power, amt = .32 * (1 + .25 * power); let vol = 0;
+    const r = 1.7 + .45 * power, amt = .45 * (1 + .25 * power); let vol = 0;
     digState.on = true;
     for (let iz = Math.floor(z - r); iz <= Math.ceil(z + r); iz++) for (let ix = Math.floor(x - r); ix <= Math.ceil(x + r); ix++) {
       const d = Math.hypot(ix - x, iz - z); if (d > r) continue;
       const gx = ix + HALF_N, gz = iz + HALF_N; if (gx < 0 || gz < 0 || gx > TN || gz > TN) continue;
       const w = (1 - d / r) ** 1.5, o = gz * DIGW + gx, base = height0(ix, iz), cur = base + DIG[o];
       let target = s === 0 ? cur + Math.max(-amt * w, Math.min(amt * w, fy - cur)) : cur + s * amt * w;
-      target = Math.max(-0.9, Math.min(base + 6, target)); target = Math.max(base - 7, target);
+      target = Math.min(base + 40, Math.max(base - 60, target));   // dig up to 60 m deep, pile up to 40 m high
       vol += Math.abs(target - cur); DIG[o] = target - base;
     }
     for (let tz = Math.floor(z - r); tz <= Math.ceil(z + r); tz++) for (let tx = Math.floor(x - r); tx <= Math.ceil(x + r); tx++) if (Math.abs(digAt(tx + .5, tz + .5)) > .12) nature.clearTile(tx, tz);
@@ -442,9 +442,25 @@ export function createV10(ctx) {
     ctx.act({ a: 'dig', x: +hit.x.toFixed(2), z: +hit.z.toFixed(2), s, p: pw, f: flatY }, true);
     const gy = height(hit.x, hit.z); particles.dust(hit.x, gy + .1, hit.z, 10, s > 0 ? '#9a7a52' : '#7b5a3c'); sound.step?.(hit.x, gy, hit.z, false);
     player.swing = 1; player.face = Math.atan2(-(hit.z - player.pos.z), hit.x - player.pos.x);
-    if (s < 0) { const depth = -digAt(hit.x, hit.z); give('erde', 1); if (depth > 1 && Math.random() < .35) give('stein', 1); if (depth > 2.2 && Math.random() < .18) give(Math.random() < .7 ? 'erz' : 'zinn', 1); if (depth > 3.5 && Math.random() < .05) { give('gold', 1); toast('Ein Goldnugget in der Tiefe!'); } }
+    if (s < 0) digFinds(hit.x, hit.z);
     else if (s > 0) ctx.spendItem(state.inv.erde > 0 ? 'erde' : 'stein', 1);
     state.digDirty = true; state.stats.gegraben = (state.stats.gegraben || 0) + 1; ctx.markDirty();
+  }
+  // minerals by depth below the original ground: the deeper, the rarer and more valuable
+  const LAYERS = [[0, 'Erdreich'], [1.5, 'Lehm'], [5, 'Grauer Fels'], [12, 'Schiefer'], [25, 'Basalt'], [40, 'Tiefengestein']];
+  const FINDS = [ // [from depth, item, chance]
+    [1.5, 'stein', .5], [1.5, 'erz', .12], [5, 'stein', .6], [5, 'erz', .22], [5, 'zinn', .12], [5, 'kohle', .15], [12, 'eisenerz', .2], [12, 'kohle', .18], [12, 'gold', .05], [12, 'kristall', .03],
+    [25, 'gold', .1], [25, 'kristall', .08], [25, 'eisenerz', .2], [25, 'diamant', .015], [40, 'obsidian', .25], [40, 'diamant', .04], [40, 'kristall', .12]];
+  let lastLayer = 0;
+  function digFinds(x, z) {
+    const depth = -digAt(x, z), y = height(x, z), got = [];
+    if (depth < 5) give('erde', 1);
+    for (const [d, k, p] of FINDS) if (depth >= d && Math.random() < p && (d < 25 || depth >= d + 0)) { if (FINDS.some(f => f[1] === k && f[0] > d && depth >= f[0])) continue; give(k, 1); got.push(k); }
+    const rare = got.find(k => ['gold', 'kristall', 'diamant', 'obsidian'].includes(k));
+    if (rare) { particles.sparks?.(x, y + .3, z, 14); if (rare === 'diamant') toast(`💎 Ein Diamant in ${Math.round(depth)} m Tiefe!`); else if (Math.random() < .3) toast(`✨ ${ITEMS[rare].name} gefunden (${Math.round(depth)} m tief)`); }
+    const li = LAYERS.reduce((a, l, i) => depth >= l[0] ? i : a, 0);
+    if (li > lastLayer) { lastLayer = li; toast(`⛏️ ${Math.round(depth)} m tief – neue Schicht: ${LAYERS[li][1]}. Hier gibt es ${[...new Set(FINDS.filter(f => f[0] === LAYERS[li][0]).map(f => ITEMS[f[1]].name))].join(', ')}.`); }
+    if (li < lastLayer && depth < LAYERS[lastLayer][0] - 3) lastLayer = li;
   }
   function remoteDig(a) { applyDig(a.x, a.z, a.s, a.p || 0, a.f); state.digDirty = true; }
   function setTool(t) {

@@ -95,7 +95,8 @@ export function baseHeight(x,z){
  if(x< -65)h+=Math.min(1,(-65-x)/12)*(5*Math.exp(-((x+90)**2+(z+25)**2)/240)-2.8*Math.exp(-((x+87)**2+(z-24)**2)/145));
  return h;
 }
-export const isWater = (x, z) => height(x, z) < 0.05;
+// only places that were water from the start count as water: dug pits on land stay dry
+export const isWater = (x, z) => height(x, z) < 0.05 && height0(x, z) < 0.05;
 export const inIsland = (x, z) => Math.hypot(x, z * 1.08) < R - 1.5;
 export const tileCenter = t => t + 0.5;                // tile index -> world coord
 export const toTile = w => Math.floor(w);
@@ -129,7 +130,7 @@ export function buildTerrain() {
     else c.copy(hash(Math.floor(xs / 2), Math.floor(zs / 2)) > 0.5 ? C.grass : C.grass2);
     c.multiplyScalar(.92 + vnoise(xs*.35,zs*.35)*.18);
     const delta=digState.on?digAt(xs,zs):0;
-    if(Math.abs(delta)>.08)c.set(delta<0?'#795739':'#a4865e');
+    if(Math.abs(delta)>.08)c.set(delta>0?'#a4865e':delta>-1.5?'#795739':delta>-5?'#8a5a40':delta>-12?'#7a7670':delta>-25?'#5a5660':delta>-40?'#3e3b46':'#4a2c28');
     col.setXYZ(i,c.r,c.g,c.b);
    }
    p.needsUpdate=col.needsUpdate=true;
