@@ -1,4 +1,4 @@
-# Vom Stein zu den Sternen · v1.2
+# Vom Stein zu den Sternen · v1.8
 
 Fabrik- und Aufbauspiel: Zivilisation mit echter Wissenschaft neu aufbauen und die Förderbänder selbst erfinden.
 

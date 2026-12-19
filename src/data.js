@@ -98,14 +98,14 @@ export const BUILDINGS = {
 };
 
 export const RESEARCH = [
-  { id: 'jagd', unlocks: ['gehege','grillstelle', 'bett', 'teppich'], cost: { holz: 10, stein: 6 }, needs: [], fact: 'Archäologische Funde belegen, dass Holzspeere bereits in der Altsteinzeit genutzt wurden.', luma: 'Ein Speer und kontrolliertes Feuer helfen dir, Nahrung zu gewinnen. F wirft, H isst.' },
+  { id: 'jagd', unlocks: ['gehege','grillstelle', 'bett', 'teppich', 'webteppich', 'polsterbett'], cost: { holz: 10, stein: 6 }, needs: [], fact: 'Archäologische Funde belegen, dass Holzspeere bereits in der Altsteinzeit genutzt wurden.', luma: 'Ein Speer und kontrolliertes Feuer helfen dir, Nahrung zu gewinnen. F wirft, H isst.' },
   { id: 'stege', unlocks: ['angel','kanal','bootshaus','bruecke','steg'], cost: { holz: 15, stein: 4 }, needs: ['rutsche'], fact: 'Prähistorische Pfahlbauten gab es auch an Schweizer Seen.', luma: 'Mit Holzplattformen erschliessen wir Gewässer und verbinden Ufer.' },
   { id: 'spielplatz', unlocks: ['spielrutsche', 'trampolin'], cost: { holz: 20, fell: 3, kupfer: 2 }, needs: ['jagd', 'lehmofen'], fact: 'Eine Rutschbahn verwandelt Lageenergie in Bewegungsenergie.', luma: 'Nicht nur Maschinen gehören zur Zivilisation. Bauen wir auch Orte zum Spielen!' },
 
   { id: 'meiler', unlocks: ['meiler'], cost: { holz: 6, stein: 4 }, needs: [],
     fact: 'Echte Köhler haben jahrhundertelang so gearbeitet: Ein Meiler brennt bis zu zwei Wochen lang.',
     luma: 'Holz, das ohne Sauerstoff erhitzt wird, verbrennt nicht. Es wird zu Holzkohle: fast reiner Kohlenstoff, der viel heisser brennt.' },
-  { id: 'rutsche', unlocks: ['boden','wand','tuer','dach','treppe','tisch','bank','rutsche', 'kiste', 'haus2', 'fachwand', 'fachtuer', 'eckwand', 'giebel', 'decke', 'dachschraege', 'dachfirst', 'blumenbeet', 'zaun', 'hecke', 'topfpflanze', 'wegplatten', 'regal'], cost: { holz: 8 }, needs: [],
+  { id: 'rutsche', unlocks: ['steinboden','steinwand','fachwerk','schiefer','bibliothek','sofa','schrank','pflanze','feuerstelleInnen','stuhl','boden','wand','tuer','dach','treppe','tisch','bank','rutsche', 'kiste', 'haus2', 'fachwand', 'fachtuer', 'eckwand', 'giebel', 'decke', 'dachschraege', 'dachfirst', 'blumenbeet', 'zaun', 'hecke', 'topfpflanze', 'wegplatten', 'regal'], cost: { holz: 8 }, needs: [],
     fact: 'Schon die Römer bauten Holzrinnen, um Baumstämme die Berge hinunterzuschicken.',
     luma: 'Die Schwerkraft arbeitet gratis. Eine Rinne mit Gefälle transportiert Dinge ganz ohne Kraft. Das ist dein erstes Förderband.' },
   { id: 'holzfaeller', unlocks: ['holzfaeller'], cost: { holz: 12, stein: 6 }, needs: ['rutsche'],
@@ -126,7 +126,7 @@ export const RESEARCH = [
   { id: 'dorf', unlocks: ['steinhuette', 'feld', 'fischerei', 'haus3', 'haus4', 'haus3o', 'kamin', 'brunnen', 'auftragstafel', 'leuchtturm_bau', 'dorfplatz_bau'], cost: { holz: 30, stein: 20 }, needs: ['holzfaeller'], epoch: 2,
     fact: 'Weizen wurde vor etwa 10 000 Jahren gezüchtet. Erst dadurch konnten Menschen in festen Dörfern leben.',
     luma: 'Ich empfange Signale: Es gibt Überlebende! Baue ihnen Hütten und Felder, dann helfen sie dir an den Maschinen.' },
-  { id: 'glas', unlocks: ['fenster','sandgrube', 'glasofen', 'fachfenster'], cost: { stein: 20, kupfer: 6, kohle: 6 }, needs: ['wasserrad'], epoch: 2,
+  { id: 'glas', unlocks: ['panorama','glasdach','fenster','sandgrube', 'glasofen', 'fachfenster'], cost: { stein: 20, kupfer: 6, kohle: 6 }, needs: ['wasserrad'], epoch: 2,
     fact: 'Sand ist vor allem Quarz. Bei etwa 1700 °C schmilzt er, und beim Abkühlen wird er durchsichtig, weil sich keine Kristalle bilden.',
     luma: 'Sand vom Strand, genug Hitze und etwas Geduld ergeben Glas. Damit kann ich Linsen schleifen.' },
   { id: 'zinn', unlocks: ['zinnmine'], cost: { stein: 20, kupfer: 10 }, needs: ['wasserrad'], epoch: 2,

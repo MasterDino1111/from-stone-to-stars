@@ -1,7 +1,7 @@
 import {chamfer} from './craft.js';
 import * as T from 'three';
 import {HOUSE_DEFS,buildHouse} from './houses.js';
-import {BUILD_DEFS,DECO_DEFS,POWER_DEFS,DORF_DEFS,buildModular} from './modular.js';
+import {WALLS,ROOFS,BUILD_DEFS,DECO_DEFS,POWER_DEFS,DORF_DEFS,buildModular} from './modular.js';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 const belt={kind:'belt',speed:2.6,top:.38};
@@ -27,7 +27,7 @@ group('Hausbau',{
  wand:['▤','Holzwand',{holz:3},'Eine Wand mit tragenden Balken.'],
  fenster:['▥','Fensterwand',{holz:2,glas:1},'Verglaste Wand mit Fensterkreuz.'],
  tuer:['🚪','Haustür',{holz:3},'Öffnet sich, wenn du näher kommst.',{walk:true}],
- dach:['⌂','Dach',{holz:3},'Begehbarer Unterstand auf vier Pfosten.',{walk:true}],
+ dach:['⌂','Dach',{holz:3},'Ziegeldach über Wänden und Möbeln.',{walk:true}],
  treppe:['◩','Treppe',{holz:3},'Stufen zur nächsten Ebene.',{walk:true}],
  tisch:['🍽','Tisch',{holz:2},'Esstisch mit Keramikschale.'],
  bank:['🪑','Sitzbank',{holz:2},'Mit E ausruhen.',{walk:true}],
@@ -37,6 +37,30 @@ group('Hausbau',{
 group('Verzierung',DECO_DEFS);
 group('Strom',POWER_DEFS);
 group('Dorf & Projekte',DORF_DEFS);
+group('Mauerwerk',{
+ steinboden:['▦','Steinplatten',{stein:3},'Ebene, verfugte Bodenplatten.',{kind:'floor'}],
+ steinwand:['▤','Bruchsteinwand',{stein:4},'Massives Mauerwerk mit versetzten Fugen.'],
+ fachwerk:['╳','Fachwerk',{holz:3,stein:1},'Heller Putz mit gekreuzten Streben.'],
+ panorama:['▥','Panoramafenster',{holz:2,glas:3},'Raumhohes Glas im Holzrahmen.'],
+ schiefer:['▰','Schieferdach',{stein:3},'Flaches Dach über Möbeln und Wänden.',{walk:true}],
+ glasdach:['◇','Glasdach',{glas:2,holz:1},'Oberlicht für den Wintergarten.',{walk:true}],
+});
+group('Einrichtung',{
+ polsterbett:['🛏','Polsterbett',{holz:3,fell:2},'Holzbett mit Kissen und Wolldecke.'],
+ bibliothek:['📚','Bibliothek',{holz:4},'Vier Fächer mit bunten Büchern.'],
+ sofa:['🛋','Sofa',{holz:2,fell:2},'Gepolstertes Sofa mit Armlehnen.'],
+ schrank:['▥','Kleiderschrank',{holz:4,kupfer:1},'Doppeltüren mit Messinggriffen.'],
+ webteppich:['▧','Webteppich',{fell:2},'Gewebter Teppich mit Bordüre.',{walk:true}],
+ pflanze:['🪴','Zimmerpflanze',{stein:1,holz:1},'Blattpalme im Tontopf.'],
+ feuerstelleInnen:['🔥','Wohnzimmerkamin',{stein:5,holz:1},'Steinkamin mit glühender Glut.'],
+ stuhl:['🪑','Stuhl',{holz:2},'Passend zum Esstisch.'],
+});
+export const walls=['wand','fenster','tuer','steinwand','fachwerk','panorama'];
+for(const id of WALLS)extraBuildings[id].wall=true;
+for(const id of ['dach','schiefer','glasdach',...ROOFS])extraBuildings[id].roof=true;
+for(const group of groups.filter(g=>['Hausbau','Mauerwerk','Einrichtung'].includes(g.name)))
+ for(const id of group.items)if(!extraBuildings[id].hollow)extraBuildings[id].house=true;
+for(const id of ['bett','regal','teppich','topfpflanze','laterne'])extraBuildings[id].house=true;
 group('Hof & See',{
  kanal:['💧','Bewässerung',{stein:4,holz:2},'Am Wasser bauen. Felder bis sechs Felder entfernt wachsen doppelt so schnell.',{water:true}],
  gehege:['🐇','Hasengehege',{holz:8},'Mit Nahrung Hasen anlocken, zähmen und züchten.',{size:2}],
@@ -84,20 +108,89 @@ export function workshop(tpl){
      if(['weiche','filter'].includes(id))b(red,0,d.top+.05,.23,.14,.05,.49);
    }
  }
- if(['wand','tuer','fenster'].includes(id)){
-   for(const x of pair)b(dark,x*.45,1.12,0,.1,2.24,.18);
-   b(wood,0,2.19,0,.98,.11,.17);
-   if(id==='tuer'){b(wood,0,1.06,0,.8,2.12,.1,0,'door');b(gold,.31,1,.09,.08,.1,.1,0,'handle');}
-   else for(let i=0;i<10;i++)if(id==='wand'||i<4||i>7)b(i%2?wood:'#c58c58',0,.11+i*.215,0,.85,.208,.12);
-   if(id==='fenster'){b(dark,0,1.29,0,.05,.86,.08);b(dark,0,1.29,0,.84,.05,.08);
-     const glass=b(blue,0,1.29,0,.83,.87,.04,0,'glass');glass.material=new T.MeshStandardMaterial({color:blue,transparent:true,opacity:.27});}
+ if(d.wall||d.kind==='floor')b('#695449',0,-.5,0,1,1,d.wall?.16:1,0,'foundation');
+ if(walls.includes(id)){
+   // Solid backing overlaps the posts. The decorative seams never pierce the wall.
+   for(const x of pair)b(dark,x*.453,1.15,0,.112,2.32,.19);
+   b(dark,0,2.255,0,1.014,.11,.18);
+   if(id==='tuer'){
+     b(wood,0,1.125,0,.827,2.26,.11,0,'door');b(gold,.31,1,.09,.08,.1,.1,0,'handle');
+   }else{
+     b(dark,0,.04,0,1.01,.1,.17);
+     if(id==='fenster'||id==='panorama'){
+       const low=id==='fenster'?.86:.06;
+       if(low>.1)b(wood,0,.43,0,.88,.88,.14);
+       b(dark,0,low,0,.88,.07,.17);
+       b(dark,0,1.55,0,.85,.045,.1);
+       if(id==='fenster')b(dark,0,1.55,0,.045,1.42,.1);
+       const pane=b(blue,0,(low+2.27)/2,0,.86,2.31-low,.04,0,'glass');
+       pane.material=new T.MeshStandardMaterial({color:blue,transparent:true,opacity:.29});
+     }else{
+       b(id==='fachwerk'?'#ffdfb4':id==='steinwand'?steel:dark,0,1.16,0,.88,2.34,.124);
+       if(id==='wand')for(let i=0;i<10;i++)b(i%2?wood:'#c58c58',0,.122+i*.224,0,.84,.222,.15);
+       if(id==='fachwerk')for(const k of pair)b(wood,0,1.16,0,.085,2.32,.16,k*.348);
+       if(id==='steinwand')for(let i=0;i<8;i++){
+         const cut=i%2?.34:.51;
+         b('#9d9ca0',-.42+cut/2,.2+i*.273,0,cut,.27,.158);
+         b('#898a91',cut/2,.2+i*.273,0,.84-cut,.27,.16);
+       }
+     }
+   }
  }
- if(id==='dach'){
-   for(const x of pair){for(const z of pair)b(dark,x*.45,1.22,z*.45,.07,2.44,.07);b(red,x*.26,2.48,0,.64,.13,1.1,-x*.45);}
-   b(wood,0,2.64,0,.12,.12,1.12);
+ if(d.wall&&id!=='eckwand'){
+   for(const k of pair){
+     const join=b(dark,k*.252,1.15,0,.514,2.308,.148,0,'return'+k);
+     join.rotation.y=Math.PI/2;join.position.set(0,1.15,k*.252);join.visible=false;
+   }
  }
- if(id==='treppe'||id==='boden')for(let i=0;i<5;i++){
-   const h=id==='boden'?.14:(i+1)*.18;b(i%2?wood:'#d09660',i*.2-.4,h/2,0,.196,h,1);}
+ if(d.roof&&!ROOFS.has(id)){
+   const c=id==='dach'?red:steel;
+   const posts=new T.Group();posts.name='supports';
+   for(const i of pair)for(const j of pair)box(posts,dark,i*.453,1.135,j*.453,.08,2.3,.08);
+   g.add(bake(posts));
+   for(const k of pair)b(dark,0,2.315,k*.456,1.012,.12,.1);
+   if(id==='glasdach'){
+     for(const x of [-.456,0,.456])b(dark,x,2.32,0,.095,.09,1.012);
+     const pane=b(blue,0,2.33,0,1.004,.04,1.004,0,'glass');
+     pane.material=new T.MeshStandardMaterial({color:blue,transparent:true,opacity:.35});
+   }else{
+     b(c,0,2.325,0,1.012,.14,1.012);
+     for(let i=0;i<5;i++)b(id==='dach'?'#d56e49':'#687987',0,2.4,i*.2-.4,1.004,.06,.19,.0);
+   }
+ }
+ if(id==='treppe'||d.kind==='floor'){
+   if(d.kind==='floor')b(id==='boden'?dark:steel,0,-.185,0,1,.59,1);
+   for(let i=0;i<5;i++){
+     const h=d.kind==='floor'?.14:(i+1)*.18;
+     b(id==='steinboden'?(i%2?'#989899':'#acaeae'):i%2?wood:'#d09660',i*.2-.4,h/2,0,.2,h,1);
+   }
+ }
+ if(id==='polsterbett'||id==='sofa'||id==='stuhl'){
+   const bed=id==='polsterbett',chair=id==='stuhl',w=chair?.54:.97,l=bed?1:.59;
+   for(const x of pair)for(const z of pair)b(dark,x*w*.39,.2,z*l*.4,.08,.4,.08);
+   b(wood,0,.34,0,w,.12,l);b(bed?'#397598':'#219790',0,.44,0,w,.14,l);
+   b(id==='sofa'?'#15535e':dark,0,.65,-l*.44,w,.54,.1);
+   if(bed){b('#f9ebd2',0,.55,-.27,.69,.11,.26);b(gold,0,.516,.3,.96,.024,.08);}
+   if(id==='sofa')for(const x of pair)b('#15535e',x*.43,.54,0,.13,.28,l);
+ }
+ if(id==='bibliothek'||id==='schrank'){
+   b(dark,0,.94,-.2,.94,1.88,.09);
+   for(const k of pair)b(wood,k*.44,.94,0,.08,1.88,.5);
+   for(let i=0;i<=4;i++)b(wood,0,.04+.45*i,0,.93,.08,.51);
+   if(id==='bibliothek')for(let i=0;i<4;i++)for(let j=0;j<7;j++){
+     const h=.22+.05*((i+j)%3);b([red,steel,gold,blue][(j+i)%4],j*.106-.34,.08+i*.45+h/2,0,.098,h,.3);
+   }else for(const k of pair){b('#97552f',k*.22,.94,.26,.434,1.81,.06);b(gold,k*.07,.95,.32,.04,.18,.05);}
+ }
+ if(id==='webteppich'){b(red,0,.016,0,.99,.032,.99);b(gold,0,.034,0,.85,.012,.85);b('#285571',0,.043,0,.74,.012,.74);}
+ if(id==='pflanze'){
+   b('#c15b38',0,.2,0,.39,.4,.39);b(dark,0,.4,0,.43,.07,.43);
+   for(let i=0;i<7;i++){const a=i*2.4;b(i%2?'#34815e':'#89b74c',.17*Math.sin(a),.72,.17*Math.cos(a),.13,.74,.11,-.45*Math.sin(a)).rotation.x=.45*Math.cos(a);}
+ }
+ if(id==='feuerstelleInnen'){
+   b('#372a30',0,.52,-.18,.94,1,.2);for(const k of pair)b(steel,k*.39,.5,0,.2,1,.56);
+   b(wood,0,1.02,0,1,.12,.61);b(steel,0,1.72,-.1,.56,1.35,.37);
+   for(let i=-1;i<=1;i++)b(i?red:gold,i*.15,.27,.05,.14,i?.31:.49,.15,i*.23);
+ }
  if(id==='tisch'||id==='bank'){
    const h=id==='bank'?.43:.76;
    b(wood,0,h,0,1,.12,.65);

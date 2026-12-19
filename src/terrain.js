@@ -2,8 +2,8 @@ import {cell,relief} from './mountain.js';
 import * as THREE from 'three';
 import { grain } from './visuals.js';
 
-export const R = 126;          // island radius in tiles (meters)
-export const N = 264;          // grid is N x N tiles, centred on 0
+export const R = 510;          // island radius in tiles (meters)
+export const N = 1024;          // grid is N x N tiles, centred on 0
 const HALF = N / 2;
 
 // deterministic value noise
@@ -72,6 +72,16 @@ export function height0(x,z){
 }
 export function baseHeight(x,z){
  const r=Math.hypot(x,z*1.08);
+ if(r>126){
+   // Preserve the original beaches. Beyond the strait, noise cuts bays into the highlands.
+   const land=vnoise(x/86,z/86),ridge=vnoise(x/30,z/30);
+   const barrier=Math.min((r-144)*.32,(493-r)*.16);
+   const inland=1.3+9*(land-.48)+2*(ridge-.48)+.5*vnoise(x/6,z/6);
+   const high=13*Math.max(0,land-.55)*ridge*2;
+   const coast=Math.max(-3,Math.min(barrier,inland+high));
+   if(r>=135)return coast;
+   return THREE.MathUtils.lerp(legacyHeight(x,z,126),coast,(r-126)/9);
+ }
  if(r<59)return legacyHeight(x,z);
  const edge=Math.min(1,Math.max(0,(r-59)/22));
  // Blend the old shoreline into the extended land without changing central heights.
@@ -90,23 +100,24 @@ export const inIsland = (x, z) => Math.hypot(x, z * 1.08) < R - 1.5;
 export const tileCenter = t => t + 0.5;                // tile index -> world coord
 export const toTile = w => Math.floor(w);
 
+export function digIndex(i,width=265){
+ const half=(width-1)/2;
+ return (Math.floor(i/width)-half+HALF)*DIGW+(i%width-half+HALF);
+}
 export function buildTerrain() {
-  const seg = N * 1.5, size = N;
-  const geo = new THREE.PlaneGeometry(size, size, seg, seg);
-  geo.rotateX(-Math.PI / 2);
-  const pos = geo.attributes.position;
-  for (let i = 0; i < pos.count; i++) pos.setY(i, height(pos.getX(i), pos.getZ(i)));
-  const g = geo.toNonIndexed();
-  const p = g.attributes.position, cols = new Float32Array(p.count * 3);
   const C = { sand: new THREE.Color('#E3CF9A'), grass: new THREE.Color('#7FA650'), grass2: new THREE.Color('#8DB55B'), rock: new THREE.Color('#9A948A'),
     bed: new THREE.Color('#6E8F7A'), deep: new THREE.Color('#C9B98C') };
   const c = new THREE.Color();
-  for (let i = 0; i < p.count; i += 3) {
-    let hy = 0, xs = 0, zs = 0;
-    for (let k = 0; k < 3; k++) { hy += p.getY(i + k); xs += p.getX(i + k); zs += p.getZ(i + k); }
-    hy /= 3; xs /= 3; zs /= 3;
-    const y0 = p.getY(i), y1 = p.getY(i + 1), y2 = p.getY(i + 2);
-    const slope = Math.max(Math.abs(y0 - y1), Math.abs(y1 - y2), Math.abs(y0 - y2));
+  const mesh=new THREE.Group(), live=new Map(), span=32;
+  mesh.name='terrain';
+  const tex=grain('terrain').clone();tex.repeat.set(span/2.64,span/2.64);tex.needsUpdate=true;
+  mesh.material=new THREE.MeshStandardMaterial({vertexColors:true,map:tex,flatShading:true,roughness:.95});
+  function paint(chunk){
+   const g=chunk.geometry,p=g.attributes.position,col=g.attributes.color;
+   for(let i=0;i<p.count;i++){
+    const xs=p.getX(i)+chunk.position.x,zs=p.getZ(i)+chunk.position.z;
+    const hy=height(xs,zs),slope=Math.abs(hy-height(xs+1,zs));
+    p.setY(i,hy);
     if (cell(xs,zs)) c.set('#66594e');
     else if (hy < -0.2) c.copy(riverDist(xs, zs) < 3.5 ? C.bed : C.deep);
     else if (hy < 0.35) c.copy(C.sand);
@@ -117,29 +128,58 @@ export function buildTerrain() {
     else if (slope > 0.55 || hy > 3.4) c.copy(C.rock);
     else c.copy(hash(Math.floor(xs / 2), Math.floor(zs / 2)) > 0.5 ? C.grass : C.grass2);
     c.multiplyScalar(.92 + vnoise(xs*.35,zs*.35)*.18);
-    for (let k = 0; k < 3; k++) { cols[(i + k) * 3] = c.r; cols[(i + k) * 3 + 1] = c.g; cols[(i + k) * 3 + 2] = c.b; }
+    const delta=digState.on?digAt(xs,zs):0;
+    if(Math.abs(delta)>.08)c.set(delta<0?'#795739':'#a4865e');
+    col.setXYZ(i,c.r,c.g,c.b);
+   }
+   p.needsUpdate=col.needsUpdate=true;
+   g.computeVertexNormals();g.computeBoundingSphere();
   }
-  g.setAttribute('color', new THREE.BufferAttribute(cols, 3));
-  g.computeVertexNormals();
-  const tex=grain('terrain').clone();tex.repeat.set(100,100);tex.needsUpdate=true;
-  const mesh = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, map:tex, flatShading: true, roughness: 0.95 }));
-  mesh.receiveShadow = true;
-  mesh.name = 'terrain';
-
-  const water = new THREE.Mesh(new THREE.CircleGeometry(400, 64), new THREE.MeshStandardMaterial({ color: '#3E9BC8', roughness: 0.15, metalness: 0.1, transparent: true, opacity: 0.82 }));
-  water.rotation.x = -Math.PI / 2; water.position.y = 0.02; water.receiveShadow = true;
-  return { mesh, water };
+  let previous='';
+  mesh.follow=(x,z)=>{
+    const ix=Math.floor(x/span),iz=Math.floor(z/span),center=ix+','+iz;
+    if(center===previous)return;
+    previous=center;
+    const needed=new Set();
+    for(let i=ix-5;i<=ix+5;i++)for(let j=iz-5;j<=iz+5;j++){
+      if(Math.hypot(i-ix,j-iz)>6)continue;
+      const key=i+','+j;needed.add(key);if(live.has(key))continue;
+      const g=new THREE.PlaneGeometry(span,span,span,span).rotateX(-Math.PI/2);
+      g.setAttribute('color',new THREE.BufferAttribute(new Float32Array(g.attributes.position.count*3),3));
+      const chunk=new THREE.Mesh(g,mesh.material);
+      chunk.position.set((i+.5)*span,0,(j+.5)*span);chunk.receiveShadow=true;
+      paint(chunk);mesh.add(chunk);chunk.updateMatrixWorld();live.set(key,chunk);
+    }
+    for(const [key,chunk] of live)if(!needed.has(key)){
+      mesh.remove(chunk);chunk.geometry.dispose();live.delete(key);
+    }
+  };
+  mesh.refresh=(x0,z0,x1,z1)=>{
+    for(const chunk of live.values()){
+      const {x,z}=chunk.position;
+      if(x+16>=x0&&x-16<=x1&&z+16>=z0&&z-16<=z1)paint(chunk);
+    }
+  };
+  mesh.follow(0,0);
+  return {mesh};
 }
 
-// grid line overlay for build mode
-export function buildGrid() {
-  const pts = [], G = Math.ceil(R + 2);
-  for (let i = -G; i <= G; i++) for (let j = -G; j < G; j++) {
-    pts.push(i, height(i, j) + 0.04, j, i, height(i, j + 1) + 0.04, j + 1);
-    pts.push(j, height(j, i) + 0.04, i, j + 1, height(j + 1, i) + 0.04, i);
-  }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
-  const l = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.12 }));
-  l.visible = false;
-  return l;
+export function buildGrid(){
+ const g=new THREE.BufferGeometry(),G=20;
+ const p=new THREE.BufferAttribute(new Float32Array(12*(2*G+1)*2*G),3);
+ g.setAttribute('position',p);
+ const l=new THREE.LineSegments(g,new THREE.LineBasicMaterial({color:0xffffff,transparent:true,opacity:.12}));
+ l.visible=false;
+ let center='';
+ l.follow=(x,z,force=false)=>{
+   const a=Math.round(x/8)*8,b=Math.round(z/8)*8;
+   if(!force&&center===a+','+b)return;
+   center=a+','+b;let k=0;
+   const point=(i,j)=>p.setXYZ(k++,i,height(i,j)+.04,j);
+   for(let i=-G;i<=G;i++)for(let j=-G;j<G;j++){
+     point(a+i,b+j);point(a+i,b+j+1);point(a+j,b+i);point(a+j+1,b+i);
+   }
+   p.needsUpdate=true;g.computeBoundingSphere();
+ };
+ return l;
 }

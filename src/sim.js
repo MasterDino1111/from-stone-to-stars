@@ -1,3 +1,4 @@
+import {fitRoof,ROOFS} from './modular.js';
 import {reserved} from './mountain.js';
 import * as THREE from 'three';
 import { BUILDINGS, ITEMS, DIRS, NODE_ITEM } from './data.js';
@@ -8,6 +9,7 @@ const key = (x, z) => x + ',' + z;
 export class World {
   constructor(scene, models) {
     this.scene = scene; this.models = models;
+    this.roofs = new Map();
     this.floors = new Map(); // deck layer below machines
     this.tiles = new Map();          // tile key -> building
     this.buildings = [];
@@ -54,15 +56,68 @@ export class World {
   deckAt(x, z) { return this.floors.get(key(Math.floor(x), Math.floor(z))); }
   ground(x, z) {
     const deck=this.deckAt(x,z),b=this.at(Math.floor(x),Math.floor(z));
+    if(['tuer','fachtuer','teppich','webteppich'].includes(b?.type))return b.y;
     if(b?.type==='lift')return b.y+.2+(b.rise||0);
     if(b?.type==='treppe'){const [dx,dz]=DIRS[b.rot];return b.y+.18*Math.ceil(5*(.5+dx*(x-b.x-.5)+dz*(z-b.z-.5)));}
     if(b?.type==='angel'||b?.type==='bootshaus')return b.y+.23;
     if(b?.def.hollow)return b.y+.22;
     return Math.max(height(x, z), deck ? deck.y + .14 : -Infinity);
   }
+  layer(d){return d.roof?this.roofs:d.kind==='floor'?this.floors:this.tiles;}
+  // Every connected house uses a single finished floor height, independent of build order.
+  levelHouse(x,z,done){
+    const queue=[[x,z]],seen=new Set(),parts=[];
+    let top=-Infinity;
+    for(const [i,j] of queue){
+      const k=key(i,j);if(seen.has(k))continue;seen.add(k);
+      const deck=this.floors.get(k),wall=this.tiles.get(k),roof=this.roofs.get(k);
+      if(!deck?.def.house&&!wall?.def.house&&!roof)continue;
+      top=Math.max(top,this.site(i,j));
+      if(deck?.def.house)parts.push(deck);
+      if(wall?.def.house||deck?.def.house&&wall?.def.size===1)parts.push(wall);
+      if(roof)parts.push(roof);
+      for(const [dx,dz] of DIRS)queue.push([i+dx,j+dz]);
+    }
+    const supported=parts.some(b=>b.def.wall);
+    for(const b of parts){
+      if(b.def.roof){
+        const posts=b.obj.getObjectByName('supports');
+        if(posts)posts.visible=!supported;
+      }
+      done?.add(b);
+      const y=top-(b.def.kind==='floor'?.14:0);
+      if(b.y!==y){b.y=b.obj.position.y=y;this.onLevel?.(b);}
+      if(ROOFS.has(b.type)||b.type==='giebel')fitRoof(this,b);
+      if(b.def.wall){
+        const [dx,dz]=DIRS[(b.rot+1)%4];
+        for(const sign of [-1,1]){
+          const n=this.at(b.x+sign*dx,b.z+sign*dz),piece=b.obj.getObjectByName('return'+sign);
+          if(piece)piece.visible=!b.def.walk&&!!n?.def.wall&&n.type!=='eckwand'&&n.rot%2!==b.rot%2;
+        }
+      }
+      const base=b.obj.getObjectByName('foundation');
+      if(base){
+        const depth=Math.max(.16,y-height(b.x+.5,b.z+.5)+.55);
+        base.scale.y=depth;base.position.y=.012-depth/2;
+        base.visible=b.def.kind==='floor'||!this.deckAt(b.x,b.z);
+      }
+    }
+  }
+  site(x,z){
+    const deck=this.deckAt(x,z);
+    if(deck&&!deck.def.house)return deck.y+.14;
+    return .14+Math.max(height(x,z),height(x+1,z),height(x,z+1),height(x+1,z+1),height(x+.5,z+.5));
+  }
   placementY(type, x, z) {
     const d = BUILDINGS[type], s = d.size;
-    if(type==='boden')return height(x+.5,z+.5);
+    if(d.house){
+      let top=this.site(x,z);
+      for(const [dx,dz] of [[0,0],...DIRS])for(const layer of [this.tiles,this.floors,this.roofs]){
+        const b=layer.get(key(x+dx,z+dz));
+        if(b?.def.house)top=Math.max(top,b.y+(b.def.kind==='floor'?.14:0));
+      }
+      return top-(d.kind==='floor'?.14:0);
+    }
     if(['angel','bootshaus','bruecke','kanal'].includes(type))return Math.max(0,height(x+.5,z+.5));
     if (d.kind === 'floor') return Math.max(.35, height(x + .5, z + .5));
     if (d.water) return 0;
@@ -75,12 +130,12 @@ export class World {
       const cx = tx + 0.5, cz = tz + 0.5;
       if(reserved(cx,cz)) return 'Felsmassiv und Zugänge freihalten';
       if (!inIsland(cx, cz)) return 'Ausserhalb der Insel';
-      if (this.tiles.has(key(tx, tz)) || (def.kind === 'floor' && this.floors.has(key(tx, tz)))) return 'Feld ist belegt';
+      if (def.roof ? this.roofs.has(key(tx,tz)) : this.tiles.has(key(tx, tz)) || (def.kind === 'floor' && this.floors.has(key(tx, tz)))) return 'Feld ist belegt';
       if (this.nodeTiles.has(key(tx, tz))) return 'Hier steht ein Baum, Fels oder Erz';
       if (isWater(cx, cz) && !this.deckAt(cx, cz)) water++;
     }
     if (def.water && water === 0) return 'Muss am Fluss stehen';
-    if(type==='boden'&&water)return 'Auf Wasser brauchst du einen Holzsteg';
+    if(def.house&&def.kind==='floor'&&water)return 'Auf Wasser brauchst du einen Holzsteg';
     if (!def.water && !def.span && !def.shore && def.kind !== 'floor' && water > 0) return 'Baue zuerst einen Holzsteg';
     if (def.shore && water === def.size ** 2) return 'Die Leiter braucht festen Boden';
     return null;
@@ -98,14 +153,16 @@ export class World {
     obj.rotation.y = -rot * Math.PI / 2;
     obj.traverse(o => o.userData.building = b);
     this.root.add(obj); b.obj = obj;
-    for (const [tx, tz] of this.footprint(type, x, z)) (def.kind === 'floor' ? this.floors : this.tiles).set(key(tx, tz), b);
+    for (const [tx, tz] of this.footprint(type, x, z)) this.layer(def).set(key(tx, tz), b);
     this.buildings.push(b);if(type==="damm")this.rebuildReservoirs();
     if (def.kind === 'belt') this.refreshBeltLook(b);
+    if(def.house&&!this.loading)this.levelHouse(x,z);
     this.onPlace(b, !!state);
     return b;
   }
   remove(b) {
-    for (const [tx, tz] of this.footprint(b.type, b.x, b.z)) (b.def.kind === 'floor' ? this.floors : this.tiles).delete(key(tx, tz));
+    for (const [tx, tz] of this.footprint(b.type, b.x, b.z)) this.layer(b.def).delete(key(tx, tz));
+    if(b.def.house&&!this.loading)for(const [dx,dz] of [[0,0],...DIRS])this.levelHouse(b.x+dx,b.z+dz);
     this.root.remove(b.obj); this.onRemove(b);
     if (b.item?.mesh) this.itemRoot.remove(b.item.mesh);
     this.buildings = this.buildings.filter(o => o !== b);if(b.type==="damm")this.rebuildReservoirs();
@@ -116,7 +173,7 @@ export class World {
     for (const [k, v] of Object.entries(b.buf)) refund[k] = (refund[k] || 0) + v;
     return refund;
   }
-  setRot(b, rot) { b.rot = rot; b.obj.rotation.y = -rot * Math.PI / 2; this.refreshBeltLook(b);if(b.type==="damm")this.rebuildReservoirs(); }
+  setRot(b, rot) { b.rot = rot; b.obj.rotation.y = -rot * Math.PI / 2; this.refreshBeltLook(b);if(b.def.wall||b.def.roof)this.levelHouse(b.x,b.z);if(b.type==="damm")this.rebuildReservoirs(); }
   refreshBeltLook(b) {
     if (b.def.kind !== 'belt') return;
     const [dx, dz] = DIRS[b.rot];
@@ -317,11 +374,15 @@ export class World {
     };
   }
   load(data) {
+    this.loading=true;
     for (const b of [...this.buildings]) this.remove(b);
     for (const s of [...(data.buildings || [])].sort((a,b)=>Number(BUILDINGS[b.t].kind==="floor")-Number(BUILDINGS[a.t].kind==="floor"))) {
       const b = this.place(s.t, s.x, s.z, s.r, { id: s.id, buf: s.buf || {}, out: s.out || [], store: s.store || {}, timer: s.timer || 0, broken: !!s.broken });
       b.side=!!s.side;if (s.item) b.item = { type: s.item, prog: s.prog||0, mesh: this.itemMesh(s.item) };
     }
+    this.loading=false;
+    const done=new Set();
+    for(const b of this.buildings)if(b.def.house&&!done.has(b))this.levelHouse(b.x,b.z,done);
     // a bigger island can put new trees where old buildings stand: clear them
     for (const b of this.buildings) for (const [tx, tz] of this.footprint(b.type, b.x, b.z)) { const n = this.nodeTiles.get(key(tx, tz)); if (n && n.obj) this.removeNode(n); }
     if (data.wv !== 3) return;   // node data from the smaller island does not match any more

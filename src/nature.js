@@ -54,7 +54,7 @@ export function buildGrass(scene) {
   const COUNT = 56000, CH = 16, chunks = new Map(), tiles = new Map(), m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3();
   let n = 0;
   for (let i = 0; i < COUNT * 3 && n < COUNT; i++) {
-    const x = (Math.random() * 2 - 1) * ISL, z = (Math.random() * 2 - 1) * ISL, hy = height(x, z);
+    const radius=n<46000?126:ISL, x = (Math.random() * 2 - 1) * radius, z = (Math.random() * 2 - 1) * radius, hy = height(x, z);
     if ((z< -46&&x>26&&x<86)||Math.hypot(x-37,z-84)<14||reserved(x,z) || !inIsland(x, z) || hy < 0.45 || hy > 3.6 || isWater(x, z) || riverDist(x, z) < 3.4) continue;
     const slope = Math.abs(height(x + 0.5, z) - hy) + Math.abs(height(x, z + 0.5) - hy); if (slope > 0.35) continue;
     if (Math.hypot(x + 2.5, z - 2.5) < 2.2) continue;

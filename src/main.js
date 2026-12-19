@@ -12,7 +12,7 @@ import {baseHeight} from './terrain.js';
 import {vehicle,expedition,resolveJourney,objective,landmarks} from './journey.js';
 let journey;
 import {workshop} from "./workshop.js";
-import {skins,trim} from './skins.js';
+import {skins,trim,bodies} from './skins.js';
 import {distantModels,Quality,Changes} from './performance.js';
 const qualityMonitor=new Quality(), changes=new Changes();
 let cullResources;
@@ -27,7 +27,7 @@ import { Villagers } from './villagers.js';
 import { RepairSigns } from './repair.js';
 import { houseWallAt, insideHouse, setWindowGlow, houseGround } from './houses.js';
 const houseAt = () => { const b = !places?.kind && world.at(Math.floor(player.pos.x), Math.floor(player.pos.z)); return b?.def.hollow ? b : null; };
-import { WALLS, ROOFS, refitAround, H as WALL_H } from './modular.js';
+import { WALLS, ROOFS, fitRoof, H as WALL_H } from './modular.js';
 import { Minimap } from './minimap.js';
 import { PlayerFx } from './playerfx.js';
 import { Ports, addChute } from './ports.js';
@@ -42,7 +42,7 @@ import { Voice } from './voice.js';
 import { Seasons, WeatherFx, Trader, STORY, TEAM_GOALS, Stats, DAYS_PER_SEASON } from './extras.js';
 import { setupTouch } from './touch.js';
 import { Achievements, ACH, SUIT_COLORS, PATCHES, VISORS, PETS } from './achievements.js';
-import { height, isWater, inIsland, buildTerrain, buildGrid, R } from './terrain.js';
+import { DIGW, height, isWater, inIsland, buildTerrain, buildGrid, R } from './terrain.js';
 import { World } from './sim.js';
 import { accountMenu, cacheGame, cloudReady, initCloud, saveGame, loadGame, resetGame, listSlots, useSlot, renameSlot, deleteSlot, activeSlot, slotName } from './save.js';
 import { Sky } from './sky.js';
@@ -216,15 +216,32 @@ function genWorld() {
   // Append resources only after the old seeded sequence (save format wv3).
   const outer=mulberry(807);
   for(let i=0,count=0;i<5200&&count<440;i++){
-    const x=Math.floor((outer()*2-1)*R),z=Math.floor((outer()*2-1)*R);
+    const x=Math.floor((outer()*2-1)*126),z=Math.floor((outer()*2-1)*126);
     const a=x+.5,b=z+.5,h=baseHeight(a,b);
-    if(Math.hypot(a,b*1.08)<82||!inIsland(a,b)||reserved(a,b)||world.nodeTiles.has(x+','+z)||h<.13)continue;
+    if(Math.hypot(a,b*1.08)>=124.5||Math.hypot(a,b*1.08)<82||!inIsland(a,b)||reserved(a,b)||world.nodeTiles.has(x+','+z)||h<.13)continue;
     const type=h<.42?'sand':h>3?'zinn':outer()<.68?'baum':outer()<.4?'erz':'fels';
     world.addNode(type,x,z,.8+outer()*.48,outer()*6.28,6);count++;
+  }
+  // Append clustered groves and mineral deposits without shifting previous node IDs.
+  const wild=mulberry(1414);
+  for(let i=0;i<950;i++){
+    const cx=(wild()*2-1)*R,cz=(wild()*2-1)*R;
+    if(Math.hypot(cx,cz*1.08)<157||height(cx,cz)<.15)continue;
+    for(let j=0;j<5;j++){
+      const x=Math.floor(cx+wild()*14-7),z=Math.floor(cz+wild()*14-7);
+      const h=height(x+.5,z+.5);
+      if(h<.12||world.nodeTiles.has(x+','+z))continue;
+      const t=h<.45?'sand':h>5?(wild()<.5?'zinn':'fels'):wild()<.74?'baum':wild()<.5?'erz':'fels';
+      world.addNode(t,x,z,.78+wild()*.6,wild()*6.28,6);
+    }
   }
   world.onDeliver = (b, t) => { if (t === 'kupfer') state.stats.kisteKupfer++; anims.push(pulse(b.obj, b.def.scale)); sound.thud(b.x + .5, b.y, b.z + .5); };
   world.nodes.forEach((n, i) => { n.idx = i; nodeCollider(n, true); });
   world.onDrop = (t, x, y, z, vx, vz) => coop.isGuest ? null : physics.spawn(t, { x, y, z }, { x: vx, y: 0.5, z: vz }, false);
+  world.onLevel=b=>{
+    const body=physics.statics.get('b'+b.id);
+    if(body){body.position.y=b.y+(b.def.kind==='floor'?.06:.7);body.aabbNeedsUpdate=true;}
+  };
   world.onPlace = (b, loading) => {
     const s = b.def.size;
     if (b.type === 'meiler') meilerFx.set(b.id, new MeilerFx(scene, b, particles, sound));
@@ -232,11 +249,11 @@ function genWorld() {
     for (const [tx, tz] of world.footprint(b.type, b.x, b.z)) nature.clearTile(tx, tz);
     if (b.def.kind === 'floor') physics.addStatic('b' + b.id, b.x + .5, b.y + .06, b.z + .5, .5, .08, .5);
     else if (b.def.kind !== 'belt' && !b.def.walk) physics.addStatic('b' + b.id, b.x + s / 2, b.y + 0.7, b.z + s / 2, s / 2 * 0.9, 0.75, s / 2 * 0.9);
-    if (WALLS.has(b.type) || ROOFS.has(b.type)) refitAround(world, b.x, b.z);
+
     if (snowOn) b.obj.traverse(o => { if (o.name === 'snow') o.visible = true; });
     if (!loading) { anims.push(grow(b.obj, b.def.scale)); particles.dust(b.x + s / 2, b.y, b.z + s / 2, 10 + s * 8); sound.thunk(b.x + s / 2, b.y, b.z + s / 2); }
   };
-  world.onRemove = b => { physics.removeStatic('b' + b.id); if (WALLS.has(b.type)) setTimeout(() => refitAround(world, b.x, b.z), 0); meilerFx.get(b.id)?.dispose(); meilerFx.delete(b.id); const s = b.def.size; particles.dust(b.x + s / 2, b.y, b.z + s / 2, 20, '#8a7a62'); sound.crumble(b.x + s / 2, b.y, b.z + s / 2); };
+  world.onRemove = b => { physics.removeStatic('b' + b.id);  meilerFx.get(b.id)?.dispose(); meilerFx.delete(b.id); const s = b.def.size; particles.dust(b.x + s / 2, b.y, b.z + s / 2, 20, '#8a7a62'); sound.crumble(b.x + s / 2, b.y, b.z + s / 2); };
   world.onDeplete = (n, instant) => {
     nodeCollider(n, false);
     if (instant) { n.obj.visible = false; return; }
@@ -523,7 +540,7 @@ function setMode(m,s=null){
  if(m==='build'&&!s&&!mode&&unlocked().length===0)category=0;
  $('vitals').classList.toggle('hidden',!!m||!settings.hunger||!running);
  document.body.classList.toggle('building-mode',!!m);
- dragging=false;mode=m;sel=s;grid.visible=!!m;
+ dragging=false;mode=m;sel=s;grid.visible=!!m;if(m&&player)grid.follow(player.pos.x,player.pos.z,true);
  $('bar').classList.toggle('hidden',!m);$('hint').classList.toggle('hidden',!!m);$('menuBtns').classList.toggle('hidden',!!m);
  if(ghost){scene.remove(ghost);ghost.materialPreview.dispose();ghost=null;}
  if(m==='build'&&s){
@@ -600,12 +617,13 @@ function materialCost(c) { return Object.entries(c).map(([k,v])=>`<span class="$
 const ray = new THREE.Raycaster(), mouse = new THREE.Vector2();
 function pickTerrain() {
   ray.setFromCamera(mouse, camera);
-  const hit = ray.intersectObject(terrain, false)[0];
+  const hit = ray.intersectObject(terrain, true)[0];
   return hit ? hit.point : null;
 }
 function pickObject() {
   ray.setFromCamera(mouse, camera);
   for (const h of ray.intersectObject(world.root, true)) {
+    if(!h.object.visible||h.object.parent?.visible===false||h.object.parent?.parent?.visible===false)continue;
     if (h.object.userData.nodeRef) return { node: h.object.userData.nodeRef, d: h.distance };
     if (h.object.userData.building) return { building: h.object.userData.building, d: h.distance };
   }
@@ -623,6 +641,9 @@ function updateGhost() {
   ghost.visible = true; hover = t;
   const d = BUILDINGS[sel], s = d.size, [x, z] = t;
   let hy = world.placementY(sel, x, z);
+  if(ROOFS.has(sel)){
+    fitRoof(world,{x,z,y:hy,type:sel,rot,obj:ghost});hy=ghost.position.y;
+  }
   ghost.position.set(x + s / 2, hy, z + s / 2); ghost.rotation.y = -rot * Math.PI / 2;
   const ok = !world.canPlace(sel, x, z) && canAfford(costFor(d.cost, 'build', jobOf(null)));
   ghost.traverse(o => { if (o.isMesh) o.material.color.set(ok ? '#8FD16A' : '#FF6B5B'); });
@@ -801,7 +822,7 @@ function applyAct(a, from) {
     if (!canAfford(cost)) return note(from, `Zu wenig Material: ${costText(cost)}`, true);
     pay(cost); const b = world.place(a.t, a.x, a.z, a.r); hostEv({ a: 'place', t: a.t, x: a.x, z: a.z, r: a.r, id: b.id }); dirty = true; queueSave(); return; }
   if (a.a === 'rot') { const b = world.byId(a.id); if (b && b.def.kind === 'belt' && Number.isInteger(a.r)&&DIRS[a.r]) { world.setRot(b, a.r); hostEv(a); } return; }
-  if (a.a === 'remove') { const b = world.byId(a.id); if (!b) return; if (b.def.kind==='floor' && world.at(b.x,b.z)) return note(from,'Entferne zuerst das Gebäude auf dem Steg',true); if(state.journey.pens)delete state.journey.pens[b.id];const ref = world.remove(b); for (const [k, v] of Object.entries(ref)) state.inv[k] += v; renderInv();
+  if (a.a === 'remove') { const b = world.byId(a.id); if (!b) return; if (b.def.kind==='floor' && (world.at(b.x,b.z)||world.roofs.has(b.x+','+b.z))) return note(from,'Entferne zuerst das Gebäude auf dem Steg',true); if(state.journey.pens)delete state.journey.pens[b.id];const ref = world.remove(b); for (const [k, v] of Object.entries(ref)) state.inv[k] += v; renderInv();
     note(from, `${b.def.name} abgerissen`); hostEv({ a: 'remove', id: a.id }); dirty = true; queueSave(); return; }
   if (a.a === 'research') { const r = RESEARCH.find(x => x.id === a.id), cost = r && costFor(r.cost, 'research', jobOf(from)); if (!r || state.researched.includes(r.id) || !r.needs.every(n=>state.researched.includes(n)) || !canAfford(cost)) return;
     pay(cost); state.researched.push(r.id); dirty = true; sound.jingle();
@@ -956,7 +977,7 @@ $('win2X').onclick = () => $('win2').classList.add('hidden');
 
 // ------------------------------------------------------------------ saving
 let visiting=false, saveTimer = null;
-function snapshot() { return { v: 1, ...Object.fromEntries(['quests', 'maps', 'projects', 'comets', 'station', 'stationDay', 'cometTry', 'boatBest', 'blueprints', 'qdone', 'paint'].map(k => [k, state[k]])), berg: state.berg, xmas: state.xmas, morse: state.morse, stars: state.stars, pmods: state.pmods, meteors: state.meteors, dive: state.dive, recipes: state.recipes, companion: state.companion, buff: state.buff, chest: state.chest, money: state.money, week:state.week, visited:state.visited, outposts:state.outposts, up: state.up, disc: state.disc, dig: v10?.saveDig(), journey:state.journey,satiety, ruinRecovered: state.ruinRecovered, story: state.story, team: state.team, moon: places ? places.base : state.moon, profile: { ach: [...ach.done], local: { ...ach.local, emotes: undefined, emotesList: [...ach.local.emotes] }, looks: { suit: settings.suit, visor: settings.visor, patch: settings.patch, pet: settings.pet } }, time: sky.time, inv: state.inv, researched: state.researched, stats: state.stats, won: state.won, goals: state.goals, capsule: state.capsule, capsuleFixed: state.capsuleFixed, launched: state.launched, player: [player.pos.x, player.pos.z], cam, world: world.serialize() }; }
+function snapshot() { return { v: 1, ...Object.fromEntries(['quests', 'maps', 'projects', 'comets', 'station', 'stationDay', 'cometTry', 'boatBest', 'blueprints', 'qdone', 'paint'].map(k => [k, state[k]])), berg: state.berg, xmas: state.xmas, morse: state.morse, stars: state.stars, pmods: state.pmods, meteors: state.meteors, dive: state.dive, recipes: state.recipes, companion: state.companion, buff: state.buff, chest: state.chest, money: state.money, week:state.week, visited:state.visited, outposts:state.outposts, up: state.up, disc: state.disc, digWidth:DIGW, dig: v10?.saveDig(), journey:state.journey,satiety, ruinRecovered: state.ruinRecovered, story: state.story, team: state.team, moon: places ? places.base : state.moon, profile: { ach: [...ach.done], local: { ...ach.local, emotes: undefined, emotesList: [...ach.local.emotes] }, looks: { suit: settings.suit, visor: settings.visor, patch: settings.patch, pet: settings.pet } }, time: sky.time, inv: state.inv, researched: state.researched, stats: state.stats, won: state.won, goals: state.goals, capsule: state.capsule, capsuleFixed: state.capsuleFixed, launched: state.launched, player: [player.pos.x, player.pos.z], cam, world: world.serialize() }; }
 // save slots: list, load, rename and delete worlds in the start menu
 function updateSlotBtn() {
   $('mSlots').textContent = `💾 Speicherstand: ${slotName()}`; $('mSlots').disabled = false;
@@ -1004,7 +1025,7 @@ function updateFx(dt, time) {
     vx: 0.12 + Math.random() * 0.1, vy: 0.6 + Math.random() * 0.3, vz: (Math.random() - .5) * 0.1, life: 3.5 + Math.random() * 2, size: 0.18, grow: 0.4, drag: 0.4, r: 0.42, gg: 0.4, b: 0.39, a: 0.3 });
   let fireD = player.pos.distanceTo(CAMPFIRE), furnaceD = 99, rattleD = 99, wheelD = 99;
   const nightK = Math.max(0, Math.min(1, (0.75 - sky.day) / 0.5)); setWindowGlow(nightK);
-  const pt = world.at(Math.floor(player.pos.x), Math.floor(player.pos.z)), underRoof = !places?.kind && !!pt && ROOFS.has(pt.type) && player.pos.y < pt.obj.position.y + 0.3;
+  const pt = world.roofs.get(Math.floor(player.pos.x)+","+Math.floor(player.pos.z)), underRoof = !places?.kind && !!pt && ROOFS.has(pt.type) && player.pos.y < pt.obj.position.y + 0.3;
   for (const b of world.buildings) {
     const s = b.def.size, cx = b.x + s / 2, cz = b.z + s / 2, d = Math.hypot(player.pos.x - cx, player.pos.z - cz);
     if (ROOFS.has(b.type) || b.type === 'giebel') { const show = !(underRoof && d < 14); const o = b.obj.getObjectByName(b.type === 'giebel' ? 'gtop' : 'roof'); if (o && o.visible !== show) o.visible = show; }
@@ -1074,7 +1095,7 @@ function loadExtra(d) {
   state.ruinRecovered=!!d.ruinRecovered;
   satiety = typeof d.satiety==='number' ? Math.max(0,Math.min(1,d.satiety)) : 1;
   state.week=d.week||null;state.visited=d.visited||[];state.outposts=d.outposts||{};
-  state.money = d.money || 0; state.up = d.up || {}; state.disc = d.disc || {}; if (v10) { v10.applyUpgrades(); v10.renderMoney(); v10.loadDig(d.dig); }
+  state.money = d.money || 0; state.up = d.up || {}; state.disc = d.disc || {}; if (v10) { v10.applyUpgrades(); v10.renderMoney(); v10.loadDig(d.dig,d.digWidth); }
   for (const k of ['berg', 'xmas', 'morse', 'stars', 'pmods', 'meteors', 'dive', 'recipes', 'companion', 'buff', 'chest', ...['quests', 'maps', 'projects', 'comets', 'station', 'stationDay', 'cometTry', 'boatBest', 'blueprints', 'qdone', 'paint']]) if (d[k] !== undefined) state[k] = d[k];
   if (v17) setTimeout(() => { try { v17.afterLoad(); } catch (e) { reportErr(e); } }, 0);
   if (v12) setTimeout(() => { try { v12.afterLoad(); } catch (e) { reportErr(e); } }, 0);
@@ -1175,6 +1196,11 @@ function updateCameraFade() {
     const c = _fc.set(n.x + .5, n.obj.position.y + 2.0, n.z + .5);
     const t = Math.max(0, Math.min(1, _fd.copy(c).sub(a).dot(ab) / L2)); if (t > 0.92) continue;
     if (c.distanceTo(_fd.copy(a).addScaledVector(ab, t)) < 2.2 * n.baseScale) now.add(n);
+  }
+  for(const roof of world.roofs.values()){
+    const c=_fc.set(roof.x+.5,roof.y+2.42,roof.z+.5);
+    const t=Math.max(0,Math.min(1,_fd.copy(c).sub(a).dot(ab)/L2));
+    if(c.distanceToSquared(_fd.copy(a).addScaledVector(ab,t))<2.25)now.add(roof);
   }
   for (const n of faded) if (!now.has(n)) setFaded(n, false);
   for (const n of now) if (!faded.has(n)) setFaded(n, true);
@@ -1369,7 +1395,7 @@ function applySuit() {
 function renderLooks() {
   const sw = (list, key, kind) => list.map(x => { const ok = ach.has(x.ach), r = ACH.find(a => a.id === x.ach);
     return `<button class="sw ${settings[key] === x.id ? 'on' : ''} ${ok ? '' : 'locked'}" data-k="${key}" data-v="${x.id}" title="${ok ? x.name : 'Gesperrt: Erfolg „' + r.name + '“ (' + r.desc + ')'}">${kind === 'c' ? `<i style="background:${x.c}"></i>` : ''}${x.name}${ok ? '' : ' 🔒'}</button>`; }).join('');
-  $('looks').innerHTML = `<div class="k">Anzugfarbe</div><div class="sws">${sw(SUIT_COLORS, 'suit', 'c')}</div><div class="k">Visier</div><div class="sws">${sw(VISORS, 'visor', 'c')}</div>
+  $('looks').innerHTML = `<div class="k">Ganzkörper-Skins</div><div class="sws">${sw(bodies,'suit','c')}</div><div class="k">Klassische Anzüge</div><div class="sws">${sw(SUIT_COLORS.filter(x=>!bodies.includes(x)), 'suit', 'c')}</div><div class="k">Visier</div><div class="sws">${sw(VISORS, 'visor', 'c')}</div>
     <div class="k">Abzeichen</div><div class="sws">${sw(PATCHES, 'patch')}</div><div class="k">Begleiter</div><div class="sws">${sw(PETS, 'pet')}</div>`;
   $('looks').querySelectorAll('.sw').forEach(b => b.onclick = () => { if (b.classList.contains('locked')) { toast(b.title, true); return; } settings[b.dataset.k] = b.dataset.v;
     try{localStorage.setItem('vszs-settings',JSON.stringify(settings));}catch{}
@@ -1470,9 +1496,10 @@ function applyInv(p) {
 }
 function applySnap(d) {
   visiting=true;clearTimeout(saveTimer);
-  world.load(d.world || {});
+
   Object.assign(state.inv, d.inv); state.researched = d.researched || []; Object.assign(state.stats, d.stats); state.won = !!d.won; state.goals = d.goals || [];
   loadExtra(d);
+  world.load(d.world || {});
   sky.time = d.time || sky.time; sky.rainTarget = d.rain || 0; sky.weatherTimer = 1e9;
   if (d.player && inIsland(...d.player)) { player.pos.set(d.player[0], 0, d.player[1]); player.pos.y = height(player.pos.x, player.pos.z); }
   renderInv(); renderGoal();
@@ -1725,6 +1752,10 @@ function reportErr(e) {
 }
 const safe = fn => { try { fn(); } catch (e) { reportErr(e); } };
 function frame(dt, time, draw = true) {
+  if(player&&!places?.kind){
+    terrain.follow(player.pos.x,player.pos.z);
+    if(grid.visible)grid.follow(player.pos.x,player.pos.z);
+  }
   if (running) {
     safe(() => {
     updatePlayer(dt);journey?.update(player,places.kind,time,dt);updateSurvival(dt); ruins?.update(time,state.ruinRecovered);

@@ -1,11 +1,11 @@
 import * as THREE from 'three';
-import { height, inIsland, R } from './terrain.js';
+import { height, inIsland } from './terrain.js';
 
 // A checkpoint race around the island: glowing rings, the next one blinks, finish time is kept as a record.
 function course() {
   const pts = [];
   for (let i = 0; i < 12; i++) {
-    const a = i / 12 * Math.PI * 2 + 0.3, r = R * (0.42 + 0.18 * Math.sin(i * 2.3));
+    const a = i / 12 * Math.PI * 2 + 0.3, r = 126 * (0.42 + 0.18 * Math.sin(i * 2.3));
     let x = Math.cos(a) * r, z = Math.sin(a) * r / 1.08;
     for (let k = 0; k < 10 && (!inIsland(x, z) || height(x, z) < 0.2); k++) { x *= 0.9; z *= 0.9; }
     pts.push(new THREE.Vector3(x, Math.max(0, height(x, z)), z));

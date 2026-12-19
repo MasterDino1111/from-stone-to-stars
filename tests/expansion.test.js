@@ -13,7 +13,7 @@ const make=()=>new World(new T.Scene(),{clone:k=>models[k]?.clone()||new T.Group
 const run=(w,n)=>{for(let i=0;i<n;i++)w.step(.05,i*.05);};
 test('all new buildings have models, research and persistent state',()=>{
  const w=make(),ids=Object.keys(extraBuildings);
- assert.equal(ids.length,46);
+ assert.equal(ids.length,60);
  for(const [i,key] of ids.entries()){
    assert.ok(RESEARCH.some(r=>r.unlocks.includes(key)));
    assert.ok(models[key].children.length);
@@ -84,4 +84,70 @@ test('reservoir extends upstream and drains after dam removal',()=>{
  const w=make(),dam=w.place('damm',-87,24);
  assert.ok(w.pools.size>3&&w.waterAt(-88,24)>0);
  w.remove(dam);assert.equal(w.waterAt(-88,24),0);
+});
+
+test('Four rotations close corners, level floors and support a separate roof layer',()=>{
+ for(let r=0;r<4;r++){
+   const w=make(),[dx,dz]=[[0,1],[-1,0],[0,-1],[1,0]][r];
+   const floor=w.place('boden',4,5),wall=w.place('wand',4,5,r);
+   const next=w.place('fachwerk',4+dx,5+dz,(r+1)%4);
+   assert.equal(w.canPlace('dach',4,5),null);
+   const roof=w.place('dach',4,5);
+   assert.equal(wall.y,next.y);
+   assert.equal(roof.y,wall.y);
+   assert.equal(floor.y+.14,wall.y);
+   assert.ok(wall.obj.getObjectByName('return1').visible);
+   assert.ok(w.canPlace('glasdach',4,5));
+   const copy=make();copy.load(w.serialize());
+   assert.equal(copy.roofs.get('4,5').y,copy.at(4,5).y);
+   assert.equal(copy.at(4,5).y,wall.y);
+   w.remove(next);assert.equal(wall.obj.getObjectByName('return1').visible,false);
+ }
+});
+test('Roof can be placed before furniture and removed independently',()=>{
+ const w=make(),roof=w.place('glasdach',4,5);
+ assert.equal(w.canPlace('sofa',4,5),null);
+ const sofa=w.place('sofa',4,5);w.remove(roof);
+ assert.equal(w.at(4,5),sofa);
+});
+import {digIndex,DIGW,HALF_N,inIsland} from '../src/terrain.js';
+test('Old dig grid retains world coordinates on the larger map',()=>{
+ for(const [x,z] of [[-118,4],[0,0],[56,-89],[118,24]]){
+  const index=(z+HALF_N)*DIGW+x+HALF_N;
+  assert.equal(digIndex((z+132)*265+x+132),index);
+  assert.equal(digIndex(index,DIGW),index);
+ }
+ assert.ok(inIsland(460,0));
+ assert.ok(Array.from({length:60},(_,i)=>height(390+i,0)).some(y=>y>.4));
+});
+import {bodies,trim} from '../src/skins.js';
+test('Five interchangeable body shells stay attached and reset cleanly',()=>{
+ const a=Object.fromEntries(['torso','armL','armR','legL','legR'].map(k=>[k,new T.Group()]));
+ const joints=Object.values(a);
+ for(const b of bodies){
+   trim(a,b.c);
+   assert.equal(a.shells.length,5);
+   a.shells.forEach((m,i)=>assert.equal(m.parent,joints[i]));
+   assert.equal(joints.flatMap(j=>j.children).filter(m=>m.name.startsWith('shell_')).length,5);
+ }
+ trim(a,'#ffffff');assert.equal(a.shells.length,0);assert.equal(a.armL.scale.x,1);
+});
+import {TAN,H} from '../src/modular.js';
+test('Pitched roofs meet the wall centre line and a matching ridge after reload',()=>{
+ const w=make();
+ w.place('fachwand',5,6);
+ w.place('steinwand',5,2);
+ w.place('dachschraege',5,5);
+ w.place('dachschraege',5,6);
+ w.place('dachfirst',5,4);
+ w.place('bibliothek',5,5);
+ const copy=make();copy.load(w.serialize());
+ for(const world of [w,copy]){
+   const panel=z=>world.roofs.get('5,'+z).obj.position.y;
+   const close=(a,b)=>assert.ok(Math.abs(a-b)<1e-6);
+   close(panel(6)+.5*TAN,world.at(5,6).y+H);
+   close(panel(6)+TAN,panel(5));
+   close(panel(5)+TAN,panel(4));
+   assert.equal(world.at(5,5).type,'bibliothek');
+ }
 });

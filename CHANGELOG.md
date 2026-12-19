@@ -1,5 +1,11 @@
 # Changelog
 
+- v1.8 – Inselwelten und Hausbau
+  - Zusammenhängende Wände und Böden richten sich am selben Niveau aus. Dächer haben eine eigene Ebene.
+  - 14 weitere Bauteile und Möbel in den Gruppen Mauerwerk und Einrichtung.
+  - Fünf Ganzkörper-Skins für Vorschau, Spiel und Koop.
+  - Neue Inseln und Rohstoffvorkommen ausserhalb der alten Küste. Die Karte hat jetzt einen Radius von 510 Metern.
+
 - v1.7 – Dorfleben
   - Ziele oben rechts: Mit ◀ ▶ alle Schritte durchblättern (erledigt / aktuell / kommt noch), ⟲ springt zurück.
   - Strom: Neuer Holzmast (Wasserrad-Forschung). Er leitet den Strom von Wasserrädern mit sichtbaren Kabeln weiter (bis 9 Felder pro Mast, Bänder bis 5 Felder um den Mast laufen). Wasserräder speisen jetzt auch das Stromnetz.

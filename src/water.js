@@ -3,7 +3,7 @@ import { height, riverDist, N, R } from './terrain.js';
 
 // Realistic stylised water: depth colour, shore foam, flowing river, fresnel sky reflection, sun glints, rain ripples.
 export function buildWater(skyUniforms) {
-  const RES = 384, SPAN = N + 8, half = SPAN / 2;
+  const RES = 1024, SPAN = N + 8, half = SPAN / 2;
   const data = new Uint16Array(RES * RES * 4); const H = THREE.DataUtils.toHalfFloat;
   for (let j = 0; j < RES; j++) for (let i = 0; i < RES; i++) {
     const x = -half + (i + 0.5) / RES * SPAN, z = -half + (j + 0.5) / RES * SPAN, k = (j * RES + i) * 4;
@@ -59,7 +59,7 @@ export function buildWater(skyUniforms) {
         float fd = length(cameraPosition - vW); col = mix(col, fogColor, smoothstep(fogNear, fogFar, fd));
         gl_FragColor = vec4(col, alpha);
       }` });
-  const geo = new THREE.PlaneGeometry(600, 600, 200, 200); geo.rotateX(-Math.PI / 2);
+  const geo = new THREE.PlaneGeometry(N+500, N+500, 320, 320); geo.rotateX(-Math.PI / 2);
   const mesh = new THREE.Mesh(geo, mat); mesh.position.y = 0.02; mesh.renderOrder = 2;
   return { mesh, uniforms };
 }

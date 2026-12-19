@@ -2,7 +2,7 @@ import {detail} from './craft.js';
 import * as THREE from 'three';
 import { ITEMS, BUILDINGS, RESEARCH, RESEARCH_NAMES } from './data.js';
 import { BUILD_GROUPS, BUILD_ICONS, ITEM_ICONS } from './visuals.js';
-import { DIG, DIGW, digState, digAt, height, height0, HALF_N, N as TN, inIsland } from './terrain.js';
+import { digIndex, DIG, DIGW, digState, digAt, height, height0, HALF_N, N as TN, inIsland } from './terrain.js';
 import { reserved } from './mountain.js';
 import { MOON } from './places.js';
 
@@ -400,34 +400,8 @@ export function createV10(ctx) {
   ring.renderOrder = 9; ring.visible = false; scene.add(ring);
   let hit = null, holding = false, holdT = 0, flatY = null;
   const mouse = new THREE.Vector2(); cv.addEventListener('pointermove', e => { mouse.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); });
-  // vertex index of the big terrain mesh, grouped by 1 m cell, so a dig only touches nearby vertices
-  let cellStart = null, cellList = null, baseCols = null;
-  function buildIndex() {
-    const p = terrain.geometry.attributes.position, n = p.count, H = HALF_N, cnt = new Int32Array(TN * TN + 1), cell = new Int32Array(n);
-    for (let i = 0; i < n; i++) { const cx = Math.min(TN - 1, Math.max(0, Math.floor(p.getX(i) + H))), cz = Math.min(TN - 1, Math.max(0, Math.floor(p.getZ(i) + H))); cell[i] = cz * TN + cx; cnt[cell[i] + 1]++; }
-    for (let i = 0; i < TN * TN; i++) cnt[i + 1] += cnt[i];
-    cellStart = cnt; cellList = new Int32Array(n); const fill = cnt.slice();
-    for (let i = 0; i < n; i++) cellList[fill[cell[i]]++] = i;
-    baseCols = terrain.geometry.attributes.color.array.slice();
-  }
-  const dirt = new THREE.Color('#7b5a3c'), dirtD = new THREE.Color('#5a412b'), fillC = new THREE.Color('#9a7a52'), tmp = new THREE.Color();
-  function refreshMesh(x0, z0, x1, z1) {
-    if (!cellStart) buildIndex();
-    const geo = terrain.geometry, p = geo.attributes.position, col = geo.attributes.color, H = HALF_N, touched = [];
-    for (let cz = Math.max(0, Math.floor(z0 + H)); cz <= Math.min(TN - 1, Math.floor(z1 + H)); cz++) for (let cx = Math.max(0, Math.floor(x0 + H)); cx <= Math.min(TN - 1, Math.floor(x1 + H)); cx++) {
-      const c = cz * TN + cx; for (let k = cellStart[c]; k < cellStart[c + 1]; k++) { const i = cellList[k]; p.setY(i, height(p.getX(i), p.getZ(i))); touched.push(i); } }
-    if (!touched.length) return;
-    touched.sort((a, b) => a - b);
-    const tris = new Set(touched.map(i => i - i % 3));
-    for (const t of tris) { const x = (p.getX(t) + p.getX(t + 1) + p.getX(t + 2)) / 3, z = (p.getZ(t) + p.getZ(t + 1) + p.getZ(t + 2)) / 3, d = digAt(x, z);
-      if (Math.abs(d) < .08) { for (let k = 0; k < 9; k++) col.array[t * 3 + k] = baseCols[t * 3 + k]; continue; }
-      if (d < 0) tmp.copy(dirt).lerp(dirtD, Math.min(1, -d / 3)); else tmp.copy(fillC);
-      tmp.multiplyScalar(.93 + ((t * 7919) % 100) / 100 * .14);
-      for (let k = 0; k < 3; k++) { col.array[(t + k) * 3] = tmp.r; col.array[(t + k) * 3 + 1] = tmp.g; col.array[(t + k) * 3 + 2] = tmp.b; } }
-    const lo = touched[0] - touched[0] % 3, hi = touched[touched.length - 1] + 3;
-    p.clearUpdateRanges?.(); col.clearUpdateRanges?.();
-    if (p.addUpdateRange) { p.addUpdateRange(lo * 3, (hi - lo) * 3); col.addUpdateRange(lo * 3, (hi - lo) * 3); }
-    p.needsUpdate = true; col.needsUpdate = true;
+  function refreshMesh(x0,z0,x1,z1){
+    terrain.refresh(x0,z0,x1,z1);
     // physics heightfield
     const hf = physics.hf, HH = physics.hfH;
     if (hf) { for (let z = Math.floor(z0); z <= Math.ceil(z1); z++) for (let x = Math.floor(x0); x <= Math.ceil(x1); x++) { const i = x + HH, j = HH - z; if (hf.data[i] && hf.data[i][j] !== undefined) hf.data[i][j] = height(x, z); } hf.update(); }
@@ -487,11 +461,17 @@ export function createV10(ctx) {
   cv.addEventListener('pointerdown', e => { if (!tool || e.button !== 0 || e.shiftKey) return; e.stopImmediatePropagation(); holding = true; holdT = 0; useTool(); holdT = .16; }, true);
   addEventListener('pointerup', () => { holding = false; flatY = null; });
   function saveDig() { const out = []; for (let i = 0; i < DIG.length; i++) if (Math.abs(DIG[i]) > .005) out.push(i, Math.round(DIG[i] * 100)); return out; }
-  function loadDig(arr) {
-    DIG.fill(0); if (!arr?.length) return; digState.on = true; let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9;
-    for (let k = 0; k < arr.length; k += 2) { const i = arr[k]; DIG[i] = arr[k + 1] / 100; const x = i % DIGW - HALF_N, z = Math.floor(i / DIGW) - HALF_N; x0 = Math.min(x0, x); z0 = Math.min(z0, z); x1 = Math.max(x1, x); z1 = Math.max(z1, z);
+  function loadDig(arr,width=265) {
+    let x0=Infinity,z0=Infinity,x1=-Infinity,z1=-Infinity;
+    if(digState.on)for(let i=0;i<DIG.length;i++)if(DIG[i]){
+      const x=i%DIGW-HALF_N,z=Math.floor(i/DIGW)-HALF_N;
+      x0=Math.min(x0,x);x1=Math.max(x1,x);z0=Math.min(z0,z);z1=Math.max(z1,z);
+    }
+    DIG.fill(0);digState.on=!!arr?.length;
+    arr=arr||[];
+    for (let k = 0; k < arr.length; k += 2) { const i = digIndex(arr[k],width); DIG[i] = arr[k + 1] / 100; const x = i % DIGW - HALF_N, z = Math.floor(i / DIGW) - HALF_N; x0 = Math.min(x0, x); z0 = Math.min(z0, z); x1 = Math.max(x1, x); z1 = Math.max(z1, z);
       if (Math.abs(DIG[i]) > .12) nature.clearTile(x, z); }
-    refreshMesh(x0 - 1, z0 - 1, x1 + 1, z1 + 1);
+    if(Number.isFinite(x0))refreshMesh(x0 - 1, z0 - 1, x1 + 1, z1 + 1);
   }
 
   // ================================================ PLANETS

@@ -281,7 +281,7 @@ export function createV17(ctx) {
       if (d > s / 2 + 1.6) continue;
       if (b.type === 'auftragstafel') prompt0 = { t: 'E: Auftragstafel lesen', fn: questBoard };
       if (PROJECTS[b.type] && !isDone(b)) prompt0 = { t: `E: ${b.def.name} – Material spenden`, fn: () => projectUI(b) };
-      if (b.type === 'bett') prompt0 = { t: ctx.sky.day < .35 ? 'E: Schlafen bis zum Morgen' : 'E: Bett (schlafen geht nur abends und nachts)', fn: () => ctx.sleep() };
+      if (['bett','polsterbett'].includes(b.type)) prompt0 = { t: ctx.sky.day < .35 ? 'E: Schlafen bis zum Morgen' : 'E: Bett (schlafen geht nur abends und nachts)', fn: () => ctx.sleep() };
     }
     if (!prompt0) for (const b of w.buildings) { const s = b.def.size, d = Math.hypot(b.x + s / 2 - player.pos.x, b.z + s / 2 - player.pos.z);
       if ((b.def.hollow && d < s / 2 + 1.5) || (MOD_WALLS.includes(b.type) && b.type !== 'kamin' && d < 1.3)) { prompt0 = { t: `E: ${b.def.hollow ? b.def.name : 'Haus'} anmalen 🎨`, fn: () => painter(b) }; break; } }

@@ -6,7 +6,7 @@ import { glassM, snowM } from './houses.js';
 // so you build the walls first and then lay the roof from the edge to the middle.
 
 export const H = 2.3, PITCH = .61, TAN = Math.tan(PITCH);
-export const WALLS = new Set(['wand', 'fenster', 'tuer', 'fachwand', 'fachfenster', 'eckwand', 'giebel', 'fachtuer']);
+export const WALLS = new Set(['steinwand','fachwerk','panorama','wand', 'fenster', 'tuer', 'fachwand', 'fachfenster', 'eckwand', 'giebel', 'fachtuer']);
 export const ROOFS = new Set(['dachschraege', 'dachfirst', 'decke']);
 
 export const BUILD_DEFS = {
@@ -62,7 +62,7 @@ function frameWall(g, opening) {
     add(g, plaster, 0, (opening.y1 + H) / 2, 0, opening.w, H - opening.y1, W);
   }
   add(g, timber, 0, .06, 0, 1.01, .12, W + .04); add(g, timber, 0, H - .07, 0, 1.01, .14, W + .04);
-  for (const s of [-1, 1]) add(g, timber, s * .45, H / 2, 0, .1, H, W + .05);
+  for (const s of [-1, 1]) add(g, timber, s * .45, H / 2, 0, .115, H, W + .05);
   if (!opening) { add(g, timber, 0, H / 2, 0, .08, H, W + .04); const d = add(g, timber, 0, H / 2, 0, .08, 1.15, W + .03); d.rotation.z = .62; d.scale.y = 1; }
 }
 
@@ -90,12 +90,12 @@ export function buildModular(id, g) {
     add(g, timber, 0, H / 2, 0, .2, H, .2);
     add(g, timber, .25, .06, 0, .5, .12, W + .04); add(g, timber, .25, H - .07, 0, .5, .14, W + .04);
     add(g, timber, 0, .06, .25, W + .04, .12, .5); add(g, timber, 0, H - .07, .25, W + .04, .14, .5);
-    add(g, timber, .45, H / 2, 0, .1, H, W + .05); add(g, timber, 0, H / 2, .45, W + .05, H, .1);
+    add(g, timber, .45, H / 2, 0, .115, H, W + .05); add(g, timber, 0, H / 2, .45, W + .05, H, .1);
   } else if (id === 'giebel') frameWall(g, null);
   else if (id === 'decke') {
     const roof = new T.Group(); roof.name = 'roof'; g.add(roof);
     for (const x of [-.3, 0, .3]) add(g, timber, x, H - .08, 0, .1, .14, 1.0);
-    for (let i = 0; i < 4; i++) add(roof, i % 2 ? '#a06c40' : '#b47c4c', -.375 + i * .25, H + .02, 0, .245, .06, 1.0);
+    for (let i = 0; i < 4; i++) add(roof, i % 2 ? '#a06c40' : '#b47c4c', -.375 + i * .25, H + .02, 0, .253, .06, 1.012);
   } else if (id === 'dachschraege' || id === 'dachfirst') {
     // built with its lowest edge at y = 0; main.js lifts it to the right height
     const roof = new T.Group(); roof.name = 'roof'; g.add(roof);
@@ -104,7 +104,7 @@ export function buildModular(id, g) {
     const slope = (z0, z1, y0, y1, name = '') => {          // panel from (z0,y0) to (z1,y1)
       const P = new T.Group(); if (name) P.name = name; roof.add(P);
       const L = Math.hypot(z1 - z0, y1 - y0), a = Math.atan2(y1 - y0, z1 - z0), cz = (z0 + z1) / 2, cy = (y0 + y1) / 2;
-      add(P, tile, 0, cy + .05, cz, 1.0, .1, L + .02, { rx: -a });
+      add(P, tile, 0, cy + .05, cz, 1.018, .1, L + .03, { rx: -a });
       if (!name) { let sy = Math.cos(a), sz = -Math.sin(a); if (sy < 0) { sy = -sy; sz = -sz; } add(P, snowM, 0, cy + .05 + .09 * sy, cz + .09 * sz, 1.02, .06, L + .02, { rx: -a, name: 'snow' }).visible = false; }
       const rows = Math.max(1, Math.round(L / .22));
       let ny = Math.cos(a), nz = -Math.sin(a); if (ny < 0) { ny = -ny; nz = -nz; }
@@ -204,7 +204,7 @@ export function buildModular(id, g) {
 const step = (rot, lx, lz) => { const a = -rot * Math.PI / 2; return [Math.round(lx * Math.cos(a) + lz * Math.sin(a)), Math.round(-lx * Math.sin(a) + lz * Math.cos(a))]; };
 function distToWall(world, b, lx, lz, skipGable = false) {
   const [dx, dz] = step(b.rot, lx, lz);
-  for (let i = 1; i <= 10; i++) { const o = world.at(b.x + dx * i, b.z + dz * i); if (o && WALLS.has(o.type) && !(skipGable && o.type === 'giebel')) return i; }
+  for (let i = 1; i <= 64; i++) { const o = world.at(b.x + dx * i, b.z + dz * i); if (o && WALLS.has(o.type) && !(skipGable && o.type === 'giebel')) return i; }
   return null;
 }
 function wallBeside(world, b, lx) { const [dx, dz] = step(b.rot, lx, 0), o = world.at(b.x + dx, b.z + dz); return !!o && WALLS.has(o.type); }
@@ -215,8 +215,13 @@ export function fitRoof(world, b) {
     if (r) { r.scale.x = 1 + eL + eR; r.position.x = (eR - eL) / 2; }
   }
   if (b.type === 'dachschraege') {
-    const i = distToWall(world, b, 0, 1), k = i ? i - 1 : 0;
-    b.obj.position.y = b.y + H + (k + .5) * TAN; const e = b.obj.getObjectByName('eave'); if (e) e.visible = k === 0;
+    const i = distToWall(world, b, 0, 1);
+    const below=world.at(b.x,b.z),onWall=below?.def.wall&&below.rot%2===b.rot%2;
+    const k=onWall?-1:i?i-1:0;
+    b.obj.position.y = b.y + H + (k + .5) * TAN; const e = b.obj.getObjectByName('eave'); if(e){
+      const [dx,dz]=step(b.rot,0,1),next=world.roofs.get((b.x+dx)+','+(b.z+dz));
+      e.visible=k===0&&!(next?.type==='dachschraege'&&next.rot===b.rot);
+    }
     const bm = b.obj.getObjectByName('beams'); if (bm) bm.position.y = -(k + .5) * TAN;
   } else if (b.type === 'dachfirst') {
     const i1 = distToWall(world, b, 0, 1), i2 = distToWall(world, b, 0, -1), m = Math.min(i1 ?? 99, i2 ?? 99), k = m === 99 ? 0 : m - 1;
@@ -225,6 +230,9 @@ export function fitRoof(world, b) {
     const e1 = b.obj.getObjectByName('eave'), e2 = b.obj.getObjectByName('eave2'); if (e1) e1.visible = (i1 ?? 1) === 1 && k === 0; if (e2) e2.visible = (i2 ?? 1) === 1 && k === 0;
   } else if (b.type === 'giebel') {
     const da = distToWall(world, b, -1, 0, true) ?? 1, db = distToWall(world, b, 1, 0, true) ?? 1;
+    const shapeKey=da+','+db;
+    if(b.gableKey===shapeKey)return;
+    b.gableKey=shapeKey;
     const old = b.obj.getObjectByName('gtop'); if (old) { old.removeFromParent(); old.geometry.dispose(); }
     const h = u => TAN * Math.max(0, Math.min(da + u, db - u));
     const sh = new T.Shape(); sh.moveTo(-.5, 0); sh.lineTo(-.5, h(-.5));

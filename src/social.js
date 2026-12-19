@@ -1,3 +1,4 @@
+import {height0,N} from './terrain.js';
 import { ITEMS } from './data.js';
 import { ITEM_ICONS } from './visuals.js';
 import { supabase } from './save.js';
@@ -176,9 +177,12 @@ export function createSocial(ctx) {
   function visit(box, p) {
     const b = Array.isArray(p?.karte?.b)?p.karte.b.filter(Array.isArray).slice(0,500):[];
     box.innerHTML = `<div class="row" style="display:block"><b>🗺️ Insel von ${esc(p.name)}</b><small>${b.length} Gebäude · ${Number(p.stats?.arten)||0} entdeckte Arten · ${Number(p.stats?.erfolge)||0} Erfolge · ${Number(p.stats?.zeit)||0} Min. gespielt</small><canvas width="420" height="420"></canvas></div>`;
-    const c = box.querySelector('canvas'), g = c.getContext('2d'), S = 420 / 264, cx = 210;
-    g.fillStyle = '#2b6a8a'; g.fillRect(0, 0, 420, 420); g.fillStyle = '#7fa650'; g.beginPath(); g.ellipse(cx, cx, 124 * S, 124 * S / 1.08, 0, 0, 7); g.fill();
-    g.fillStyle = '#3e9bc8'; for (let z = -120; z < 120; z += 2) { const x = -13 + 5 * Math.sin(z / 9) + 2 * Math.sin(z / 4.3); g.fillRect(cx + x * S - 2, cx + z * S, 4, 2 * S); }
+    const c = box.querySelector('canvas'), g = c.getContext('2d'), S = 420 / N, cx = 210;
+    for(let j=0;j<420;j+=2)for(let i=0;i<420;i+=2){
+      const h=height0((i-cx)/S,(j-cx)/S);
+      g.fillStyle=h<.05?'#2b6a8a':h<.45?'#dfc387':h>4?'#918a81':'#7fa650';
+      g.fillRect(i,j,2,2);
+    }
     for (const [x, z, s, k] of b) { g.fillStyle = ['#f08a3c', '#d9b07a', '#e8d8b0', '#a8804e'][k] || '#f08a3c'; g.fillRect(cx + x * S, cx + z * S, Math.max(1.5, s * S), Math.max(1.5, s * S)); }
   }
   async function loadChat() {
