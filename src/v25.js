@@ -103,6 +103,20 @@ export function createV25(ctx) {
     cv.getContext('2d').clearRect(0, 0, 220, 220); cv.getContext('2d').drawImage(prevR.domElement, 0, 0);
   }
 
+  // ------------------------------------------------------------------ chests: take and store single stacks
+  function openChest(b) {
+    const inv = S.inv, ic = k => ctx.itemIcon(k), row = (k, n, side) => `<div class="v17row"><div class="v17big">${ic(k)}</div><div class="i"><b>${nm(k)}</b> <small>${n}</small></div>${side === 'c'
+      ? `<button data-take="${k}" data-n="1">1</button><button data-take="${k}" data-n="${n}">alle</button>` : `<button data-put="${k}" data-n="1">1</button><button data-put="${k}" data-n="10">10</button><button data-put="${k}" data-n="${n}">alle</button>`}</div>`;
+    const chest = Object.entries(b.store).filter(([, n]) => n > 0), mine = Object.entries(inv).filter(([k, n]) => n > 0 && ITEMS[k]);
+    const m = modal(`<h2>${b.def.toInv ? '🎒' : '📦'} ${b.def.name}</h2>${b.def.toInv ? '<p><small>Was per Band oder Greifarm hier ankommt, geht direkt in dein Inventar.</small></p>' : ''}
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px"><div><h3>In der Truhe</h3><p><button class="v17btn" id="v25all" ${chest.length ? '' : 'disabled'}>⬅ Alles nehmen</button></p><div class="v17list">${chest.map(([k, n]) => row(k, n, 'c')).join('') || '<p><small>Leer</small></p>'}</div></div>
+      <div><h3>Dein Inventar</h3><div class="v17list">${mine.map(([k, n]) => row(k, n, 'i')).join('') || '<p><small>Leer</small></p>'}</div></div></div>`);
+    m.querySelectorAll('[data-take]').forEach(x => x.onclick = () => { const k = x.dataset.take, n = Math.min(+x.dataset.n, b.store[k] || 0); b.store[k] -= n; ctx.give(k, n); ctx.markDirty(); openChest(b); });
+    m.querySelectorAll('[data-put]').forEach(x => x.onclick = () => { const k = x.dataset.put, n = Math.min(+x.dataset.n, inv[k] || 0); if (!n) return; inv[k] -= n; b.store[k] = (b.store[k] || 0) + n; ctx.renderInv(); ctx.markDirty(); openChest(b); });
+    m.querySelector('#v25all').onclick = () => { for (const [k, n] of Object.entries(b.store)) if (n > 0) ctx.give(k, n); b.store = {}; ctx.markDirty(); openChest(b); };
+    return true;
+  }
+
   // ------------------------------------------------------------------ per frame
   let prompt0 = null;
   function tick(dt) {
@@ -116,5 +130,5 @@ export function createV25(ctx) {
     if (prompt0 && !ctx.getMode()) { hint.textContent = prompt0.t; hint.classList.remove('hidden'); } else hint.classList.add('hidden');
   }
   function key(e) { if (document.querySelector('.v10m')) return false; if (e.code === 'KeyE' && prompt0 && !ctx.getMode()) { prompt0.fn(); return true; } return false; }
-  return { tick, key };
+  return { tick, key, openChest };
 }

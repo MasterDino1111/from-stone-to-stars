@@ -1,5 +1,13 @@
 # Changelog
 
+- v2.6 – Flüssiger, Truhen, Avatar-Studio
+  - Leistung: Ferne Bäume, Felsen und Erze nutzen vereinfachte Modelle (halb so viele Dreiecke pro Bild). Das Bergwerk und das Dorf werden zu wenigen Teilen zusammengefasst, das Dorf wird in der Ferne ausgeblendet.
+  - Kein Ruckeln mehr beim Hinunterfliegen oder Umdrehen: Alle Shader werden beim Start vorbereitet.
+  - Zeitraffer-Bild nur noch alle 2 Minuten und nur, wenn sich etwas verändert hat (vorher ein Ruckler alle 30 Sekunden), höchstens 300 Bilder pro Spielstand.
+  - Tasten, die sich von selbst drücken: Controller werden nur noch erkannt, wenn sie richtig angemeldet sind und du eine Taste drückst. Nicht fokussiertes Fenster gibt keine Eingaben mehr.
+  - Inventar-Truhe (Rutschen-Forschung): Alles, was per Band oder Greifarm hineinkommt, landet sofort im Inventar. Alle Kisten haben ein neues Fenster zum Einlagern und Herausnehmen einzelner Stapel.
+  - Wasser wie im echten Leben: Strömung mit Schwung, Wellen, Schwappen und ein Wasserspiegel, der sich ausgleicht. Glatte Wasseroberfläche mit Tiefenfarbe, Schaum bei schneller Strömung und Wellen. Die Strömung schiebt dich mit. Lava fliesst etwas zügiger und glüht an den Quellen.
+  - Avatar-Studio (im Anzug-Menü): sechs Farbbereiche frei wählbar, Oberfläche (matt, glänzend, Metall, leuchtend), Grösse, Breite, Armlänge, Arm- und Beindicke, Kopfteile (Krone, Zylinder, Antenne, Hörner, Hasenohren, Heiligenschein, Propellerhut, Kappe) und Rückenteile (Flügel, Umhang, Raketen-Rucksack, Drachenzacken), mit Bewegung. Mitspieler sehen deinen Look.
 - v2.5 – Baufabrik und eigene Blöcke
   - Baufabrik (Dorf-Forschung, 2×2): baut Bausätze für jedes Haus, jede Einrichtung, Verzierung, jedes Projekt und Gebäude der Stadt und Tiefe – auch ohne die passende Forschung (z. B. Museum, Leuchtturm, Weltraumlift).
   - Ein Bausatz kostet 25 % mehr Material und braucht Zeit (mit Strom doppelt so schnell, mehrere Fabriken arbeiten zusammen). Danach steht das Gebäude im Baumenü und wird gratis gebaut.

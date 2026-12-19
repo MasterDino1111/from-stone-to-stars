@@ -103,5 +103,5 @@ export function dressingRoom(obj,tint){
    particles.update(dt,()=>0);
    renderer.render(scene,camera);
  }
- stop();return {sync,draw,stop};
+ stop();return {sync,draw,stop,actor};
 }

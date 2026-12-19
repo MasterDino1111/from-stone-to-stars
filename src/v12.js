@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { bakeStatic } from './performance.js';
 import { ITEMS, BUILDINGS, RESEARCH, RESEARCH_NAMES } from './data.js';
 import { BUILD_GROUPS, BUILD_ICONS, ITEM_ICONS } from './visuals.js';
 import { height, inIsland, isWater } from './terrain.js';
@@ -176,6 +177,7 @@ export function createV12(ctx) {
       p.g.position.set(px, height(px, pz), pz); p.g.rotation.y = face + Math.PI; G.add(p.g);
       village.people.push({ ...p, s, pos: new THREE.Vector3(px, height(px, pz), pz), t: Math.random() * 6 });
     });
+    try { for (const h of village.houses) { bakeStatic(h.intact); bakeStatic(h.ruin); } for (const c of [...G.children]) if (!village.houses.some(h => h.house === c) && !village.people.some(p => p.g === c)) bakeStatic(c); } catch (e) { console.warn(e); }
     refreshVillage();
   }
   function houseModel(i, ruin) {
@@ -420,6 +422,7 @@ export function createV12(ctx) {
     if (buffOn('luft') && places.kind === 'planet') S.life = Math.min(1, S.life + dt / 320);
     buffs.innerHTML = S.buff && Date.now() < S.buff.until ? `<span class="panel">${BUFF[S.buff.id][0]} ${BUFF[S.buff.id][1]} ${Math.floor((S.buff.until - Date.now()) / 60000)}:${String(Math.floor((S.buff.until - Date.now()) / 1000) % 60).padStart(2, '0')}</span>` : '';
     // village people idle animation, look at the player
+    if (village.g && village.c) { const far = P.distanceTo(village.c) > 95; village.g.visible = island && !far; for (const v of village.people) v.g.visible = island && P.distanceTo(v.pos) < 45; }
     for (const v of village.people) { v.t += dt; const d = v.pos.distanceTo(P); const tgt = d < 6 ? Math.atan2(-(P.z - v.pos.z), P.x - v.pos.x) : v.g.rotation.y;
       v.g.rotation.y += ((tgt - v.g.rotation.y + Math.PI * 3) % (Math.PI * 2) - Math.PI) * Math.min(1, dt * 3);
       v.armR.root.rotation.z = d < 4 && !S.berg[v.s.id] ? 2.6 + Math.sin(v.t * 8) * .4 : Math.sin(v.t * 1.3) * .05; v.body.rotation.y = Math.sin(v.t * .7) * .05; }

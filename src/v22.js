@@ -184,12 +184,12 @@ export function createV22(ctx) {
     ctx.setCamOverride(cam => { const t = 9 - rideT, y = y0 + 4 + t * t * 2.4; cam.position.set(cx + 6, y, cz + 6); cam.lookAt(cx, y - 6 - t * 3, cz); }); }
   const liftPay = () => { const d = day(); if (S.liftDay === d) return; const any = Object.values(S.lift).some(l => l.stage >= 5); if (!any) return; S.liftDay = d; give('helium3', 2); give('mondgestein', 4); give('chip', 1); toast('🗼 Der Weltraumlift bringt 2 Helium-3, 4 Mondgestein und 1 Chip herunter.'); ctx.markDirty(); };
   // ------------------------------------------------------------------ time-lapse (aerial frames in IndexedDB)
-  const DB = 'vszs-timelapse', slot = () => 'w' + (ctx.slot?.() || 1); let dbp = null, tlT = 20, frames = 0;
+  const DB = 'vszs-timelapse', slot = () => 'w' + (ctx.slot?.() || 1); let dbp = null, tlT = 120, frames = 0, lastB = -1;
   const db = () => dbp ||= new Promise((res, rej) => { const r = indexedDB.open(DB, 1); r.onupgradeneeded = () => r.result.createObjectStore('f', { autoIncrement: true }); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
   const store = async mode => (await db()).transaction('f', mode).objectStore('f');
   const rt = new THREE.WebGLRenderTarget(384, 216), aerial = new THREE.PerspectiveCamera(50, 384 / 216, 1, 900), cv = document.createElement('canvas'); cv.width = 384; cv.height = 216;
   async function capture() {
-    const w = world(); if (!w || !w.buildings.length || ctx.places?.kind) return;
+    const w = world(); if (!w || !w.buildings.length || ctx.places?.kind || w.buildings.length === lastB) return; lastB = w.buildings.length;
     let cx = 0, cz = 0; for (const b of w.buildings) { cx += b.x; cz += b.z; } cx /= w.buildings.length; cz /= w.buildings.length;
     let r = 20; for (const b of w.buildings) r = Math.max(r, Math.hypot(b.x - cx, b.z - cz)); r = Math.min(r, 140);
     aerial.position.set(cx + r * .7, r * 1.1 + 15, cz + r * .9); aerial.lookAt(cx, 0, cz);
@@ -197,11 +197,12 @@ export function createV22(ctx) {
     const g = cv.getContext('2d'), img = g.createImageData(384, 216); for (let y = 0; y < 216; y++) img.data.set(px.subarray((215 - y) * 384 * 4, (216 - y) * 384 * 4), y * 384 * 4); g.putImageData(img, 0, 0);
     g.fillStyle = 'rgba(0,0,0,.45)'; g.fillRect(0, 196, 170, 20); g.fillStyle = '#fff'; g.font = '700 12px sans-serif'; g.fillText(`Tag ${day() + 1} · ${w.buildings.length} Gebäude`, 6, 210);
     const blob = await new Promise(res => cv.toBlob(res, 'image/jpeg', .8)); (await store('readwrite')).add({ s: slot(), blob, t: Date.now() }); frames++;
+    if (frames % 20 === 0) { const all = await allFrames(); if (all.length > 300) { const s = await store('readwrite'), q = s.openCursor(); let drop = all.length - 300; q.onsuccess = () => { const c = q.result; if (!c || drop <= 0) return; if (c.value.s === slot()) { c.delete(); drop--; } c.continue(); }; } }
   }
   async function allFrames() { return new Promise(async res => { const out = [], q = (await store('readonly')).openCursor(); q.onsuccess = () => { const c = q.result; if (!c) return res(out); if (c.value.s === slot()) out.push(c.value); c.continue(); }; }); }
   async function timelapse() {
     const fr = await allFrames();
-    const m = modal(`${tabs('tl')}<h2>🎞️ Zeitraffer</h2><p>Alle 30 Sekunden macht das Spiel ein Luftbild deiner Insel. Hier siehst du, wie deine Basis gewachsen ist. Bilder: <b>${fr.length}</b></p>
+    const m = modal(`${tabs('tl')}<h2>🎞️ Zeitraffer</h2><p>Alle 2 Minuten (wenn sich etwas verändert hat) macht das Spiel ein Luftbild deiner Insel. Hier siehst du, wie deine Basis gewachsen ist. Bilder: <b>${fr.length}</b></p>
       <canvas id="v22tl" width="768" height="432" style="width:100%;border-radius:12px;background:#0b1b23"></canvas>
       <p><button class="v17btn" id="v22play" ${fr.length < 2 ? 'disabled' : ''}>▶ Abspielen</button> <button class="v17btn" id="v22vid" ${fr.length < 2 ? 'disabled' : ''}>💾 Als Video speichern</button> <button class="v17btn" id="v22clr" ${fr.length ? '' : 'disabled'}>🗑 Bilder löschen</button></p>`); wire(m);
     const c = m.querySelector('#v22tl'), g = c.getContext('2d'); const imgs = await Promise.all(fr.map(f => createImageBitmap(f.blob)));
@@ -217,10 +218,11 @@ export function createV22(ctx) {
   const tap = code => { dispatchEvent(new KeyboardEvent('keydown', { code, key: code, bubbles: true })); setTimeout(() => dispatchEvent(new KeyboardEvent('keyup', { code, key: code, bubbles: true })), 60); };
   const pointer = type => { const r = ctx.cv.getBoundingClientRect(); ctx.cv.dispatchEvent(new PointerEvent(type, { clientX: r.left + r.width / 2, clientY: r.top + r.height / 2, button: 0, buttons: type === 'pointerdown' ? 1 : 0, bubbles: true, pointerType: 'mouse' })); };
   function updatePad(dt) {
-    const gp = [...(navigator.getGamepads?.() || [])].find(Boolean); if (!gp) return;
-    const ax = (i) => Math.abs(gp.axes[i]) > .18 ? gp.axes[i] : 0, B = i => !!gp.buttons[i]?.pressed;
-    if (!pad.active && (gp.buttons.some(b => b.pressed) || gp.axes.some(a => Math.abs(a) > .3))) { pad.active = true; toast('🎮 Controller verbunden: Linker Stick laufen, rechter Stick Kamera, ✕ springen, □ benutzen, R2 abbauen/bauen, R1 Baumenü, L1 drehen, △ LUMA, Options Menü.'); }
-    if (!pad.active) return; const k = ctx.keys;
+    const gp = [...(navigator.getGamepads?.() || [])].find(g => g && g.connected && g.mapping === 'standard'); if (!gp) return;
+    const ax = (i) => Math.abs(gp.axes[i]) > .25 ? gp.axes[i] : 0, B = i => (gp.buttons[i]?.value ?? 0) > .6;
+    if (!pad.active && document.hasFocus() && [0, 1, 2, 3, 9].some(i => B(i))) { for (let i = 0; i < gp.buttons.length; i++) pad.was[i] = B(i); pad.active = true; toast('🎮 Controller verbunden: Linker Stick laufen, rechter Stick Kamera, ✕ springen, □ benutzen, R2 abbauen/bauen, R1 Baumenü, L1 drehen, △ LUMA, Options Menü.'); }
+    const k = ctx.keys; if (!document.hasFocus()) { for (const c in pad.held) { k[c] = false; delete pad.held[c]; } return; }
+    if (!pad.active) return;
     const set = (code, on) => { if (on) { k[code] = true; pad.held[code] = true; } else if (pad.held[code]) { k[code] = false; delete pad.held[code]; } };
     set('KeyW', ax(1) < -.3); set('KeyS', ax(1) > .3); set('KeyA', ax(0) < -.3); set('KeyD', ax(0) > .3); set('ShiftLeft', B(10)); set('Space', B(0));
     ctx.cam.yaw -= ax(2) * dt * 2.6; ctx.cam.pitch = Math.max(-.2, Math.min(1.3, ctx.cam.pitch + ax(3) * dt * 1.8));
@@ -237,7 +239,7 @@ export function createV22(ctx) {
     const w = world(); if (!w || ctx.places?.kind) { hint.classList.add('hidden'); return; }
     cityT -= dt; if (cityT <= 0) { cityT = 4; computeCity(); moonPay(); liftPay(); }
     histT -= dt; if (histT <= 0) { histT = 10; sample(); }
-    tlT -= dt; if (tlT <= 0) { tlT = 30; capture().catch(() => {}); }
+    tlT -= dt; if (tlT <= 0) { tlT = 120; capture().catch(() => {}); }
     updateCarts(dt); updateDrought(dt);
     prompt0 = null;
     for (const b of w.buildings) if (b.type === 'weltraumlift' && Math.hypot(b.x + 1.5 - player.pos.x, b.z + 1.5 - player.pos.z) < 3.2) prompt0 = { t: 'E: Weltraumlift – Material spenden', fn: () => liftUI(b) };

@@ -17,7 +17,8 @@ import {vehicle,expedition,resolveJourney,objective,landmarks} from './journey.j
 let journey;
 import {workshop} from "./workshop.js";
 import {skins,trim,bodies} from './skins.js';
-import {distantModels,Quality,Changes} from './performance.js';
+import {distantModels,Quality,Changes,makeLods} from './performance.js';
+import { CUSTOM0, applyCustom, animateCustom, customPanel } from './avatar.js';
 const qualityMonitor=new Quality(), changes=new Changes();
 let cullResources;
 import {bindSuit,joint,animateRig} from './motion.js';
@@ -122,6 +123,9 @@ async function loadModels() {
   buildProcModels(TPL);
   workshop(TPL);v10Models(TPL);v12Models(TPL);finishModels(TPL);enhanceModels(TPL);
   const shaded=new WeakSet();for(const g of Object.values(TPL))shade(g,shaded);
+  if (TPL.kiste) { const g = TPL.kiste.clone(true), band = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ color: '#59d8ff', emissive: '#2aa8ff', emissiveIntensity: 1.2 }));
+    const bb = new THREE.Box3().setFromObject(g), sz = bb.getSize(new THREE.Vector3()); band.scale.set(sz.x * 1.02, sz.y * .1, sz.z * 1.02); band.position.set((bb.min.x + bb.max.x) / 2, bb.min.y + sz.y * .62, (bb.min.z + bb.max.z) / 2); g.add(band); TPL.inventartruhe = g; }
+  try { await makeLods(['laubbaum','kiefer','felsen','eisenerz','zinnerz','magnetit','sandhaufen'].map(n=>TPL[n])); } catch (e) { console.warn('lod', e); }
 }
 
 // ------------------------------------------------------------------ state
@@ -262,7 +266,8 @@ function genWorld() {
     dirty=true;hostEv({a:'fixed',id:b.id});
     toast('Wartungsstation · '+b.def.name+' repariert');
   };
-  world.onDeliver = (b, t) => { if (t === 'kupfer') state.stats.kisteKupfer++; anims.push(pulse(b.obj, b.def.scale)); sound.thud(b.x + .5, b.y, b.z + .5); };
+  world.onDeliver = (b, t) => { if (b.def.toInv && !coop.isGuest && b.store[t] > 0) { b.store[t]--; give(t, 1); }
+    if (t === 'kupfer') state.stats.kisteKupfer++; anims.push(pulse(b.obj, b.def.scale)); sound.thud(b.x + .5, b.y, b.z + .5); };
   world.nodes.forEach((n, i) => { n.idx = i; nodeCollider(n, true); });
   world.onDrop = (t, x, y, z, vx, vz) => coop.isGuest ? null : physics.spawn(t, { x, y, z }, { x: vx, y: 0.5, z: vz }, false);
   world.onLevel=b=>{
@@ -843,6 +848,7 @@ function interact(t = target) {
   player.coolUntil = performance.now() + 250;
   if (v12?.useBuilding(t.building)) return;
   if (v10?.useBuilding(t.building)) return;
+  if (!coop.isGuest && t.building.def.kind === 'storage' && t.building.type !== 'verkauf' && !t.building.broken && v25?.openChest(t.building)) return;
   act({ a: 'use', id: t.building.id });
 }
 // building use: fill machines, take products, empty chests (runs on host / solo)
@@ -1520,6 +1526,7 @@ function updateDressing(key){
  if(!dressing)return;
  $('suitLabel').textContent=SUIT_COLORS.find(s=>s.id===settings.suit)?.name||'Anzug';
  dressing.sync(settings,suitHex(),(VISORS.find(v=>v.id===settings.visor)||VISORS[0]).c,key);
+ try { applyCustom(dressing.actor, settings.custom); } catch (e) { console.warn(e); }
 }
 function showSection(section){
  for(const b of document.querySelectorAll('[data-section]')){
@@ -1534,12 +1541,16 @@ function applySuit() {
   tintSuit(player.obj, suitHex());trim(player,suitHex());
   const v = VISORS.find(x => x.id === settings.visor) || VISORS[0]; pfx?.setVisor(v.c); pfx?.setPatch(settings.patch);
   pet?.set(settings.pet);
+  try { applyCustom(player, settings.custom); } catch (e) { console.warn('avatar', e); }
 }
 function renderLooks() {
   const sw = (list, key, kind) => list.map(x => { const ok = ach.has(x.ach), r = ACH.find(a => a.id === x.ach);
     return `<button class="sw ${settings[key] === x.id ? 'on' : ''} ${ok ? '' : 'locked'}" data-k="${key}" data-v="${x.id}" title="${ok ? x.name : 'Gesperrt: Erfolg „' + r.name + '“ (' + r.desc + ')'}">${kind === 'c' ? `<i style="background:${x.c}"></i>` : ''}${x.name}${ok ? '' : ' 🔒'}</button>`; }).join('');
   $('looks').innerHTML = `<div class="k">Ganzkörper-Skins</div><div class="sws">${sw(bodies,'suit','c')}</div><div class="k">Klassische Anzüge</div><div class="sws">${sw(SUIT_COLORS.filter(x=>!bodies.includes(x)), 'suit', 'c')}</div><div class="k">Visier</div><div class="sws">${sw(VISORS, 'visor', 'c')}</div>
-    <div class="k">Abzeichen</div><div class="sws">${sw(PATCHES, 'patch')}</div><div class="k">Begleiter</div><div class="sws">${sw(PETS, 'pet')}</div>`;
+    <div class="k">Abzeichen</div><div class="sws">${sw(PATCHES, 'patch')}</div><div class="k">Begleiter</div><div class="sws">${sw(PETS, 'pet')}</div><div id="avStudio"></div>`;
+  settings.custom = { ...CUSTOM0, ...(settings.custom || {}) };
+  const cp = customPanel(settings.custom, (c, rerender) => { settings.custom = c; try{localStorage.setItem('vszs-settings',JSON.stringify(settings));}catch{} applySuit(); updateDressing('custom'); if (rerender) renderLooks(); if(running&&!visiting){dirty=true;queueSave();} });
+  $('avStudio').innerHTML = cp.html; cp.bind($('avStudio'));
   $('looks').querySelectorAll('.sw').forEach(b => b.onclick = () => { if (b.classList.contains('locked')) { toast(b.title, true); return; } settings[b.dataset.k] = b.dataset.v;
     try{localStorage.setItem('vszs-settings',JSON.stringify(settings));}catch{}
     applySuit();updateDressing(b.dataset.k);renderLooks();if(running&&!visiting){dirty=true;queueSave();} });
@@ -1555,6 +1566,8 @@ function startRace(local) {
   toast('Wettrennen! Lauf durch alle 12 Ringe, der grüne ist der nächste.');
 }
 function extrasTick(dt, t) {
+  if (settings.custom?.on) animateCustom(player, t, player.speed || 0);
+  for (const a of avatars.values()) if (a.cj && a.cj !== 'null') animateCustom(a, t, a.speed || 0);
   emotes.update(dt, t);
   const petName = { roboter: 'Dein Roboter', fuchs: 'Dein Fuchs', hund: 'Dein Hund', katze: 'Deine Katze' }[settings.pet] || 'Dein Begleiter';
   let petHome = null;
@@ -1694,7 +1707,8 @@ function updateAvatars(dt) {
     if(q.vehicle)a.legL.rotation.z=a.legR.rotation.z=1.3;
     if (q.speed > 0.2 && a.emote) emotes.stop(a);
     if (a.emote) a.obj.position.y += emotes.apply(a, dt, clock.elapsedTime);
-    if (q.suit && a.suit !== q.suit) { a.suit = q.suit; tintSuit(a.obj, q.suit);trim(a,q.suit); }
+    if (q.suit && a.suit !== q.suit) { a.suit = q.suit; tintSuit(a.obj, q.suit);trim(a,q.suit); a.cj = undefined; }
+    { const cj = JSON.stringify(q.cust || null); if (a.cj !== cj) { a.cj = cj; try { applyCustom(a, q.cust); } catch {} } }
     if (!a.mic) { a.mic = nameTag('🔊'); a.mic.scale.set(0.8, 0.2, 1); a.mic.position.y = 2.65; a.obj.add(a.mic); } a.mic.visible = !!p.speaking;
   }
   for (const [id, a] of avatars) if (!coop.peers.get(id)?.pos) { scene.remove(a.obj); avatars.delete(id); }
@@ -1703,7 +1717,7 @@ function netTick(dt) {
   if (!coop.active) return;
   const inMotion=player.speed>.01||player.swing>0||!player.onGround||player.vehicle||player.slide;
   posT -= dt; if (posT <= 0||inMotion&&posT>.1) { posT=inMotion ? .1 : .45; coop.send('pos', { name: settings.name, x: +player.pos.x.toFixed(2), y: +player.pos.y.toFixed(2), z: +player.pos.z.toFixed(2),
-    face: +player.face.toFixed(2), walk: +player.walk.toFixed(2), speed: +player.speed.toFixed(2), swing: +player.swing.toFixed(2), suit: suitHex(),vehicle:player.vehicle||null, env: places?.kind || '' }); }
+    face: +player.face.toFixed(2), walk: +player.walk.toFixed(2), speed: +player.speed.toFixed(2), swing: +player.swing.toFixed(2), suit: suitHex(), cust: settings.custom?.on ? settings.custom : null, vehicle:player.vehicle||null, env: places?.kind || '' }); }
   if (coop.isHost && coop.peers.size) { invT -= dt; syncT -= dt; if (invT <= 0) { invT = 0.3; sendInv(); } if (syncT <= 0) { syncT = 1.5; sendSync(); } }
   updateAvatars(dt);
 }
@@ -1774,7 +1788,9 @@ function showJournal(){
  for(const k in keys)keys[k]=false; $('journal').showModal();
 }
 $('btnJournal').onclick=showJournal;
-function startGame() { closeM('start'); running = true; social.init(); clock.getDelta(); sound.start(); sound.volume = settings.vol; sound.setEnabled(sound.enabled); music.vol = settings.music; music.start(sound.ctx, sound.ctx.destination);
+// compile every shader once at the start, so nothing stutters when new things come into view (flying down, turning around)
+function prewarm() { const hid = []; try { const bad = []; scene.traverse(o => { if (o.material && !o.geometry?.attributes?.position) { if (o.visible) { bad.push(o); o.visible = false; } } else if (!o.visible) { hid.push(o); o.visible = true; } }); hid.bad = bad; let bad2 = 0; for (const c of scene.children) { try { renderer.compile(c, camera, scene); } catch (e) { bad2++; } } window.__prewarmBad = bad2; } catch (e) { console.warn("prewarm", e); } finally { for (const o of hid) o.visible = false; for (const o of hid.bad || []) o.visible = true; window.__prewarm = hid.length; } }
+function startGame() { setTimeout(prewarm, 400); closeM('start'); running = true; social.init(); clock.getDelta(); sound.start(); sound.volume = settings.vol; sound.setEnabled(sound.enabled); music.vol = settings.music; music.start(sound.ctx, sound.ctx.destination);
   if (settings.intro !== 'v13') { settings.intro = 'v13'; applySettings(); setTimeout(() => showIntro(), coop.isGuest ? 1200 : 300); } }
 function showIntro() {
   if (places?.kind) return; running = false; document.body.classList.add('photo');
@@ -2079,7 +2095,7 @@ async function boot() {
     earn: n => v10.earn(n), markDirty: () => { dirty = true; }, setCamOverride: f => { camOverride = f; },
     spendItem: (k, n) => { if (coop.isGuest) coop.send('act', { a: { a: 'spend', k, n } }); state.inv[k] = Math.max(0, state.inv[k] - n); renderInv(); dirty = true; } });
     $('btnBook').onclick = () => v22.book('hb'); $('btnMoon').onclick = () => v22.moon(); }).catch(reportErr);
-  import('./v25.js').then(m => { v25 = m.createV25({ player, state, toast, sound, addModel, refreshBuildMenu: () => renderBar(),
+  import('./v25.js').then(m => { v25 = m.createV25({ player, state, toast, sound, addModel, give: (k, n) => give(k, n, false), renderInv: () => renderInv(), itemIcon: k => ITEM_ICONS[k] || '•', refreshBuildMenu: () => renderBar(),
     get world() { return world; }, get places() { return places; }, getMode: () => mode, markDirty: () => { dirty = true; },
     spendItem: (k, n) => { if (coop.isGuest) coop.send('act', { a: { a: 'spend', k, n } }); state.inv[k] = Math.max(0, state.inv[k] - n); renderInv(); dirty = true; } }); }).catch(reportErr);
   import('./v24.js').then(m => { v24 = m.createV24({ scene, player, state, toast, give, sound, particles, sky, coop, v10, fade,

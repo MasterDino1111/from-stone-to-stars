@@ -32,7 +32,7 @@ export function createV24(ctx) {
 
   // ==================================================================== fluids
   // One value per terrain grid point: water depth W and lava depth L. Sea cells (water from the start) are a fixed level 0.
-  const W = new Map(), L = new Map(), wake = new Set(), lavaSrc = new Set();
+  const W = new Map(), F = new Map(), L = new Map(), wake = new Set(), lavaSrc = new Set();
   const idx = (ix, iz) => (iz + HALF_N) * DIGW + ix + HALF_N, gx = o => o % DIGW - HALF_N, gz = o => Math.floor(o / DIGW) - HALF_N;
   const ground = o => height0(gx(o), gz(o)) + DIG[o], sea = o => height0(gx(o), gz(o)) < 0.05 && ground(o) < 0.05;
   const NB = [1, -1, DIGW, -DIGW];
@@ -45,32 +45,66 @@ export function createV24(ctx) {
       if (b0 - g >= 55) { lavaSrc.add(o); L.set(o, Math.max(L.get(o) || 0, .3)); }
       if (NB.some(d => (L.get(o + d) || 0) > .05)) L.set(o, L.get(o) || 0); }
     wake.clear();
-    const dW = new Map(), dL = new Map(), add = (m, o, v) => m.set(o, (m.get(o) || 0) + v);
-    for (const [o, d] of W) { if (d < .003) { W.delete(o); dirty = true; continue; } const s = ground(o) + d;
-      for (const k of NB) { const n = o + k; if (n < 0 || n >= DIG.length) continue;
-        if (sea(n)) { if (s > 0.002) add(dW, o, -Math.min(d, (s - 0) * .2)); continue; }
-        const sn = ground(n) + (W.get(n) || 0), diff = s - sn; if (diff > .002) { const f = Math.min(d * .25, diff * .22); add(dW, o, -f); add(dW, n, f); } }
-      if (s < 0 && NB.some(k => sea(o + k))) add(dW, o, Math.min(.3, -s * .3)); }
-    for (const [o, v] of dW) { const nv = (W.get(o) || 0) + v; if (nv > .003) W.set(o, nv); else W.delete(o); dirty = true; }
+    // water: virtual-pipe model. Every cell keeps an outflow per side that speeds up with the height difference and keeps its momentum,
+    // so water rushes downhill, sloshes, makes waves and evens out like a real lake. Sea cells hold level 0 with endless volume.
+    const DT = .08, G = 9.81, DAMP = .985, cells = new Set();
+    for (const o of W.keys()) { cells.add(o); for (const k of NB) { const n = o + k; if (n >= 0 && n < DIG.length && !sea(n)) cells.add(n); } }
+    const surf = o => sea(o) ? Math.max(0, ground(o)) : ground(o) + (W.get(o) || 0);
+    for (const o of cells) { if (sea(o)) continue; const d = W.get(o) || 0, h = ground(o) + d; let f = F.get(o), tot = 0;
+      for (let i = 0; i < 4; i++) { const n = o + NB[i]; if (n < 0 || n >= DIG.length) { if (f) f[i] = 0; continue; } const dh = h - surf(n);
+        if (dh <= 0 && !f) continue; f ||= new Float32Array(4); f[i] = Math.max(0, f[i] * DAMP + DT * G * dh * .25); tot += f[i]; }
+      if (!f) continue; if (tot * DT > d) { const kk = d / (tot * DT + 1e-9); for (let i = 0; i < 4; i++) f[i] *= kk; if (d <= 0) f.fill(0); }
+      if (tot === 0 && f.every(v => v === 0)) F.delete(o); else F.set(o, f); }
+    const nd = new Map();
+    for (const o of cells) { if (sea(o)) continue; let v = W.get(o) || 0; const f = F.get(o);
+      if (f) for (let i = 0; i < 4; i++) v -= f[i] * DT;
+      for (let i = 0; i < 4; i++) { const n = o + NB[i]; if (n < 0 || n >= DIG.length) continue;
+        if (sea(n)) { const h = ground(o) + (W.get(o) || 0); if (h < 0) v += Math.min(-h, .4) * .35; continue; } // the sea pushes in
+        const fn = F.get(n); if (fn) v += fn[i ^ 1] * DT; }
+      nd.set(o, v); }
+    for (const [o, v] of nd) { const old = W.get(o) || 0; if (v > .004) W.set(o, v); else { W.delete(o); F.delete(o); } if (Math.abs(v - old) > .001) dirty = true; }
+    for (const o of F.keys()) if (!W.has(o) && !nd.has(o)) F.delete(o);
+    const dL = new Map(), add = (m, o, v) => m.set(o, (m.get(o) || 0) + v);
     for (const o of lavaSrc) { if (height0(gx(o), gz(o)) - ground(o) < 55) { lavaSrc.delete(o); continue; } L.set(o, Math.min(1.2, (L.get(o) || 0) + .02)); }
     for (const [o, d] of L) { if (d < .01 && !lavaSrc.has(o)) { L.delete(o); dirty = true; continue; } const s = ground(o) + d;
-      for (const k of NB) { const n = o + k; if (n < 0 || n >= DIG.length) continue; const sn = ground(n) + (L.get(n) || 0), diff = s - sn; if (diff > .02) { const f = Math.min(d * .06, diff * .05); add(dL, o, -f); add(dL, n, f); } } }
+      for (const k of NB) { const n = o + k; if (n < 0 || n >= DIG.length) continue; const sn = ground(n) + (L.get(n) || 0), diff = s - sn; if (diff > .015) { const f = Math.min(d * .1, diff * .08); add(dL, o, -f); add(dL, n, f); } } }
     for (const [o, v] of dL) { const nv = (L.get(o) || 0) + v; if (nv > .01) L.set(o, nv); else L.delete(o); dirty = true; }
     // lava meets water: it cools to obsidian rock with a puff of steam
     for (const [o] of L) if ((W.get(o) || 0) > .05 || NB.some(k => (W.get(o + k) || 0) > .2)) { const x = gx(o), z = gz(o); L.delete(o); lavaSrc.delete(o); W.set(o, Math.max(0, (W.get(o) || 0) - .3)); DIG[o] += .5;
       ctx.refreshMesh(x - 1, z - 1, x + 1, z + 1); particles.smoke?.(x, ground(o) + .5, z, 1.2); if (Math.hypot(x - player.pos.x, z - player.pos.z) < 12 && Math.random() < .3) { give('obsidian', 1); toast('Zisch! Lava trifft Wasser und erstarrt zu Obsidian.'); } dirty = true; }
   }
-  // rendering: one flat tile per wet grid point
-  const geo = new THREE.PlaneGeometry(1.02, 1.02).rotateX(-Math.PI / 2), MAXI = 15000;
-  const wMesh = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({ color: '#2f7fa6', transparent: true, opacity: .72, roughness: .15, metalness: .1, depthWrite: false }), MAXI);
-  const lMesh = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({ color: '#ff5a10', emissive: '#ff4a00', emissiveIntensity: 1.4, roughness: .8 }), MAXI);
-  wMesh.count = lMesh.count = 0; wMesh.frustumCulled = lMesh.frustumCulled = false; wMesh.renderOrder = 3; scene.add(wMesh, lMesh);
-  const tmp = new THREE.Matrix4(); let drawT = 0;
-  function draw(t) {
-    let i = 0; for (const [o, d] of W) { if (d < .02 || i >= MAXI) continue; tmp.makeTranslation(gx(o), ground(o) + d, gz(o)); wMesh.setMatrixAt(i++, tmp); } wMesh.count = i; wMesh.instanceMatrix.needsUpdate = true;
-    i = 0; for (const [o, d] of L) { if (d < .02 || i >= MAXI) continue; tmp.makeTranslation(gx(o), ground(o) + d, gz(o)); lMesh.setMatrixAt(i++, tmp); } lMesh.count = i; lMesh.instanceMatrix.needsUpdate = true;
-    lMesh.material.emissiveIntensity = 1.2 + Math.sin(t * 3) * .25; dirty = false;
+  // rendering: one smooth surface. Corner heights are averaged from the wet cells around them, the colour shows depth (shallow = light, deep = dark)
+  // and white foam appears where water flows fast. Small waves run over it in the shader.
+  const MAXI = 15000;
+  function surfMesh(mat) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(MAXI * 12), 3).setUsage(THREE.DynamicDrawUsage));
+    g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(MAXI * 12), 3).setUsage(THREE.DynamicDrawUsage)); const ix = new Uint32Array(MAXI * 6); for (let i = 0; i < MAXI; i++) ix.set([i * 4, i * 4 + 2, i * 4 + 1, i * 4 + 1, i * 4 + 2, i * 4 + 3], i * 6);
+    g.setIndex(new THREE.BufferAttribute(ix, 1)); g.setDrawRange(0, 0); const m = new THREE.Mesh(g, mat); m.frustumCulled = false; return m; }
+  const wMat = new THREE.MeshStandardMaterial({ vertexColors: true, transparent: true, opacity: .8, roughness: .08, metalness: .15, depthWrite: false });
+  const waveT = { value: 0 };
+  wMat.onBeforeCompile = sh => { sh.uniforms.uT = waveT; sh.vertexShader = 'uniform float uT;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+      vec4 wp = modelMatrix * vec4(position, 1.0); transformed.y += sin(wp.x * 1.7 + uT * 1.6) * .025 + cos(wp.z * 2.1 + uT * 1.3) * .02;`)
+      .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>
+      vec4 wq = modelMatrix * vec4(position, 1.0); objectNormal = normalize(vec3(-cos(wq.x * 1.7 + uT * 1.6) * .045, 1.0, sin(wq.z * 2.1 + uT * 1.3) * .042));`); };
+  const lMat = new THREE.MeshStandardMaterial({ vertexColors: true, emissive: '#ff4a00', emissiveIntensity: 1.4, roughness: .85 });
+  const wMesh = surfMesh(wMat), lMesh = surfMesh(lMat); wMesh.renderOrder = 3; scene.add(wMesh, lMesh);
+  const cA = new THREE.Color(), deepC = new THREE.Color('#0f4f78'), shallowC = new THREE.Color('#5fb8d0'), foamC = new THREE.Color('#e8f6ff'), lavaHot = new THREE.Color('#ffd040'), lavaC = new THREE.Color('#ff4a10'), crust = new THREE.Color('#5a1a08');
+  const tmp = null; let drawT = 0;
+  function fill(mesh, map, colour) {
+    const P = mesh.geometry.attributes.position.array, C = mesh.geometry.attributes.color.array; let i = 0;
+    const h = o => { const d = map.get(o); return d > .02 ? ground(o) + d : null; };
+    const corner = (o, dx, dz) => { let s = 0, n = 0; for (const c of [o, o + dx, o + dz * DIGW, o + dx + dz * DIGW]) { const v = h(c); if (v !== null) { s += v; n++; } } return s / n; };
+    for (const [o, d] of map) { if (d < .02 || i >= MAXI) continue; const x = gx(o), z = gz(o), hs = [corner(o, -1, -1), corner(o, 1, -1), corner(o, -1, 1), corner(o, 1, 1)];
+      const xs = [x - .5, x + .5, x - .5, x + .5], zs = [z - .5, z - .5, z + .5, z + .5]; colour(o, d);
+      for (let k = 0; k < 4; k++) { const j = (i * 4 + k) * 3; P[j] = xs[k]; P[j + 1] = hs[k]; P[j + 2] = zs[k]; C[j] = cA.r; C[j + 1] = cA.g; C[j + 2] = cA.b; } i++; }
+    mesh.geometry.setDrawRange(0, i * 6); mesh.geometry.attributes.position.needsUpdate = mesh.geometry.attributes.color.needsUpdate = true; mesh.geometry.attributes.position.clearUpdateRanges?.();
   }
+  function draw(t) {
+    fill(wMesh, W, (o, d) => { const f = F.get(o), sp = f ? f[0] + f[1] + f[2] + f[3] : 0; cA.copy(shallowC).lerp(deepC, Math.min(1, d / 2.5)).lerp(foamC, Math.min(.85, sp * 1.8)); });
+    fill(lMesh, L, (o, d) => { cA.copy(crust).lerp(lavaC, Math.min(1, d * 2.5)).lerp(lavaHot, lavaSrc.has(o) ? .7 : Math.max(0, Math.sin(t * 2 + o) * .25)); });
+    lMat.emissiveIntensity = 1.2 + Math.sin(t * 3) * .25; dirty = false;
+  }
+  // current: flowing water pushes the player along
+  function current(x, z) { const f = F.get(at(x, z)); return f ? { x: (f[0] - f[1]) * .9, z: (f[2] - f[3]) * .9 } : null; }
   const at = (x, z) => idx(Math.round(x), Math.round(z));
   // floor for the player: swim on deep water, null otherwise
   function swimFloor(x, z) { const o = at(x, z), d = W.get(o) || 0; return d > .6 ? ground(o) + d - .45 : null; }
@@ -82,7 +116,7 @@ export function createV24(ctx) {
     else if (!d && !(W.get(o) > .6) && Math.random() < .1) safe = player.pos.clone();
   }
   function saveFluids() { const w = [], l = []; for (const [o, d] of W) if (d > .01 && w.length < 30000) w.push(o, Math.round(d * 100)); for (const [o, d] of L) if (d > .01 && l.length < 20000) l.push(o, Math.round(d * 100)); return { w, l }; }
-  function loadFluids(f) { W.clear(); L.clear(); lavaSrc.clear(); if (!f) return; for (let i = 0; i < (f.w || []).length; i += 2) W.set(f.w[i], f.w[i + 1] / 100); for (let i = 0; i < (f.l || []).length; i += 2) { L.set(f.l[i], f.l[i + 1] / 100); const o = f.l[i]; if (height0(gx(o), gz(o)) - ground(o) >= 55) lavaSrc.add(o); } dirty = true; }
+  function loadFluids(f) { W.clear(); F.clear(); L.clear(); lavaSrc.clear(); if (!f) return; for (let i = 0; i < (f.w || []).length; i += 2) W.set(f.w[i], f.w[i + 1] / 100); for (let i = 0; i < (f.l || []).length; i += 2) { L.set(f.l[i], f.l[i + 1] / 100); const o = f.l[i]; if (height0(gx(o), gz(o)) - ground(o) >= 55) lavaSrc.add(o); } dirty = true; }
 
   // ==================================================================== dig hook: fossils, depth record, fluids
   let recT = 0;
@@ -182,7 +216,8 @@ export function createV24(ctx) {
   function tick(dt, t) {
     const w = world(); if (!w || ctx.places?.kind) { hint.classList.add('hidden'); return; }
     stepT -= dt; if (stepT <= 0 && (W.size || L.size || wake.size)) { stepT = .08; step(); }
-    drawT -= dt; if (drawT <= 0 && (dirty || L.size)) { drawT = .2; draw(t); }
+    waveT.value = t; drawT -= dt; if (drawT <= 0 && (dirty || L.size)) { drawT = .1; draw(t); }
+    { const c = W.size ? current(player.pos.x, player.pos.z) : null; if (c && player.pos.y < ground(at(player.pos.x, player.pos.z)) + (W.get(at(player.pos.x, player.pos.z)) || 0) + .2) { player.pos.x += c.x * dt; player.pos.z += c.z * dt; } }
     lavaCheck(dt); updateFireworks(dt); newYear(dt); quakes(dt);
     machT -= dt; if (machT <= 0) { machT = 1;
       for (const b of w.buildings) {

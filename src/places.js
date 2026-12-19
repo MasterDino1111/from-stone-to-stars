@@ -1,6 +1,7 @@
 import {detail} from './craft.js';
 import * as THREE from 'three';
 import { mountain } from './rockwork.js';
+import { bakeStatic } from './performance.js';
 import { solid } from './mountain.js';
 const M = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: o.r ?? 0.9, metalness: o.m ?? 0, flatShading: true, emissive: o.e || '#000', emissiveIntensity: o.ei ?? 1, side: o.side ?? THREE.FrontSide });
 const jitter = (geo, a) => { const p = geo.attributes.position; for (let i = 0; i < p.count; i++) p.setXYZ(i, p.getX(i) + (Math.random() - .5) * a, p.getY(i) + (Math.random() - .5) * a, p.getZ(i) + (Math.random() - .5) * a); geo.computeVertexNormals(); return geo; };
@@ -13,7 +14,7 @@ export class Places {
   constructor(scene, { height, particles, sound, toast }) {
     this.scene = scene; this.height = height; this.p = particles; this.sound = sound; this.toast = toast;
     this.kind = null; this.nodes = []; this.base = { stage: 0, mondstein: 0, chip: 0, eisen: 0 };
-    this.cave=mountain(this);this.buildMoon();
+    this.cave=mountain(this);try{bakeStatic(this.cave,this.nodes.filter(n=>n.place==='cave').map(n=>n.obj));}catch(e){console.warn(e);}this.buildMoon();
   }
   buildMoon() {
     const g = new THREE.Group(); g.position.copy(MOON); g.visible = false; this.moon = g;

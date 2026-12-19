@@ -1,9 +1,52 @@
 import * as THREE from 'three';
 
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { MeshoptSimplifier } from 'meshoptimizer';
+
+// Low-poly copies of heavy model meshes, used for far-away trees and rocks (share the vertex data, only a smaller index).
+export async function makeLods(models, ratio = .14) {
+ await MeshoptSimplifier.ready;
+ for (const root of models) root?.traverse(o => {
+   if (!o.isMesh || o.geometry.userData.lod) return; const g = o.geometry, pos = g.attributes.position; if (!pos || pos.count < 600) return;
+   const n = pos.count, src = g.index ? g.index.array : null, weld = new Map(), rep = [], remap = new Uint32Array(n), wp = [];
+   for (let i = 0; i < n; i++) { const k = Math.round(pos.getX(i) * 500) + ',' + Math.round(pos.getY(i) * 500) + ',' + Math.round(pos.getZ(i) * 500); let w = weld.get(k);
+     if (w === undefined) { w = rep.length; weld.set(k, w); rep.push(i); wp.push(pos.getX(i), pos.getY(i), pos.getZ(i)); } remap[i] = w; }
+   const tri = src ? src.length : n, idx = new Uint32Array(tri); for (let i = 0; i < tri; i++) idx[i] = remap[src ? src[i] : i];
+   const target = Math.max(36, Math.floor(tri * ratio / 3) * 3);
+   const [w2] = MeshoptSimplifier.simplify(idx, new Float32Array(wp), 3, target, .05, []);
+   const out = new Uint32Array(w2.length); for (let i = 0; i < w2.length; i++) out[i] = rep[w2[i]];
+   if (!out.length || out.length >= tri * .8) return;
+   const lod = new THREE.BufferGeometry(); for (const [k, v] of Object.entries(g.attributes)) lod.setAttribute(k, v); lod.setIndex(new THREE.BufferAttribute(out, 1));
+   lod.boundingSphere = g.boundingSphere; lod.boundingBox = g.boundingBox; g.userData.lod = lod;
+ });
+}
+
+// Static decoration built from many small meshes becomes one mesh per material (far fewer draw calls).
+export function bakeStatic(root, skip = []) {
+ if (!root) return 0; const no = new Set(); for (const s of skip) s?.traverse(o => no.add(o)); root.updateMatrixWorld(true); const inv = new THREE.Matrix4().copy(root.matrixWorld).invert(), groups = new Map();
+ root.traverse(o => {
+   if (!o.isMesh || no.has(o) || o.isInstancedMesh || o.isSkinnedMesh || o.name || !o.visible) return; const m = o.material;
+   if (Array.isArray(m) || !m.isMeshStandardMaterial || m.transparent || o.parent?.name || o.morphTargetInfluences) return;
+   let g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
+   for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv', 'color'].includes(k)) g.deleteAttribute(k);
+   if (!g.attributes.normal) g.computeVertexNormals();
+   const mk = [m.type, m.color?.getHex(), m.emissive?.getHex(), m.emissiveIntensity, m.roughness, m.metalness, m.flatShading, m.side, m.map?.uuid, m.vertexColors, m.opacity].join(':');
+   const sig = mk + '|' + Object.keys(g.attributes).sort().join(',') + '|' + o.castShadow;
+   g.applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld));
+   if (!groups.has(sig)) groups.set(sig, { m, cast: o.castShadow, list: [], src: [] }); const e = groups.get(sig); e.list.push(g); e.src.push(o);
+ });
+ let saved = 0;
+ for (const e of groups.values()) { if (e.list.length < 2) { e.list.forEach(g => g.dispose()); continue; }
+   const merged = mergeGeometries(e.list, false); e.list.forEach(g => g.dispose()); if (!merged) continue;
+   for (const o of e.src) o.removeFromParent();
+   const mesh = new THREE.Mesh(merged, e.m); mesh.castShadow = e.cast; mesh.receiveShadow = true; mesh.matrixAutoUpdate = false; root.add(mesh); saved += e.src.length - 1; }
+ (window.__baked ||= []).push([saved, groups.size]); return saved;
+}
+
 // Nearby models keep individual meshes for chopping, fading and picking.
-// Distant copies sharing the same geometry and material use one draw call.
+// Distant copies sharing the same geometry and material use one draw call; very far ones use the low-poly copy.
 export function distantModels(scene,nodes){
- const buckets=new Map();
+ const buckets=new Map(), LOD=42;
  for(const n of nodes){
    n.obj.updateMatrixWorld(true);
    n.obj.traverse(o=>{
@@ -13,21 +56,22 @@ export function distantModels(scene,nodes){
      buckets.get(key).instances.push({n,transform:o.matrixWorld.clone()});
    });
  }
+ const inst=(geo,mat,n)=>{const mesh=new THREE.InstancedMesh(geo,mat,n);mesh.frustumCulled=false;mesh.receiveShadow=true;mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);scene.add(mesh);return mesh;};
  for(const b of buckets.values()){
-   const mesh=b.mesh=new THREE.InstancedMesh(b.source.geometry,b.source.material,b.instances.length);
-   mesh.frustumCulled=false;mesh.receiveShadow=true;mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-   scene.add(mesh);
+   b.mesh=inst(b.source.geometry,b.source.material,b.instances.length);
+   const lod=b.source.geometry.userData.lod; if(lod)b.far=inst(lod,b.source.material,b.instances.length);
  }
  return (camera,hidden,range)=>{
    for(const n of nodes){
      const d=n.obj.position.distanceToSquared(camera);
-     n.far=!hidden&&d>17**2&&d<range**2&&n.amount>0&&!n.removed;
+     n.far=!hidden&&d>17**2&&d<range**2&&n.amount>0&&!n.removed; n.lod=d>LOD**2;
      if(n.amount>0)n.obj.visible=!hidden&&d<=17**2;
    }
-   for(const {mesh,instances} of buckets.values()){
-     let count=0;
-     for(const {n,transform} of instances)if(n.far)mesh.setMatrixAt(count++,transform);
-     mesh.count=count;mesh.visible=count>0;mesh.instanceMatrix.needsUpdate=true;
+   for(const b of buckets.values()){
+     let c=0,f=0;
+     for(const {n,transform} of b.instances)if(n.far){ if(b.far&&n.lod)b.far.setMatrixAt(f++,transform); else b.mesh.setMatrixAt(c++,transform); }
+     b.mesh.count=c;b.mesh.visible=c>0;b.mesh.instanceMatrix.needsUpdate=true;
+     if(b.far){b.far.count=f;b.far.visible=f>0;b.far.instanceMatrix.needsUpdate=true;}
    }
  };
 }
