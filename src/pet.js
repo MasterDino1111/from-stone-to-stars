@@ -1,6 +1,6 @@
 import {detail} from './craft.js';
 import * as THREE from 'three';
-import { height } from './terrain.js';
+import { height, isWater } from './terrain.js';
 
 // A companion that follows you. The fox sniffs around and sometimes digs something up, the robot hovers and scans.
 const M = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: o.r ?? 0.8, metalness: o.m ?? 0, flatShading: true, emissive: o.e || '#000' });
@@ -74,7 +74,7 @@ export class Pet {
     else if (L > 0.6) { const sp = Math.min(L, (L > 4 ? 7 : 3.2) * dt); this.pos.addScaledVector(d.normalize(), sp); this.face = Math.atan2(-d.z, d.x); moving = true; }
     else if (sleeping) { if (Math.random() < dt * .4) particles.dust?.(this.pos.x, this.pos.y + .6, this.pos.z, 1, '#ffffff'); }
     else if (this.digT <= 0 && player.speed < 0.1) { this.digT = 60 + Math.random() * 60; this.state = 'dig'; this.digLeft = 2.5; }
-    this.pos.y = sleeping && L < 1 ? home.y : Math.max(0, height(this.pos.x, this.pos.z));
+    const gh = height(this.pos.x, this.pos.z); this.pos.y = sleeping && L < 1 ? home.y : (gh < 0 && isWater(this.pos.x, this.pos.z) ? 0 : gh);
     this.walk += dt * (moving ? 14 : 0);
     o.g.position.set(this.pos.x, this.pos.y + (o.hover ? 0.25 + Math.sin(t * 2.5) * 0.08 : 0), this.pos.z);
     o.g.rotation.x = sleeping && L < 0.7 ? 0 : 0; if (!o.hover) o.g.scale.y = (sleeping && L < 0.7 ? .55 : 1) * (this.kind === 'katze' ? .8 : 1);

@@ -327,6 +327,8 @@ function zoomView(first) {
   }
   toast(first?'Ich-Perspektive · Rechte Maustaste zum Umsehen · Herauszoomen oder F4':'Aussenansicht');
 }
+// in water you swim at the surface (-0.2); in a dry pit you stand on its floor
+const waterFloor = (x, z) => isWater(x, z) ? -.2 : -1e9;
 function blocked(x, z) {
   if (places?.kind==='moon'||places?.kind==='planet') return places.blocked(x,z);
   if (!inIsland(x,z)||solid(x,z)||journey?.blocked(x,z)) return true;
@@ -373,7 +375,7 @@ function updatePlayer(dt) {
   $('stamina').style.width = (stamina * 100) + '%'; $('staminaBox').classList.toggle('hidden', stamina > 0.99);
   if(player.vehicle==='bootshaus'&&!isWater(player.pos.x,player.pos.z))journey.ride(player);
   const trampoline = !places?.kind && world.at(Math.floor(player.pos.x), Math.floor(player.pos.z))?.type === 'trampolin';
-  const ground = player.vehicle==='bootshaus'?world.waterAt(player.pos.x,player.pos.z)+.18:player.vehicle==='schiene'?world.ground(player.pos.x,player.pos.z)+.38:places?.kind ? Math.max(-.2,places.ground(player.pos.x, player.pos.z)) : Math.max(houseAt() ? houseGround(houseAt(), player.pos.x, player.pos.z, player.pos.y) : world.surface(player.pos.x,player.pos.z,player.pos.y), trampoline ? world.at(Math.floor(player.pos.x), Math.floor(player.pos.z)).y + .4 : -.2);
+  const ground = player.vehicle==='bootshaus'?world.waterAt(player.pos.x,player.pos.z)+.18:player.vehicle==='schiene'?world.ground(player.pos.x,player.pos.z)+.38:places?.kind ? Math.max(-.2,places.ground(player.pos.x, player.pos.z)) : Math.max(houseAt() ? houseGround(houseAt(), player.pos.x, player.pos.z, player.pos.y) : world.surface(player.pos.x,player.pos.z,player.pos.y), trampoline ? world.at(Math.floor(player.pos.x), Math.floor(player.pos.z)).y + .4 : waterFloor(player.pos.x, player.pos.z));
   if (trampoline && player.pos.y <= ground + .12 && player.vy <= 0) { player.vy = keys.Space ? 13.2 : 8.4; player.onGround = false; player.jumped = true; if (keys.Space) ach.bump('bounce'); sound.step(player.pos.x, ground, player.pos.z, false); }
   if (!player.vehicle && keys.Space && player.onGround) { player.vy = 5.5; player.onGround = false; player.jumped = true; }
   const ceiling=!places?.kind&&world.slabAt(player.pos.x,player.pos.z);
@@ -2042,17 +2044,17 @@ async function boot() {
   try { if (!save && localStorage.getItem('vszs-creative-' + activeSlot())) { state.creative = true; localStorage.removeItem('vszs-creative-' + activeSlot()); setTimeout(() => toast('🎨 Kreativmodus: Bauen und Forschen kostet nichts.'), 4000); } } catch { /* ignore */ }
   if (save && save.v === 1) {
     Object.assign(state.inv, save.inv); state.researched = save.researched || []; Object.assign(state.stats, save.stats); state.won = !!save.won; state.goals = save.goals || []; loadExtra(save);
-    if (save.player && inIsland(...save.player) && !solid(...save.player)) { player.pos.x = save.player[0]; player.pos.z = save.player[1]; player.pos.y = Math.max(world.ground(player.pos.x, player.pos.z), -.2); }
+    if (save.player && inIsland(...save.player) && !solid(...save.player)) { player.pos.x = save.player[0]; player.pos.z = save.player[1]; player.pos.y = Math.max(world.ground(player.pos.x, player.pos.z), waterFloor(player.pos.x, player.pos.z)); }
     if (save.cam) Object.assign(cam, save.cam);
     if (save.time) sky.time = save.time;
     world.load(save.world || {});
-    player.pos.y=Math.max(world.surface(player.pos.x,player.pos.z,save.feetY??-Infinity),-.2);
+    player.pos.y=Math.max(world.surface(player.pos.x,player.pos.z,save.feetY??-Infinity),waterFloor(player.pos.x,player.pos.z));
     $('play').textContent = 'Weiterspielen';
   } else $('play').textContent = 'Spielen';
   try { v12 = createV12({ scene, camera, player, state, give, toast, sound, particles, places, $, coop, sky,
     get world() { return world; }, get v10() { return v10; }, get physics() { return physics; }, markDirty: () => { dirty = true; }, getMode: () => mode,
     earn: n => v10.earn(n), addSatiety: f => { satiety = Math.min(1, satiety + f); }, blocked: (x, z) => blocked(x, z),
-    ground: (x, z) => places.kind ? places.ground(x, z) : Math.max(world.ground(x, z), -.2),
+    ground: (x, z) => places.kind ? places.ground(x, z) : Math.max(world.ground(x, z), waterFloor(x, z)),
     spendItem: (k, n) => { if (coop.isGuest) coop.send('act', { a: { a: 'spend', k, n } }); state.inv[k] = Math.max(0, state.inv[k] - n); renderInv(); dirty = true; } }); } catch (e) { reportErr(e); }
   try { v17 = createV17({ scene, camera, player, state, give, toast, sound, particles, $, coop, sky, avatars,
     get world() { return world; }, get places() { return places; }, get villagers() { return villagers; }, getMode: () => mode,
