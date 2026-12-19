@@ -1,3 +1,4 @@
+import {prepareIndustry,industrialStep,industrialVisual} from './industry.js';
 import {recipes,runLogistics,animateFactory} from './automation.js';
 import {H,fitRoof,ROOFS} from './modular.js';
 import {reserved} from './mountain.js';
@@ -262,7 +263,7 @@ export class World {
   // Everything within reach of a source or a linked pole gets power (belts and electric machines).
   net() {
     if (this._net && this._netT === this.tick) return this._net;
-    const on = this.buildings.filter(b => !b.broken && (b.type === 'wasserrad' || b.type === 'damm' || (b.type === 'solarpanel' && this.daylight > 0.2)));
+    const on = this.buildings.filter(b => !b.broken && !b.paused && ((b.type==='akku'&&this.daylight<=.2&&b.charge>0&&!b.flooded)||(b.type==='generator'&&b.timer>0&&!b.flooded)||b.type === 'wasserrad' || b.type === 'damm' || (b.type === 'solarpanel' && this.daylight > 0.2)));
     const seen = new Set(on), parent = new Map(), c = b => [b.x + b.def.size / 2, b.z + b.def.size / 2];
     for (let i = 0; i < on.length; i++) { const [ax, az] = c(on[i]);
       for (const m of this.buildings) if (m.def.relay && !seen.has(m) && !m.broken) { const [mx, mz] = c(m);
@@ -279,14 +280,14 @@ export class World {
     const d = b.def;
     if (d.kind === 'belt') return !b.item;
     if (d.kind === 'storage') return true;
-    if (d.kind === 'crafter' || d.kind === 'engine' || d.kind==='service') return d.input[t] !== undefined && (b.buf[t] || 0) < d.input[t] * 5;
+    if (d.kind === 'crafter' || d.kind === 'engine' || d.kind==='service'||b.type==='generator') return d.input[t] !== undefined && (b.buf[t] || 0) < d.input[t] * 5;
     return false;
   }
   insert(b, t, fromDir = null) {
     const d = b.def;
     if (d.kind === 'belt') { b.item = { type: t, prog: 0, mesh: this.itemMesh(t) }; return; }
     if (d.kind === 'storage') { b.store[t] = (b.store[t] || 0) + 1; this.onDeliver(b, t); return; }
-    if (d.kind === 'crafter' || d.kind === 'engine' || d.kind==='service') { b.buf[t] = (b.buf[t] || 0) + 1; }
+    if (d.kind === 'crafter' || d.kind === 'engine' || d.kind==='service'||b.type==='generator') { b.buf[t] = (b.buf[t] || 0) + 1; }
   }
   itemMesh(t) { const m = this.models.clone(ITEMS[t].model); m.scale.setScalar(1.25); this.itemRoot.add(m); return m; }
 
@@ -334,12 +335,14 @@ export class World {
   // ---------------------------------------------------------------- simulation step
   step(dt, time) {
     this.tick = (this.tick || 0) + 1; this.daylight = this.daylight ?? 1;
+    prepareIndustry(this,dt);
     const eng = this.engineBoost(), happy = this.buildings.filter(b => b.def.kind === 'village' && b.type !== 'schule').length;
     for (const n of this.nodes) if (n.amount <= 0 && !n.removed) { n.regrow -= dt; if (n.regrow <= 0) { n.amount = n.max; this.onRegrow(n); } }
     for (const b of this.buildings) {
       const d = b.def;
       b.flooded = !d.water && d.kind !== 'belt' && b.y < (this.pools?.size?this.waterAt(b.x,b.z):this.floodLevel) - 0.02;
-      const halt = b.broken || b.flooded || (d.elec && !this.hasElec(b)), vb = this.boost.get(b.id), bdt = dt * (vb ? vb + Math.min(3, happy) * 0.05 : 1) * (eng.get(b.id) || 1) * (b.type === 'feld' ? (this.growth??1)*(this.buildings.some(c=>c.type==='kanal'&&!c.broken&&Math.hypot(c.x-b.x,c.z-b.z)<=6)?2:1) : 1);
+      const halt = b.paused || b.broken || b.flooded || (d.elec && !this.hasElec(b)), vb = this.boost.get(b.id), bdt = dt * (vb ? vb + Math.min(3, happy) * 0.05 : 1) * (eng.get(b.id) || 1) * (b.type === 'feld' ? (this.growth??1)*(this.buildings.some(c=>c.type==='kanal'&&!c.broken&&Math.hypot(c.x-b.x,c.z-b.z)<=6)?2:1) : 1);
+      if(d.special){industrialStep(this,b,dt,halt);continue;}
       if(d.reserve||d.dispatch||d.bot||d.kind==='service'){
         runLogistics(this,b,dt,halt);continue;
       }
@@ -363,12 +366,13 @@ export class World {
         b.working = ready;
         if (ready) { b.timer += bdt; if (b.timer >= d.time) { b.timer = 0; for (const [k, v] of Object.entries(d.input)) b.buf[k] -= v; b.out.push(d.makes); } }
       }
-      if (b.out.length && (d.kind === 'producer' || d.kind === 'crafter')) { if (this.push(b, b.out[0])) b.out.shift(); }
+      if (!b.paused && b.out.length && (d.kind === 'producer' || d.kind === 'crafter')) { if (this.push(b, b.out[0])) b.out.shift(); }
     }
     // belts
     for (const b of this.buildings) {
       if (b.def.kind !== 'belt' || !b.item) continue;
       const d = b.def, [dx, dz] = DIRS[b.rot];
+      if(b.paused){b.stuck=true;continue;}
       let speed = d.speed;
       if (d.power && !this.powered(b)) speed = 0;
       if (d.elec && !this.hasElec(b)) speed = 0;
@@ -419,6 +423,7 @@ export class World {
     }
     // animations
     for (const b of this.buildings) {
+      if(b.def.industrial)industrialVisual(b,dt,time);
       if(b.def.automatic)animateFactory(b,dt,time,height);
       if(b.type==='kiste'&&b.obj.visible){
         const lid=b.obj.getObjectByName('lid');
@@ -457,7 +462,7 @@ export class World {
   // ---------------------------------------------------------------- save / load
   serialize() {
     return {
-      buildings: this.buildings.map(b => ({ id: b.id, t: b.type, x: b.x, z: b.z, r: b.rot, recipe:b.recipe, item: b.item?.type || null, prog:b.item?.prog||0,side:!!b.side, buf: b.buf, out: b.out, store: b.store, timer: b.timer, broken: !!b.broken })),
+      buildings: this.buildings.map(b => ({ id: b.id, t: b.type, x: b.x, z: b.z, r: b.rot, charge:b.charge,rule:b.rule,jobs:b.jobs,recipe:b.recipe, item: b.item?.type || null, prog:b.item?.prog||0,side:!!b.side, buf: b.buf, out: b.out, store: b.store, timer: b.timer, broken: !!b.broken })),
       wv: 3, nodes: this.nodes.map(n => [n.amount, Math.min(9999, Math.round(n.regrow))]),
     };
   }
@@ -465,7 +470,7 @@ export class World {
     this.loading=true;
     for (const b of [...this.buildings]) this.remove(b);
     for (const s of [...(data.buildings || [])].sort((a,b)=>Number(BUILDINGS[b.t].kind==="floor")-Number(BUILDINGS[a.t].kind==="floor"))) {
-      const b = this.place(s.t, s.x, s.z, s.r, { id: s.id, recipe:s.recipe, buf: s.buf || {}, out: s.out || [], store: s.store || {}, timer: s.timer || 0, broken: !!s.broken });
+      const b = this.place(s.t, s.x, s.z, s.r, { id: s.id, charge:s.charge,rule:s.rule,jobs:s.jobs,recipe:s.recipe, buf: s.buf || {}, out: s.out || [], store: s.store || {}, timer: s.timer || 0, broken: !!s.broken });
       b.side=!!s.side;if (s.item) b.item = { type: s.item, prog: s.prog||0, mesh: this.itemMesh(s.item) };
     }
     this.loading=false;

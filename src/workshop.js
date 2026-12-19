@@ -25,6 +25,19 @@ group('Logistik',{
 });
 group('Automatisierung',machines);
 for(const id of Object.keys(machines))extraBuildings[id].automatic=true;
+group('Industrie',{
+ ladebahnhof:['🚂','Ladebahnhof',{eisen:8,kupfer:3,chip:1},'Mit E oder per Band beladen. Der Zug bringt bis zu 12 Stück über verbundene Gleise zum nächsten Zielbahnhof.',{kind:'storage',elec:true}],
+ zielbahnhof:['🚉','Zielbahnhof',{eisen:5,holz:4},'Empfängt Züge. Gibt Waren in Pfeilrichtung aus.',{kind:'storage'}],
+ bauport:['🏗️','Bauroboter',{eisen:6,chip:2,glas:2},'Mit V kopieren und im Umkreis von 24 Feldern einsetzen. Der Roboter verbaut Material aus dem Rucksack. Umschalt + Klick baut direkt.',{kind:'station',elec:true,radius:24}],
+ lieferbox:['🚁','Lieferdrohne',{eisen:4,chip:2,kupfer:2},'Lager füllen und mit E den Zielbestand im Rucksack einstellen. Liefert bis zu 5 Stück pro Flug über 40 Felder.',{kind:'storage',elec:true,radius:40}],
+ logik:['🔀','Wenn-dann-Schalter',{chip:1,kupfer:3},'Lager hinter den Schalter stellen. Der Pfeil zeigt auf die Maschine, die bei erfüllter Bedingung läuft.',{kind:'station'}],
+ akku:['🔋','Solarspeicher',{kupfer:5,glas:2,eisen:3},'Im Radius eines Solarpanels laden. Liefert nachts bis zu 300 Sekunden Strom für 8 Felder.',{kind:'station',radius:8}],
+ pumpe:['🛢️','Ölpumpe',{eisen:5,kupfer:3},'Gewinnt alle 4 Sekunden Rohöl. Mit mindestens einem Rohr an eine Raffinerie anschliessen.',{kind:'station',elec:true}],
+ rohr:['➕','Ölrohr',{eisen:1},'Verbindet Pumpe und Raffinerie über direkt benachbarte Felder.',{kind:'station',walk:true}],
+ raffinerie:['🏭','Raffinerie',{glas:3,eisen:6,kupfer:3},'Verarbeitet zwei Fässer Rohöl zu Treibstoff.',{kind:'crafter',elec:true,input:{rohoel:2},makes:'treibstoff',time:6}],
+ generator:['⚡','Treibstoffgenerator',{eisen:6,kupfer:4},'Mit E oder Band befüllen. Ein Fass Treibstoff liefert 50 Sekunden Strom für 9 Felder.',{kind:'station',input:{treibstoff:1},radius:9}]
+});
+for(const id of groups.at(-1).items)Object.assign(extraBuildings[id],{industrial:true,special:id!=='raffinerie'});
 group('Hausbau',{
  boden:['▦','Dielen',{holz:2},'Grundfläche für Wände und Möbel.',{kind:'floor'}],
  wand:['▤','Holzwand',{holz:3},'Eine Wand mit tragenden Balken.'],
@@ -187,6 +200,12 @@ function machineModel(g,d,id){
 }
 
 export function workshop(tpl){
+ for(const id of ['rohoel','treibstoff']){
+   const barrel=new T.Group();
+   box(barrel,id==='rohoel'?dark:'#fc852e',0,0,0,.26,.36,.26);
+   for(const y of [-.12,.12])box(barrel,steel,0,y,0,.28,.04,.28);
+   tpl['item_'+id]=bake(barrel);
+ }
  const chest=new T.Group(),lid=new T.Group();
  lid.name='lid';lid.position.set(0,.55,-.397);chest.add(lid);
  box(chest,dark,0,.065,0,.86,.13,.8);
@@ -205,6 +224,7 @@ export function workshop(tpl){
  if(d.upper){tpl[id]=tpl[d.base].clone();continue;}
  const g=new T.Group(),b=(...args)=>box(g,...args);
  const pair=[-1,1];
+ if(d.industrial)industrialModel(g,id);
  if(d.automatic)machineModel(g,d,id);
  if(d.block){
    const stone=id==='steinblock';
@@ -360,5 +380,67 @@ export function workshop(tpl){
  if(d.hollow)buildHouse(g,d);
  if(d.hollow||buildModular(id,g)){const subs=[];g.traverse(o=>{if(o.isGroup&&o!==g)subs.push(o);});subs.reverse().forEach(bake);}
  tpl[id]=bake(g);
+ }
+}
+
+function industrialModel(g,id){
+ const b=(...a)=>box(g,...a),mint='#56ffbc',amber='#ff993e',blue='#218699',white='#ecf3ea';
+ const sub=name=>{const o=new T.Group();o.name=name;g.add(o);return o;};
+ b(dark,0,.06,0,.96,.12,.94);
+ b(mint,0,.15,.43,.32,.06,.05,0,'led');
+ if(id==='ladebahnhof'||id==='zielbahnhof'){
+   for(const s of [-1,1]){
+     b(steel,0,.16,s*.19,1,.08,.06);
+     b(amber,s*.4,.6,-.39,.07,1,.08);
+   }
+   b(blue,0,1.1,-.24,.98,.09,.48);
+   for(let i=-2;i<=2;i++)b(i%2?amber:dark,i*.18,.98,-.35,.18,.1,.08);
+   if(id==='ladebahnhof'){
+     const t=sub('train');t.position.y=.34;
+     box(t,dark,0,0,0,.95,.13,.52);
+     box(t,amber,0,.18,0,.86,.29,.48);
+     box(t,blue,.19,.4,0,.36,.2,.46);
+     box(t,white,.19,.53,0,.47,.06,.53);
+     for(const s of [-1,1]){
+       box(t,white,.44,.2,s*.15,.04,.08,.1);
+       for(const x of [-.3,.3])box(t,steel,x,-.07,s*.23,.16,.15,.1);
+     }
+     bake(t);
+   }else b(gold,0,.32,-.31,.64,.35,.2);
+ }else if(id==='bauport'||id==='lieferbox'){
+   const c=id==='bauport'?amber:blue;
+   b(c,0,.31,0,.8,.38,.76);b(steel,0,.52,0,.9,.06,.84);
+   const f=sub('flyer');f.position.y=.78;
+   box(f,white,0,0,0,.4,.19,.37);box(f,c,0,-.13,0,.26,.14,.23);
+   for(const x of [-.26,.26])for(const z of [-.26,.26]){
+     box(f,dark,x/2,.03,z,.32,.06,.16);
+     box(f,mint,x,.1,z,.31,.03,.08);
+   }bake(f);
+ }else if(id==='akku'){
+   b(blue,0,.57,0,.75,.92,.61);b(steel,0,1.05,0,.8,.1,.68);
+   for(const x of [-.23,.23])b(gold,x,1.16,0,.12,.16,.13);
+   const bar=b(mint,0,.2,.32,.49,.76,.04,0,'charge');bar.geometry.translate(0,.38,0);
+   for(let i=1;i<=4;i++)b(dark,0,.2+i*.15,.35,.53,.023,.03);
+ }else if(id==='logik'){
+   b(steel,0,.44,0,.56,.68,.58);b(amber,.32,.58,0,.29,.12,.19);
+   b('#fc5551',0,.52,.31,.28,.24,.05,0,'stop');
+   for(const s of [-1,1])b(amber,.35,.8,s*.08,.08,.07,.22).rotation.y=-s*.7;
+ }else if(id==='rohr'){
+   for(const a of [0,Math.PI/2]){
+     b(steel,0,.2,0,1,.17,.17).rotation.y=a;
+     for(const s of [-1,1])b(gold,s*Math.cos(a)*.39,.2,s*Math.sin(a)*.39,.23,.23,.23);
+   }
+   b(blue,0,.21,0,.33,.26,.33);
+ }else if(id==='pumpe'){
+   b(steel,0,.55,0,.2,.86,.36);
+   b(amber,0,1,0,.95,.14,.3,0,'pump');b(blue,-.29,.33,0,.33,.39,.54);
+ }else{
+   for(const s of [-1,1]){
+     const h=id==='raffinerie'?1.2+s*.25:.59;
+     b(id==='raffinerie'?blue:amber,s*.21,.12+h/2,0,.38,h,.64);
+     for(const y of [.25,h])b(steel,s*.21,y,0,.41,.08,.69);
+     b(dark,s*.21,h+.22,-.15,.2,.25,.24);
+   }
+   b(gold,0,.42,.36,.69,.11,.09);
  }
 }

@@ -52,7 +52,7 @@ RESEARCH.push({ id: 'chemie', unlocks: ['chemielabor', 'ballon'], cost: { glas: 
   luma: 'Chemie! Aus Fett und Asche wird Seife. Und mit einem Fell-Ballon voll heisser Luft können wir fliegen, wie die Brüder Montgolfier 1783.' });
 Object.assign(RESEARCH_NAMES, { bergbau: 'Bergbau-Handel', tiefbau: 'Tiefbohrer', chemie: 'Chemielabor und Heissluftballon' });
 
-export const PRICE = { ersatzteil: 24, holz: 1, stein: 1, erde: 1, sand: 2, kohle: 3, erz: 3, zinn: 4, kupfer: 6, glas: 8, nahrung: 4, fleisch: 3, braten: 6, fell: 5,
+export const PRICE = {rohoel:4,treibstoff:12, ersatzteil: 24, holz: 1, stein: 1, erde: 1, sand: 2, kohle: 3, erz: 3, zinn: 4, kupfer: 6, glas: 8, nahrung: 4, fleisch: 3, braten: 6, fell: 5,
   seife: 18, bronze: 12, eisenerz: 6, eisen: 14, gold: 30, kristall: 40, chip: 60, mondstein: 25, kobalt: 35, ferrit: 30, sporen: 45, obsidian: 50 };
 const UPGRADES = [
   { id: 'hacke', name: 'Spitzhacke', icon: '⛏️', max: 5, cost: [50, 120, 250, 500, 900], desc: l => `+${30 * l}% Chance auf ein Extra-Item beim Abbauen` },

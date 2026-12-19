@@ -20,3 +20,10 @@
 #factoryStatus b{color:#81dfc0;text-align:right}
 #factoryStatus b.warn{color:#ffb873}
 #statsCanvas{max-width:100%;height:auto}
+#controls21{margin:auto;width:min(430px,94vw);padding:24px;background:#14252f;color:var(--ink);line-height:1.5;max-height:92dvh;overflow:auto}
+#controls21::backdrop{background:#07162288}
+#controls21 label{display:grid;gap:5px;margin:12px 0}
+#controls21 select,#controls21 input{background:#0d1d28;color:#fff;padding:9px;border:1px solid #597982;border-radius:8px;font:inherit;width:100%}
+#controls21 strong{color:#81e5cb}
+#controls21 footer{display:flex;justify-content:space-between;gap:8px;margin-top:22px}
+#controls21 button[type=submit],#warehouse [data-rule]{background:#8bf1c8;color:#132b30}

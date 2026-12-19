@@ -1,5 +1,7 @@
 // Game data: items, buildings, research. All numbers are prototype starting values.
 export const ITEMS = {
+  rohoel:{name:'Rohöl',color:'#72564c',model:'item_rohoel',epoch:4},
+  treibstoff:{name:'Treibstoff',color:'#fc852e',model:'item_treibstoff',epoch:4},
   ersatzteil:{name:'Ersatzteil',color:'#f6ac42',model:'item_ersatzteil',epoch:3},
   fleisch: { name: 'Rohes Fleisch', color: '#c56a65', model: 'item_fleisch' },
   braten: { name: 'Braten', color: '#a46a37', model: 'item_braten' },
@@ -160,7 +162,7 @@ export const RESEARCH = [
   { id: 'dorf2', unlocks: ['brunnen', 'markt', 'schule'], cost: { stein: 30, holz: 30, glas: 4 }, needs: ['dorf', 'glas'], epoch: 2,
     fact: 'Die ersten Schulen gab es vor über 4000 Jahren in Mesopotamien. Die Kinder schrieben auf Tontafeln.',
     luma: 'Ein Dorf braucht mehr als Hütten: Wasser, einen Markt und eine Schule. Glückliche Bewohner arbeiten besser.' },
-  { id: 'strom', unlocks: ['sammelbot','drohnenport','blitzarm','verteillager','wartung','induktion','kupferofen','glaswanne','gewaechshaus','damm','solarpanel', 'strommast', 'lampe', 'elektroband', 'chipfabrik'], cost: { eisen: 20, kupfer: 20, glas: 10, gold: 2 }, needs: ['dampf'], epoch: 4,
+  { id: 'strom', unlocks: [...Object.keys(extraBuildings).filter(k=>extraBuildings[k].industrial),'sammelbot','drohnenport','blitzarm','verteillager','wartung','induktion','kupferofen','glaswanne','gewaechshaus','damm','solarpanel', 'strommast', 'lampe', 'elektroband', 'chipfabrik'], cost: { eisen: 20, kupfer: 20, glas: 10, gold: 2 }, needs: ['dampf'], epoch: 4,
     fact: 'Eine Solarzelle wandelt Licht direkt in Strom um. Albert Einstein bekam 1921 den Nobelpreis dafür, dass er diesen Effekt erklärte.',
     luma: 'Elektrizität! Mit Kupferdraht, Glas und Gold aus den Stollen des Ostbergs baue ich Solarzellen, Lampen und Chips. Jetzt kann ich wieder richtig denken.' },
 ];

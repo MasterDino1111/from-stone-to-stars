@@ -1,4 +1,4 @@
-# Vom Stein zu den Sternen · v2.0
+# Vom Stein zu den Sternen · v2.1
 
 Fabrik- und Aufbauspiel: Zivilisation mit echter Wissenschaft neu aufbauen und die Förderbänder selbst erfinden.
 
@@ -65,3 +65,14 @@ Mit B die Gruppe „Automatisierung“ öffnen. Die Forschung „Holzrutsche, Ki
 - Roboter sammeln lose Gegenstände innerhalb von neun Feldern. Direkt vor das Depot eine Kiste oder ein Band setzen. Die Fahrzeuge bewegen sich auf direktem Weg ohne Hindernisnavigation.
 - Beispiel für automatische Wartung – Eisen und Kupfer in den Drohnenhafen legen. Eine Ersatzteilpresse mit Ausgang zur Wartungsstation bauen. Die Station repariert Defekte in acht Feldern Umkreis für je ein Ersatzteil.
 - U zeigt die Produktionsübersicht mit Positionen, fehlenden Zutaten, Stromausfällen und vollen Ausgängen.
+
+## Industrie in Version 2.1
+
+Nach der Forschung „Strom“ im Baumenü die Gruppe „Industrie“ öffnen.
+
+- Ladebahnhof mit Strom versorgen und per E oder Band beladen. Eine durchgehende Gleiskette führt zum nächsten erreichbaren Zielbahnhof. Der Zug transportiert bis zu zwölf gleiche Waren pro Fahrt. Der Pfeil am Ziel zeigt den Ausgang.
+- Für den Bauroboter V drücken, zwei Ecken des Originals markieren und innerhalb von 24 Feldern am Ziel klicken. Pro Auftrag sind bis zu 400 Teile möglich. Der Roboter wartet auf Material und freie Felder. E zeigt den Auftrag und kann ihn stoppen. Umschalt + Klick setzt den Plan von Hand.
+- Solarspeicher im Radius eines Panels laden. Bei Nacht reicht ein voller Akku für 300 Sekunden. Das Spiel berechnet Strom über Reichweiten, ohne Verbrauch pro Maschine.
+- Ölpumpe mit einem oder mehreren Rohren zur Raffinerie verbinden. Beide brauchen Strom. Die Raffinerie stellt aus zwei Rohöl ein Fass Treibstoff für 50 Sekunden Generatorbetrieb her.
+- Hinter den Wenn-dann-Schalter kommt eine Kiste, vor den Pfeil die Maschine. Mit E Ware, Vergleich und Grenzwert einstellen.
+- Lieferdrohne mit E öffnen, Ware einlagern und Zielbestand im Rucksack festlegen. Sie bringt bis zu fünf Stück pro Flug im Radius von 40 Feldern. Im Koop bleibt das Inventar geteilt.

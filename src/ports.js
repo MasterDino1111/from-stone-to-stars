@@ -42,18 +42,18 @@ export class Ports {
       return;
     }
     // output: the tile the building hands its products to
-    if (d.makes||d.reserve||d.bot) {
+    if (d.makes||d.reserve||d.bot||type==='zielbahnhof'||type==='logik') {
       const [ox, oz] = this.world.outTile({ def: d, x, z, rot });
       const px = ox + 0.5, pz = oz + 0.5;
       this.arrow(px - dx * 0.15, pz - dz * 0.15, [dx, dz], OUT);
-      const l = label(d.makes?`raus: ${ITEMS[d.makes].name}`:d.bot?'Fundstücke':'Überschuss', '#ff9a3c'); l.position.set(px + dx * 0.3, top(px, pz) + 0.75, pz + dz * 0.3); this.g.add(l);
+      const l = label(d.makes?`raus: ${ITEMS[d.makes].name}`:type==='logik'?'Schalten':type==='zielbahnhof'?'Fracht':d.bot?'Fundstücke':'Überschuss', '#ff9a3c'); l.position.set(px + dx * 0.3, top(px, pz) + 0.75, pz + dz * 0.3); this.g.add(l);
     }
     // inputs: belts or grabber arms pointing into any side
     if (d.input || d.kind === 'storage') {
       const sides = [[1, 0], [0, 1], [-1, 0], [0, -1]];
       sides.forEach(([sx, sz], i) => {
         const px = cx + sx * (s / 2 + 0.45), pz = cz + sz * (s / 2 + 0.45);
-        if ((d.makes||d.reserve||d.bot) && i === rot) return;          // that side is the exit
+        if ((d.makes||d.reserve||d.bot||type==='zielbahnhof'||type==='logik') && i === rot) return;          // that side is the exit
         this.arrow(px, pz, [-sx, -sz], IN);
       });
       const txt = d.kind === 'storage' ? 'rein: alles, von jeder Seite' : `rein: ${names(d.input)}`;

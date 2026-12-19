@@ -1,4 +1,5 @@
-import {accessible,warehouse,transfer,dashboard} from './warehouse.js';
+import {configure,plan} from './industry.js';
+import {controls,machineStatus,accessible,warehouse,transfer,dashboard} from './warehouse.js';
 import './warehouse.css';
 import {finishModels,shade} from './craft.js';
 import { createV10, v10Models } from './v10.js';
@@ -123,7 +124,7 @@ async function loadModels() {
 }
 
 // ------------------------------------------------------------------ state
-const state = { journey:{}, inv: { fleisch: 0, braten: 0, fell: 0, holz: 0, stein: 0, erz: 0, kohle: 0, kupfer: 0, sand: 0, glas: 0, zinn: 0, bronze: 0, nahrung: 0, eisenerz: 0, eisen: 0, gold: 0, kristall: 0, chip: 0, mondstein: 0 }, researched: [],
+const state = { journey:{}, inv: { rohoel:0,treibstoff:0,fleisch: 0, braten: 0, fell: 0, holz: 0, stein: 0, erz: 0, kohle: 0, kupfer: 0, sand: 0, glas: 0, zinn: 0, bronze: 0, nahrung: 0, eisenerz: 0, eisen: 0, gold: 0, kristall: 0, chip: 0, mondstein: 0 }, researched: [],
   stats: { holz: 0, stein: 0, erz: 0, sand: 0, zinn: 0, nahrung: 0, glas: 0, bronze: 0, made_kohle: 0, made_kupfer: 0, made_glas: 0, made_bronze: 0, made_eisen: 0, eisenerz: 0, eisen: 0, auto: 0, kisteKupfer: 0 },
   won: false, goals: [], story: [], team: { i: 0, base: null }, moon: null, capsule: { bronze: 0, glas: 0, kupfer: 0 }, capsuleFixed: false, launched: false, hungry: false, ruinRecovered: false };
 const coop = new Coop();
@@ -238,6 +239,23 @@ function genWorld() {
     }
   }
   world.physics=physics;
+  world.inventory=state.inv;
+  world.pilotFor=b=>b.owner?coop.peers.get(b.owner)?.pos:world.pilot;
+  world.received=(k,n)=>{renderInv();dirty=true;sendInv(true);toast('Drohne liefert '+n+' × '+ITEMS[k].name);};
+  world.checkBuild=job=>{
+    if(!unlocked().includes(job.t))return 'Forschung fehlt';
+    const cost=price(job.t);
+    return canAfford(cost)?'':'Benötigt '+costText(cost);
+  };
+  world.construct=job=>{
+    pay(price(job.t));
+    const {t,x,z,r,recipe,rule}=job,b=world.place(t,x,z,r);
+    if(recipe&&b.def.program&&unlocked().includes(recipe))world.program(b,recipe);
+    if(rule)configure(b,rule.k,rule.n,rule.op);
+    hostEv({a:'place',t,x,z,r,id:b.id});dirty=true;sendInv(true);queueSave();return true;
+  };
+  world.finished=()=>toast('Bauplan fertig!');
+
   world.onRepair=b=>{
     dirty=true;hostEv({a:'fixed',id:b.id});
     toast('Wartungsstation · '+b.def.name+' repariert');
@@ -714,7 +732,7 @@ function findTarget() {
     if (d < 1.4 && d < bd + 0.6) { bd = d; best = { building: b }; } }
   if(!places?.kind&&best?.building){
     const focus=world.at(Math.floor(p.x+Math.cos(player.face)),Math.floor(p.z-Math.sin(player.face)));
-    if(accessible(focus))best={building:focus};
+    if(accessible(focus)||focus?.def.industrial)best={building:focus};
   }
   if (!places?.kind) for (const [i] of burning) { const n = world.nodes[i]; if (n && Math.hypot(n.x + .5 - p.x, n.z + .5 - p.z) < 3) { best = { fire: i }; break; } }
   const event=journey?.target(player,places.kind);
@@ -746,6 +764,7 @@ function findTarget() {
     if (b.type === 'rakete') txt = state.launched ? 'Die Rakete ist gestartet' : !state.capsuleFixed ? 'Rakete: zuerst die Kapsel reparieren' : !world.buildings.some(o => o.type === 'sternwarte') ? 'Rakete: zuerst eine Sternwarte bauen' : 'RAKETE STARTEN';
     if (d.kind === 'storage') { const n = Object.values(b.store).reduce((a, c) => a + c, 0); txt = b.type === 'verkauf' ? 'Erzverkauf: Laden öffnen und verkaufen' : `${d.name} öffnen · ${n} Stück`; }
     if (b.type === 'ballon') txt = 'Heissluftballon: einsteigen und losfliegen';
+    else if(d.kind==='station')txt=d.name+' · '+machineStatus(world,b)+(['logik','bauport'].includes(b.type)?' · Einstellen':b.type==='generator'?' · Befüllen':'');
     else if(d.program)txt='Crafter · '+ITEMS[d.makes].name+' · Rezept und Inventar öffnen';
     else if(d.kind==='service')txt='Wartungsstation · '+(b.buf.ersatzteil||0)+'/5 Ersatzteile · nachfüllen'+(world.hasElec(b)?'':' · kein Strom');
     else if (d.kind === 'crafter') txt = `${d.name}: befüllen` + (b.out.length ? `, ${b.out.length} ${ITEMS[d.makes].name} nehmen` : '') + ` (${Object.entries(d.input).map(([k]) => `${ITEMS[k].name} ${b.buf[k] || 0}`).join(', ')})`;
@@ -767,6 +786,10 @@ function interact(t = target) {
   if(t.event){player.coolUntil=performance.now()+500;act({a:'journey',key:t.event.key});return;}
   const special=t.building;
   if(special&&!special.broken){
+    if(['logik','bauport'].includes(special.type)){
+      for(const key in keys)keys[key]=false;
+      controls(special,world,act);return;
+    }
     if(accessible(special)){
       for(const key in keys)keys[key]=false;
       player.coolUntil=performance.now()+400;
@@ -828,7 +851,7 @@ function useBuilding(b, mine) {
   if (b.type === 'rakete') { if (state.launched) return msg; if (!state.capsuleFixed) toast('Repariere zuerst die Kapsel beim Absturzort');
     else if (!world.buildings.some(o => o.type === 'sternwarte')) toast('LUMA braucht eine Sternwarte, um den Kurs zu berechnen'); else launch(b, true); return msg; }
   if (d.kind === 'storage') { for (const [k, v] of Object.entries(b.store)) { if (v) { give(k, v); got += v; } } b.store = {}; if (got) toast(`${got} Items aus der Kiste genommen`); }
-  if (d.kind === 'crafter' || d.kind === 'engine'||d.kind==='service') {
+  if (d.kind === 'crafter' || d.kind === 'engine'||d.kind==='service'||b.type==='generator') {
     let put = 0;
     for (const [k, v] of Object.entries(d.input)) { const room = v * 5 - (b.buf[k] || 0), n = Math.min(room, state.inv[k]); if (n > 0) { b.buf[k] = (b.buf[k] || 0) + n; state.inv[k] -= n; put += n; } }
     if (put) { toast(`${put} Items in den ${d.name} gelegt`); renderInv(); }
@@ -845,6 +868,21 @@ function applyAct(a, from) {
   if (a.a === 'dig') { if (from !== null) v10?.remoteDig(a); hostEv({ ...a, by: from ?? coop.id }); dirty = true; return; }
   if(!a||typeof a.a!=='string')return;
   const who = from ? (coop.peers.get(from)?.name || 'Mitspieler') : null;
+  if(['rule','cancelBuild','buildPlan'].includes(a.a)){
+    const b=world.byId(a.id),pos=from?coop.peers.get(from)?.pos:player.pos;
+    if(!b||!pos||Math.hypot(pos.x-b.x-.5,pos.z-b.z-.5)>(a.a==='buildPlan'?30:5))return;
+    if(a.a==='rule'){
+      if(!configure(b,a.k,a.n,a.op))return;
+      b.owner=from;b.flight=null;b.problem='';b.working=false;
+      note(from,'Einstellung gespeichert');
+    }else if(a.a==='cancelBuild'&&b.type==='bauport'){
+      b.jobs=[];b.flight=null;b.problem='';note(from,'Auftrag gestoppt');
+    }else if(a.a==='buildPlan'){
+      if(!plan(world,b,a.parts,unlocked()))return note(from,'Auftrag belegt oder Bauplan ausser Reichweite',true);
+      note(from,'Bauroboter übernimmt '+b.jobs.length+' Bauteile');
+    }else return;
+    dirty=true;sendSync();queueSave();return;
+  }
   if(a.a==='warehouse'){
     const b=world.byId(a.id),pos=from?coop.peers.get(from)?.pos:player.pos;
     if(!b||!pos||Math.hypot(pos.x-b.x-.5,pos.z-b.z-.5)>5)return;
@@ -934,6 +972,7 @@ function countMade() {
 // ------------------------------------------------------------------ input
 const shown = id => !$(id).classList.contains('hidden');
 addEventListener('keydown', e => {
+  if($('controls21').open)return;
   if($('warehouse').open){
     if(e.code==='Escape'){e.preventDefault();$('warehouse').close();}
     return;
@@ -1415,9 +1454,14 @@ cv.addEventListener('pointerdown', e => {
   if (!bp || e.button !== 0) return; const t = hoverTile(); if (!t) return; e.stopImmediatePropagation();
   if (bp.step === 'a') { bp.a = t; bp.step = 'b'; toast('Jetzt die zweite Ecke anklicken.'); return; }
   if (bp.step === 'b') { const [x0, x1] = [Math.min(bp.a[0], t[0]), Math.max(bp.a[0], t[0])], [z0, z1] = [Math.min(bp.a[1], t[1]), Math.max(bp.a[1], t[1])];
-    bp.list = world.buildings.filter(b => b.x >= x0 && b.z >= z0 && b.x + b.def.size - 1 <= x1 && b.z + b.def.size - 1 <= z1 && unlocked().includes(b.type)).map(b => ({ t: b.type, dx: b.x - x0, dz: b.z - z0, r: b.rot }));
+    bp.list = world.buildings.filter(b => b.x >= x0 && b.z >= z0 && b.x + b.def.size - 1 <= x1 && b.z + b.def.size - 1 <= z1 && unlocked().includes(b.type)).map(b => ({ t: b.type, dx: b.x - x0, dz: b.z - z0, recipe:b.recipe,rule:b.rule,r: b.rot }));
     if (!bp.list.length) { toast('Da sind keine Gebäude drin.', true); bp = null; return; }
     bp.step = 'paste'; v17?.saveBlueprint(bp.list.map(c => ({ ...c }))); toast(`${bp.list.length} Gebäude kopiert und als Bauplan gespeichert (🎮 Spiele). Klicke dorthin, wo die Kopie hin soll. R dreht, Esc beendet.`); return; }
+  if(bp.step==='paste'&&!e.shiftKey){
+    const parts=bp.list.map(c=>({...c,x:t[0]+c.dx,z:t[1]+c.dz}));
+    const port=world.buildings.find(b=>b.type==='bauport'&&!b.broken&&Math.hypot(player.pos.x-b.x-.5,player.pos.z-b.z-.5)<=30&&parts.every(p=>Math.hypot(p.x-b.x,p.z-b.z)<=b.def.radius)&&!(b.jobsLeft??b.jobs?.length));
+    if(port){act({a:'buildPlan',id:port.id,parts});bp=null;return;}
+  }
   if (bp.step === 'paste') { let ok = 0, fail = 0; for (const c of bp.list) { const x = t[0] + c.dx, z = t[1] + c.dz;
       if (world.canPlace(c.t, x, z) || !canAfford(costFor(BUILDINGS[c.t].cost, 'build', jobOf(null)))) { fail++; continue; }
       if (coop.isGuest) coop.send('act', { a: { a: 'place', t: c.t, x, z, r: c.r } }); else applyAct({ a: 'place', t: c.t, x, z, r: c.r }, null); ok++; }
@@ -1556,6 +1600,7 @@ function applySync(p) {
     if (b.rot !== s.r) world.setRot(b, s.r);
     if(b.def.program&&s.recipe!==b.recipe)world.program(b,s.recipe);
     if(b.def.mobile)b.trip=s.trip||null;
+    if(b.def.industrial)Object.assign(b,{charge:s.charge,rule:s.rule,flight:s.flight,ride:s.ride,problem:s.problem,jobsLeft:s.jobsLeft});
     b.side=!!s.side;b.buf = s.buf; b.out = s.out; b.store = s.store; b.timer = s.timer; setItem(b, s.item);if(b.item&&Number.isFinite(s.prog))b.item.prog=s.prog;
   }
   p.n.forEach((a, i) => { if(p.delta)[i,a]=a; const n = world.nodes[i]; if (!n) return;
@@ -1883,7 +1928,7 @@ function frame(dt, time, draw = true) {
     world.daylight = sky.day; world.growth = seasonInfo.growth;
     });
     safe(() => {
-    world.remote=coop.isGuest;world.step(dt, time); if (!coop.isGuest) countMade();
+    world.remote=coop.isGuest;world.pilot=places?.kind?null:player.pos;world.step(dt, time); if (!coop.isGuest) countMade();
     });
     safe(() => {
     netTick(dt);
