@@ -1,7 +1,7 @@
 import {chamfer} from './craft.js';
 import * as T from 'three';
 import {HOUSE_DEFS,buildHouse} from './houses.js';
-import {WALLS,ROOFS,BUILD_DEFS,DECO_DEFS,POWER_DEFS,DORF_DEFS,buildModular} from './modular.js';
+import {H,WALLS,ROOFS,BUILD_DEFS,DECO_DEFS,POWER_DEFS,DORF_DEFS,buildModular} from './modular.js';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 const belt={kind:'belt',speed:2.6,top:.38};
@@ -61,6 +61,30 @@ for(const id of ['dach','schiefer','glasdach',...ROOFS])extraBuildings[id].roof=
 for(const group of groups.filter(g=>['Hausbau','Mauerwerk','Einrichtung'].includes(g.name)))
  for(const id of group.items)if(!extraBuildings[id].hollow)extraBuildings[id].house=true;
 for(const id of ['bett','regal','teppich','topfpflanze','laterne'])extraBuildings[id].house=true;
+// The same storey height drives geometry, walking surfaces and roof placement.
+group('Blöcke & Treppen',{
+ holzblock:['▣','Holzblock',{holz:2},'Stapelbar. Zwei Blöcke bilden ein Podest, vier reichen zum Obergeschoss.',{block:true}],
+ steinblock:['◼','Steinblock',{stein:2},'Stapelbar und mit Holzblöcken kombinierbar. Vier Stück sind ein Stockwerk.',{block:true}],
+ lauf1:['◩','Treppe unten',{holz:3},'R dreht den Aufstieg. Danach Treppe oben oder zwei Blöcke als Podest setzen.',{stairs:0}],
+ lauf2:['◩','Treppe oben',{holz:4},'An Treppe unten oder Podest anschliessen. Am Ende OG-Boden setzen.',{stairs:1}],
+});
+group('Licht',{
+ fackel:['🔥','Standfackel',{holz:2,kohle:1},'Flackerndes Feuerlicht ohne Strom.',{light:['#ff9740',1.38,1.7]}],
+ leselicht:['💡','Stehleuchte',{holz:2,glas:1,kupfer:1},'Warmes Dauerlicht für Wohnräume.',{light:['#ffdf99',1.53,2.4]}],
+ kristalllicht:['💎','Kristallleuchte',{stein:2,kristall:1},'Kühles, blaues Licht für Wege und Eingänge.',{light:['#77dfff',.72,2.2]}],
+});
+group('Obergeschoss',{
+ ogboden:['▦','OG-Boden',{holz:3},'Begehbarer Boden über dem Erdgeschoss. Treppenöffnung frei lassen.',{slab:true,walk:true}],
+});
+for(const id of ['holzblock','steinblock','lauf1','lauf2','ogboden','fackel','leselicht','kristalllicht']){
+ const d=extraBuildings[id];d.house=true;if(d.block||d.stairs!=null)d.walk=true;
+}
+export const upstairs=['wand','fachwand','fenster','tuer','panorama','bank','tisch','bett','regal','sofa','leselicht','fackel','kristalllicht'];
+for(const base of upstairs){
+ const id='og_'+base,d=extraBuildings[base];
+ groups.at(-1).items.push(id);icons[id]=icons[base];
+ extraBuildings[id]={...d,house:true,upper:true,base,name:'OG · '+d.name,desc:'Auf OG-Boden setzen. '+d.desc};
+}
 group('Hof & See',{
  kanal:['💧','Bewässerung',{stein:4,holz:2},'Am Wasser bauen. Felder bis sechs Felder entfernt wachsen doppelt so schnell.',{water:true}],
  gehege:['🐇','Hasengehege',{holz:8},'Mit Nahrung Hasen anlocken, zähmen und züchten.',{size:2}],
@@ -90,8 +114,40 @@ export function bake(g){
 }
 export function workshop(tpl){
  for(const [id,d] of Object.entries(extraBuildings)){
+ if(d.upper){tpl[id]=tpl[d.base].clone();continue;}
  const g=new T.Group(),b=(...args)=>box(g,...args);
  const pair=[-1,1];
+ if(d.block){
+   const stone=id==='steinblock';
+   b(stone?steel:dark,0,H/8,0,1,H/4,1);
+   for(const y of [.06,H/4-.06])b(stone?'#939ea5':wood,0,y,0,1.01,.088,1.01);
+   for(let i=0;i<4;i++)b(stone?'#a9afb1':'#d49757',i*.25-.375,H/4-.023,0,.247,.048,1);
+ }
+ if(d.stairs!=null){
+   if(d.stairs)b(dark,0,H/4,0,.99,H/2,.99);
+   for(let i=0;i<6;i++){
+     const h=H*(d.stairs/2+(i+1)/12),x=(i+.5)/6-.5;
+     b(i%2?wood:'#c58b54',x,h/2,0,.168,h-.04,.99);
+     b('#edbb78',x,h-.023,0,.174,.046,1);
+   }
+   for(const z of pair)b(dark,0,d.stairs*H/2+.49,z*.469,1.43,.115,.061,Math.atan(H/2));
+   for(const z of pair)b(steel,.405,(d.stairs+1)*H/2+.008,z*.061,.158,.016,.032).rotation.y=z*.59;
+ }
+ if(d.slab){
+   b(dark,0,-.095,0,1,.092,1);
+   for(let i=0;i<5;i++)b(i%2?wood:'#c78d55',i*.2-.4,-.033,0,.201,.066,1);
+ }
+ if(d.light){
+   const [tint,y]=d.light,fire=id==='fackel',gem=id==='kristalllicht';
+   b(steel,0,.06,0,.41,.12,.41);
+   b(gold,0,.129,0,.32,.04,.32);
+   b(fire?wood:dark,0,y/2,0,gem?.23:.082,y,.082);
+   b(gold,0,y-.2,0,.24,.065,.24);
+   const lamp=new T.Mesh(gem||fire?new T.OctahedronGeometry(.21):new T.CylinderGeometry(.14,.24,.32,12),
+      new T.MeshStandardMaterial({color:tint,emissive:tint,emissiveIntensity:1.4,roughness:.4}));
+   lamp.name='bulb';lamp.position.y=y;lamp.scale.y=gem?1.75:fire?1.3:1;g.add(lamp);
+   if(!gem&&!fire)for(const sign of pair)b(gold,0,y+.17*sign,0,.32,.032,.32);
+ }
  if(d.kind==='belt'){
    if(id==='lift'){
      for(const z of pair)b(steel,0,1.58,.46*z,.13,3.16,.09);

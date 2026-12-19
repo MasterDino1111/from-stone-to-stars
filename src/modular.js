@@ -202,12 +202,16 @@ export function buildModular(id, g) {
 
 // ------------------------------------------------------------ automatic roof heights
 const step = (rot, lx, lz) => { const a = -rot * Math.PI / 2; return [Math.round(lx * Math.cos(a) + lz * Math.sin(a)), Math.round(-lx * Math.sin(a) + lz * Math.cos(a))]; };
+function wallFor(world,b,x,z){
+  const upper=b.def?.upper||ROOFS.has(b.type)&&world.highRoof(b.x,b.z);
+  return upper?world.upperAt(x,z):world.at(x,z);
+}
 function distToWall(world, b, lx, lz, skipGable = false) {
   const [dx, dz] = step(b.rot, lx, lz);
-  for (let i = 1; i <= 64; i++) { const o = world.at(b.x + dx * i, b.z + dz * i); if (o && WALLS.has(o.type) && !(skipGable && o.type === 'giebel')) return i; }
+  for (let i = 1; i <= 64; i++) { const o = wallFor(world,b,b.x + dx * i, b.z + dz * i); if (o && o.def.wall && !(skipGable && o.type === 'giebel')) return i; }
   return null;
 }
-function wallBeside(world, b, lx) { const [dx, dz] = step(b.rot, lx, 0), o = world.at(b.x + dx, b.z + dz); return !!o && WALLS.has(o.type); }
+function wallBeside(world, b, lx) { const [dx, dz] = step(b.rot, lx, 0), o = wallFor(world,b,b.x + dx, b.z + dz); return !!o?.def.wall; }
 export function fitRoof(world, b) {
   if (b.type === 'decke') { b.obj.position.y = b.y; return; }
   if (b.type !== 'giebel') {   // stretch over a gable wall beside it so the roof covers it with a small overhang
@@ -216,7 +220,7 @@ export function fitRoof(world, b) {
   }
   if (b.type === 'dachschraege') {
     const i = distToWall(world, b, 0, 1);
-    const below=world.at(b.x,b.z),onWall=below?.def.wall&&below.rot%2===b.rot%2;
+    const below=wallFor(world,b,b.x,b.z),onWall=below?.def.wall&&below.rot%2===b.rot%2;
     const k=onWall?-1:i?i-1:0;
     b.obj.position.y = b.y + H + (k + .5) * TAN; const e = b.obj.getObjectByName('eave'); if(e){
       const [dx,dz]=step(b.rot,0,1),next=world.roofs.get((b.x+dx)+','+(b.z+dz));

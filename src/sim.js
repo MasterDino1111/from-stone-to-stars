@@ -1,4 +1,4 @@
-import {fitRoof,ROOFS} from './modular.js';
+import {H,fitRoof,ROOFS} from './modular.js';
 import {reserved} from './mountain.js';
 import * as THREE from 'three';
 import { BUILDINGS, ITEMS, DIRS, NODE_ITEM } from './data.js';
@@ -9,6 +9,7 @@ const key = (x, z) => x + ',' + z;
 export class World {
   constructor(scene, models) {
     this.scene = scene; this.models = models;
+    this.slabs=new Map();this.upper=new Map();this.stacks=new Map();
     this.roofs = new Map();
     this.floors = new Map(); // deck layer below machines
     this.tiles = new Map();          // tile key -> building
@@ -54,6 +55,28 @@ export class World {
   // ---------------------------------------------------------------- placement
   footprint(type, x, z) { const s = BUILDINGS[type].size, t = []; for (let i = 0; i < s; i++) for (let j = 0; j < s; j++) t.push([x + i, z + j]); return t; }
   deckAt(x, z) { return this.floors.get(key(Math.floor(x), Math.floor(z))); }
+  slabAt(x,z){return this.slabs.get(key(Math.floor(x),Math.floor(z)));}
+  upperAt(x,z){return this.upper.get(key(Math.floor(x),Math.floor(z)));}
+  stackAt(x,z){return this.stacks.get(key(Math.floor(x),Math.floor(z)))||[];}
+  surface(x,z,feet){
+    const slab=this.slabAt(x,z);
+    if(slab&&feet>=slab.y-.36)return slab.y;
+    const stack=this.stackAt(x,z);
+    if(stack.length)return stack.at(-1).y+H/4;
+    const b=this.at(Math.floor(x),Math.floor(z));
+    if(b?.def.stairs!=null){
+      const [dx,dz]=DIRS[b.rot],u=.5+dx*(x-b.x-.5)+dz*(z-b.z-.5);
+      return b.y+H*(b.def.stairs/2+Math.max(1,Math.ceil(6*u))/12);
+    }
+    return this.ground(x,z);
+  }
+  obstructed(x,z,feet){
+    const slab=this.slabAt(x,z),above=slab&&feet>=slab.y-.36;
+    if(slab&&!above&&feet>slab.y-1.97)return true;
+    const b=above?this.upperAt(x,z):this.at(Math.floor(x),Math.floor(z));
+    if(!above&&(b?.def.stairs!=null||this.stackAt(x,z).length)&&this.surface(x,z,feet)>feet+.43)return true;
+    return !!b&&b.def.kind!=='belt'&&!b.def.walk;
+  }
   ground(x, z) {
     const deck=this.deckAt(x,z),b=this.at(Math.floor(x),Math.floor(z));
     if(['tuer','fachtuer','teppich','webteppich'].includes(b?.type))return b.y;
@@ -63,7 +86,7 @@ export class World {
     if(b?.def.hollow)return b.y+.22;
     return Math.max(height(x, z), deck ? deck.y + .14 : -Infinity);
   }
-  layer(d){return d.roof?this.roofs:d.kind==='floor'?this.floors:this.tiles;}
+  layer(d){return d.upper?this.upper:d.slab?this.slabs:d.roof?this.roofs:d.kind==='floor'?this.floors:this.tiles;}
   // Every connected house uses a single finished floor height, independent of build order.
   levelHouse(x,z,done){
     const queue=[[x,z]],seen=new Set(),parts=[];
@@ -71,7 +94,11 @@ export class World {
     for(const [i,j] of queue){
       const k=key(i,j);if(seen.has(k))continue;seen.add(k);
       const deck=this.floors.get(k),wall=this.tiles.get(k),roof=this.roofs.get(k);
-      if(!deck?.def.house&&!wall?.def.house&&!roof)continue;
+      const slab=this.slabs.get(k),upper=this.upper.get(k),stack=this.stacks.get(k);
+      if(!deck?.def.house&&!wall?.def.house&&!roof&&!slab&&!upper&&!stack)continue;
+      if(slab)parts.push(slab);
+      if(upper)parts.push(upper);
+      if(stack)parts.push(...stack);
       top=Math.max(top,this.site(i,j));
       if(deck?.def.house)parts.push(deck);
       if(wall?.def.house||deck?.def.house&&wall?.def.size===1)parts.push(wall);
@@ -85,13 +112,14 @@ export class World {
         if(posts)posts.visible=!supported;
       }
       done?.add(b);
-      const y=top-(b.def.kind==='floor'?.14:0);
+      const y=top+this.offset(b.def,b.x,b.z,b);
+      b.baseY=top;
       if(b.y!==y){b.y=b.obj.position.y=y;this.onLevel?.(b);}
       if(ROOFS.has(b.type)||b.type==='giebel')fitRoof(this,b);
       if(b.def.wall){
         const [dx,dz]=DIRS[(b.rot+1)%4];
         for(const sign of [-1,1]){
-          const n=this.at(b.x+sign*dx,b.z+sign*dz),piece=b.obj.getObjectByName('return'+sign);
+          const n=this.layer(b.def).get(key(b.x+sign*dx,b.z+sign*dz)),piece=b.obj.getObjectByName('return'+sign);
           if(piece)piece.visible=!b.def.walk&&!!n?.def.wall&&n.type!=='eckwand'&&n.rot%2!==b.rot%2;
         }
       }
@@ -99,7 +127,7 @@ export class World {
       if(base){
         const depth=Math.max(.16,y-height(b.x+.5,b.z+.5)+.55);
         base.scale.y=depth;base.position.y=.012-depth/2;
-        base.visible=b.def.kind==='floor'||!this.deckAt(b.x,b.z);
+        base.visible=!b.def.upper&&(b.def.kind==='floor'||!this.deckAt(b.x,b.z));
       }
     }
   }
@@ -108,15 +136,23 @@ export class World {
     if(deck&&!deck.def.house)return deck.y+.14;
     return .14+Math.max(height(x,z),height(x+1,z),height(x,z+1),height(x+1,z+1),height(x+.5,z+.5));
   }
+  highRoof(x,z){
+    return !!(this.slabAt(x,z)||this.at(x,z)?.def.stairs!=null||this.stackAt(x,z).length);
+  }
+  offset(d,x,z,b){
+    if(d.block){const stack=this.stackAt(x,z);return (b?stack.indexOf(b):stack.length)*H/4;}
+    if(d.upper||d.slab||d.roof&&this.highRoof(x,z))return H;
+    return d.kind==='floor'?-.14:0;
+  }
   placementY(type, x, z) {
     const d = BUILDINGS[type], s = d.size;
     if(d.house){
       let top=this.site(x,z);
-      for(const [dx,dz] of [[0,0],...DIRS])for(const layer of [this.tiles,this.floors,this.roofs]){
-        const b=layer.get(key(x+dx,z+dz));
-        if(b?.def.house)top=Math.max(top,b.y+(b.def.kind==='floor'?.14:0));
+      for(const [dx,dz] of [[0,0],...DIRS])for(const layer of [this.tiles,this.floors,this.roofs,this.slabs,this.stacks]){
+        const entry=layer.get(key(x+dx,z+dz)),b=Array.isArray(entry)?entry[0]:entry;
+        if(b?.def.house)top=Math.max(top,b.baseY??this.site(b.x,b.z));
       }
-      return top-(d.kind==='floor'?.14:0);
+      return top+this.offset(d,x,z);
     }
     if(['angel','bootshaus','bruecke','kanal'].includes(type))return Math.max(0,height(x+.5,z+.5));
     if (d.kind === 'floor') return Math.max(.35, height(x + .5, z + .5));
@@ -130,7 +166,17 @@ export class World {
       const cx = tx + 0.5, cz = tz + 0.5;
       if(reserved(cx,cz)) return 'Felsmassiv und Zugänge freihalten';
       if (!inIsland(cx, cz)) return 'Ausserhalb der Insel';
-      if (def.roof ? this.roofs.has(key(tx,tz)) : this.tiles.has(key(tx, tz)) || (def.kind === 'floor' && this.floors.has(key(tx, tz)))) return 'Feld ist belegt';
+      const k=key(tx,tz),lower=this.tiles.get(k),stack=this.stackAt(tx,tz);
+      if(def.upper&&!this.slabs.has(k))return 'Zuerst einen OG-Boden setzen';
+      if(def.block&&stack.length>=4)return 'Vier Blöcke sind ein Stockwerk';
+      if(def.slab&&(lower?.def.stairs!=null||lower?.def.hollow||lower?.def.size>1||stack.length))return 'Treppenöffnung und hohe Bauten frei lassen';
+      if(def.roof&&lower?.def.hollow)return 'Dach hier nicht möglich';
+      if(def.upper||def.slab||def.roof){
+        if(this.layer(def).has(k))return 'Diese Ebene ist belegt';
+      }else{
+        if(lower||(!def.block&&stack.length)||(def.kind==='floor'&&this.floors.has(k)))return 'Feld ist belegt';
+        if(((def.block||def.stairs!=null)&&this.slabs.has(k))||((def.hollow||def.size>1)&&(this.slabs.has(k)||this.roofs.has(k))))return 'Zu wenig Platz nach oben';
+      }
       if (this.nodeTiles.has(key(tx, tz))) return 'Hier steht ein Baum, Fels oder Erz';
       if (isWater(cx, cz) && !this.deckAt(cx, cz)) water++;
     }
@@ -153,7 +199,9 @@ export class World {
     obj.rotation.y = -rot * Math.PI / 2;
     obj.traverse(o => o.userData.building = b);
     this.root.add(obj); b.obj = obj;
-    for (const [tx, tz] of this.footprint(type, x, z)) this.layer(def).set(key(tx, tz), b);
+    if(def.block){
+      const stack=this.stackAt(x,z);stack.push(b);this.stacks.set(key(x,z),stack);
+    }else for (const [tx, tz] of this.footprint(type, x, z)) this.layer(def).set(key(tx, tz), b);
     this.buildings.push(b);if(type==="damm")this.rebuildReservoirs();
     if (def.kind === 'belt') this.refreshBeltLook(b);
     if(def.house&&!this.loading)this.levelHouse(x,z);
@@ -161,7 +209,10 @@ export class World {
     return b;
   }
   remove(b) {
-    for (const [tx, tz] of this.footprint(b.type, b.x, b.z)) this.layer(b.def).delete(key(tx, tz));
+    if(b.def.block){
+      const stack=this.stackAt(b.x,b.z).filter(v=>v!==b),k=key(b.x,b.z);
+      if(stack.length)this.stacks.set(k,stack);else this.stacks.delete(k);
+    }else for (const [tx, tz] of this.footprint(b.type, b.x, b.z)) this.layer(b.def).delete(key(tx, tz));
     if(b.def.house&&!this.loading)for(const [dx,dz] of [[0,0],...DIRS])this.levelHouse(b.x+dx,b.z+dz);
     this.root.remove(b.obj); this.onRemove(b);
     if (b.item?.mesh) this.itemRoot.remove(b.item.mesh);

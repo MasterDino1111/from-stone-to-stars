@@ -26,7 +26,7 @@ export const SEASONS = ['Frühling', 'Sommer', 'Herbst', 'Winter'];
 export const NODE_NAME = { baum: 'Baum', fels: 'Fels', erz: 'Erz', sand: 'Sand', zinn: 'Zinnerz', magnetit: 'Eisenerz' };
 
 // size = footprint in tiles; scale = model scale; kind = belt | producer | crafter | storage | power
-import {extraBuildings} from './workshop.js';
+import {extraBuildings,upstairs} from './workshop.js';
 export const BUILDINGS = {
   ...extraBuildings,
   grillstelle: { name: 'Grillstelle', size: 1, scale: 1, kind: 'crafter', input: { fleisch: 1, holz: 1 }, makes: 'braten', time: 5, cost: { stein: 8, holz: 4 }, desc: 'Brät 1 Fleisch mit 1 Holz zu einem Braten.' },
@@ -105,7 +105,7 @@ export const RESEARCH = [
   { id: 'meiler', unlocks: ['meiler'], cost: { holz: 6, stein: 4 }, needs: [],
     fact: 'Echte Köhler haben jahrhundertelang so gearbeitet: Ein Meiler brennt bis zu zwei Wochen lang.',
     luma: 'Holz, das ohne Sauerstoff erhitzt wird, verbrennt nicht. Es wird zu Holzkohle: fast reiner Kohlenstoff, der viel heisser brennt.' },
-  { id: 'rutsche', unlocks: ['steinboden','steinwand','fachwerk','schiefer','bibliothek','sofa','schrank','pflanze','feuerstelleInnen','stuhl','boden','wand','tuer','dach','treppe','tisch','bank','rutsche', 'kiste', 'haus2', 'fachwand', 'fachtuer', 'eckwand', 'giebel', 'decke', 'dachschraege', 'dachfirst', 'blumenbeet', 'zaun', 'hecke', 'topfpflanze', 'wegplatten', 'regal'], cost: { holz: 8 }, needs: [],
+  { id: 'rutsche', unlocks: ['ogboden','lauf1','lauf2','holzblock','steinblock','fackel','steinboden','steinwand','fachwerk','schiefer','bibliothek','sofa','schrank','pflanze','feuerstelleInnen','stuhl','boden','wand','tuer','dach','treppe','tisch','bank','rutsche', 'kiste', 'haus2', 'fachwand', 'fachtuer', 'eckwand', 'giebel', 'decke', 'dachschraege', 'dachfirst', 'blumenbeet', 'zaun', 'hecke', 'topfpflanze', 'wegplatten', 'regal'], cost: { holz: 8 }, needs: [],
     fact: 'Schon die Römer bauten Holzrinnen, um Baumstämme die Berge hinunterzuschicken.',
     luma: 'Die Schwerkraft arbeitet gratis. Eine Rinne mit Gefälle transportiert Dinge ganz ohne Kraft. Das ist dein erstes Förderband.' },
   { id: 'holzfaeller', unlocks: ['holzfaeller'], cost: { holz: 12, stein: 6 }, needs: ['rutsche'],
@@ -126,7 +126,7 @@ export const RESEARCH = [
   { id: 'dorf', unlocks: ['steinhuette', 'feld', 'fischerei', 'haus3', 'haus4', 'haus3o', 'kamin', 'brunnen', 'auftragstafel', 'leuchtturm_bau', 'dorfplatz_bau'], cost: { holz: 30, stein: 20 }, needs: ['holzfaeller'], epoch: 2,
     fact: 'Weizen wurde vor etwa 10 000 Jahren gezüchtet. Erst dadurch konnten Menschen in festen Dörfern leben.',
     luma: 'Ich empfange Signale: Es gibt Überlebende! Baue ihnen Hütten und Felder, dann helfen sie dir an den Maschinen.' },
-  { id: 'glas', unlocks: ['panorama','glasdach','fenster','sandgrube', 'glasofen', 'fachfenster'], cost: { stein: 20, kupfer: 6, kohle: 6 }, needs: ['wasserrad'], epoch: 2,
+  { id: 'glas', unlocks: ['leselicht','panorama','glasdach','fenster','sandgrube', 'glasofen', 'fachfenster'], cost: { stein: 20, kupfer: 6, kohle: 6 }, needs: ['wasserrad'], epoch: 2,
     fact: 'Sand ist vor allem Quarz. Bei etwa 1700 °C schmilzt er, und beim Abkühlen wird er durchsichtig, weil sich keine Kristalle bilden.',
     luma: 'Sand vom Strand, genug Hitze und etwas Geduld ergeben Glas. Damit kann ich Linsen schleifen.' },
   { id: 'zinn', unlocks: ['zinnmine'], cost: { stein: 20, kupfer: 10 }, needs: ['wasserrad'], epoch: 2,
@@ -164,7 +164,7 @@ export const RESEARCH = [
     luma: 'Elektrizität! Mit Kupferdraht, Glas und Gold aus den Stollen des Ostbergs baue ich Solarzellen, Lampen und Chips. Jetzt kann ich wieder richtig denken.' },
 ];
 
-export const RESEARCH_NAMES = { jagd: 'Speer und Grillstelle', stege: 'Holzsteg', spielplatz: 'Spielplatz', meiler: 'Kohlemeiler', rutsche: 'Holzrutsche und Kiste', holzfaeller: 'Holzfäller-Posten', steinbruch: 'Steinbruch',
+export const RESEARCH_NAMES = { jagd: 'Speer und Grillstelle', stege: 'Holzsteg', spielplatz: 'Spielplatz', meiler: 'Kohlemeiler', rutsche: 'Holzrutsche, Kiste und Hausbau', holzfaeller: 'Holzfäller-Posten', steinbruch: 'Steinbruch',
   lehmofen: 'Lehmofen', erzmine: 'Erzmine', wasserrad: 'Wasserrad und Lederband', dorf: 'Dorf: Hütte, Feld, Fischerei', glas: 'Glas', zinn: 'Zinnmine',
   bronze: 'Bronze', sternwarte: 'Sternwarte', rakete: 'Rakete', eisen: 'Eisen', dampf: 'Dampfmaschine', greifarm: 'Greifarm', tunnel: 'Bandtunnel', stall: 'Ziegenstall', dorf2: 'Brunnen, Markt und Schule', strom: 'Elektrizität' };
 export const CAPSULE_NEED = { bronze: 20, glas: 15, kupfer: 20 };
@@ -172,3 +172,7 @@ export const CAPSULE_NEED = { bronze: 20, glas: 15, kupfer: 20 };
 export const GOAL_COPPER = 25;
 
 export const DIRS = [[1, 0], [0, 1], [-1, 0], [0, -1]]; // E S W N on the (x,z) grid
+
+// Keep upstairs variants paired with the same research as their ground floor models.
+RESEARCH.find(r=>r.id==='glas').unlocks.push('kristalllicht');
+for(const base of upstairs)RESEARCH.find(r=>r.unlocks.includes(base)).unlocks.push('og_'+base);

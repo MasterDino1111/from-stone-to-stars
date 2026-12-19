@@ -13,7 +13,7 @@ const make=()=>new World(new T.Scene(),{clone:k=>models[k]?.clone()||new T.Group
 const run=(w,n)=>{for(let i=0;i<n;i++)w.step(.05,i*.05);};
 test('all new buildings have models, research and persistent state',()=>{
  const w=make(),ids=Object.keys(extraBuildings);
- assert.equal(ids.length,60);
+ assert.equal(ids.length,81);
  for(const [i,key] of ids.entries()){
    assert.ok(RESEARCH.some(r=>r.unlocks.includes(key)));
    assert.ok(models[key].children.length);
@@ -149,5 +149,53 @@ test('Pitched roofs meet the wall centre line and a matching ridge after reload'
    close(panel(6)+TAN,panel(5));
    close(panel(5)+TAN,panel(4));
    assert.equal(world.at(5,5).type,'bibliothek');
+ }
+});
+test('Double stairs, block landing and a second storey work in four orientations',()=>{
+ for(const [r,[dx,dz]] of [[1,0],[0,1],[-1,0],[0,-1]].entries()){
+  const w=make(),put=(id,i)=>w.place(id,4+i*dx,5+i*dz,r);
+  put('lauf1',0);put('holzblock',1);put('steinblock',1);put('lauf2',2);
+  put('boden',3);put('ogboden',3);put('ogboden',4);put('og_fenster',4);
+  put('dach',4);put('dach',2);
+  const copy=make();copy.load(JSON.parse(JSON.stringify(w.serialize())));
+  for(const world of [w,copy]){
+   const base=world.at(4,5).y;
+   let feet=base;
+   for(let j=0;j<40;j++){
+    const u=j/10-.45,x=4.5+dx*u,z=5.5+dz*u;
+    assert.equal(world.obstructed(x,z,feet),false);
+    const y=world.surface(x,z,feet);
+    assert.ok(y>=feet-1e-6&&y-feet<.21);
+    feet=y;
+   }
+   assert.ok(Math.abs(feet-base-H)<1e-6);
+   assert.equal(world.obstructed(4+dx*4,5+dz*4,feet),true);
+   assert.equal(world.obstructed(4+dx*4,5+dz*4,base),false);
+   assert.ok(Math.abs(world.surface(4.5+dx*3,5.5+dz*3,base)-base)<1e-6);
+   for(const roof of world.roofs.values())assert.equal(roof.y,feet);
+  }
+ }
+});
+test('Block stacks have a top limit and removal preserves the lower blocks',()=>{
+ const w=make();
+ for(let i=0;i<4;i++){
+  assert.equal(w.canPlace('steinblock',4,5),null);
+  w.place('steinblock',4,5);
+ }
+ assert.ok(w.canPlace('holzblock',4,5));assert.ok(w.canPlace('ogboden',4,5));
+ const h=w.surface(4.5,5.5,0);
+ w.remove(w.stackAt(4,5).at(-1));
+ assert.ok(Math.abs(w.surface(4.5,5.5,0)-h+H/4)<1e-6);
+ assert.equal(w.canPlace('holzblock',4,5),null);
+});
+test('Light fixtures and upper furniture occupy independent levels',()=>{
+ const w=make();assert.ok(w.canPlace('og_leselicht',4,5));
+ w.place('fackel',4,5);w.place('ogboden',4,5);
+ assert.equal(w.canPlace('og_leselicht',4,5),null);
+ const up=w.place('og_leselicht',4,5);
+ assert.ok(w.canPlace('og_bett',4,5));
+ assert.ok(Math.abs(up.y-w.at(4,5).y-H)<1e-6);
+ for(const k of ['fackel','leselicht','kristalllicht']){
+  for(const prefix of ['','og_'])assert.ok(models[prefix+k].getObjectByName('bulb').material.emissiveIntensity>0);
  }
 });

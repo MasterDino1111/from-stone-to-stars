@@ -240,14 +240,17 @@ function genWorld() {
   world.onDrop = (t, x, y, z, vx, vz) => coop.isGuest ? null : physics.spawn(t, { x, y, z }, { x: vx, y: 0.5, z: vz }, false);
   world.onLevel=b=>{
     const body=physics.statics.get('b'+b.id);
-    if(body){body.position.y=b.y+(b.def.kind==='floor'?.06:.7);body.aabbNeedsUpdate=true;}
+    if(body){body.position.y=b.y+(b.def.slab?-.07:b.def.block?WALL_H/8:b.def.kind==='floor'?.06:.7);body.aabbNeedsUpdate=true;}
   };
   world.onPlace = (b, loading) => {
     const s = b.def.size;
     if (b.type === 'meiler') meilerFx.set(b.id, new MeilerFx(scene, b, particles, sound));
     addChute(b, world);
     for (const [tx, tz] of world.footprint(b.type, b.x, b.z)) nature.clearTile(tx, tz);
-    if (b.def.kind === 'floor') physics.addStatic('b' + b.id, b.x + .5, b.y + .06, b.z + .5, .5, .08, .5);
+    if(b.def.slab||b.def.block){
+      const h=b.def.slab?.07:WALL_H/8;
+      physics.addStatic('b'+b.id,b.x+.5,b.y+(b.def.slab?-h:h),b.z+.5,.5,h,.5);
+    }else if (b.def.kind === 'floor') physics.addStatic('b' + b.id, b.x + .5, b.y + .06, b.z + .5, .5, .08, .5);
     else if (b.def.kind !== 'belt' && !b.def.walk) physics.addStatic('b' + b.id, b.x + s / 2, b.y + 0.7, b.z + s / 2, s / 2 * 0.9, 0.75, s / 2 * 0.9);
 
     if (snowOn) b.obj.traverse(o => { if (o.name === 'snow') o.visible = true; });
@@ -289,11 +292,21 @@ function makePlayer() {
   player.joints=[joint(player.legL,-.43,-1),joint(player.legR,-.43,-1),joint(player.armL,-.29,1),joint(player.armR,-.29,1)];
   player.pos.y = height(player.pos.x, player.pos.z);
 }
+function zoomView(first) {
+  if(first===(cam.dist===0))return;
+  if(first){
+    cam.previousDistance=Math.max(4,cam.dist);cam.previousPitch=cam.pitch;
+    cam.dist=0;cam.pitch=.04;
+  }else{
+    cam.dist=cam.previousDistance||5;cam.pitch=cam.previousPitch??.42;
+  }
+  toast(first?'Ich-Perspektive · Rechte Maustaste zum Umsehen · Herauszoomen oder F4':'Aussenansicht');
+}
 function blocked(x, z) {
   if (places?.kind==='moon'||places?.kind==='planet') return places.blocked(x,z);
   if (!inIsland(x,z)||solid(x,z)||journey?.blocked(x,z)) return true;
   const tx = Math.floor(x), tz = Math.floor(z);
-  const b = world.at(tx, tz); if (b && b.def.kind !== 'belt' && !b.def.walk) return true;
+  const b = world.at(tx, tz); if(world.obstructed(x,z,player.pos.y))return true;
   if (b?.def.hollow && houseWallAt(b, x, z, player.pos.y)) return true;
   const n = world.nodeTiles.get(tx + ',' + tz);
   if (n && (n.type === 'deco' || (n.amount > 0 && Math.hypot(x - tx - 0.5, z - tz - 0.5) < 0.45))) return true;
@@ -322,7 +335,10 @@ function updatePlayer(dt) {
     const dx = fx * c + fz * s, dz = -fx * s + fz * c;
     const wet = player.vehicle==='bootshaus'?1.55:!places?.kind && isWater(player.pos.x, player.pos.z) && !world.deckAt(player.pos.x, player.pos.z) ? 0.5 : 1;
     player.sprint = (settings.sprintToggle ? sprintOn : keys.ShiftLeft) && stamina > 0.05 && !photo && (!settings.hunger || satiety > .18); const sp = (player.sprint ? 8.8 : 5.2) * (.35+.65*player.drive) * wet * dt * (settings.hunger && satiety < .18 ? .72 : 1);
-    const nx = player.pos.x + dx * sp, nz = player.pos.z + dz * sp;
+    // Limit the travel per stair update so sprinting cannot skip three risers.
+    const ahead=world.at(Math.floor(player.pos.x+dx*sp),Math.floor(player.pos.z+dz*sp));
+    const travel=!places?.kind&&ahead?.def.stairs!=null?Math.min(sp,.32):sp;
+    const nx = player.pos.x + dx * travel, nz = player.pos.z + dz * travel;
     if (!blocked(nx, player.pos.z)) player.pos.x = nx;
     if (!blocked(player.pos.x, nz)) player.pos.z = nz;
     const target = Math.atan2(-dz, dx);
@@ -332,10 +348,13 @@ function updatePlayer(dt) {
   $('stamina').style.width = (stamina * 100) + '%'; $('staminaBox').classList.toggle('hidden', stamina > 0.99);
   if(player.vehicle==='bootshaus'&&!isWater(player.pos.x,player.pos.z))journey.ride(player);
   const trampoline = !places?.kind && world.at(Math.floor(player.pos.x), Math.floor(player.pos.z))?.type === 'trampolin';
-  const ground = player.vehicle==='bootshaus'?world.waterAt(player.pos.x,player.pos.z)+.18:player.vehicle==='schiene'?world.ground(player.pos.x,player.pos.z)+.38:places?.kind ? Math.max(-.2,places.ground(player.pos.x, player.pos.z)) : Math.max(houseAt() ? houseGround(houseAt(), player.pos.x, player.pos.z, player.pos.y) : world.ground(player.pos.x, player.pos.z), trampoline ? world.at(Math.floor(player.pos.x), Math.floor(player.pos.z)).y + .4 : -.2);
+  const ground = player.vehicle==='bootshaus'?world.waterAt(player.pos.x,player.pos.z)+.18:player.vehicle==='schiene'?world.ground(player.pos.x,player.pos.z)+.38:places?.kind ? Math.max(-.2,places.ground(player.pos.x, player.pos.z)) : Math.max(houseAt() ? houseGround(houseAt(), player.pos.x, player.pos.z, player.pos.y) : world.surface(player.pos.x,player.pos.z,player.pos.y), trampoline ? world.at(Math.floor(player.pos.x), Math.floor(player.pos.z)).y + .4 : -.2);
   if (trampoline && player.pos.y <= ground + .12 && player.vy <= 0) { player.vy = keys.Space ? 13.2 : 8.4; player.onGround = false; player.jumped = true; if (keys.Space) ach.bump('bounce'); sound.step(player.pos.x, ground, player.pos.z, false); }
   if (!player.vehicle && keys.Space && player.onGround) { player.vy = 5.5; player.onGround = false; player.jumped = true; }
+  const ceiling=!places?.kind&&world.slabAt(player.pos.x,player.pos.z);
+  const belowCeiling=ceiling&&player.pos.y<ceiling.y-.36;
   player.vy -= (places?.gravity ?? 16) * dt; player.pos.y += player.vy * dt;
+  if(belowCeiling&&player.pos.y>ceiling.y-2.04){player.pos.y=ceiling.y-2.04;player.vy=Math.min(player.vy,0);}
   if (player.pos.y < ground) { if (player.vy < -6) landT = 0.25; player.pos.y = ground; player.vy = 0; player.jumped = false; }
   // walking downhill: stay glued to the ground instead of hopping off every little edge
   else if (player.onGround && !player.jumped && player.vy <= 0 && player.pos.y - ground < 0.5) { player.pos.y = ground; player.vy = 0; }
@@ -399,6 +418,8 @@ function updatePlayer(dt) {
   if (grounded && player.vy === 0 && player.wasAir) { player.wasAir = false; sound.step(player.pos.x, player.pos.y, player.pos.z, wet); particles.dust(player.pos.x, player.pos.y, player.pos.z, 5); }
   if (!grounded) player.wasAir = true;
   // headlamp at night
+  const first=cam.dist===0&&!photo&&!camOverride;
+  if(first)player.face=cam.yaw+Math.PI/2;
   const fwd = new THREE.Vector3(Math.cos(player.face), 0, -Math.sin(player.face));
   headlamp.position.set(player.pos.x, player.pos.y + 1.6, player.pos.z).addScaledVector(fwd, 0.25);
   headlamp.target.position.copy(headlamp.position).addScaledVector(fwd, 6).add(new THREE.Vector3(0, -1.4, 0));
@@ -406,7 +427,7 @@ function updatePlayer(dt) {
   // camera
   player.camY = player.camY === undefined || Math.abs(player.camY - player.pos.y) > 3 ? player.pos.y : player.camY + (player.pos.y - player.camY) * Math.min(1, dt * 5);
   const tgt = photo ? photoTgt.clone() : new THREE.Vector3(player.pos.x, player.camY + 1.3, player.pos.z);
-  const off = new THREE.Vector3(Math.sin(cam.yaw) * Math.cos(cam.pitch), Math.sin(cam.pitch), Math.cos(cam.yaw) * Math.cos(cam.pitch)).multiplyScalar(places?.kind === 'cave' ? Math.min(cam.dist, 4) : cam.dist);
+  const off = new THREE.Vector3(Math.sin(cam.yaw) * Math.cos(cam.pitch), Math.sin(cam.pitch), Math.cos(cam.yaw) * Math.cos(cam.pitch)).multiplyScalar(first?1:places?.kind === 'cave' ? Math.min(cam.dist||4, 4) : cam.dist||6);
   const want = tgt.clone().add(off);
   want.y = places?.kind ? Math.max(want.y, places.ground(want.x, want.z) + 0.6) : Math.max(want.y, height(want.x, want.z) + 0.6, 0.6);
   camera.position.lerp(want, Math.min(1, dt * 10));
@@ -420,9 +441,10 @@ function updatePlayer(dt) {
       }
     }
   }
-  player.obj.visible=photo||camera.position.distanceToSquared(tgt)>1.15**2;
+  player.obj.visible=!first&&(photo||!!camOverride||camera.position.distanceToSquared(tgt)>1.15**2);
   if(!player.obj.visible){
-    camera.position.copy(tgt);camera.position.y+=.24;
+    camera.position.copy(tgt);camera.position.y=first?(player.visY??player.pos.y)+1.59:player.camY+1.54;
+    headlamp.target.position.copy(camera.position).addScaledVector(off,-6);
     camera.lookAt(tgt.copy(camera.position).addScaledVector(off,-1));
   }else camera.lookAt(tgt);
   if (camOverride) camOverride(camera);
@@ -623,13 +645,22 @@ function pickTerrain() {
 function pickObject() {
   ray.setFromCamera(mouse, camera);
   for (const h of ray.intersectObject(world.root, true)) {
-    if(!h.object.visible||h.object.parent?.visible===false||h.object.parent?.parent?.visible===false)continue;
+    if(h.object.userData.building?.obj.visible===false||!h.object.visible||h.object.parent?.visible===false||h.object.parent?.parent?.visible===false)continue;
     if (h.object.userData.nodeRef) return { node: h.object.userData.nodeRef, d: h.distance };
     if (h.object.userData.building) return { building: h.object.userData.building, d: h.distance };
   }
   return null;
 }
 function hoverTile() {
+  const part=BUILDINGS[sel];
+  if(mode==='build'&&part&&(part.slab||part.upper||part.block||part.roof)){
+    const b=pickObject()?.building;
+    if(b){
+      const snap=part.slab ? !b.def.slab&&!b.def.upper&&!b.def.block :
+        b.def.slab||b.def.upper||b.def.block||b.def.kind==='floor'||b.def.wall;
+      if(snap)return [b.x,b.z];
+    }
+  }
   const p = pickTerrain(); if (!p) return null;
   const s = sel ? BUILDINGS[sel].size : 1;
   return [Math.floor(p.x - (s - 1) / 2), Math.floor(p.z - (s - 1) / 2)];
@@ -644,6 +675,8 @@ function updateGhost() {
   if(ROOFS.has(sel)){
     fitRoof(world,{x,z,y:hy,type:sel,rot,obj:ghost});hy=ghost.position.y;
   }
+  const foundation=ghost.getObjectByName('foundation');
+  if(foundation)foundation.visible=!d.upper;
   ghost.position.set(x + s / 2, hy, z + s / 2); ghost.rotation.y = -rot * Math.PI / 2;
   const ok = !world.canPlace(sel, x, z) && canAfford(costFor(d.cost, 'build', jobOf(null)));
   ghost.traverse(o => { if (o.isMesh) o.material.color.set(ok ? '#8FD16A' : '#FF6B5B'); });
@@ -822,7 +855,9 @@ function applyAct(a, from) {
     if (!canAfford(cost)) return note(from, `Zu wenig Material: ${costText(cost)}`, true);
     pay(cost); const b = world.place(a.t, a.x, a.z, a.r); hostEv({ a: 'place', t: a.t, x: a.x, z: a.z, r: a.r, id: b.id }); dirty = true; queueSave(); return; }
   if (a.a === 'rot') { const b = world.byId(a.id); if (b && b.def.kind === 'belt' && Number.isInteger(a.r)&&DIRS[a.r]) { world.setRot(b, a.r); hostEv(a); } return; }
-  if (a.a === 'remove') { const b = world.byId(a.id); if (!b) return; if (b.def.kind==='floor' && (world.at(b.x,b.z)||world.roofs.has(b.x+','+b.z))) return note(from,'Entferne zuerst das Gebäude auf dem Steg',true); if(state.journey.pens)delete state.journey.pens[b.id];const ref = world.remove(b); for (const [k, v] of Object.entries(ref)) state.inv[k] += v; renderInv();
+  if (a.a === 'remove') { const b = world.byId(a.id); if (!b) return; if(b.def.slab&&(world.upperAt(b.x,b.z)||world.roofs.has(b.x+','+b.z)))return note(from,'Zuerst das Obergeschoss und Dach abbauen',true);
+    if(b.def.block&&world.stackAt(b.x,b.z).at(-1)!==b)return note(from,'Zuerst den obersten Block abbauen',true);
+    if (b.def.kind==='floor' && (world.at(b.x,b.z)||world.slabAt(b.x,b.z)||world.stackAt(b.x,b.z).length||world.roofs.has(b.x+','+b.z))) return note(from,'Entferne zuerst die Teile über dem Boden',true); if(state.journey.pens)delete state.journey.pens[b.id];const ref = world.remove(b); for (const [k, v] of Object.entries(ref)) state.inv[k] += v; renderInv();
     note(from, `${b.def.name} abgerissen`); hostEv({ a: 'remove', id: a.id }); dirty = true; queueSave(); return; }
   if (a.a === 'research') { const r = RESEARCH.find(x => x.id === a.id), cost = r && costFor(r.cost, 'research', jobOf(from)); if (!r || state.researched.includes(r.id) || !r.needs.every(n=>state.researched.includes(n)) || !canAfford(cost)) return;
     pay(cost); state.researched.push(r.id); dirty = true; sound.jingle();
@@ -881,6 +916,7 @@ addEventListener('keydown', e => {
   }
   if($('journal').open){if(e.code==='KeyJ')$('journal').close();return;}
   if (e.target?.tagName === 'INPUT' || e.target?.tagName==='SELECT') { if(e.code==='Escape'&&shown('luma'))toggleLuma(false); return; }
+  if(e.code==='F4'&&running&&!photo&&!camOverride&&!e.repeat){e.preventDefault();zoomView(cam.dist!==0);return;}
   if (e.code==='F1') { e.preventDefault(); $('controls').classList.toggle('hidden'); return; }
   if (shown('settings') || shown('controls') || shown('achs')) { if (e.code === 'Escape') closeM('achs'); if (e.code === 'Escape') { closeM('settings'); closeM('controls'); } return; }
   if (shown('start')) return;
@@ -931,7 +967,7 @@ const cv = renderer.domElement;
 cv.addEventListener('contextmenu', e => e.preventDefault());
 cv.addEventListener('pointermove', e => {
   mouse.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
-  if (rdrag) { cam.yaw -= (e.clientX - rdrag[0]) * 0.006 * settings.sens; cam.pitch = Math.min(1.35, Math.max(0.12, cam.pitch + (e.clientY - rdrag[1]) * 0.004 * settings.sens * (settings.invertY ? -1 : 1))); rdrag = [e.clientX, e.clientY]; }
+  if (rdrag) { cam.yaw -= (e.clientX - rdrag[0]) * 0.006 * settings.sens; cam.pitch = Math.min(1.35, Math.max(cam.dist===0?-1.38:.12, cam.pitch + (e.clientY - rdrag[1]) * 0.004 * settings.sens * (settings.invertY ? -1 : 1))); rdrag = [e.clientX, e.clientY]; }
   if (dragging && mode === 'build' && BUILDINGS[sel].kind === 'belt') {
     const t = hoverTile(); if (!t || !lastDrag) return;
     const dx = t[0] - lastDrag[0], dz = t[1] - lastDrag[1];
@@ -956,6 +992,7 @@ cv.addEventListener('pointerdown', e => {
   }
   if (mode === 'remove') {
     const o = pickObject();
+    if(o?.building?.def.block)o.building=world.stackAt(o.building.x,o.building.z).at(-1);
     if (o?.building) act({ a: 'remove', id: o.building.id });
     return;
   }
@@ -965,7 +1002,12 @@ cv.addEventListener('pointerdown', e => {
   rdrag = [e.clientX, e.clientY];
 });
 addEventListener('pointerup', () => { rdrag = null; dragging = false; lastDrag = null; });
-cv.addEventListener('wheel', e => { cam.dist = Math.min(30, Math.max(4, cam.dist * (1 + Math.sign(e.deltaY) * 0.1))); }, { passive: true });
+cv.addEventListener('wheel',e=>{
+  if(!running||!e.deltaY||camOverride)return;
+  if(!photo&&cam.dist===0){if(e.deltaY>0)zoomView(false);return;}
+  if(!photo&&e.deltaY<0&&cam.dist<=2.25){zoomView(true);return;}
+  cam.dist=THREE.MathUtils.clamp((cam.dist||6)*(e.deltaY<0?.88:1.12),2.2,30);
+},{passive:true});
 
 function toggleSound() { sound.setEnabled(!sound.enabled); $('btnSound').textContent = sound.enabled ? 'Ton an' : 'Ton aus'; }
 $('btnSound').onclick = toggleSound;
@@ -977,7 +1019,7 @@ $('win2X').onclick = () => $('win2').classList.add('hidden');
 
 // ------------------------------------------------------------------ saving
 let visiting=false, saveTimer = null;
-function snapshot() { return { v: 1, ...Object.fromEntries(['quests', 'maps', 'projects', 'comets', 'station', 'stationDay', 'cometTry', 'boatBest', 'blueprints', 'qdone', 'paint'].map(k => [k, state[k]])), berg: state.berg, xmas: state.xmas, morse: state.morse, stars: state.stars, pmods: state.pmods, meteors: state.meteors, dive: state.dive, recipes: state.recipes, companion: state.companion, buff: state.buff, chest: state.chest, money: state.money, week:state.week, visited:state.visited, outposts:state.outposts, up: state.up, disc: state.disc, digWidth:DIGW, dig: v10?.saveDig(), journey:state.journey,satiety, ruinRecovered: state.ruinRecovered, story: state.story, team: state.team, moon: places ? places.base : state.moon, profile: { ach: [...ach.done], local: { ...ach.local, emotes: undefined, emotesList: [...ach.local.emotes] }, looks: { suit: settings.suit, visor: settings.visor, patch: settings.patch, pet: settings.pet } }, time: sky.time, inv: state.inv, researched: state.researched, stats: state.stats, won: state.won, goals: state.goals, capsule: state.capsule, capsuleFixed: state.capsuleFixed, launched: state.launched, player: [player.pos.x, player.pos.z], cam, world: world.serialize() }; }
+function snapshot() { return { v: 1, ...Object.fromEntries(['quests', 'maps', 'projects', 'comets', 'station', 'stationDay', 'cometTry', 'boatBest', 'blueprints', 'qdone', 'paint'].map(k => [k, state[k]])), berg: state.berg, xmas: state.xmas, morse: state.morse, stars: state.stars, pmods: state.pmods, meteors: state.meteors, dive: state.dive, recipes: state.recipes, companion: state.companion, buff: state.buff, chest: state.chest, money: state.money, week:state.week, visited:state.visited, outposts:state.outposts, up: state.up, disc: state.disc, digWidth:DIGW, dig: v10?.saveDig(), journey:state.journey,satiety, ruinRecovered: state.ruinRecovered, story: state.story, team: state.team, moon: places ? places.base : state.moon, profile: { ach: [...ach.done], local: { ...ach.local, emotes: undefined, emotesList: [...ach.local.emotes] }, looks: { suit: settings.suit, visor: settings.visor, patch: settings.patch, pet: settings.pet } }, time: sky.time, inv: state.inv, researched: state.researched, stats: state.stats, won: state.won, goals: state.goals, capsule: state.capsule, capsuleFixed: state.capsuleFixed, launched: state.launched, player: [player.pos.x, player.pos.z], feetY:player.pos.y, cam, world: world.serialize() }; }
 // save slots: list, load, rename and delete worlds in the start menu
 function updateSlotBtn() {
   $('mSlots').textContent = `💾 Speicherstand: ${slotName()}`; $('mSlots').disabled = false;
@@ -1025,10 +1067,17 @@ function updateFx(dt, time) {
     vx: 0.12 + Math.random() * 0.1, vy: 0.6 + Math.random() * 0.3, vz: (Math.random() - .5) * 0.1, life: 3.5 + Math.random() * 2, size: 0.18, grow: 0.4, drag: 0.4, r: 0.42, gg: 0.4, b: 0.39, a: 0.3 });
   let fireD = player.pos.distanceTo(CAMPFIRE), furnaceD = 99, rattleD = 99, wheelD = 99;
   const nightK = Math.max(0, Math.min(1, (0.75 - sky.day) / 0.5)); setWindowGlow(nightK);
-  const pt = world.roofs.get(Math.floor(player.pos.x)+","+Math.floor(player.pos.z)), underRoof = !places?.kind && !!pt && ROOFS.has(pt.type) && player.pos.y < pt.obj.position.y + 0.3;
+  const pt=world.roofs.get(Math.floor(player.pos.x)+','+Math.floor(player.pos.z));
+  const underRoof=!places?.kind&&cam.dist!==0&&!!pt&&player.pos.y<pt.y+WALL_H;
   for (const b of world.buildings) {
     const s = b.def.size, cx = b.x + s / 2, cz = b.z + s / 2, d = Math.hypot(player.pos.x - cx, player.pos.z - cz);
     if (ROOFS.has(b.type) || b.type === 'giebel') { const show = !(underRoof && d < 14); const o = b.obj.getObjectByName(b.type === 'giebel' ? 'gtop' : 'roof'); if (o && o.visible !== show) o.visible = show; }
+    if(b.def.light&&!b.broken&&d<14){
+      const [c,h,power]=b.def.light,fire=b.def.base==='fackel'||b.type==='fackel';
+      const pulse=fire?1+.085*Math.sin(time*9+b.id)+.05*Math.sin(time*17):1;
+      if(fire){const bulb=b.obj.getObjectByName('bulb');if(bulb)bulb.scale.y=1.3*pulse;}
+      lights.push({p:new THREE.Vector3(cx,b.y+h,cz),i:power*pulse,c,steady:true});
+    }
     if (b.type === 'laterne' && nightK > 0.2) { const a = -b.rot * Math.PI / 2; lights.push({ p: new THREE.Vector3(cx + .32 * Math.cos(a), b.y + 1.95, cz - .32 * Math.sin(a)), i: 1.3 * nightK, c: '#ffcf7a' }); }
     if ((b.type === 'kamin' || (b.def.hollow && s >= 3)) && d < 60 && Math.random() < dt * 1.5) {
       if (b.type === 'kamin') particles.smoke(cx, b.y + 4.6, cz, 0.5);
@@ -1065,7 +1114,7 @@ function updateFx(dt, time) {
   lights.sort((a, b) => a.p.distanceToSquared(player.pos) - b.p.distanceToSquared(player.pos));
   const night = 1 - sky.day;
   lightPool.forEach((l, i) => { const L = lights[i]; if (!L) { l.intensity = 0; return; } l.position.copy(L.p); l.color.set(L.c);
-    l.intensity = L.i * (0.85 + Math.sin(time * 11 + i) * 0.08 + Math.random() * 0.1) * (inCave ? 9 : 2 + night * 6); l.distance = inCave ? 16 : l.distance; });
+    l.intensity = L.steady?L.i*(3+night*3):L.i * (0.85 + Math.sin(time * 11 + i) * 0.08 + Math.random() * 0.1) * (inCave ? 9 : 2 + night * 6); l.distance = inCave ? 16 : L.steady?6:9; });
   // ambience
   let trees = 0; for (const n of world.nodes) if (n.type === 'baum' && n.amount > 0 && Math.abs(n.x - player.pos.x) < 14 && Math.abs(n.z - player.pos.z) < 14) trees++;
   const r = Math.hypot(player.pos.x, player.pos.z * 1.08);
@@ -1197,7 +1246,16 @@ function updateCameraFade() {
     const t = Math.max(0, Math.min(1, _fd.copy(c).sub(a).dot(ab) / L2)); if (t > 0.92) continue;
     if (c.distanceTo(_fd.copy(a).addScaledVector(ab, t)) < 2.2 * n.baseScale) now.add(n);
   }
+  for(const slab of world.slabs.values()){
+    if(player.pos.y>=slab.y-.36||cam.dist===0||sel==='ogboden'||BUILDINGS[sel]?.upper)continue;
+    const c=_fc.set(slab.x+.5,slab.y,slab.z+.5);
+    const t=Math.max(0,Math.min(1,_fd.copy(c).sub(a).dot(ab)/L2));
+    if(c.distanceToSquared(_fd.copy(a).addScaledVector(ab,t))<2.56){
+      now.add(slab);const above=world.upperAt(slab.x,slab.z);if(above)now.add(above);
+    }
+  }
   for(const roof of world.roofs.values()){
+    if(cam.dist===0)continue;
     const c=_fc.set(roof.x+.5,roof.y+2.42,roof.z+.5);
     const t=Math.max(0,Math.min(1,_fd.copy(c).sub(a).dot(ab)/L2));
     if(c.distanceToSquared(_fd.copy(a).addScaledVector(ab,t))<2.25)now.add(roof);
@@ -1353,6 +1411,7 @@ function openEmotes() {
 }
 function setPhoto(on) {
   photo = on; document.body.classList.toggle('photo', on);
+  if(on&&cam.dist===0)zoomView(false);
   if (on) { photoTgt.set(player.pos.x, player.pos.y + 1.3, player.pos.z); setMode(null); toast('Fotomodus: WASD fliegen, Q/E hoch/runter, Maus drehen, F oder Enter: Foto, Esc: zurück'); }
 }
 function snapshot2(kind) {
@@ -1501,7 +1560,7 @@ function applySnap(d) {
   loadExtra(d);
   world.load(d.world || {});
   sky.time = d.time || sky.time; sky.rainTarget = d.rain || 0; sky.weatherTimer = 1e9;
-  if (d.player && inIsland(...d.player)) { player.pos.set(d.player[0], 0, d.player[1]); player.pos.y = height(player.pos.x, player.pos.z); }
+  if (d.player && inIsland(...d.player)) { player.pos.set(d.player[0], 0, d.player[1]); player.pos.y = world.surface(player.pos.x,player.pos.z,d.feetY??-Infinity); }
   renderInv(); renderGoal();
 }
 // other players: astronaut avatars with a floating name tag
@@ -1906,7 +1965,7 @@ async function boot() {
     if (save.cam) Object.assign(cam, save.cam);
     if (save.time) sky.time = save.time;
     world.load(save.world || {});
-    player.pos.y=Math.max(world.ground(player.pos.x,player.pos.z),-.2);
+    player.pos.y=Math.max(world.surface(player.pos.x,player.pos.z,save.feetY??-Infinity),-.2);
     $('play').textContent = 'Weiterspielen';
   } else $('play').textContent = 'Spielen';
   try { v12 = createV12({ scene, camera, player, state, give, toast, sound, particles, places, $, coop, sky,

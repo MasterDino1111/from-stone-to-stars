@@ -1,4 +1,4 @@
-# Vom Stein zu den Sternen · v1.8
+# Vom Stein zu den Sternen · v1.9
 
 Fabrik- und Aufbauspiel: Zivilisation mit echter Wissenschaft neu aufbauen und die Förderbänder selbst erfinden.
 
@@ -45,3 +45,11 @@ Die beiden Tore liegen im Osten bei (94, 25) und (98, −25). Geh zwischen den F
 Mit O öffnest du die Freunde-Ansicht. Die Rangliste zeigt anderen Spielern deinen Spielnamen und deine Ergebnisse. Nur bestätigte Freunde sehen deine Inselkarte und deinen Raumcode. Für Handel und Geschenke musst du auf deiner eigenen Insel sein.
 
 Für ein neues Supabase-Projekt zuerst supabase/schema.sql und danach alle SQL-Dateien in supabase/migrations in zeitlicher Reihenfolge ausführen. Bereits angewandte Migrationen überspringen.
+
+## Zweistöckig bauen
+
+Nach der Forschung „Holzrutsche, Kiste und Hausbau“ mit B das Baumenü öffnen. In „Blöcke & Treppen“ zuerst „Treppe unten“ und direkt danach „Treppe oben“ in gleicher Richtung setzen. Mit R vor dem Bauen drehen. Für eine Ecke zwei Blöcke übereinander als Zwischenpodest setzen und den zweiten Lauf am Podest beginnen lassen.
+
+Auf dem Feld nach der letzten Stufe den ersten OG-Boden setzen. Der Boden liegt 2,30 Meter über dem Erdgeschoss. Die Treppenöffnung bleibt frei. Wände, Türen, Möbel und Leuchten für die obere Etage findest du unter „Obergeschoss“. Ein Dach über dem OG-Boden sitzt automatisch eine Etage höher.
+
+Mit dem Mausrad ganz hineinzoomen oder F4 drücken, um in die Ich-Perspektive zu wechseln. Mit gedrückter rechter Maustaste umsehen. Herauszoomen oder F4 bringt dich zurück. Auf dem Touchscreen die Augentaste verwenden.

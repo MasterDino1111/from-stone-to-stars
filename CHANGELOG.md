@@ -1,5 +1,11 @@
 # Changelog
 
+- v1.9 – Hoch hinaus
+  - Obergeschoss mit eigenen Wänden, Türen und Möbeln. Zwei Treppenläufe mit optionalem Zwischenpodest.
+  - Holz- und Steinblöcke bis zu vier Lagen hoch stapeln.
+  - Standfackel, Stehleuchte und Kristallleuchte für beide Etagen.
+  - Beim Heranzoomen in die Ich-Perspektive wechseln. F4 und Augentaste wechseln direkt.
+
 - v1.8 – Inselwelten und Hausbau
   - Zusammenhängende Wände und Böden richten sich am selben Niveau aus. Dächer haben eine eigene Ebene.
   - 14 weitere Bauteile und Möbel in den Gruppen Mauerwerk und Einrichtung.

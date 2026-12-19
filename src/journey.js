@@ -281,7 +281,7 @@ export function expedition(scene,world,state){
      p.obj.position.y=car.position.y+.08;
    }
    for(const b of world.buildings){
-     if(b.type==='tuer'){
+     if(b.type==='tuer'||b.type==='og_tuer'){
        const open=b.obj.position.distanceToSquared(p.pos)<3.1;
        for(const name of ['door','handle']){
          const m=b.obj.getObjectByName(name);m.position.x=T.MathUtils.damp(m.position.x,(name==='door'?0:.31)+(open?.82:0),14,dt);
