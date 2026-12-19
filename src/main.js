@@ -1551,7 +1551,7 @@ function renderLooks() {
   settings.custom = { ...CUSTOM0, ...(settings.custom || {}) };
   const cp = customPanel(settings.custom, (c, rerender) => { settings.custom = c; try{localStorage.setItem('vszs-settings',JSON.stringify(settings));}catch{} applySuit(); updateDressing('custom'); if (rerender) renderLooks(); if(running&&!visiting){dirty=true;queueSave();} });
   $('avStudio').innerHTML = cp.html; cp.bind($('avStudio'));
-  $('looks').querySelectorAll('.sw').forEach(b => b.onclick = () => { if (b.classList.contains('locked')) { toast(b.title, true); return; } settings[b.dataset.k] = b.dataset.v;
+  $('looks').querySelectorAll('.sw[data-k]').forEach(b => b.onclick = () => { if (b.classList.contains('locked')) { toast(b.title, true); return; } settings[b.dataset.k] = b.dataset.v;
     try{localStorage.setItem('vszs-settings',JSON.stringify(settings));}catch{}
     applySuit();updateDressing(b.dataset.k);renderLooks();if(running&&!visiting){dirty=true;queueSave();} });
 }
