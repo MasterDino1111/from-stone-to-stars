@@ -158,7 +158,7 @@ export class Villagers {
       if (v.state === 'walk' && v.target) {
         const d = new THREE.Vector3(v.target.x - v.pos.x, 0, v.target.z - v.pos.z), L = d.length();
         if (L < 0.15) { v.state = v.goal; v.basket.visible = false; if (v.goal === 'sleep') v.g.visible = false; }
-        else { want = this.hungry ? 0.9 : 1.5; v.pos.addScaledVector(d.normalize(), Math.min(L, want * dt)); v.face = Math.atan2(-d.z, d.x); v.g.visible = true; }
+        else { want = (this.hungry ? 0.9 : 1.5) * (this.world.at(Math.floor(v.pos.x), Math.floor(v.pos.z))?.type === 'strasse' ? 1.6 : 1) * (this.mood ?? 1); v.pos.addScaledVector(d.normalize(), Math.min(L, want * dt)); v.face = Math.atan2(-d.z, d.x); v.g.visible = true; }
       }
       if (!sleep && v.state === 'sleep') { v.g.visible = true; v.state = 'idle'; v.t = 0; }
       v.spd += (want - v.spd) * Math.min(1, dt * 6);

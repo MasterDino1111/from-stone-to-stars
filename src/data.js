@@ -1,5 +1,7 @@
 // Game data: items, buildings, research. All numbers are prototype starting values.
 export const ITEMS = {
+  mondgestein:{name:'Mondgestein',color:'#b8b8c0',model:'item_stein',epoch:4},
+  helium3:{name:'Helium-3',color:'#9fe6ff',model:'item_glas',epoch:4},
   rohoel:{name:'Rohöl',color:'#72564c',model:'item_rohoel',epoch:4},
   treibstoff:{name:'Treibstoff',color:'#fc852e',model:'item_treibstoff',epoch:4},
   ersatzteil:{name:'Ersatzteil',color:'#f6ac42',model:'item_ersatzteil',epoch:3},
@@ -126,7 +128,7 @@ export const RESEARCH = [
   { id: 'wasserrad', unlocks: ['bergband','weiche','wasserrad', 'lederband', 'holzmast'], cost: { holz: 20, stein: 12, kupfer: 5 }, needs: ['erzmine', 'steinbruch'],
     fact: 'Wasserräder trieben über 2000 Jahre lang Mühlen, Sägen und Hämmer an.',
     luma: 'Fliessendes Wasser trägt Energie. Ein Wasserrad verwandelt sie in Drehung, und Rollen mit Leder tragen Lasten sogar bergauf.' },
-  { id: 'dorf', unlocks: ['steinhuette', 'feld', 'fischerei', 'haus3', 'haus4', 'haus3o', 'kamin', 'brunnen', 'auftragstafel', 'leuchtturm_bau', 'dorfplatz_bau'], cost: { holz: 30, stein: 20 }, needs: ['holzfaeller'], epoch: 2,
+  { id: 'dorf', unlocks: ['steinhuette', 'feld', 'fischerei', 'haus3', 'haus4', 'haus3o', 'kamin', 'brunnen', 'auftragstafel', 'leuchtturm_bau', 'dorfplatz_bau', 'strasse', 'bewaesserung'], cost: { holz: 30, stein: 20 }, needs: ['holzfaeller'], epoch: 2,
     fact: 'Weizen wurde vor etwa 10 000 Jahren gezüchtet. Erst dadurch konnten Menschen in festen Dörfern leben.',
     luma: 'Ich empfange Signale: Es gibt Überlebende! Baue ihnen Hütten und Felder, dann helfen sie dir an den Maschinen.' },
   { id: 'glas', unlocks: ['leselicht','panorama','glasdach','fenster','sandgrube', 'glasofen', 'fachfenster'], cost: { stein: 20, kupfer: 6, kohle: 6 }, needs: ['wasserrad'], epoch: 2,
@@ -141,7 +143,7 @@ export const RESEARCH = [
   { id: 'sternwarte', unlocks: ['sternwarte'], cost: { bronze: 10, glas: 10 }, needs: ['bronze'], epoch: 2,
     fact: 'Galileo Galilei baute 1609 sein erstes Fernrohr aus zwei Glaslinsen und entdeckte damit die Monde des Jupiter.',
     luma: 'Mit zwei Linsen wird Fernes nah. Wenn ich die Sterne sehe, kann ich berechnen, wo die Raumstation ist.' },
-  { id: 'rakete', unlocks: ['rakete'], cost: { bronze: 30, glas: 15, kupfer: 30 }, needs: ['sternwarte'], epoch: 2,
+  { id: 'rakete', unlocks: ['rakete', 'weltraumlift'], cost: { bronze: 30, glas: 15, kupfer: 30 }, needs: ['sternwarte'], epoch: 2,
     fact: 'Eine Rakete fliegt, weil sie Gas nach unten ausstösst. Nach Newtons drittem Gesetz drückt das Gas die Rakete mit gleicher Kraft nach oben.',
     luma: 'Repariere die Kapsel und setze sie auf eine Rakete. Dann bringe ich dich nach Hause, zurück zu den Sternen.' },
   { id: 'eisen', unlocks: ['filter','schiene','lift','eisenmine', 'eisenhuette', 'laterne'], cost: { bronze: 15, kohle: 20, glas: 4 }, needs: ['bronze'], epoch: 3,

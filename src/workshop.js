@@ -2,7 +2,7 @@ import {machines} from './automation.js';
 import {chamfer} from './craft.js';
 import * as T from 'three';
 import {HOUSE_DEFS,buildHouse} from './houses.js';
-import {H,WALLS,ROOFS,BUILD_DEFS,DECO_DEFS,POWER_DEFS,DORF_DEFS,buildModular} from './modular.js';
+import {H,WALLS,ROOFS,BUILD_DEFS,DECO_DEFS,POWER_DEFS,DORF_DEFS,CITY_DEFS,buildModular} from './modular.js';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 const belt={kind:'belt',speed:2.6,top:.38};
@@ -53,6 +53,7 @@ group('Hausbau',{
 group('Verzierung',DECO_DEFS);
 group('Strom',POWER_DEFS);
 group('Dorf & Projekte',DORF_DEFS);
+group('Stadt',CITY_DEFS);
 group('Mauerwerk',{
  steinboden:['▦','Steinplatten',{stein:3},'Ebene, verfugte Bodenplatten.',{kind:'floor'}],
  steinwand:['▤','Bruchsteinwand',{stein:4},'Massives Mauerwerk mit versetzten Fugen.'],

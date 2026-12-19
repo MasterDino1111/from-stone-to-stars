@@ -1,5 +1,25 @@
 # Changelog
 
+- v2.2 – Stadt, Mond und Überblick
+  - 📘 Handbuch (F1): Durchsuchbar mit allen Gebäuden, Kosten, Rezepten und der Forschung, die sie freischaltet.
+  - 🌳 Forschungsbaum: Grafisch mit Linien zwischen den Erfindungen (erforscht, jetzt möglich, gesperrt).
+  - 📈 Statistik: Verlauf von Produktion pro Minute und Vorrat über 10 Minuten, dazu eine Liste, wo es stockt (kaputt, ohne Strom, pausiert).
+  - 🏘️ Stadt: Bewohner haben Bedürfnisse (Essen, Wohnen, Freizeit, Strassen). Zufriedenheit bestimmt Tempo und tägliche Steuern; die Siedlung wächst vom Weiler bis zur Grossstadt.
+  - 🛣️ Strassen: schneller laufen, Ziegenkarren fahren darauf, Häuser an der Strasse sind beliebter.
+  - ☀️ Dürre im Sommer: Felder ohne Kanal oder neue Bewässerung (Sprinkler) wachsen langsam.
+  - 🌙 Mondbasis: Landeplatz, Bohrer, Helium-Extraktor, Labor und Wohnkuppel; Frachtrakete holt Mondgestein und Helium-3.
+  - 🗼 Weltraumlift: Megaprojekt in 5 Abschnitten mit Fahrt ins All und täglichen Lieferungen.
+  - 🎞️ Zeitraffer: Alle 30 Sekunden ein Luftbild; abspielen und als Video speichern.
+  - 🎮 PS5-/Xbox-Controller: laufen, Kamera, springen, benutzen, bauen und Menüs.
+  - 🎨 Kreativmodus beim Anlegen einer neuen Welt: Bauen und Forschen kostet nichts.
+  - Schnellerer Start: three.js in eigener Datei (bleibt im Browser gespeichert), neue Funktionen werden nachgeladen.
+
+- v2.1 – Güterzüge und Roboter
+  - Ladebahnhof und Gleise: Züge bringen bis zu zwölf Waren pro Fahrt zum Zielbahnhof.
+  - Bauroboter (V): baut kopierte Bereiche bis 400 Teile selbstständig nach.
+  - Solarspeicher für die Nacht, Ölpumpe mit Rohren und Raffinerie für Treibstoff.
+  - Wenn-dann-Schalter für einfache Logik, Lieferdrohnen mit Zielbestand.
+
 - v2.0 – Die automatische Fabrik
   - Dreizehn neue Anlagen mit eigenen Modellen und Animationen. Dazu gehören der programmierbare Crafter, zwei Greifarme, drei Elektroöfen und ein Gewächshaus.
   - Kisten öffnen sich mit E. Rucksack und Lager zeigen getrennte Stapel. Bis zu vier Warenarten sind direkt in der 3D-Kiste sichtbar.

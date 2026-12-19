@@ -23,6 +23,11 @@ export const BUILD_DEFS = {
 export const POWER_DEFS = {
   holzmast: ['🪵', 'Holzmast', { holz: 3, kupfer: 1 }, 'Leitet den Strom von Wasserrädern mit einem Kabel weiter: bis 9 Felder zum nächsten Mast oder Wasserrad. Bänder und Maschinen bis 5 Felder um den Mast laufen.', { relay: true, radius: 9, reach: 5 }],
 };
+export const CITY_DEFS = {
+  strasse: ['🛣️', 'Strasse', { stein: 1 }, 'Gepflasterte Strasse: Du und die Bewohner laufen schneller, Karren fahren darauf, und Häuser an der Strasse machen die Bewohner zufriedener.', { walk: true }],
+  bewaesserung: ['💦', 'Bewässerung', { holz: 2, kupfer: 1 }, 'Sprinkler für Felder bis 5 Felder weit. Muss höchstens 6 Felder vom Wasser entfernt stehen. Schützt vor Dürre und verdoppelt die Ernte.'],
+  weltraumlift: ['🗼', 'Weltraumlift (Megaprojekt)', { stein: 40, eisen: 20 }, 'Das grösste Bauwerk: in 5 Abschnitten bis ins All. Mit E Material spenden.', { size: 3 }],
+};
 export const DORF_DEFS = {
   auftragstafel: ['📋', 'Auftragstafel', { holz: 4 }, 'Hier hängen jeden Tag neue Aufträge deiner Dorfbewohner. Mit E lesen.'],
   leuchtturm_bau: ['🗼', 'Leuchtturm-Baustelle', { holz: 6 }, 'Gemeinschaftsprojekt: Alle spenden Material, bis der Leuchtturm steht. Mit E spenden.', { size: 2 }],
@@ -159,6 +164,22 @@ export function buildModular(id, g) {
     for (const [x, z, r] of [[-1.15, 0, Math.PI / 2], [1.15, 0, -Math.PI / 2], [0, 1.15, 0]]) { const bg = new T.Group(); bg.position.set(x, 0, z); bg.rotation.y = r; g.add(bg); add(bg, wood, 0, .4, 0, .9, .06, .3); add(bg, wood, 0, .62, -.13, .9, .3, .05); for (const s2 of [-1, 1]) add(bg, '#3a3a3a', s2 * .38, .2, 0, .05, .4, .3); }
     cyl(g, '#6a4a30', -1.1, .7, -1.1, .09, 1.4, 7); ball(g, '#4a8a3a', -1.1, 1.7, -1.1, .55); ball(g, '#3f7f32', -.85, 1.45, -1.0, .35);
     cyl(g, '#2e2e2e', 1.15, 1.1, -1.15, .04, 2.2, 6); add(g, '#ffd27a', 1.15, 2.25, -1.15, .18, .24, .18, { name: 'lamp' });
+  }
+  else if (id === 'strasse') {
+    add(g, '#5c5852', 0, .03, 0, 1.0, .06, 1.0);
+    for (let i = 0; i < 9; i++) add(g, i % 2 ? '#6e6a62' : '#66625b', -.33 + (i % 3) * .33, .065, -.33 + Math.floor(i / 3) * .33, .3, .02, .3);
+  } else if (id === 'bewaesserung') {
+    cyl(g, '#7a7a80', 0, .35, 0, .05, .7, 6); add(g, '#5a5a60', 0, .03, 0, .35, .06, .35);
+    const head = new T.Group(); head.name = 'spin'; head.position.y = .72; g.add(head);
+    add(head, '#3a6a8a', 0, 0, 0, .5, .05, .05); for (const s2 of [-1, 1]) add(head, '#9fd8f0', s2 * .25, .02, 0, .06, .06, .06);
+  } else if (id === 'weltraumlift') {
+    add(g, '#7a7f88', 0, .2, 0, 3, .4, 3); for (const x of [-1, 1]) for (const z of [-1, 1]) add(g, '#9aa0aa', x * 1.2, .9, z * 1.2, .3, 1.4, .3);
+    add(g, '#2a2f38', 0, .45, 0, 1.6, .1, 1.6);
+    for (let st = 1; st <= 5; st++) { const sg = new T.Group(); sg.name = 'st' + st; sg.visible = false; g.add(sg);
+      const y0 = .5 + (st - 1) * 8, w = 1.2 - st * .14;
+      for (const x of [-1, 1]) for (const z of [-1, 1]) add(sg, '#c8ccd4', x * w / 2, y0 + 4, z * w / 2, .1, 8, .1);
+      for (let k = 0; k < 4; k++) { add(sg, '#e0a030', 0, y0 + 1 + k * 2, w / 2, w, .06, .06); add(sg, '#e0a030', 0, y0 + 1 + k * 2, -w / 2, w, .06, .06); add(sg, '#e0a030', w / 2, y0 + 1 + k * 2, 0, .06, .06, w); add(sg, '#e0a030', -w / 2, y0 + 1 + k * 2, 0, .06, .06, w); }
+      if (st === 5) { cyl(sg, '#d8dce4', 0, y0 + 8 + 60, 0, .05, 120, 6); const c = new T.Mesh(new T.BoxGeometry(.8, 1, .8), new T.MeshStandardMaterial({ color: '#ffd860', emissive: '#ff9a20', emissiveIntensity: .5 })); c.name = 'climber'; c.position.y = y0 + 10; sg.add(c); } }
   }
   // ---------------------------------------------------------------- decorations
   else if (id === 'blumenbeet') {
