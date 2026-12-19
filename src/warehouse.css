@@ -1,0 +1,22 @@
+#warehouse{margin:auto;width:min(700px,95vw);max-height:90dvh;padding:22px;color:var(--ink);background:#14222deF;overflow:auto}
+#warehouse::backdrop{background:#08141f55}
+#warehouse header,#warehouse nav,#factoryStatus .line{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#warehouse h2,#warehouse h3{margin:0}
+#warehouse p,#warehouse footer,#warehouse small,#factoryStatus small{color:#b5c8d6;font-size:13px}
+#warehouse p{margin:8px 0}
+#warehouse :is(button,select){border:1px solid #ffffff26;color:var(--ink);background:#273946;border-radius:10px;font:inherit;font-weight:800;padding:8px 12px;cursor:pointer}
+#warehouse :is(button:hover,button[aria-pressed=true]){background:#355465;border-color:#70e2c3}
+#warehouse nav{margin:16px 0;justify-content:flex-start;flex-wrap:wrap}
+#warehouse nav button:last-child{margin-left:auto;color:#ffbc78}
+#warehouse .shelves{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+#warehouse .bins{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:6px;align-content:start;min-height:116px;max-height:38dvh;overflow:auto;background:#08161e88;padding:8px;margin:8px 0;border-radius:12px}
+#warehouse .bins button{position:relative;display:grid;text-align:left;gap:6px;padding:8px;font-size:12px;overflow-wrap:anywhere}
+#warehouse .bins i{font-size:22px;font-style:normal}
+#warehouse .bins b{position:absolute;right:6px;top:6px;color:#9af0d6;background:#11202b;padding:2px 4px;border-radius:6px}
+#warehouse progress{width:100%;accent-color:#75e5bf}
+#warehouse section{background:#0d1b24;padding:12px;border-radius:12px}
+#factoryStatus{text-align:left;margin:12px 0;max-height:35dvh;overflow:auto;font-size:14px}
+#factoryStatus .line{border-bottom:1px solid var(--line);padding:7px 0}
+#factoryStatus b{color:#81dfc0;text-align:right}
+#factoryStatus b.warn{color:#ffb873}
+#statsCanvas{max-width:100%;height:auto}

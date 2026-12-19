@@ -1,5 +1,11 @@
 # Changelog
 
+- v2.0 – Die automatische Fabrik
+  - Dreizehn neue Anlagen mit eigenen Modellen und Animationen. Dazu gehören der programmierbare Crafter, zwei Greifarme, drei Elektroöfen und ein Gewächshaus.
+  - Kisten öffnen sich mit E. Rucksack und Lager zeigen getrennte Stapel. Bis zu vier Warenarten sind direkt in der 3D-Kiste sichtbar.
+  - Vorrats- und Verteillager, Lieferdrohnen, Sammelroboter, Ersatzteilpresse und Wartungsstation übernehmen die Logistik.
+  - U zeigt Engpässe und Maschinenpositionen. Pro Crafter werden Rezept, Vorräte und Fortschritt gespeichert.
+
 - v1.9 – Hoch hinaus
   - Obergeschoss mit eigenen Wänden, Türen und Möbeln. Zwei Treppenläufe mit optionalem Zwischenpodest.
   - Holz- und Steinblöcke bis zu vier Lagen hoch stapeln.

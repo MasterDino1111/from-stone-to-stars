@@ -1,4 +1,4 @@
-# Vom Stein zu den Sternen · v1.9
+# Vom Stein zu den Sternen · v2.0
 
 Fabrik- und Aufbauspiel: Zivilisation mit echter Wissenschaft neu aufbauen und die Förderbänder selbst erfinden.
 
@@ -53,3 +53,15 @@ Nach der Forschung „Holzrutsche, Kiste und Hausbau“ mit B das Baumenü öffn
 Auf dem Feld nach der letzten Stufe den ersten OG-Boden setzen. Der Boden liegt 2,30 Meter über dem Erdgeschoss. Die Treppenöffnung bleibt frei. Wände, Türen, Möbel und Leuchten für die obere Etage findest du unter „Obergeschoss“. Ein Dach über dem OG-Boden sitzt automatisch eine Etage höher.
 
 Mit dem Mausrad ganz hineinzoomen oder F4 drücken, um in die Ich-Perspektive zu wechseln. Mit gedrückter rechter Maustaste umsehen. Herauszoomen oder F4 bringt dich zurück. Auf dem Touchscreen die Augentaste verwenden.
+
+## Fabrik und Logistik ab 2.0
+
+Mit B die Gruppe „Automatisierung“ öffnen. Die Forschung „Holzrutsche, Kiste und Hausbau“ schaltet das Vorratslager frei. Mit „Greifarm“ kommen Langarmgreifer, Crafter und Ersatzteilpresse hinzu. Die übrigen Stationen brauchen die Stromforschung und eine Verbindung zum Stromnetz.
+
+- E öffnet eine Kiste, ein Lager, das Roboterdepot oder den Drohnenhafen. Gegenstände antippen oder zwischen den Seiten verschieben. Die Auswahl 1×, 10× oder Stapel bestimmt die Menge. Umschalt-Klick bewegt einen ganzen Stapel.
+- E am Crafter öffnet die Rezeptliste. Die Originalmaschine muss erforscht sein. Ein Rezeptwechsel gibt Material und Produkte zurück und setzt den Fortschritt zurück.
+- Das Vorratslager hält zehn Stück je Sorte für die manuelle Entnahme zurück. Die automatische Ausgabe und Greifarme entnehmen nur Überschüsse. R bestimmt beim Bau die Ausgaberichtung.
+- Das Verteillager beliefert passende Eingänge in fünf Feldern Umkreis. Eine Drohne schafft bis zu 18 Felder. Während des Hinflugs bleibt die Ware im Hafen und wird bei Ankunft erneut geprüft.
+- Roboter sammeln lose Gegenstände innerhalb von neun Feldern. Direkt vor das Depot eine Kiste oder ein Band setzen. Die Fahrzeuge bewegen sich auf direktem Weg ohne Hindernisnavigation.
+- Beispiel für automatische Wartung – Eisen und Kupfer in den Drohnenhafen legen. Eine Ersatzteilpresse mit Ausgang zur Wartungsstation bauen. Die Station repariert Defekte in acht Feldern Umkreis für je ein Ersatzteil.
+- U zeigt die Produktionsübersicht mit Positionen, fehlenden Zutaten, Stromausfällen und vollen Ausgängen.

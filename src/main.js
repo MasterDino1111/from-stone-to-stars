@@ -1,3 +1,5 @@
+import {accessible,warehouse,transfer,dashboard} from './warehouse.js';
+import './warehouse.css';
 import {finishModels,shade} from './craft.js';
 import { createV10, v10Models } from './v10.js';
 import { createV12, v12Models } from './v12.js';
@@ -235,6 +237,11 @@ function genWorld() {
       world.addNode(t,x,z,.78+wild()*.6,wild()*6.28,6);
     }
   }
+  world.physics=physics;
+  world.onRepair=b=>{
+    dirty=true;hostEv({a:'fixed',id:b.id});
+    toast('Wartungsstation · '+b.def.name+' repariert');
+  };
   world.onDeliver = (b, t) => { if (t === 'kupfer') state.stats.kisteKupfer++; anims.push(pulse(b.obj, b.def.scale)); sound.thud(b.x + .5, b.y, b.z + .5); };
   world.nodes.forEach((n, i) => { n.idx = i; nodeCollider(n, true); });
   world.onDrop = (t, x, y, z, vx, vz) => coop.isGuest ? null : physics.spawn(t, { x, y, z }, { x: vx, y: 0.5, z: vz }, false);
@@ -705,6 +712,10 @@ function findTarget() {
   if(!places?.kind) for (const b of world.buildings) { if ((['belt','power','floor'].includes(b.def.kind)&&b.type!=='schiene') || b.type==='trampolin'||(b.def.kind==='custom'&&!['angel','bootshaus','bank','gehege'].includes(b.type))) continue;
     const s = b.def.size, d = Math.hypot(Math.max(Math.abs(b.x + s / 2 - p.x) - s / 2, 0), Math.max(Math.abs(b.z + s / 2 - p.z) - s / 2, 0));
     if (d < 1.4 && d < bd + 0.6) { bd = d; best = { building: b }; } }
+  if(!places?.kind&&best?.building){
+    const focus=world.at(Math.floor(p.x+Math.cos(player.face)),Math.floor(p.z-Math.sin(player.face)));
+    if(accessible(focus))best={building:focus};
+  }
   if (!places?.kind) for (const [i] of burning) { const n = world.nodes[i]; if (n && Math.hypot(n.x + .5 - p.x, n.z + .5 - p.z) < 3) { best = { fire: i }; break; } }
   const event=journey?.target(player,places.kind);
   if(event)best={event};
@@ -733,11 +744,13 @@ function findTarget() {
     if (b.type === 'spielrutsche') txt = 'Rutschbahn: hochklettern & rutschen';
     if (b.type === 'sternwarte') txt = 'Sternwarte: durch das Teleskop schauen';
     if (b.type === 'rakete') txt = state.launched ? 'Die Rakete ist gestartet' : !state.capsuleFixed ? 'Rakete: zuerst die Kapsel reparieren' : !world.buildings.some(o => o.type === 'sternwarte') ? 'Rakete: zuerst eine Sternwarte bauen' : 'RAKETE STARTEN';
-    if (d.kind === 'storage') { const n = Object.values(b.store).reduce((a, c) => a + c, 0); txt = b.type === 'verkauf' ? 'Erzverkauf: Laden öffnen und verkaufen' : `Kiste: ${n} Items herausnehmen`; }
+    if (d.kind === 'storage') { const n = Object.values(b.store).reduce((a, c) => a + c, 0); txt = b.type === 'verkauf' ? 'Erzverkauf: Laden öffnen und verkaufen' : `${d.name} öffnen · ${n} Stück`; }
     if (b.type === 'ballon') txt = 'Heissluftballon: einsteigen und losfliegen';
+    else if(d.program)txt='Crafter · '+ITEMS[d.makes].name+' · Rezept und Inventar öffnen';
+    else if(d.kind==='service')txt='Wartungsstation · '+(b.buf.ersatzteil||0)+'/5 Ersatzteile · nachfüllen'+(world.hasElec(b)?'':' · kein Strom');
     else if (d.kind === 'crafter') txt = `${d.name}: befüllen` + (b.out.length ? `, ${b.out.length} ${ITEMS[d.makes].name} nehmen` : '') + ` (${Object.entries(d.input).map(([k]) => `${ITEMS[k].name} ${b.buf[k] || 0}`).join(', ')})`;
     else if (d.kind === 'engine') txt = `Dampfmaschine: ${b.working ? 'läuft, Maschinen in der Nähe 50 % schneller' : 'braucht Holzkohle'} (Holzkohle ${b.buf.kohle || 0}), befüllen`;
-    else if (d.kind === 'inserter') txt = 'Greifarm: nimmt hinten, legt vorne ab';
+    else if (d.kind === 'inserter') txt = d.name+' · '+(d.reachTiles?'2 Felder Reichweite':'von hinten nach vorne')+(d.elec&&!world.hasElec(b)?' · kein Strom':'');
     else if (d.kind === 'village') txt = `${d.name}: ${d.desc}`;
     else if (d.kind === 'power') txt = `${d.name}: ${world.daylight > 0.2 || d.relay ? 'versorgt Gebäude im Umkreis von ' + d.radius + ' Feldern' : 'nachts kein Strom'}`;
     else if (d.kind === 'lamp') txt = `Strassenlampe: ${world.hasElec(b) ? 'hat Strom' : 'kein Strom (Solarpanel oder Strommast in die Nähe bauen)'}`;
@@ -754,6 +767,11 @@ function interact(t = target) {
   if(t.event){player.coolUntil=performance.now()+500;act({a:'journey',key:t.event.key});return;}
   const special=t.building;
   if(special&&!special.broken){
+    if(accessible(special)){
+      for(const key in keys)keys[key]=false;
+      player.coolUntil=performance.now()+400;
+      warehouse({building:special,world,player,inv:state.inv,known:unlocked,act,toast});return;
+    }
     if(['schiene','bootshaus'].includes(special.type)){journey.ride(player,special);player.coolUntil=performance.now()+400;return;}
     if(special.type==='bank'){doEmote('sit');return;}
     if(special.type==='gehege'){player.coolUntil=performance.now()+600;act({a:'journey',key:'gehege',id:special.id});return;}
@@ -810,7 +828,7 @@ function useBuilding(b, mine) {
   if (b.type === 'rakete') { if (state.launched) return msg; if (!state.capsuleFixed) toast('Repariere zuerst die Kapsel beim Absturzort');
     else if (!world.buildings.some(o => o.type === 'sternwarte')) toast('LUMA braucht eine Sternwarte, um den Kurs zu berechnen'); else launch(b, true); return msg; }
   if (d.kind === 'storage') { for (const [k, v] of Object.entries(b.store)) { if (v) { give(k, v); got += v; } } b.store = {}; if (got) toast(`${got} Items aus der Kiste genommen`); }
-  if (d.kind === 'crafter' || d.kind === 'engine') {
+  if (d.kind === 'crafter' || d.kind === 'engine'||d.kind==='service') {
     let put = 0;
     for (const [k, v] of Object.entries(d.input)) { const room = v * 5 - (b.buf[k] || 0), n = Math.min(room, state.inv[k]); if (n > 0) { b.buf[k] = (b.buf[k] || 0) + n; state.inv[k] -= n; put += n; } }
     if (put) { toast(`${put} Items in den ${d.name} gelegt`); renderInv(); }
@@ -827,6 +845,12 @@ function applyAct(a, from) {
   if (a.a === 'dig') { if (from !== null) v10?.remoteDig(a); hostEv({ ...a, by: from ?? coop.id }); dirty = true; return; }
   if(!a||typeof a.a!=='string')return;
   const who = from ? (coop.peers.get(from)?.name || 'Mitspieler') : null;
+  if(a.a==='warehouse'){
+    const b=world.byId(a.id),pos=from?coop.peers.get(from)?.pos:player.pos;
+    if(!b||!pos||Math.hypot(pos.x-b.x-.5,pos.z-b.z-.5)>5)return;
+    if(!transfer(world,b,state.inv,a,unlocked()))return note(from,'Nicht verfügbar oder Eingang voll',true);
+    dirty=true;renderInv();sendInv();sendSync();queueSave();return;
+  }
   if(a.a==='journey'){
     const pos=from?coop.peers.get(from)?.pos:player.pos;
     if(!pos)return;
@@ -910,6 +934,10 @@ function countMade() {
 // ------------------------------------------------------------------ input
 const shown = id => !$(id).classList.contains('hidden');
 addEventListener('keydown', e => {
+  if($('warehouse').open){
+    if(e.code==='Escape'){e.preventDefault();$('warehouse').close();}
+    return;
+  }
   if(social?.isOpen){
     if(e.code==='Escape'||(e.code==='KeyO'&&!e.target.matches?.('input,select'))){social.close();e.preventDefault();}
     return;
@@ -1373,7 +1401,10 @@ function setTreasure(p) { treasure = p ? { x: p.x, z: p.z } : null; if (treasure
 function newTreasure() { newTreasure.pending = false; if (coop.isGuest || treasure) return;
   for (let k = 0; k < 50; k++) { const x = (Math.random() * 2 - 1) * R * 0.8, z = (Math.random() * 2 - 1) * R * 0.8;
     if (!reserved(x,z) && inIsland(x, z) && height(x, z) > 0.4 && !isWater(x, z)) { setTreasure({ x, z }); coop.send('treasure', { x, z }); toast('LUMA: „Ich habe eine Metall-Signatur im Boden entdeckt. Schatzsuche! Folge der Anzeige: warm oder kalt.“'); return; } } }
-function openStats() { stats.draw($('statsCanvas')); openM('stats'); clearInterval(openStats.iv); openStats.iv = setInterval(() => { if (!shown('stats')) clearInterval(openStats.iv); else stats.draw($('statsCanvas')); }, 1000); }
+function renderFactory(){
+ stats.draw($('statsCanvas'));dashboard($('factoryStatus'),world,player);
+}
+function openStats() { renderFactory(); openM('stats'); clearInterval(openStats.iv); openStats.iv = setInterval(() => { if (!shown('stats')) clearInterval(openStats.iv); else renderFactory(); }, 1000); }
 function startChallenge(local) { challenge = { t: 600, base: state.stats.made_kupfer || 0 }; toast('Herausforderung: Stellt in 10 Minuten so viel Kupfer her wie möglich!'); if (local && coop.active) coop.send('chat', { name: '🏆 ' + settings.name, text: 'startet eine Herausforderung: 10 Minuten Kupfer!' }); }
 // blueprints: V, then click two corners to copy; click again to paste the copy (Esc ends)
 function blueprintKey() {
@@ -1523,6 +1554,8 @@ function applySync(p) {
     let b = byId.get(s.id);
     if (!b) { if (world.canPlace(s.t, s.x, s.z)) continue; b = world.place(s.t, s.x, s.z, s.r, { id: s.id }); }
     if (b.rot !== s.r) world.setRot(b, s.r);
+    if(b.def.program&&s.recipe!==b.recipe)world.program(b,s.recipe);
+    if(b.def.mobile)b.trip=s.trip||null;
     b.side=!!s.side;b.buf = s.buf; b.out = s.out; b.store = s.store; b.timer = s.timer; setItem(b, s.item);if(b.item&&Number.isFinite(s.prog))b.item.prog=s.prog;
   }
   p.n.forEach((a, i) => { if(p.delta)[i,a]=a; const n = world.nodes[i]; if (!n) return;
@@ -1850,7 +1883,7 @@ function frame(dt, time, draw = true) {
     world.daylight = sky.day; world.growth = seasonInfo.growth;
     });
     safe(() => {
-    world.step(dt, time); if (!coop.isGuest) countMade();
+    world.remote=coop.isGuest;world.step(dt, time); if (!coop.isGuest) countMade();
     });
     safe(() => {
     netTick(dt);

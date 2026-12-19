@@ -52,7 +52,7 @@ export class Changes{
    const b=[],n=[],removed=[],current=new Set();
    for(const obj of world.buildings){
      const {id,type:t,x,z,rot:r,buf,out,store,timer}=obj;
-     const row={id,t,x,z,r,side:!!obj.side,buf,out,store,timer:+timer.toFixed(2),item:obj.item?.type||null,prog:obj.item?.prog||0};
+     const row={id,t,x,z,r,recipe:obj.recipe,trip:obj.trip?{...obj.trip,progress:+obj.trip.progress.toFixed(2)}:undefined,side:!!obj.side,buf,out,store,timer:+timer.toFixed(2),item:obj.item?.type||null,prog:obj.item?.prog||0};
      current.add(id);
      const key=JSON.stringify(row);
      if(full||this.buildings.get(id)!==key)b.push(row);

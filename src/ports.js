@@ -31,29 +31,29 @@ export class Ports {
     m.rotation.y = -Math.atan2(dir[1], dir[0]); m.renderOrder = 6; this.g.add(m); return m;
   }
   show(type, x, z, rot, b = null) {
-    const key = `${type},${x},${z},${rot},${b?.out?.length || 0}`; if (key === this.key) return; this.clear(); this.key = key;
-    const d = BUILDINGS[type]; if (!d) return;
+    const key = `${b?.recipe},${type},${x},${z},${rot},${b?.out?.length || 0}`; if (key === this.key) return; this.clear(); this.key = key;
+    const d = b?.def||BUILDINGS[type]; if (!d) return;
     const s = d.size, cx = x + s / 2, cz = z + s / 2, [dx, dz] = DIRS[rot];
     const top = (px, pz) => Math.max(0, this.world.ground(px, pz)) + 0.06;
     if (d.kind === 'belt' || d.kind === 'inserter') {
-      this.arrow(cx - dx * 0.75, cz - dz * 0.75, [dx, dz], IN); this.arrow(cx + dx * 0.75, cz + dz * 0.75, [dx, dz], OUT);
+      const span=(d.reachTiles||1)-.25;this.arrow(cx-dx*span,cz-dz*span,[dx,dz],IN);this.arrow(cx+dx*span,cz+dz*span,[dx,dz],OUT);
       if(type==='filter'||type==='weiche')this.arrow(cx-dz*.75,cz+dx*.75,[-dz,dx],OUT);
-      if (d.kind === 'inserter') { const l = label('Greifarm: nimmt hinten, legt vorne ab', '#ff9a3c'); l.position.set(cx, top(cx, cz) + 1.6, cz); this.g.add(l); }
+      if (d.kind === 'inserter') { const l = label(d.reachTiles?'2 Felder hinten → 2 Felder vorne':'Hinten aufnehmen → vorne ablegen', '#ff9a3c'); l.position.set(cx, top(cx, cz) + 1.6, cz); this.g.add(l); }
       return;
     }
     // output: the tile the building hands its products to
-    if (d.makes) {
+    if (d.makes||d.reserve||d.bot) {
       const [ox, oz] = this.world.outTile({ def: d, x, z, rot });
       const px = ox + 0.5, pz = oz + 0.5;
       this.arrow(px - dx * 0.15, pz - dz * 0.15, [dx, dz], OUT);
-      const l = label(`raus: ${ITEMS[d.makes].name}`, '#ff9a3c'); l.position.set(px + dx * 0.3, top(px, pz) + 0.75, pz + dz * 0.3); this.g.add(l);
+      const l = label(d.makes?`raus: ${ITEMS[d.makes].name}`:d.bot?'Fundstücke':'Überschuss', '#ff9a3c'); l.position.set(px + dx * 0.3, top(px, pz) + 0.75, pz + dz * 0.3); this.g.add(l);
     }
     // inputs: belts or grabber arms pointing into any side
     if (d.input || d.kind === 'storage') {
       const sides = [[1, 0], [0, 1], [-1, 0], [0, -1]];
       sides.forEach(([sx, sz], i) => {
         const px = cx + sx * (s / 2 + 0.45), pz = cz + sz * (s / 2 + 0.45);
-        if (d.makes && i === rot) return;          // that side is the exit
+        if ((d.makes||d.reserve||d.bot) && i === rot) return;          // that side is the exit
         this.arrow(px, pz, [-sx, -sz], IN);
       });
       const txt = d.kind === 'storage' ? 'rein: alles, von jeder Seite' : `rein: ${names(d.input)}`;

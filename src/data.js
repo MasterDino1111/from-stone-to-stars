@@ -1,5 +1,6 @@
 // Game data: items, buildings, research. All numbers are prototype starting values.
 export const ITEMS = {
+  ersatzteil:{name:'Ersatzteil',color:'#f6ac42',model:'item_ersatzteil',epoch:3},
   fleisch: { name: 'Rohes Fleisch', color: '#c56a65', model: 'item_fleisch' },
   braten: { name: 'Braten', color: '#a46a37', model: 'item_braten' },
   fell: { name: 'Fell', color: '#d3aa84', model: 'item_fell' },
@@ -39,7 +40,7 @@ export const BUILDINGS = {
   lederband: { name: 'Lederband', size: 1, scale: 1, kind: 'belt', speed: 2.4, top: 0.47, power: true, cost: { holz: 2, kupfer: 1 },
     desc: 'Schnelles Band, läuft auch bergauf. Braucht ein Wasserrad in der Nähe (8 Felder).' },
   kiste: { name: 'Kiste', size: 1, scale: 1, kind: 'storage', cost: { holz: 4 },
-    desc: 'Nimmt alles auf, was hineinläuft. E drücken, um alles herauszunehmen.' },
+    desc: 'Nimmt alles auf, was hineinläuft. Mit E öffnen und einzelne Stapel verschieben.' },
   holzfaeller: { name: 'Holzfäller-Posten', size: 2, scale: 0.95, kind: 'producer', makes: 'holz', near: 'baum', radius: 5, time: 5, cost: { holz: 8, stein: 3 },
     desc: 'Fällt alle 5 Sekunden Holz von Bäumen in der Nähe (5 Felder).' },
   steinbruch: { name: 'Steinbruch', size: 2, scale: 0.95, kind: 'producer', makes: 'stein', near: 'fels', radius: 5, time: 6, cost: { holz: 8, stein: 4 },
@@ -105,7 +106,7 @@ export const RESEARCH = [
   { id: 'meiler', unlocks: ['meiler'], cost: { holz: 6, stein: 4 }, needs: [],
     fact: 'Echte Köhler haben jahrhundertelang so gearbeitet: Ein Meiler brennt bis zu zwei Wochen lang.',
     luma: 'Holz, das ohne Sauerstoff erhitzt wird, verbrennt nicht. Es wird zu Holzkohle: fast reiner Kohlenstoff, der viel heisser brennt.' },
-  { id: 'rutsche', unlocks: ['ogboden','lauf1','lauf2','holzblock','steinblock','fackel','steinboden','steinwand','fachwerk','schiefer','bibliothek','sofa','schrank','pflanze','feuerstelleInnen','stuhl','boden','wand','tuer','dach','treppe','tisch','bank','rutsche', 'kiste', 'haus2', 'fachwand', 'fachtuer', 'eckwand', 'giebel', 'decke', 'dachschraege', 'dachfirst', 'blumenbeet', 'zaun', 'hecke', 'topfpflanze', 'wegplatten', 'regal'], cost: { holz: 8 }, needs: [],
+  { id: 'rutsche', unlocks: ['vorratslager','ogboden','lauf1','lauf2','holzblock','steinblock','fackel','steinboden','steinwand','fachwerk','schiefer','bibliothek','sofa','schrank','pflanze','feuerstelleInnen','stuhl','boden','wand','tuer','dach','treppe','tisch','bank','rutsche', 'kiste', 'haus2', 'fachwand', 'fachtuer', 'eckwand', 'giebel', 'decke', 'dachschraege', 'dachfirst', 'blumenbeet', 'zaun', 'hecke', 'topfpflanze', 'wegplatten', 'regal'], cost: { holz: 8 }, needs: [],
     fact: 'Schon die Römer bauten Holzrinnen, um Baumstämme die Berge hinunterzuschicken.',
     luma: 'Die Schwerkraft arbeitet gratis. Eine Rinne mit Gefälle transportiert Dinge ganz ohne Kraft. Das ist dein erstes Förderband.' },
   { id: 'holzfaeller', unlocks: ['holzfaeller'], cost: { holz: 12, stein: 6 }, needs: ['rutsche'],
@@ -147,7 +148,7 @@ export const RESEARCH = [
   { id: 'dampf', unlocks: ['dampfmaschine'], cost: { eisen: 10, kupfer: 10 }, needs: ['eisen'], epoch: 3,
     fact: 'James Watt verbesserte 1769 die Dampfmaschine. Damit begann die Industrielle Revolution.',
     luma: 'Wasser dehnt sich beim Verdampfen auf das 1700-fache aus. Diese Kraft schiebt einen Kolben und dreht ein Schwungrad.' },
-  { id: 'greifarm', unlocks: ['greifarm'], cost: { eisen: 6, bronze: 4 }, needs: ['eisen'], epoch: 3,
+  { id: 'greifarm', unlocks: ['greifarm','crafter','langarm','teilepresse'], cost: { eisen: 6, bronze: 4 }, needs: ['eisen'], epoch: 3,
     fact: 'Der erste Industrieroboter, Unimate, arbeitete ab 1961 in einer Autofabrik und hob heisse Metallteile.',
     luma: 'Ein Arm mit Gelenken und Greifer: Er nimmt Dinge und legt sie woanders hin, ganz ohne dich.' },
   { id: 'tunnel', unlocks: ['tunnel'], cost: { stein: 20, holz: 10 }, needs: ['wasserrad'], epoch: 2,
@@ -159,7 +160,7 @@ export const RESEARCH = [
   { id: 'dorf2', unlocks: ['brunnen', 'markt', 'schule'], cost: { stein: 30, holz: 30, glas: 4 }, needs: ['dorf', 'glas'], epoch: 2,
     fact: 'Die ersten Schulen gab es vor über 4000 Jahren in Mesopotamien. Die Kinder schrieben auf Tontafeln.',
     luma: 'Ein Dorf braucht mehr als Hütten: Wasser, einen Markt und eine Schule. Glückliche Bewohner arbeiten besser.' },
-  { id: 'strom', unlocks: ['damm','solarpanel', 'strommast', 'lampe', 'elektroband', 'chipfabrik'], cost: { eisen: 20, kupfer: 20, glas: 10, gold: 2 }, needs: ['dampf'], epoch: 4,
+  { id: 'strom', unlocks: ['sammelbot','drohnenport','blitzarm','verteillager','wartung','induktion','kupferofen','glaswanne','gewaechshaus','damm','solarpanel', 'strommast', 'lampe', 'elektroband', 'chipfabrik'], cost: { eisen: 20, kupfer: 20, glas: 10, gold: 2 }, needs: ['dampf'], epoch: 4,
     fact: 'Eine Solarzelle wandelt Licht direkt in Strom um. Albert Einstein bekam 1921 den Nobelpreis dafür, dass er diesen Effekt erklärte.',
     luma: 'Elektrizität! Mit Kupferdraht, Glas und Gold aus den Stollen des Ostbergs baue ich Solarzellen, Lampen und Chips. Jetzt kann ich wieder richtig denken.' },
 ];
