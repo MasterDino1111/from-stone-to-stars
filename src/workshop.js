@@ -1,6 +1,7 @@
 import {chamfer} from './craft.js';
 import * as T from 'three';
 import {HOUSE_DEFS,buildHouse} from './houses.js';
+import {BUILD_DEFS,DECO_DEFS,buildModular} from './modular.js';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 const belt={kind:'belt',speed:2.6,top:.38};
@@ -30,8 +31,10 @@ group('Hausbau',{
  treppe:['◩','Treppe',{holz:3},'Stufen zur nächsten Ebene.',{walk:true}],
  tisch:['🍽','Tisch',{holz:2},'Esstisch mit Keramikschale.'],
  bank:['🪑','Sitzbank',{holz:2},'Mit E ausruhen.',{walk:true}],
+ ...BUILD_DEFS,
  ...HOUSE_DEFS,
 });
+group('Verzierung',DECO_DEFS);
 group('Hof & See',{
  kanal:['💧','Bewässerung',{stein:4,holz:2},'Am Wasser bauen. Felder bis sechs Felder entfernt wachsen doppelt so schnell.',{water:true}],
  gehege:['🐇','Hasengehege',{holz:8},'Mit Nahrung Hasen anlocken, zähmen und züchten.',{size:2}],
@@ -114,7 +117,8 @@ export function workshop(tpl){
    if(id==='angel'){b(gold,.38,.77,0,.045,1.7,.045,-.66);b(light,.89,.77,0,.012,1.4,.012);}
    else {b(dark,0,1,0,.06,1.8,.06);b(red,.21,1.6,0,.4,.29,.05);}
  }
- if(d.hollow){buildHouse(g,d);for(const n of ['upper','roof'])bake(g.getObjectByName(n));}
+ if(d.hollow)buildHouse(g,d);
+ if(d.hollow||buildModular(id,g)){const subs=[];g.traverse(o=>{if(o.isGroup&&o!==g)subs.push(o);});subs.reverse().forEach(bake);}
  tpl[id]=bake(g);
  }
 }

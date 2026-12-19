@@ -98,14 +98,14 @@ export const BUILDINGS = {
 };
 
 export const RESEARCH = [
-  { id: 'jagd', unlocks: ['gehege','grillstelle'], cost: { holz: 10, stein: 6 }, needs: [], fact: 'Archäologische Funde belegen, dass Holzspeere bereits in der Altsteinzeit genutzt wurden.', luma: 'Ein Speer und kontrolliertes Feuer helfen dir, Nahrung zu gewinnen. F wirft, H isst.' },
+  { id: 'jagd', unlocks: ['gehege','grillstelle', 'bett', 'teppich'], cost: { holz: 10, stein: 6 }, needs: [], fact: 'Archäologische Funde belegen, dass Holzspeere bereits in der Altsteinzeit genutzt wurden.', luma: 'Ein Speer und kontrolliertes Feuer helfen dir, Nahrung zu gewinnen. F wirft, H isst.' },
   { id: 'stege', unlocks: ['angel','kanal','bootshaus','bruecke','steg'], cost: { holz: 15, stein: 4 }, needs: ['rutsche'], fact: 'Prähistorische Pfahlbauten gab es auch an Schweizer Seen.', luma: 'Mit Holzplattformen erschliessen wir Gewässer und verbinden Ufer.' },
   { id: 'spielplatz', unlocks: ['spielrutsche', 'trampolin'], cost: { holz: 20, fell: 3, kupfer: 2 }, needs: ['jagd', 'lehmofen'], fact: 'Eine Rutschbahn verwandelt Lageenergie in Bewegungsenergie.', luma: 'Nicht nur Maschinen gehören zur Zivilisation. Bauen wir auch Orte zum Spielen!' },
 
   { id: 'meiler', unlocks: ['meiler'], cost: { holz: 6, stein: 4 }, needs: [],
     fact: 'Echte Köhler haben jahrhundertelang so gearbeitet: Ein Meiler brennt bis zu zwei Wochen lang.',
     luma: 'Holz, das ohne Sauerstoff erhitzt wird, verbrennt nicht. Es wird zu Holzkohle: fast reiner Kohlenstoff, der viel heisser brennt.' },
-  { id: 'rutsche', unlocks: ['boden','wand','tuer','dach','treppe','tisch','bank','rutsche', 'kiste', 'haus2'], cost: { holz: 8 }, needs: [],
+  { id: 'rutsche', unlocks: ['boden','wand','tuer','dach','treppe','tisch','bank','rutsche', 'kiste', 'haus2', 'fachwand', 'fachtuer', 'eckwand', 'giebel', 'decke', 'dachschraege', 'dachfirst', 'blumenbeet', 'zaun', 'hecke', 'topfpflanze', 'wegplatten', 'regal'], cost: { holz: 8 }, needs: [],
     fact: 'Schon die Römer bauten Holzrinnen, um Baumstämme die Berge hinunterzuschicken.',
     luma: 'Die Schwerkraft arbeitet gratis. Eine Rinne mit Gefälle transportiert Dinge ganz ohne Kraft. Das ist dein erstes Förderband.' },
   { id: 'holzfaeller', unlocks: ['holzfaeller'], cost: { holz: 12, stein: 6 }, needs: ['rutsche'],
@@ -123,10 +123,10 @@ export const RESEARCH = [
   { id: 'wasserrad', unlocks: ['bergband','weiche','wasserrad', 'lederband'], cost: { holz: 20, stein: 12, kupfer: 5 }, needs: ['erzmine', 'steinbruch'],
     fact: 'Wasserräder trieben über 2000 Jahre lang Mühlen, Sägen und Hämmer an.',
     luma: 'Fliessendes Wasser trägt Energie. Ein Wasserrad verwandelt sie in Drehung, und Rollen mit Leder tragen Lasten sogar bergauf.' },
-  { id: 'dorf', unlocks: ['steinhuette', 'feld', 'fischerei', 'haus3', 'haus4', 'haus3o'], cost: { holz: 30, stein: 20 }, needs: ['holzfaeller'], epoch: 2,
+  { id: 'dorf', unlocks: ['steinhuette', 'feld', 'fischerei', 'haus3', 'haus4', 'haus3o', 'kamin', 'brunnen'], cost: { holz: 30, stein: 20 }, needs: ['holzfaeller'], epoch: 2,
     fact: 'Weizen wurde vor etwa 10 000 Jahren gezüchtet. Erst dadurch konnten Menschen in festen Dörfern leben.',
     luma: 'Ich empfange Signale: Es gibt Überlebende! Baue ihnen Hütten und Felder, dann helfen sie dir an den Maschinen.' },
-  { id: 'glas', unlocks: ['fenster','sandgrube', 'glasofen'], cost: { stein: 20, kupfer: 6, kohle: 6 }, needs: ['wasserrad'], epoch: 2,
+  { id: 'glas', unlocks: ['fenster','sandgrube', 'glasofen', 'fachfenster'], cost: { stein: 20, kupfer: 6, kohle: 6 }, needs: ['wasserrad'], epoch: 2,
     fact: 'Sand ist vor allem Quarz. Bei etwa 1700 °C schmilzt er, und beim Abkühlen wird er durchsichtig, weil sich keine Kristalle bilden.',
     luma: 'Sand vom Strand, genug Hitze und etwas Geduld ergeben Glas. Damit kann ich Linsen schleifen.' },
   { id: 'zinn', unlocks: ['zinnmine'], cost: { stein: 20, kupfer: 10 }, needs: ['wasserrad'], epoch: 2,
@@ -141,7 +141,7 @@ export const RESEARCH = [
   { id: 'rakete', unlocks: ['rakete'], cost: { bronze: 30, glas: 15, kupfer: 30 }, needs: ['sternwarte'], epoch: 2,
     fact: 'Eine Rakete fliegt, weil sie Gas nach unten ausstösst. Nach Newtons drittem Gesetz drückt das Gas die Rakete mit gleicher Kraft nach oben.',
     luma: 'Repariere die Kapsel und setze sie auf eine Rakete. Dann bringe ich dich nach Hause, zurück zu den Sternen.' },
-  { id: 'eisen', unlocks: ['filter','schiene','lift','eisenmine', 'eisenhuette'], cost: { bronze: 15, kohle: 20, glas: 4 }, needs: ['bronze'], epoch: 3,
+  { id: 'eisen', unlocks: ['filter','schiene','lift','eisenmine', 'eisenhuette', 'laterne'], cost: { bronze: 15, kohle: 20, glas: 4 }, needs: ['bronze'], epoch: 3,
     fact: 'Eisen schmilzt erst bei 1538 °C. Darum kam die Eisenzeit nach der Bronzezeit: Man brauchte bessere Öfen mit Blasebälgen.',
     luma: 'Im Süden messe ich Magnetit, ein Eisenerz, das sogar Kompassnadeln ablenkt. Mit genug Hitze wird daraus Eisen.' },
   { id: 'dampf', unlocks: ['dampfmaschine'], cost: { eisen: 10, kupfer: 10 }, needs: ['eisen'], epoch: 3,

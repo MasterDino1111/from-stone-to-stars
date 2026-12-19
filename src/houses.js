@@ -14,7 +14,9 @@ export const HOUSE_DEFS = {
 const H = 2.3, FLOOR = .22, WT = .16;            // storey height, floor top, wall thickness
 const mats = new Map();
 const mat = (c, o = {}) => { const k = c + JSON.stringify(o); if (!mats.has(k)) mats.set(k, new T.MeshStandardMaterial({ color: c, flatShading: true, roughness: .8, ...o })); return mats.get(k); };
-const glassM = new T.MeshStandardMaterial({ color: '#9fd4e6', transparent: true, opacity: .35, roughness: .1, metalness: .2 });
+export const glassM = new T.MeshStandardMaterial({ color: '#9fd4e6', transparent: true, opacity: .35, roughness: .1, metalness: .2, emissive: '#ffb347', emissiveIntensity: 0 });
+// windows glow warm at night (k = 0 by day … 1 at night)
+export function setWindowGlow(k) { glassM.emissiveIntensity = k * 1.1; glassM.opacity = .35 + k * .45; }
 
 // window and door positions along one wall, always symmetric around the middle
 const LAYOUT = {
@@ -110,6 +112,17 @@ export function buildHouse(g, d) {
     const cx = half * .45, cz = -half * .35, base = top + rise * (1 - Math.abs(cz) / half), hgt = rise * .55 + .8;
     add(roof, stone, cx, base + hgt / 2 - .3, cz, .42, hgt, .42); add(roof, stoneD, cx, base + hgt - .28, cz, .52, .1, .52);
   }
+  // small canopy over the door on two brackets
+  for (const sx of [-1, 1]) { add(roof, d.roofC, sx * .3, FLOOR + 2.32, half + .3, .66, .06, .62, { rz: -sx * .5 }); add(g, timber, sx * .52, FLOOR + 2.1, half + .2, .06, .06, .42, { rx: -.7 }); }
+  // flower pots beside the door, a house number and a weather vane on the ridge
+  for (const sx of [-1, 1]) { const p = new T.Mesh(new T.CylinderGeometry(.13, .09, .26, 8), mat('#b8603a')); p.position.set(sx * .68, FLOOR + .13, half + .25); p.castShadow = true; g.add(p);
+    for (let k = 0; k < 5; k++) { const f = new T.Mesh(new T.IcosahedronGeometry(.08, 0), mat(k % 2 ? '#3f8a3a' : (sx > 0 ? '#e0485e' : '#f2d04a'))); f.position.set(sx * .68 + Math.cos(k * 1.3) * .07, FLOOR + .32 + (k % 2) * .06, half + .25 + Math.sin(k * 1.3) * .07); g.add(f); } }
+  b('#2f5f7a', .62, FLOOR + 1.6, half + .01, .2, .16, .03); b('#f4f0ea', .62, FLOOR + 1.6, half + .025, .1, .08, .01);
+  const vane = new T.Group(); vane.position.set(-half * .4, top + rise + .2, 0); roof.add(vane);
+  add(vane, '#2a2a2a', 0, .3, 0, .03, .6, .03); add(vane, '#2a2a2a', 0, .45, 0, .34, .02, .02); add(vane, '#2a2a2a', 0, .45, 0, .02, .02, .34);
+  add(vane, '#2a2a2a', .02, .72, 0, .26, .14, .02); add(vane, '#2a2a2a', .12, .82, 0, .07, .1, .02); add(vane, '#2a2a2a', -.13, .78, 0, .05, .16, .02);
+  // stepping stones to the door
+  for (let k = 0; k < 2; k++) b(k ? '#a8a296' : '#9a948a', 0, .02, half + .45 + k * .42, .5, .05, .34);
   // lamp over the door
   b('#2a2a2a', 0, FLOOR + 2.25, half + .12, .08, .08, .16); b('#ffd27a', 0, FLOOR + 2.16, half + .2, .12, .14, .12);
   // move wall pieces out of their helper groups so they can be merged into a few meshes

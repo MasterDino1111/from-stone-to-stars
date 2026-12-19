@@ -1,5 +1,11 @@
 # Changelog
 
+- v1.6 – Baumeister
+  - Neue Bauteile zum Selberbauen, alle im gleichen Mass wie die fertigen Häuser (Stockwerk 2,3 m, Dachneigung 35°): Fachwerkwand, Fachwerkfenster, Fachwerktür mit Vordach, Eckwand, Giebelwand, Holzdecke, Dachschräge, Dachfirst und Kamin.
+  - Das Dach baut sich proportional: Schrägen und First suchen sich ihre Höhe selbst an den Wänden, die Giebelwand passt ihr Dreieck an die Hausbreite an, und das Dach reicht mit Überstand über die Giebel. Innen sieht man die Deckenbalken.
+  - Neue Gruppe „Verzierung“: Blumenbeet, Laterne (leuchtet nachts), Gartenzaun, Hecke, Brunnen, Bett, Bücherregal, Teppich, Topfpflanze und Steinweg.
+  - Fertige Häuser haben jetzt ein Vordach über der Tür, Blumentöpfe, Hausnummer, Wetterhahn und Trittsteine. Aus den Kaminen steigt Rauch, und nachts leuchten die Fenster warm.
+
 - v1.5 – Speicherstände
   - Bis zu 5 Welten pro Konto: Startmenü → „💾 Speicherstand“. Jede Welt hat einen Namen, zeigt Erfindungen und Speicherzeit, und lässt sich laden, umbenennen oder löschen.
   - Die bisherige Welt ist automatisch „Welt 1“, nichts geht verloren.

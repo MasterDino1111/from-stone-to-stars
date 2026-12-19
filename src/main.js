@@ -22,7 +22,8 @@ import { enhanceModels, ITEM_ICONS, BUILD_GROUPS, BUILD_ICONS } from './visuals.
 import { createRuins } from './exploration.js';
 import { Villagers } from './villagers.js';
 import { RepairSigns } from './repair.js';
-import { houseWallAt, insideHouse } from './houses.js';
+import { houseWallAt, insideHouse, setWindowGlow } from './houses.js';
+import { WALLS, ROOFS, refitAround, H as WALL_H } from './modular.js';
 import { Minimap } from './minimap.js';
 import { PlayerFx } from './playerfx.js';
 import { Ports, addChute } from './ports.js';
@@ -227,9 +228,10 @@ function genWorld() {
     for (const [tx, tz] of world.footprint(b.type, b.x, b.z)) nature.clearTile(tx, tz);
     if (b.def.kind === 'floor') physics.addStatic('b' + b.id, b.x + .5, b.y + .06, b.z + .5, .5, .08, .5);
     else if (b.def.kind !== 'belt' && !b.def.walk) physics.addStatic('b' + b.id, b.x + s / 2, b.y + 0.7, b.z + s / 2, s / 2 * 0.9, 0.75, s / 2 * 0.9);
+    if (WALLS.has(b.type) || ROOFS.has(b.type)) refitAround(world, b.x, b.z);
     if (!loading) { anims.push(grow(b.obj, b.def.scale)); particles.dust(b.x + s / 2, b.y, b.z + s / 2, 10 + s * 8); sound.thunk(b.x + s / 2, b.y, b.z + s / 2); }
   };
-  world.onRemove = b => { physics.removeStatic('b' + b.id); meilerFx.get(b.id)?.dispose(); meilerFx.delete(b.id); const s = b.def.size; particles.dust(b.x + s / 2, b.y, b.z + s / 2, 20, '#8a7a62'); sound.crumble(b.x + s / 2, b.y, b.z + s / 2); };
+  world.onRemove = b => { physics.removeStatic('b' + b.id); if (WALLS.has(b.type)) setTimeout(() => refitAround(world, b.x, b.z), 0); meilerFx.get(b.id)?.dispose(); meilerFx.delete(b.id); const s = b.def.size; particles.dust(b.x + s / 2, b.y, b.z + s / 2, 20, '#8a7a62'); sound.crumble(b.x + s / 2, b.y, b.z + s / 2); };
   world.onDeplete = (n, instant) => {
     nodeCollider(n, false);
     if (instant) { n.obj.visible = false; return; }
@@ -987,8 +989,16 @@ function updateFx(dt, time) {
   if (Math.random() < dt * 5) particles.soft.spawn({ x: CAMPFIRE.x + (Math.random() - .5) * 0.15, y: CAMPFIRE.y + 1.05, z: CAMPFIRE.z + (Math.random() - .5) * 0.15,
     vx: 0.12 + Math.random() * 0.1, vy: 0.6 + Math.random() * 0.3, vz: (Math.random() - .5) * 0.1, life: 3.5 + Math.random() * 2, size: 0.18, grow: 0.4, drag: 0.4, r: 0.42, gg: 0.4, b: 0.39, a: 0.3 });
   let fireD = player.pos.distanceTo(CAMPFIRE), furnaceD = 99, rattleD = 99, wheelD = 99;
+  const nightK = Math.max(0, Math.min(1, (0.75 - sky.day) / 0.5)); setWindowGlow(nightK);
+  const pt = world.at(Math.floor(player.pos.x), Math.floor(player.pos.z)), underRoof = !places?.kind && !!pt && ROOFS.has(pt.type) && player.pos.y < pt.obj.position.y + 0.3;
   for (const b of world.buildings) {
     const s = b.def.size, cx = b.x + s / 2, cz = b.z + s / 2, d = Math.hypot(player.pos.x - cx, player.pos.z - cz);
+    if (ROOFS.has(b.type) || b.type === 'giebel') { const show = !(underRoof && d < 14); const o = b.obj.getObjectByName(b.type === 'giebel' ? 'gtop' : 'roof'); if (o && o.visible !== show) o.visible = show; }
+    if (b.type === 'laterne' && nightK > 0.2) { const a = -b.rot * Math.PI / 2; lights.push({ p: new THREE.Vector3(cx + .32 * Math.cos(a), b.y + 1.95, cz - .32 * Math.sin(a)), i: 1.3 * nightK, c: '#ffcf7a' }); }
+    if ((b.type === 'kamin' || (b.def.hollow && s >= 3)) && d < 60 && Math.random() < dt * 1.5) {
+      if (b.type === 'kamin') particles.smoke(cx, b.y + 4.6, cz, 0.5);
+      else { const a = -b.rot * Math.PI / 2, lx = s / 2 * .45, lz = -s / 2 * .35, wx = cx + lx * Math.cos(a) + lz * Math.sin(a), wz = cz - lx * Math.sin(a) + lz * Math.cos(a);
+        const top = .22 + 2.3 * (b.def.levels || 1), rise = Math.tan((b.def.levels || 1) > 1 ? .78 : .66) * s / 2; particles.smoke(wx, b.y + top + rise * (1 - .35) + rise * .55 + .55, wz, 0.5); } }
     b.fx = (b.fx || Math.random()) - dt;
     if (b.def.hollow && d < b.def.size + 3) { const inside = insideHouse(b, player.pos.x, player.pos.z) && player.pos.y < b.y + 2.4 * (b.def.levels || 1); for (const n of ['roof', 'upper']) { const o = b.obj.getObjectByName(n); if (o && o.visible === inside) o.visible = !inside; } }
     else if (b.def.hollow) { const o = b.obj.getObjectByName('roof'); if (o && !o.visible) { o.visible = true; const u = b.obj.getObjectByName('upper'); if (u) u.visible = true; } }
