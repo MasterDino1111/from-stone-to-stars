@@ -1,6 +1,9 @@
 import {finishModels,shade} from './craft.js';
 import { createV10, v10Models } from './v10.js';
 import { createV12, v12Models } from './v12.js';
+import { createV17 } from './v17.js';
+import { PowerLines } from './powerlines.js';
+import { setVillagerToast } from './villagers.js';
 import { playIntro } from './intro.js';
 import { createSocial } from './social.js';
 import {dressingRoom} from './dressing.js';
@@ -22,7 +25,8 @@ import { enhanceModels, ITEM_ICONS, BUILD_GROUPS, BUILD_ICONS } from './visuals.
 import { createRuins } from './exploration.js';
 import { Villagers } from './villagers.js';
 import { RepairSigns } from './repair.js';
-import { houseWallAt, insideHouse, setWindowGlow } from './houses.js';
+import { houseWallAt, insideHouse, setWindowGlow, houseGround } from './houses.js';
+const houseAt = () => { const b = !places?.kind && world.at(Math.floor(player.pos.x), Math.floor(player.pos.z)); return b?.def.hollow ? b : null; };
 import { WALLS, ROOFS, refitAround, H as WALL_H } from './modular.js';
 import { Minimap } from './minimap.js';
 import { PlayerFx } from './playerfx.js';
@@ -229,6 +233,7 @@ function genWorld() {
     if (b.def.kind === 'floor') physics.addStatic('b' + b.id, b.x + .5, b.y + .06, b.z + .5, .5, .08, .5);
     else if (b.def.kind !== 'belt' && !b.def.walk) physics.addStatic('b' + b.id, b.x + s / 2, b.y + 0.7, b.z + s / 2, s / 2 * 0.9, 0.75, s / 2 * 0.9);
     if (WALLS.has(b.type) || ROOFS.has(b.type)) refitAround(world, b.x, b.z);
+    if (snowOn) b.obj.traverse(o => { if (o.name === 'snow') o.visible = true; });
     if (!loading) { anims.push(grow(b.obj, b.def.scale)); particles.dust(b.x + s / 2, b.y, b.z + s / 2, 10 + s * 8); sound.thunk(b.x + s / 2, b.y, b.z + s / 2); }
   };
   world.onRemove = b => { physics.removeStatic('b' + b.id); if (WALLS.has(b.type)) setTimeout(() => refitAround(world, b.x, b.z), 0); meilerFx.get(b.id)?.dispose(); meilerFx.delete(b.id); const s = b.def.size; particles.dust(b.x + s / 2, b.y, b.z + s / 2, 20, '#8a7a62'); sound.crumble(b.x + s / 2, b.y, b.z + s / 2); };
@@ -272,7 +277,7 @@ function blocked(x, z) {
   if (!inIsland(x,z)||solid(x,z)||journey?.blocked(x,z)) return true;
   const tx = Math.floor(x), tz = Math.floor(z);
   const b = world.at(tx, tz); if (b && b.def.kind !== 'belt' && !b.def.walk) return true;
-  if (b?.def.hollow && houseWallAt(b, x, z)) return true;
+  if (b?.def.hollow && houseWallAt(b, x, z, player.pos.y)) return true;
   const n = world.nodeTiles.get(tx + ',' + tz);
   if (n && (n.type === 'deco' || (n.amount > 0 && Math.hypot(x - tx - 0.5, z - tz - 0.5) < 0.45))) return true;
   return false;
@@ -310,7 +315,7 @@ function updatePlayer(dt) {
   $('stamina').style.width = (stamina * 100) + '%'; $('staminaBox').classList.toggle('hidden', stamina > 0.99);
   if(player.vehicle==='bootshaus'&&!isWater(player.pos.x,player.pos.z))journey.ride(player);
   const trampoline = !places?.kind && world.at(Math.floor(player.pos.x), Math.floor(player.pos.z))?.type === 'trampolin';
-  const ground = player.vehicle==='bootshaus'?world.waterAt(player.pos.x,player.pos.z)+.18:player.vehicle==='schiene'?world.ground(player.pos.x,player.pos.z)+.38:places?.kind ? Math.max(-.2,places.ground(player.pos.x, player.pos.z)) : Math.max(world.ground(player.pos.x, player.pos.z), trampoline ? world.at(Math.floor(player.pos.x), Math.floor(player.pos.z)).y + .4 : -.2);
+  const ground = player.vehicle==='bootshaus'?world.waterAt(player.pos.x,player.pos.z)+.18:player.vehicle==='schiene'?world.ground(player.pos.x,player.pos.z)+.38:places?.kind ? Math.max(-.2,places.ground(player.pos.x, player.pos.z)) : Math.max(houseAt() ? houseGround(houseAt(), player.pos.x, player.pos.z, player.pos.y) : world.ground(player.pos.x, player.pos.z), trampoline ? world.at(Math.floor(player.pos.x), Math.floor(player.pos.z)).y + .4 : -.2);
   if (trampoline && player.pos.y <= ground + .12 && player.vy <= 0) { player.vy = keys.Space ? 13.2 : 8.4; player.onGround = false; player.jumped = true; if (keys.Space) ach.bump('bounce'); sound.step(player.pos.x, ground, player.pos.z, false); }
   if (!player.vehicle && keys.Space && player.onGround) { player.vy = 5.5; player.onGround = false; player.jumped = true; }
   player.vy -= (places?.gravity ?? 16) * dt; player.pos.y += player.vy * dt;
@@ -403,6 +408,7 @@ function updatePlayer(dt) {
     camera.position.copy(tgt);camera.position.y+=.24;
     camera.lookAt(tgt.copy(camera.position).addScaledVector(off,-1));
   }else camera.lookAt(tgt);
+  if (camOverride) camOverride(camera);
   if (world) updateCameraFade();
   sound.listener = { x: camera.position.x, y: camera.position.y, z: camera.position.z, rx: Math.cos(cam.yaw), rz: -Math.sin(cam.yaw) };
 }
@@ -453,15 +459,21 @@ const STEPS = [
 ];
 // A step counts once it has been reached at any time, even before the tutorial got there.
 // Reaching a later step also completes every earlier one.
+let goalView = null, goalViewT = 0;   // browsing the steps with ◀ ▶ (null = current step)
 function renderGoal() {
   if (!world) return;
   STEPS.forEach((st, k) => { if (!state.goals.includes(k) && st.v() >= 1) state.goals.push(k); });
-  let i = STEPS.findIndex((st, k) => !state.goals.includes(k)); if (i < 0) i = STEPS.length - 1;
-  const s = STEPS[i], v = Math.min(1, s.v());
-  $('goalK').textContent = `Ziel ${i + 1} von ${STEPS.length}`; $('goalT').textContent = s.t; $('goalP').textContent = s.p; $('goalB').style.width = (v * 100) + '%';
+  let cur = STEPS.findIndex((st, k) => !state.goals.includes(k)); if (cur < 0) cur = STEPS.length - 1;
+  const i = goalView ?? cur, s = STEPS[i], done = state.goals.includes(i), v = done ? 1 : Math.min(1, s.v());
+  $('goalK').innerHTML = `<button class="gnav" data-g="-1" title="Vorheriges Ziel">◀</button> Ziel ${i + 1} von ${STEPS.length}${done ? ' · ✓ erledigt' : i === cur ? '' : i > cur ? ' · kommt noch' : ''} <button class="gnav" data-g="1" title="Nächstes Ziel">▶</button>${goalView !== null ? ' <button class="gnav" data-g="0" title="Zum aktuellen Ziel">⟲</button>' : ''}`;
+  $('goalT').textContent = s.t; $('goalP').textContent = s.p; $('goalB').style.width = (v * 100) + '%';
+  $('goal').classList.toggle('browsing', goalView !== null);
   if (state.stats.kisteKupfer >= GOAL_COPPER && !state.won) { state.won = true; $('win').classList.remove('hidden'); dirty = true; }
 }
 
+$('goal').addEventListener('click', e => { const b = e.target.closest('.gnav'); if (!b) return; e.stopPropagation();
+  const d = +b.dataset.g; let cur = STEPS.findIndex((st, k) => !state.goals.includes(k)); if (cur < 0) cur = STEPS.length - 1;
+  goalView = d === 0 ? null : Math.max(0, Math.min(STEPS.length - 1, (goalView ?? cur) + d)); if (goalView === cur) goalView = null; goalViewT = 20; renderGoal(); });
 // ------------------------------------------------------------------ LUMA
 function renderLuma() {
   const q=$('researchSearch').value.trim().toLowerCase(), filter=$('researchFilter').value;
@@ -852,6 +864,8 @@ addEventListener('keydown', e => {
   if (shown('settings') || shown('controls') || shown('achs')) { if (e.code === 'Escape') closeM('achs'); if (e.code === 'Escape') { closeM('settings'); closeM('controls'); } return; }
   if (shown('start')) return;
   if (shown('pause')) { if (e.code === 'Escape') pause(false); return; }
+  if (v17?.key(e)) { e.preventDefault(); return; }
+  if (bp?.step === 'paste' && e.code === 'KeyR') { const mz = Math.max(...bp.list.map(c => c.dz)); bp.list = bp.list.map(c => ({ ...c, dx: mz - c.dz, dz: c.dx, r: (c.r + 1) % 4 })); toast('Bauplan gedreht'); e.preventDefault(); return; }
   if (v12?.key(e)) { e.preventDefault(); return; }
   if (v10?.key(e)) { e.preventDefault(); return; }
   if (e.code === 'KeyO') { social?.open(); return; }
@@ -942,7 +956,7 @@ $('win2X').onclick = () => $('win2').classList.add('hidden');
 
 // ------------------------------------------------------------------ saving
 let visiting=false, saveTimer = null;
-function snapshot() { return { v: 1, berg: state.berg, xmas: state.xmas, morse: state.morse, stars: state.stars, pmods: state.pmods, meteors: state.meteors, dive: state.dive, recipes: state.recipes, companion: state.companion, buff: state.buff, chest: state.chest, money: state.money, week:state.week, visited:state.visited, outposts:state.outposts, up: state.up, disc: state.disc, dig: v10?.saveDig(), journey:state.journey,satiety, ruinRecovered: state.ruinRecovered, story: state.story, team: state.team, moon: places ? places.base : state.moon, profile: { ach: [...ach.done], local: { ...ach.local, emotes: undefined, emotesList: [...ach.local.emotes] }, looks: { suit: settings.suit, visor: settings.visor, patch: settings.patch, pet: settings.pet } }, time: sky.time, inv: state.inv, researched: state.researched, stats: state.stats, won: state.won, goals: state.goals, capsule: state.capsule, capsuleFixed: state.capsuleFixed, launched: state.launched, player: [player.pos.x, player.pos.z], cam, world: world.serialize() }; }
+function snapshot() { return { v: 1, ...Object.fromEntries(['quests', 'maps', 'projects', 'comets', 'station', 'stationDay', 'cometTry', 'boatBest', 'blueprints', 'qdone', 'paint'].map(k => [k, state[k]])), berg: state.berg, xmas: state.xmas, morse: state.morse, stars: state.stars, pmods: state.pmods, meteors: state.meteors, dive: state.dive, recipes: state.recipes, companion: state.companion, buff: state.buff, chest: state.chest, money: state.money, week:state.week, visited:state.visited, outposts:state.outposts, up: state.up, disc: state.disc, dig: v10?.saveDig(), journey:state.journey,satiety, ruinRecovered: state.ruinRecovered, story: state.story, team: state.team, moon: places ? places.base : state.moon, profile: { ach: [...ach.done], local: { ...ach.local, emotes: undefined, emotesList: [...ach.local.emotes] }, looks: { suit: settings.suit, visor: settings.visor, patch: settings.patch, pet: settings.pet } }, time: sky.time, inv: state.inv, researched: state.researched, stats: state.stats, won: state.won, goals: state.goals, capsule: state.capsule, capsuleFixed: state.capsuleFixed, launched: state.launched, player: [player.pos.x, player.pos.z], cam, world: world.serialize() }; }
 // save slots: list, load, rename and delete worlds in the start menu
 function updateSlotBtn() {
   $('mSlots').textContent = `💾 Speicherstand: ${slotName()}`; $('mSlots').disabled = false;
@@ -1000,7 +1014,7 @@ function updateFx(dt, time) {
       else { const a = -b.rot * Math.PI / 2, lx = s / 2 * .45, lz = -s / 2 * .35, wx = cx + lx * Math.cos(a) + lz * Math.sin(a), wz = cz - lx * Math.sin(a) + lz * Math.cos(a);
         const top = .22 + 2.3 * (b.def.levels || 1), rise = Math.tan((b.def.levels || 1) > 1 ? .78 : .66) * s / 2; particles.smoke(wx, b.y + top + rise * (1 - .35) + rise * .55 + .55, wz, 0.5); } }
     b.fx = (b.fx || Math.random()) - dt;
-    if (b.def.hollow && d < b.def.size + 3) { const inside = insideHouse(b, player.pos.x, player.pos.z) && player.pos.y < b.y + 2.4 * (b.def.levels || 1); for (const n of ['roof', 'upper']) { const o = b.obj.getObjectByName(n); if (o && o.visible === inside) o.visible = !inside; } }
+    if (b.def.hollow && d < b.def.size + 3) { const inside = insideHouse(b, player.pos.x, player.pos.z) && player.pos.y < b.y + 2.4 * (b.def.levels || 1), low = inside && player.pos.y < b.y + 2.2; const r = b.obj.getObjectByName('roof'), u = b.obj.getObjectByName('upper'); if (r && r.visible === inside) r.visible = !inside; if (u && u.visible === low) u.visible = !low; }
     else if (b.def.hollow) { const o = b.obj.getObjectByName('roof'); if (o && !o.visible) { o.visible = true; const u = b.obj.getObjectByName('upper'); if (u) u.visible = true; } }
     const rot = -b.rot * Math.PI / 2, local = (lx, lz) => [cx + lx * Math.cos(rot) - lz * Math.sin(rot), cz + lx * Math.sin(rot) + lz * Math.cos(rot)];
     if (b.type === 'holzfaeller' && b.working && b.fx <= 0) { b.fx = 1.3; const [x, z] = local(0.5, 0.33); particles.chips(x, b.y + 0.45, z, '#C99560', 6); sound.chop(x, b.y + 0.4, z); }
@@ -1053,14 +1067,16 @@ let ach = new Achievements();
 const music = new Music(), stats = new Stats(), voice = new Voice(coop);
 let sprintOn = false, fpsN = 0, fpsT = 0, cullT = 0;
 let places = null, seasons = null, wfx = null, trader = null, storyT = 2, stamina = 1, bp = null, challenge = null, treasure = null, treasureObj = null, seasonInfo = { season: 0, winter: 0, growth: 1 }, landT = 0;
-let v10 = null, social = null, v12 = null;
+let winterT = 1, snowOn = false;
+let v10 = null, social = null, v12 = null, v17 = null, powerLines = null, camOverride = null;
 let pfx = null, villagers = null, repairSigns = null, minimap = null, capsuleLight = null, floodHold = 0, floodWarned = false, hungerT = 60, launching = null;
 function loadExtra(d) {
   state.ruinRecovered=!!d.ruinRecovered;
   satiety = typeof d.satiety==='number' ? Math.max(0,Math.min(1,d.satiety)) : 1;
   state.week=d.week||null;state.visited=d.visited||[];state.outposts=d.outposts||{};
   state.money = d.money || 0; state.up = d.up || {}; state.disc = d.disc || {}; if (v10) { v10.applyUpgrades(); v10.renderMoney(); v10.loadDig(d.dig); }
-  for (const k of ['berg', 'xmas', 'morse', 'stars', 'pmods', 'meteors', 'dive', 'recipes', 'companion', 'buff', 'chest']) if (d[k] !== undefined) state[k] = d[k];
+  for (const k of ['berg', 'xmas', 'morse', 'stars', 'pmods', 'meteors', 'dive', 'recipes', 'companion', 'buff', 'chest', ...['quests', 'maps', 'projects', 'comets', 'station', 'stationDay', 'cometTry', 'boatBest', 'blueprints', 'qdone', 'paint']]) if (d[k] !== undefined) state[k] = d[k];
+  if (v17) setTimeout(() => { try { v17.afterLoad(); } catch (e) { reportErr(e); } }, 0);
   if (v12) setTimeout(() => { try { v12.afterLoad(); } catch (e) { reportErr(e); } }, 0);
   state.journey=d.journey||{};state.story = d.story || []; state.team = d.team || { i: 0, base: null }; state.moon = d.moon || null;
   if (d.profile && !coop.isGuest) { for (const a of d.profile.ach || []) ach.done.add(a); Object.assign(ach.local, d.profile.local || {}); for (const e of d.profile.local?.emotesList || []) ach.local.emotes.add(e); ach.save();
@@ -1286,7 +1302,7 @@ cv.addEventListener('pointerdown', e => {
   if (bp.step === 'b') { const [x0, x1] = [Math.min(bp.a[0], t[0]), Math.max(bp.a[0], t[0])], [z0, z1] = [Math.min(bp.a[1], t[1]), Math.max(bp.a[1], t[1])];
     bp.list = world.buildings.filter(b => b.x >= x0 && b.z >= z0 && b.x + b.def.size - 1 <= x1 && b.z + b.def.size - 1 <= z1 && unlocked().includes(b.type)).map(b => ({ t: b.type, dx: b.x - x0, dz: b.z - z0, r: b.rot }));
     if (!bp.list.length) { toast('Da sind keine Gebäude drin.', true); bp = null; return; }
-    bp.step = 'paste'; toast(`${bp.list.length} Gebäude kopiert. Klicke dorthin, wo die Kopie hin soll (Esc: fertig).`); return; }
+    bp.step = 'paste'; v17?.saveBlueprint(bp.list.map(c => ({ ...c }))); toast(`${bp.list.length} Gebäude kopiert und als Bauplan gespeichert (🎮 Spiele). Klicke dorthin, wo die Kopie hin soll. R dreht, Esc beendet.`); return; }
   if (bp.step === 'paste') { let ok = 0, fail = 0; for (const c of bp.list) { const x = t[0] + c.dx, z = t[1] + c.dz;
       if (world.canPlace(c.t, x, z) || !canAfford(costFor(BUILDINGS[c.t].cost, 'build', jobOf(null)))) { fail++; continue; }
       if (coop.isGuest) coop.send('act', { a: { a: 'place', t: c.t, x, z, r: c.r } }); else applyAct({ a: 'place', t: c.t, x, z, r: c.r }, null); ok++; }
@@ -1371,9 +1387,14 @@ function startRace(local) {
 }
 function extrasTick(dt, t) {
   emotes.update(dt, t);
-  pet.update(dt, t, player, (x, z) => { const k = ['holz', 'stein', 'erz', 'kohle', 'sand'][Math.floor(Math.random() * 5)];
+  const petName = { roboter: 'Dein Roboter', fuchs: 'Dein Fuchs', hund: 'Dein Hund', katze: 'Deine Katze' }[settings.pet] || 'Dein Begleiter';
+  let petHome = null;
+  if (!places?.kind && sky.day < 0.25 && !player.vehicle) { let bd = 40; for (const b of world.buildings) if (b.def.hollow) { const s = b.def.size, d = Math.hypot(b.x + s / 2 - player.pos.x, b.z + s / 2 - player.pos.z); if (d < bd) { bd = d; const a = -b.rot * Math.PI / 2, lx = s / 2 - .6, lz = -s / 2 + .7; petHome = new THREE.Vector3(b.x + s / 2 + lx * Math.cos(a) + lz * Math.sin(a), b.y + .22, b.z + s / 2 - lx * Math.sin(a) + lz * Math.cos(a)); } } }
+  pet.update(dt, t, player, (x, z) => {
+    if (Math.random() < 0.1 && v17?.addMap()) { toast(`${petName} hat eine alte Schatzkarte ausgegraben! (Taste I → Schatzkarten)`); return; }
+    const k = ['holz', 'stein', 'erz', 'kohle', 'sand'][Math.floor(Math.random() * 5)];
     physics.spawn(k, { x, y: height(x, z) + 0.4, z }, { x: (player.pos.x - x) * 0.8, y: 3, z: (player.pos.z - z) * 0.8 });
-    toast(`${settings.pet === 'roboter' ? 'Dein Roboter' : 'Dein Fuchs'} hat ${ITEMS[k].name} gefunden!`); }, particles);
+    toast(`${petName} hat ${ITEMS[k].name} gefunden!`); }, particles, petHome);
   ports.update(t);
   // music follows day/night and epoch
   const ep = RESEARCH.some(r => r.epoch === 3 && state.researched.includes(r.id)) ? 3 : RESEARCH.some(r => r.epoch === 2 && state.researched.includes(r.id)) ? 2 : 1;
@@ -1717,6 +1738,12 @@ function frame(dt, time, draw = true) {
     });
     safe(() => { if (v10) { if (mode && v10.tool) v10.setTool(0); v10.tick(dt, time); } });
     safe(() => { v12?.tick(dt, time); });
+    safe(() => { v17?.tick(dt); powerLines?.update(dt, world); });
+    if (goalView !== null && (goalViewT -= dt) <= 0) { goalView = null; renderGoal(); }
+    safe(() => { winterT -= dt; if (winterT <= 0 && world) { winterT = 1;
+      const snowy = seasonInfo.winter > 0.45; if (snowy !== snowOn) { snowOn = snowy; for (const b of world.buildings) b.obj.traverse(o => { if (o.name === 'snow') o.visible = snowy; }); }
+      if (!coop.isGuest && !places?.kind && seasonInfo.winter > 0.4 && sky.rain > 0.6 && Math.random() < 0.012) { const roofs = world.buildings.filter(b => !b.broken && (b.def.hollow || b.type === 'dachschraege' || b.type === 'dachfirst'));
+        const b = roofs[Math.floor(Math.random() * roofs.length)]; if (b) { b.broken = true; hostEv({ a: 'broken', id: b.id }); toast(`❄️ Der Wintersturm hat das Dach von ${b.def.name} beschädigt! Deine Dorfbewohner kommen zum Reparieren.`, true); } } } });
     safe(() => {
     if (!places.kind) { scene.fog.near *= settings.view; scene.fog.far *= settings.view; }
     });
@@ -1856,6 +1883,16 @@ async function boot() {
     earn: n => v10.earn(n), addSatiety: f => { satiety = Math.min(1, satiety + f); }, blocked: (x, z) => blocked(x, z),
     ground: (x, z) => places.kind ? places.ground(x, z) : Math.max(world.ground(x, z), -.2),
     spendItem: (k, n) => { if (coop.isGuest) coop.send('act', { a: { a: 'spend', k, n } }); state.inv[k] = Math.max(0, state.inv[k] - n); renderInv(); dirty = true; } }); } catch (e) { reportErr(e); }
+  try { v17 = createV17({ scene, camera, player, state, give, toast, sound, particles, $, coop, sky, avatars,
+    get world() { return world; }, get places() { return places; }, get villagers() { return villagers; }, getMode: () => mode,
+    earn: n => v10.earn(n), markDirty: () => { dirty = true; },
+    spendItem: (k, n) => { if (coop.isGuest) coop.send('act', { a: { a: 'spend', k, n } }); state.inv[k] = Math.max(0, state.inv[k] - n); renderInv(); dirty = true; },
+    setCamOverride: f => { camOverride = f; },
+    pasteBlueprint: list => { if (mode) setMode(null); bp = { step: 'paste', list: list.map(c => ({ ...c })) }; toast(`Bauplan bereit (${list.length} Teile): Klicke dorthin, wo er hin soll. R dreht, Esc beendet.`); },
+    swap: (b, type) => { const { x, z, rot } = b; if (coop.isGuest) return; world.remove(b); hostEv({ a: 'remove', id: b.id }); const nb = world.place(type, x, z, rot); hostEv({ a: 'place', t: type, x, z, r: rot, id: nb.id }); dirty = true; queueSave(); },
+    sleep: () => sleepInBed() }); } catch (e) { reportErr(e); }
+  powerLines = new PowerLines(scene); setVillagerToast(m => toast(m));
+  $('btnStars').onclick = () => v17?.starBook(); $('btnGames').onclick = () => v17?.games();
   journey=expedition(scene,world,state);
   if(journey.blocked(player.pos.x,player.pos.z))player.pos.set(109,height(109,-2.5),-2.5);
   accountMenu(save);applySuit();social.week();
@@ -1891,6 +1928,12 @@ function throwSpear(){
  const point=new THREE.Mesh(new THREE.ConeGeometry(.065,.23,5),new THREE.MeshStandardMaterial({color:'#b1b6bb',roughness:.7}));point.position.y=.74;g.add(shaft,point);g.position.copy(start);g.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),end.clone().sub(start).normalize());scene.add(g);
  spears.push({g,start,end,t:-.33,hit});
  sound.step(start.x,start.y,start.z,false);
+}
+function sleepInBed() {
+  if (sky.day >= 0.35) return toast('Du bist noch nicht müde. Schlafen geht abends und nachts.', true);
+  if (coop.isGuest) return toast('Nur der Host kann die Nacht überspringen.', true);
+  fade(() => { const d = Math.floor(sky.time / 600), h = sky.hour; sky.time = (h < 7 ? d : d + 1) * 600 + 7 / 24 * 600; satiety = Math.max(.2, satiety - .1); sendSync?.();
+    toast('Gut geschlafen! Ein neuer Morgen beginnt.'); doSave(true); });
 }
 function eatFood(){
  if(!running||mode||photo||!settings.hunger)return;

@@ -4,8 +4,8 @@ import { height } from './terrain.js';
 
 // A companion that follows you. The fox sniffs around and sometimes digs something up, the robot hovers and scans.
 const M = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: o.r ?? 0.8, metalness: o.m ?? 0, flatShading: true, emissive: o.e || '#000' });
-function fox() {
-  const g = new THREE.Group(), fur = M('#d9742e'), white = M('#f4ebe0'), dark = M('#3a2a20');
+function fox(C = {}) {
+  const g = new THREE.Group(), fur = M(C.fur || '#d9742e'), white = M(C.white || '#f4ebe0'), dark = M(C.dark || '#3a2a20');
   const body = new THREE.Mesh(new THREE.SphereGeometry(0.2, 8, 6).scale(1.6, 0.9, 0.85), fur); body.position.y = 0.32; g.add(body);
   const belly = new THREE.Mesh(new THREE.SphereGeometry(0.15, 7, 5).scale(1.5, 0.6, 0.8), white); belly.position.set(0.05, 0.26, 0); g.add(belly);
   const head = new THREE.Group(); head.position.set(0.32, 0.45, 0); g.add(head);
@@ -54,12 +54,17 @@ export class Pet {
   set(kind) {
     if (kind === this.kind) return; if (this.o) this.scene.remove(this.o.g); this.kind = kind; this.o = null;
     if (kind === 'fuchs') this.o = fox(); if (kind === 'roboter') this.o = robot();
+    if (kind === 'hund') { this.o = fox({ fur: '#a8743f', white: '#f0e2c8', dark: '#3a2a20' }); this.o.tail.scale.set(.6, 1, 1); this.o.head.children.forEach(c => { if (c.geometry?.type === 'ConeGeometry' && c.position.y > .1) { c.rotation.z = 2.4; c.position.y = .06; } }); }
+    if (kind === 'katze') { this.o = fox({ fur: '#5a5a62', white: '#e8e8ea', dark: '#222226' }); this.o.g.scale.setScalar(.8); this.o.tail.scale.set(1.2, .5, .5); }
     if (this.o) this.scene.add(this.o.g);
   }
   // onFind(x, z) is called when the pet digs something up
-  update(dt, t, player, onFind, particles) {
+  // home: where to sleep at night (a house near the player), or null
+  update(dt, t, player, onFind, particles, home = null) {
     if (!this.o) return; const o = this.o;
-    const target = new THREE.Vector3(player.pos.x - Math.cos(player.face) * 1.3 + Math.sin(player.face) * 0.9, 0, player.pos.z + Math.sin(player.face) * 1.3 + Math.cos(player.face) * 0.9);
+    const sleeping = !!home && !o.hover;
+    const target = sleeping ? home.clone() : new THREE.Vector3(player.pos.x - Math.cos(player.face) * 1.3 + Math.sin(player.face) * 0.9, 0, player.pos.z + Math.sin(player.face) * 1.3 + Math.cos(player.face) * 0.9);
+    if (sleeping && this.state === 'dig') this.state = 'follow';
     if (this.pos.distanceTo(target) > 25) this.pos.copy(target);
     const d = new THREE.Vector3(target.x - this.pos.x, 0, target.z - this.pos.z), L = d.length();
     let moving = false;
@@ -67,10 +72,12 @@ export class Pet {
     if (this.state === 'dig') { this.digLeft -= dt; if (Math.random() < dt * 8) particles.dust(this.pos.x + Math.cos(this.face) * 0.3, this.pos.y, this.pos.z - Math.sin(this.face) * 0.3, 2, '#8a6a4a');
       if (this.digLeft <= 0) { this.state = 'follow'; onFind(this.pos.x + Math.cos(this.face) * 0.4, this.pos.z - Math.sin(this.face) * 0.4); } }
     else if (L > 0.6) { const sp = Math.min(L, (L > 4 ? 7 : 3.2) * dt); this.pos.addScaledVector(d.normalize(), sp); this.face = Math.atan2(-d.z, d.x); moving = true; }
+    else if (sleeping) { if (Math.random() < dt * .4) particles.dust?.(this.pos.x, this.pos.y + .6, this.pos.z, 1, '#ffffff'); }
     else if (this.digT <= 0 && player.speed < 0.1) { this.digT = 60 + Math.random() * 60; this.state = 'dig'; this.digLeft = 2.5; }
-    this.pos.y = Math.max(0, height(this.pos.x, this.pos.z));
+    this.pos.y = sleeping && L < 1 ? home.y : Math.max(0, height(this.pos.x, this.pos.z));
     this.walk += dt * (moving ? 14 : 0);
     o.g.position.set(this.pos.x, this.pos.y + (o.hover ? 0.25 + Math.sin(t * 2.5) * 0.08 : 0), this.pos.z);
+    o.g.rotation.x = sleeping && L < 0.7 ? 0 : 0; if (!o.hover) o.g.scale.y = (sleeping && L < 0.7 ? .55 : 1) * (this.kind === 'katze' ? .8 : 1);
     let df = this.face - o.g.rotation.y; df = Math.atan2(Math.sin(df), Math.cos(df)); o.g.rotation.y += df * Math.min(1, dt * 8);
     o.legs.forEach((l, i) => l.rotation.z = moving ? Math.sin(this.walk + (i % 2 ? Math.PI : 0) + (i > 1 ? 0.5 : 0)) * 0.6 : 0);
     if (!o.hover) { o.tail.rotation.y = Math.sin(t * (moving ? 10 : 3)) * 0.4; o.head.rotation.z = this.state === 'dig' ? -0.6 + Math.sin(t * 20) * 0.1 : Math.sin(t * 1.3) * 0.08; o.g.position.y -= this.state === 'dig' ? 0.05 : 0; }

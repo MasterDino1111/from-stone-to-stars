@@ -4,6 +4,8 @@ import { height } from './terrain.js';
 
 // Survivors who move into stone huts. They walk to machines near their hut and work there (30 % faster),
 // sleep at night and need food. Every client animates them; only the host's boost and hunger count.
+export let toastHook = null; export const setVillagerToast = f => { toastHook = f; };
+const PROFS = ['Bäckerin', 'Schmied', 'Fischerin', 'Gärtner', 'Holzfällerin', 'Bauer', 'Töpferin', 'Zimmermann', 'Weberin', 'Müller', 'Ärztin', 'Lehrer', 'Sternguckerin', 'Koch'];
 const NAMES = ['Mira', 'Jonas', 'Lea', 'Noah', 'Elif', 'Luca', 'Nina', 'Arda', 'Sofia', 'Tim', 'Yara', 'Ben', 'Aiko', 'Malik'];
 const SKIN = ['#f1cfb4', '#e8b99a', '#c98e6a', '#a86a48', '#8d5a3c', '#5e3a26'];
 const TUNIC = ['#a0583c', '#5f7f9a', '#7a8a4a', '#9a6a9a', '#c99a4a', '#4a6a7a', '#b04a4a'];
@@ -97,15 +99,23 @@ const damp = (o, k, v, f) => { o.rotation[k] += (v - o.rotation[k]) * f; };
 
 export class Villagers {
   constructor(scene, world) { this.scene = scene; this.world = world; this.list = []; this.hungry = false; this.seed = 1; this.canRepair = true; this.onRepair = null; }
+  // where residents of a home stand in front of it (k = which resident) and where they sleep
+  spot(h, k, inside = false) {
+    if (h.type === 'steinhuette') return inside ? new THREE.Vector3(h.x + 1.5, h.y, h.z + 1.6) : new THREE.Vector3(h.x + 1.5 + (k ? 0.9 : -0.9), h.y, h.z + 3.4);
+    const s = h.def.size, half = s / 2, a = -h.rot * Math.PI / 2, lx = inside ? (k - 1) * .6 : (k - 1) * .8, lz = inside ? -half * .3 : half + 1.0;
+    return new THREE.Vector3(h.x + half + lx * Math.cos(a) + lz * Math.sin(a), h.y + (inside ? .22 : 0), h.z + half - lx * Math.sin(a) + lz * Math.cos(a));
+  }
   sync() {
-    const huts = this.world.buildings.filter(b => b.type === 'steinhuette');
-    for (const h of huts) for (let k = 0; k < 2; k++) if (!this.list.some(v => v.hut === h && v.k === k)) {
+    const SEATS = { steinhuette: 2, haus2: 1, haus3: 2, haus4: 3, haus3o: 3 };
+    const huts = this.world.buildings.filter(b => SEATS[b.type]);
+    for (const h of huts) for (let k = 0; k < SEATS[h.type]; k++) if (!this.list.some(v => v.hut === h && v.k === k)) {
       const p = person(this.seed++); this.scene.add(p.g);
-      const pos = new THREE.Vector3(h.x + 1.5 + (k ? 0.9 : -0.9), h.y, h.z + 3.4);
+      const pos = this.spot(h, k); if (this.synced) toastHook?.(`${NAMES[(this.seed - 2) % NAMES.length]} (${PROFS[(this.seed - 2) % PROFS.length]}) ist in ${h.def.name} eingezogen`);
       p.g.position.copy(pos);
-      this.list.push({ ...p, name: NAMES[(this.seed - 2) % NAMES.length], hut: h, k, pos, visY: pos.y, target: null, job: null, state: 'idle', t: Math.random() * 3, walk: 0, face: 0, spd: 0, blinkT: Math.random() * 4, lookT: 0, look: 0 });
+      this.list.push({ ...p, name: NAMES[(this.seed - 2) % NAMES.length], prof: PROFS[(this.seed - 2) % PROFS.length], hut: h, k, pos, visY: pos.y, target: null, job: null, state: 'idle', t: Math.random() * 3, walk: 0, face: 0, spd: 0, blinkT: Math.random() * 4, lookT: 0, look: 0 });
     }
     for (const v of [...this.list]) if (!huts.includes(v.hut)) { this.scene.remove(v.g); this.list.splice(this.list.indexOf(v), 1); }
+    this.synced = true;
   }
   get count() { return this.list.length; }
   // nearest broken building around the hut that nobody else is fixing yet
@@ -139,10 +149,10 @@ export class Villagers {
         if (fb) { v.fix = fb; v.job = null; v.rep = 0; const sz = fb.def.size, a = Math.random() * 6.28; v.target = new THREE.Vector3(fb.x + sz / 2 + Math.cos(a) * (sz / 2 + 0.55), 0, fb.z + sz / 2 + Math.sin(a) * (sz / 2 + 0.55)); v.state = 'walk'; v.goal = 'repair'; v.t = 40; } }
       if (v.t <= 0) {
         v.t = 6 + Math.random() * 8;
-        if (sleep) { v.job = null; if (v.fix) { v.fix.fixer = null; v.fix = null; } v.state = 'walk'; v.target = new THREE.Vector3(v.hut.x + 1.5, v.hut.y, v.hut.z + 1.6); v.goal = 'sleep'; }
+        if (sleep) { v.job = null; if (v.fix) { v.fix.fixer = null; v.fix = null; } v.state = 'walk'; v.target = this.spot(v.hut, v.k, true); v.goal = 'sleep'; }
         else { const was = v.job; v.job = this.jobFor(v); v.state = 'walk'; v.basket.visible = !!was && !v.job;
           if (v.job) { const s = v.job.def.size, a = Math.random() * 6.28; v.target = new THREE.Vector3(v.job.x + s / 2 + Math.cos(a) * (s / 2 + 0.6), 0, v.job.z + s / 2 + Math.sin(a) * (s / 2 + 0.6)); v.goal = 'work'; }
-          else { v.target = new THREE.Vector3(v.hut.x + 1.5 + (Math.random() - .5) * 7, 0, v.hut.z + 1.5 + (Math.random() - .5) * 7); v.goal = 'idle'; } }
+          else { const c = this.spot(v.hut, v.k); v.target = new THREE.Vector3(c.x + (Math.random() - .5) * 7, 0, c.z + (Math.random() - .5) * 7); v.goal = 'idle'; } }
       }
       let want = 0;
       if (v.state === 'walk' && v.target) {

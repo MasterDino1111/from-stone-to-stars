@@ -36,7 +36,7 @@ export const PATCHES = [
   { id: 'rakete', name: 'Rakete', ach: 'rakete' }, { id: 'kamera', name: 'Kamera', ach: 'foto' }, { id: 'herz', name: 'Herz', ach: 'highfive' },
 ];
 export const VISORS = [{ id: 'blau', name: 'Nachtblau', c: '#1b2a44' }, { id: 'silber', name: 'Silber', c: '#8a96a8' }, { id: 'gold', name: 'Gold', c: '#b8862a', ach: 'rennen' }, { id: 'stern', name: 'Sternenlicht', c: '#3a2a6a', ach: 'sterne' }];
-export const PETS = [{ id: '', name: 'Keiner' }, { id: 'fuchs', name: 'Fuchs' }, { id: 'roboter', name: 'Roboter', ach: 'erfinder' }];
+export const PETS = [{ id: '', name: 'Keiner' }, { id: 'fuchs', name: 'Fuchs' }, { id: 'hund', name: 'Hund' }, { id: 'katze', name: 'Katze' }, { id: 'roboter', name: 'Roboter', ach: 'erfinder' }];
 
 export class Achievements {
   constructor(suffix="") {

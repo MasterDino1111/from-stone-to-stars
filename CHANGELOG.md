@@ -1,5 +1,22 @@
 # Changelog
 
+- v1.7 – Dorfleben
+  - Ziele oben rechts: Mit ◀ ▶ alle Schritte durchblättern (erledigt / aktuell / kommt noch), ⟲ springt zurück.
+  - Strom: Neuer Holzmast (Wasserrad-Forschung). Er leitet den Strom von Wasserrädern mit sichtbaren Kabeln weiter (bis 9 Felder pro Mast, Bänder bis 5 Felder um den Mast laufen). Wasserräder speisen jetzt auch das Stromnetz.
+  - Dorfbewohner ziehen in deine Häuser ein (Kleines Haus 1, Wohnhaus 2, Grosses Haus und Stadthaus 3), jeder mit Beruf.
+  - Bett: Abends und nachts mit E bis zum Morgen schlafen, dabei wird gespeichert.
+  - Stadthaus: Treppe und begehbares Obergeschoss.
+  - Malerpinsel: Vor einem Haus E drücken und Wände, Dach und Fensterläden einfärben (auch selbst gebaute Häuser).
+  - Baupläne: Mit V kopierte Bereiche werden gespeichert (🎮 Spiele), lassen sich benennen, löschen, wieder einfügen und mit R drehen.
+  - Winter: Schnee auf den Dächern, Winterstürme können Dächer beschädigen – die Bewohner reparieren sie.
+  - Haustiere: Neu Hund und Katze. Nachts schlafen Haustiere im nächsten Haus.
+  - Auftragstafel: Jeden Tag drei Aufträge der Bewohner mit Münzen als Lohn.
+  - Schatzkarten: Von Aufträgen und vom Haustier. Karte unter 📖 Sternenbuch (Taste I), am X mit E graben.
+  - Raumstation: Sechs Module im Orbit (Rakete erforschen), tägliche Lieferungen und Blick von oben auf die Insel.
+  - Kometen: Nachts mit der Sternwarte den Himmel absuchen und neue Kometen benennen. Sternenbuch mit echten Infos zu Sonne, Planeten, Mond und Kometen.
+  - Gemeinschaftsprojekte: Leuchtturm und Dorfplatz – alle spenden Material, bis sie stehen.
+  - Minispiele (🎮 Spiele): Bootsrennen mit Rekord, Verstecken und Bauwettbewerb mit Abstimmung (Co-op).
+
 - v1.6 – Baumeister
   - Neue Bauteile zum Selberbauen, alle im gleichen Mass wie die fertigen Häuser (Stockwerk 2,3 m, Dachneigung 35°): Fachwerkwand, Fachwerkfenster, Fachwerktür mit Vordach, Eckwand, Giebelwand, Holzdecke, Dachschräge, Dachfirst und Kamin.
   - Das Dach baut sich proportional: Schrägen und First suchen sich ihre Höhe selbst an den Wänden, die Giebelwand passt ihr Dreieck an die Hausbreite an, und das Dach reicht mit Überstand über die Giebel. Innen sieht man die Deckenbalken.

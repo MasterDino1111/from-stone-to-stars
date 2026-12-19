@@ -134,17 +134,22 @@ export class World {
     return [[b.x + s, b.z], [b.x, b.z + s], [b.x - 1, b.z], [b.x, b.z - 1]][b.rot];
   }
 
-  // electric network: solar panels (by day) feed relays; anything within range of a powered node has power
-  elecNodes() {
-    if (this._elecT === this.tick) return this._elec;
-    const on = this.buildings.filter(b => (b.type==='damm'&&!b.broken)||b.type === 'solarpanel' && this.daylight > 0.2), seen = new Set(on);
-    for (let i = 0; i < on.length; i++) for (const m of this.buildings) if (m.def.relay && !seen.has(m) && Math.hypot(m.x - on[i].x, m.z - on[i].z) <= on[i].def.radius) { seen.add(m); on.push(m); }
-    this._elec = on; this._elecT = this.tick; return on;
+  // power network: water wheels and dams (always) and solar panels (by day) are sources.
+  // Poles (Holzmast, Strommast) link to a powered node within their range and pass the power on.
+  // Everything within reach of a source or a linked pole gets power (belts and electric machines).
+  net() {
+    if (this._netT === this.tick) return this._net;
+    const on = this.buildings.filter(b => !b.broken && (b.type === 'wasserrad' || b.type === 'damm' || (b.type === 'solarpanel' && this.daylight > 0.2)));
+    const seen = new Set(on), parent = new Map(), c = b => [b.x + b.def.size / 2, b.z + b.def.size / 2];
+    for (let i = 0; i < on.length; i++) { const [ax, az] = c(on[i]);
+      for (const m of this.buildings) if (m.def.relay && !seen.has(m) && !m.broken) { const [mx, mz] = c(m);
+        if (Math.hypot(mx - ax, mz - az) <= Math.max(on[i].def.radius || 0, m.def.radius || 0)) { seen.add(m); on.push(m); parent.set(m, on[i]); } } }
+    this._net = { nodes: on, parent }; this._netT = this.tick; return this._net;
   }
-  hasElec(b) { return this.elecNodes().some(p => Math.hypot(p.x + p.def.size / 2 - b.x - b.def.size / 2, p.z + p.def.size / 2 - b.z - b.def.size / 2) <= p.def.radius); }
-  powered(b) {
-    return this.buildings.some(w => (w.type === 'wasserrad'||w.type==='damm') && Math.hypot(w.x + 1 - b.x - 0.5, w.z + 1 - b.z - 0.5) <= w.def.radius);
-  }
+  elecNodes() { return this.net().nodes; }
+  reachOf(n) { return n.def.reach ?? n.def.radius; }
+  hasElec(b) { return this.net().nodes.some(p => Math.hypot(p.x + p.def.size / 2 - b.x - b.def.size / 2, p.z + p.def.size / 2 - b.z - b.def.size / 2) <= this.reachOf(p)); }
+  powered(b) { return this.hasElec(b); }
 
   // can building b take item type t right now?
   accepts(b, t) {

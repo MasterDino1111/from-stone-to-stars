@@ -1,7 +1,7 @@
 import {chamfer} from './craft.js';
 import * as T from 'three';
 import {HOUSE_DEFS,buildHouse} from './houses.js';
-import {BUILD_DEFS,DECO_DEFS,buildModular} from './modular.js';
+import {BUILD_DEFS,DECO_DEFS,POWER_DEFS,DORF_DEFS,buildModular} from './modular.js';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 const belt={kind:'belt',speed:2.6,top:.38};
@@ -35,6 +35,8 @@ group('Hausbau',{
  ...HOUSE_DEFS,
 });
 group('Verzierung',DECO_DEFS);
+group('Strom',POWER_DEFS);
+group('Dorf & Projekte',DORF_DEFS);
 group('Hof & See',{
  kanal:['💧','Bewässerung',{stein:4,holz:2},'Am Wasser bauen. Felder bis sechs Felder entfernt wachsen doppelt so schnell.',{water:true}],
  gehege:['🐇','Hasengehege',{holz:8},'Mit Nahrung Hasen anlocken, zähmen und züchten.',{size:2}],

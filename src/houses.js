@@ -13,6 +13,7 @@ export const HOUSE_DEFS = {
 
 const H = 2.3, FLOOR = .22, WT = .16;            // storey height, floor top, wall thickness
 const mats = new Map();
+export const snowM = new T.MeshStandardMaterial({ color: '#f4f8fb', roughness: .9, flatShading: true });
 const mat = (c, o = {}) => { const k = c + JSON.stringify(o); if (!mats.has(k)) mats.set(k, new T.MeshStandardMaterial({ color: c, flatShading: true, roughness: .8, ...o })); return mats.get(k); };
 export const glassM = new T.MeshStandardMaterial({ color: '#9fd4e6', transparent: true, opacity: .35, roughness: .1, metalness: .2, emissive: '#ffb347', emissiveIntensity: 0 });
 // windows glow warm at night (k = 0 by day … 1 at night)
@@ -85,6 +86,14 @@ export function buildHouse(g, d) {
     // corner posts
     for (const x of [-1, 1]) for (const z of [-1, 1]) add(P, timber, x * (half - .06), y0 + H / 2, z * (half - .06), .16, H, .16);
   }
+  if (lv > 1) {   // upper floor with a stairwell along the left wall, stairs going up towards the back
+    const sx0 = -half + WT, sx1 = sx0 + .75, zb = half - .5, zt = -half + .5, n = 10;
+    add(upper, plank, (sx1 + half - WT) / 2, FLOOR + H + .0, 0, half - WT - sx1, .14, s - WT * 2);
+    add(upper, plank, (sx0 + sx1) / 2, FLOOR + H, (zt + (-half + WT)) / 2, .75, .14, zt + half - WT);
+    for (let i = 0; i < n; i++) { const f = (i + 1) / n, z = zb - (zb - zt) * (i + .5) / n; add(g, i % 2 ? plank : plank2, (sx0 + sx1) / 2, FLOOR + f * H / 2, z, .72, f * H, (zb - zt) / n + .01); }
+    for (let i = 0; i <= 4; i++) add(upper, timber, sx1 + .04, FLOOR + H + .45, zt + i * (zb - zt) / 4, .05, .9, .05);
+    add(upper, timber, sx1 + .04, FLOOR + H + .9, (zt + zb) / 2, .07, .07, zb - zt + .05);
+  }
   // ceiling: beams always visible, boards on top belong to the roof group (hidden while you are inside)
   const nb = Math.round(s / .6);
   for (let i = 0; i < nb; i++) b(timber, -half + (i + .5) * s / nb, top - .1, 0, .12, .16, s - .1);
@@ -94,6 +103,7 @@ export function buildHouse(g, d) {
   for (const sz of [-1, 1]) {
     const cz = sz * run / 2, cy = top + rise - Math.tan(pitch) * run / 2 + .06;
     add(roof, d.roofC, 0, cy, cz, len, .1, slope, { rx: sz * pitch });
+    const sn = add(roof, snowM, 0, cy + Math.cos(pitch) * .1, cz + sz * Math.sin(pitch) * .1, len + .04, .07, slope + .02, { rx: sz * pitch, name: 'snow' }); sn.visible = false;
     const th = sz * pitch, rows = Math.round(slope / .22), dark = new T.Color(d.roofC).multiplyScalar(.8).getStyle();  // tile rows
     for (let r = 0; r < rows; r++) { const t = (r + .5) / rows - .5; add(roof, r % 2 ? d.roofC : dark, 0, cy - Math.sin(th) * t * slope + Math.cos(th) * .065, cz + Math.cos(th) * t * slope + Math.sin(th) * .065, len + .02, .035, .07, { rx: th }); }
     add(roof, timber, 0, top + .02, sz * (half + ov - .05), len, .08, .1);              // eaves board
@@ -132,12 +142,20 @@ export function buildHouse(g, d) {
   return g;
 }
 
+// floor height at (x, z) for someone at height y (two-storey houses have stairs and an upper floor)
+export function houseGround(b, x, z, y) {
+  if ((b.def.levels || 1) < 2) return b.y + FLOOR;
+  const s = b.def.size, half = s / 2, a = -b.rot * Math.PI / 2, dx = x - (b.x + half), dz = z - (b.z + half);
+  const lx = dx * Math.cos(a) - dz * Math.sin(a), lz = dx * Math.sin(a) + dz * Math.cos(a);
+  if (lx < -half + WT + .78 && lz < half - .4 && lz > -half + .45) { const f = Math.max(0, Math.min(1, (half - .5 - lz) / (s - 1))); return b.y + FLOOR + f * H + .02; }
+  return b.y + (y > b.y + FLOOR + H - .7 ? FLOOR + H + .07 : FLOOR);
+}
 // is a point (world x, z) inside the wall band of a hollow house? The door gap stays open.
-export function houseWallAt(b, x, z) {
+export function houseWallAt(b, x, z, y = -1e9) {
   const s = b.def.size, half = s / 2, a = -b.rot * Math.PI / 2, dx = x - (b.x + half), dz = z - (b.z + half);
   const lx = dx * Math.cos(a) - dz * Math.sin(a), lz = dx * Math.sin(a) + dz * Math.cos(a), band = half - .28;
   if (Math.abs(lx) < band && Math.abs(lz) < band) return false;
-  if (lz > 0 && Math.abs(lx) < .42) return false;                                        // doorway
+  if (lz > 0 && Math.abs(lx) < .42 && y < b.y + 2.2) return false;                      // doorway (ground floor only)
   return true;
 }
 // is a point inside the house (for hiding the roof)?

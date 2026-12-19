@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { glassM } from './houses.js';
+import { glassM, snowM } from './houses.js';
 // Building parts for your own houses, all on the same measures as the ready-made houses:
 // storey height 2.3, walls on the tile centre line, roof pitch 35°.
 // Roof parts find their height by themselves: they look for the next wall below them,
@@ -20,6 +20,14 @@ export const BUILD_DEFS = {
   dachfirst: ['⌂', 'Dachfirst', { holz: 3, stein: 1 }, 'Die Mitte des Dachs mit Firstbalken. Kommt zwischen die Schrägen.', { walk: true }],
   kamin: ['🏭', 'Kamin', { stein: 6 }, 'Steinkamin durchs Dach. Raucht gemütlich.'],
 };
+export const POWER_DEFS = {
+  holzmast: ['🪵', 'Holzmast', { holz: 3, kupfer: 1 }, 'Leitet den Strom von Wasserrädern mit einem Kabel weiter: bis 9 Felder zum nächsten Mast oder Wasserrad. Bänder und Maschinen bis 5 Felder um den Mast laufen.', { relay: true, radius: 9, reach: 5 }],
+};
+export const DORF_DEFS = {
+  auftragstafel: ['📋', 'Auftragstafel', { holz: 4 }, 'Hier hängen jeden Tag neue Aufträge deiner Dorfbewohner. Mit E lesen.'],
+  leuchtturm_bau: ['🗼', 'Leuchtturm-Baustelle', { holz: 6 }, 'Gemeinschaftsprojekt: Alle spenden Material, bis der Leuchtturm steht. Mit E spenden.', { size: 2 }],
+  dorfplatz_bau: ['⛲', 'Dorfplatz-Baustelle', { holz: 6 }, 'Gemeinschaftsprojekt: Ein Dorfplatz mit Brunnen, Bänken und Baum. Mit E spenden.', { size: 3, walk: true }],
+};
 export const DECO_DEFS = {
   blumenbeet: ['🌷', 'Blumenbeet', { holz: 1 }, 'Holzrahmen mit bunten Blumen.', { walk: true }],
   laterne: ['🏮', 'Laterne', { holz: 1, eisen: 1 }, 'Leuchtet nachts.'],
@@ -35,7 +43,7 @@ export const DECO_DEFS = {
 
 const mats = new Map();
 const M = c => { if (!mats.has(c)) mats.set(c, new T.MeshStandardMaterial({ color: c, flatShading: true, roughness: .8 })); return mats.get(c); };
-const plaster = '#ece0c4', timber = '#5a3b2a', tile = '#9a3f2c', tile2 = '#7f3324', stone = '#8d877d', wood = '#b07a4a';
+const plaster = '#ece0c4', timber = '#5a3b2a', tile = '#9a3f2c', tile2 = new T.Color(tile).multiplyScalar(.8).getStyle(), stone = '#8d877d', wood = '#b07a4a';
 function add(p, c, x, y, z, w, h, d, o = {}) {
   const m = new T.Mesh(new T.BoxGeometry(w, h, d), typeof c === 'string' ? M(c) : c); m.position.set(x, y, z);
   if (o.rx) m.rotation.x = o.rx; if (o.ry) m.rotation.y = o.ry; if (o.rz) m.rotation.z = o.rz; if (o.name) m.name = o.name; m.castShadow = m.receiveShadow = true; p.add(m); return m;
@@ -97,6 +105,7 @@ export function buildModular(id, g) {
       const P = new T.Group(); if (name) P.name = name; roof.add(P);
       const L = Math.hypot(z1 - z0, y1 - y0), a = Math.atan2(y1 - y0, z1 - z0), cz = (z0 + z1) / 2, cy = (y0 + y1) / 2;
       add(P, tile, 0, cy + .05, cz, 1.0, .1, L + .02, { rx: -a });
+      if (!name) { let sy = Math.cos(a), sz = -Math.sin(a); if (sy < 0) { sy = -sy; sz = -sz; } add(P, snowM, 0, cy + .05 + .09 * sy, cz + .09 * sz, 1.02, .06, L + .02, { rx: -a, name: 'snow' }).visible = false; }
       const rows = Math.max(1, Math.round(L / .22));
       let ny = Math.cos(a), nz = -Math.sin(a); if (ny < 0) { ny = -ny; nz = -nz; }
       for (let r = 0; r < rows; r++) { const t = (r + .5) / rows; add(P, r % 2 ? tile : tile2, 0, y0 + (y1 - y0) * t + .12 * ny, z0 + (z1 - z0) * t + .12 * nz, 1.02, .035, .07, { rx: -a }); }
@@ -114,6 +123,42 @@ export function buildModular(id, g) {
     add(g, stone, 0, 2.2, 0, .5, 4.4, .5); add(g, '#6f6a62', 0, 4.42, 0, .62, .12, .62);
     for (let y = .3; y < 4.3; y += .45) add(g, '#7d776e', 0, y, 0, .52, .05, .52);
     add(g, '#2a2420', 0, .45, .2, .3, .4, .14); add(g, '#ff8a3a', 0, .32, .2, .18, .1, .1, { name: 'glut' });
+  }
+  else if (id === 'holzmast') {
+    cyl(g, '#6b4a30', 0, 1.45, 0, .08, 2.9, 7, { r2: .1 }); add(g, '#5a3b2a', 0, 2.62, 0, .9, .09, .1);
+    for (const x of [-.36, 0, .36]) { cyl(g, '#e8e2d0', x, 2.72, 0, .035, .12, 6); cyl(g, '#3a3a3a', x, 2.79, 0, .02, .03, 6); }
+    add(g, '#5a3b2a', -.22, 2.4, 0, .5, .05, .05, { rz: .7 }); add(g, '#e8c040', 0, 1.6, .09, .14, .14, .02);
+  }
+  else if (id === 'auftragstafel') {
+    for (const s2 of [-1, 1]) add(g, timber, s2 * .4, .9, 0, .08, 1.8, .08);
+    add(g, '#8a5a34', 0, 1.25, 0, .9, .75, .06); add(g, tile, 0, 1.78, .05, 1.05, .06, .3, { rx: -.3 });
+    const P = ['#f6f0dc', '#fbe7a1', '#d8ecf6'];
+    for (let i = 0; i < 3; i++) { add(g, P[i], -.28 + i * .28, 1.25 + (i % 2) * .06, .04, .22, .3, .01); add(g, '#c04030', -.28 + i * .28, 1.38 + (i % 2) * .06, .05, .03, .03, .01); }
+  } else if (id === 'leuchtturm_bau' || id === 'dorfplatz_bau') {
+    const s2 = id === 'leuchtturm_bau' ? 2 : 3, h2 = id === 'leuchtturm_bau' ? 3.5 : 1.2;
+    add(g, '#9a948a', 0, .05, 0, s2 * .95, .1, s2 * .95);
+    for (const x of [-1, 1]) for (const z of [-1, 1]) add(g, '#c49a5a', x * (s2 / 2 - .15), h2 / 2, z * (s2 / 2 - .15), .08, h2, .08);
+    for (let y = .6; y < h2; y += 1) for (const z of [-1, 1]) { add(g, '#c49a5a', 0, y, z * (s2 / 2 - .15), s2 - .3, .06, .06); add(g, '#c49a5a', z * (s2 / 2 - .15), y, 0, .06, .06, s2 - .3); }
+    add(g, '#8d877d', -s2 * .2, .3, s2 * .2, .5, .4, .4); add(g, '#b07a4a', s2 * .2, .2, -s2 * .2, .7, .2, .3); add(g, '#e8c040', 0, h2 + .3, 0, .5, .35, .02);
+    // the scaffold and the finished building live in one model; v17 switches when the project is done
+    const sc = new T.Group(); sc.name = 'scaffold'; for (const c of [...g.children]) sc.add(c); g.add(sc);
+    const done = new T.Group(); done.name = 'done'; done.visible = false; g.add(done); buildModular(id === 'leuchtturm_bau' ? 'leuchtturm' : 'dorfplatz', done);
+  } else if (id === 'leuchtturm') {
+    for (let i = 0; i < 6; i++) cyl(g, i % 2 ? '#c93b32' : '#f4f1ea', 0, .5 + i * 1, 0, .78 - i * .06, 1.0, 14, { r2: .78 - (i + 1) * .06 });
+    cyl(g, '#3a3a3a', 0, 6.05, 0, .62, .12, 14); cyl(g, '#2e2e2e', 0, 6.2, 0, .55, .25, 14);
+    const lamp = new T.Mesh(new T.CylinderGeometry(.34, .34, .6, 12), new T.MeshStandardMaterial({ color: '#fff4c0', emissive: '#ffd060', emissiveIntensity: .8 })); lamp.position.y = 6.62; lamp.name = 'lamp'; g.add(lamp);
+    cyl(g, '#c93b32', 0, 7.12, 0, .05, .45, 12, { r2: .5 }); add(g, '#2e2e2e', 0, .6, .76, .36, .9, .06);
+    const beam = new T.Mesh(new T.ConeGeometry(1.6, 14, 16, 1, true), new T.MeshBasicMaterial({ color: '#fff2b0', transparent: true, opacity: .16, depthWrite: false, side: T.DoubleSide }));
+    beam.rotation.z = Math.PI / 2; beam.position.set(7, 6.62, 0); beam.name = 'beamcone'; const rot = new T.Group(); rot.name = 'beam'; rot.position.y = 0; rot.add(beam); g.add(rot);
+  } else if (id === 'dorfplatz') {
+    add(g, '#a8a296', 0, .04, 0, 3, .08, 3);
+    for (let i = 0; i < 16; i++) add(g, i % 2 ? '#9a948a' : '#b2ac9f', -1.3 + (i % 4) * .87, .085, -1.3 + Math.floor(i / 4) * .87, .8, .02, .8);
+    const ring = new T.Mesh(new T.CylinderGeometry(.7, .75, .45, 16), M(stone)); ring.position.y = .3; g.add(ring);
+    cyl(g, '#3f8fb0', 0, .5, 0, .62, .05, 16); cyl(g, stone, 0, .9, 0, .1, .8, 8); cyl(g, stone, 0, 1.3, 0, .35, .08, 12);
+    const water = new T.Mesh(new T.CylinderGeometry(.06, .3, .5, 8, 1, true), new T.MeshStandardMaterial({ color: '#9fd8f0', transparent: true, opacity: .6 })); water.position.y = 1.1; water.name = 'fountain'; g.add(water);
+    for (const [x, z, r] of [[-1.15, 0, Math.PI / 2], [1.15, 0, -Math.PI / 2], [0, 1.15, 0]]) { const bg = new T.Group(); bg.position.set(x, 0, z); bg.rotation.y = r; g.add(bg); add(bg, wood, 0, .4, 0, .9, .06, .3); add(bg, wood, 0, .62, -.13, .9, .3, .05); for (const s2 of [-1, 1]) add(bg, '#3a3a3a', s2 * .38, .2, 0, .05, .4, .3); }
+    cyl(g, '#6a4a30', -1.1, .7, -1.1, .09, 1.4, 7); ball(g, '#4a8a3a', -1.1, 1.7, -1.1, .55); ball(g, '#3f7f32', -.85, 1.45, -1.0, .35);
+    cyl(g, '#2e2e2e', 1.15, 1.1, -1.15, .04, 2.2, 6); add(g, '#ffd27a', 1.15, 2.25, -1.15, .18, .24, .18, { name: 'lamp' });
   }
   // ---------------------------------------------------------------- decorations
   else if (id === 'blumenbeet') {
