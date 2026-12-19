@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-export const ITEM_ICONS={rohoel:'🛢️',treibstoff:'⛽',ersatzteil:'⚙️',holz:'🪵',stein:'🪨',erz:'🟠',kohle:'⬛',kupfer:'🟤',sand:'🏜️',glas:'🔹',zinn:'⚪',bronze:'🟫',nahrung:'🌾',eisenerz:'🪨',eisen:'⚙️',gold:'🟡',kristall:'💎',chip:'▣',mondstein:'🌑',fleisch:'🥩',braten:'🍖',fell:'🟫'};
+import {PART_ICONS} from './parts.js';
+export const ITEM_ICONS={...PART_ICONS,rohoel:'🛢️',treibstoff:'⛽',ersatzteil:'⚙️',holz:'🪵',stein:'🪨',erz:'🟠',kohle:'⬛',kupfer:'🟤',sand:'🏜️',glas:'🔹',zinn:'⚪',bronze:'🟫',nahrung:'🌾',eisenerz:'🪨',eisen:'⚙️',gold:'🟡',kristall:'💎',chip:'▣',mondstein:'🌑',fleisch:'🥩',braten:'🍖',fell:'🟫'};
 import {groups,icons} from './workshop.js';
 export const BUILD_GROUPS=[
  {name:'Transport',items:['rutsche','lederband','bronzeband','elektroband','tunnel','greifarm','kiste','inventartruhe']},

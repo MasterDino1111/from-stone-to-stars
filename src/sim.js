@@ -280,6 +280,7 @@ export class World {
     const d = b.def;
     if (d.kind === 'belt') return !b.item;
     if (d.kind === 'storage') return true;
+    if (d.kitFactory) return (b.store?.[t] || 0) < 300;
     if (d.kind === 'crafter' || d.kind === 'engine' || d.kind==='service'||b.type==='generator') return d.input[t] !== undefined && (b.buf[t] || 0) < d.input[t] * 5;
     return false;
   }
@@ -287,6 +288,7 @@ export class World {
     const d = b.def;
     if (d.kind === 'belt') { b.item = { type: t, prog: 0, mesh: this.itemMesh(t) }; return; }
     if (d.kind === 'storage') { b.store[t] = (b.store[t] || 0) + 1; this.onDeliver(b, t); return; }
+    if (d.kitFactory) { b.store ||= {}; b.store[t] = (b.store[t] || 0) + 1; return; }
     if (d.kind === 'crafter' || d.kind === 'engine' || d.kind==='service'||b.type==='generator') { b.buf[t] = (b.buf[t] || 0) + 1; }
   }
   itemMesh(t) { const m = this.models.clone(ITEMS[t].model); m.scale.setScalar(1.25); this.itemRoot.add(m); return m; }

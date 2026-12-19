@@ -18,7 +18,9 @@ let journey;
 import {workshop} from "./workshop.js";
 import {skins,trim,bodies} from './skins.js';
 import {distantModels,Quality,Changes,makeLods} from './performance.js';
-import { CUSTOM0, applyCustom, animateCustom, customPanel } from './avatar.js';
+import { CUSTOM0, applyCustom, animateCustom, customPanel, applyPaint, loadPaint, paintPanel } from './avatar.js';
+const peerPaint = new Map();
+import { partModels } from './parts.js';
 const qualityMonitor=new Quality(), changes=new Changes();
 let cullResources;
 import {bindSuit,joint,animateRig} from './motion.js';
@@ -120,7 +122,7 @@ async function loadModels() {
     if (n === 'meiler') g.scene.getObjectByName('meiler_rauch')?.removeFromParent();
     TPL[n] = g.scene; done++; $('loading').textContent = `Modelle ${done} / ${MODEL_NAMES.length}`; res();
   }, undefined, rej))));
-  buildProcModels(TPL);
+  buildProcModels(TPL); partModels(TPL);
   workshop(TPL);v10Models(TPL);v12Models(TPL);finishModels(TPL);enhanceModels(TPL);
   const shaded=new WeakSet();for(const g of Object.values(TPL))shade(g,shaded);
   if (TPL.kiste) { const g = TPL.kiste.clone(true), band = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ color: '#59d8ff', emissive: '#2aa8ff', emissiveIntensity: 1.2 }));
@@ -1526,7 +1528,7 @@ function updateDressing(key){
  if(!dressing)return;
  $('suitLabel').textContent=SUIT_COLORS.find(s=>s.id===settings.suit)?.name||'Anzug';
  dressing.sync(settings,suitHex(),(VISORS.find(v=>v.id===settings.visor)||VISORS[0]).c,key);
- try { applyCustom(dressing.actor, settings.custom); } catch (e) { console.warn(e); }
+ try { applyCustom(dressing.actor, settings.custom); applyPaint(dressing.actor, settings.paint, true); } catch (e) { console.warn(e); }
 }
 function showSection(section){
  for(const b of document.querySelectorAll('[data-section]')){
@@ -1541,16 +1543,19 @@ function applySuit() {
   tintSuit(player.obj, suitHex());trim(player,suitHex());
   const v = VISORS.find(x => x.id === settings.visor) || VISORS[0]; pfx?.setVisor(v.c); pfx?.setPatch(settings.patch);
   pet?.set(settings.pet);
-  try { applyCustom(player, settings.custom); } catch (e) { console.warn('avatar', e); }
+  try { applyCustom(player, settings.custom); applyPaint(player, settings.paint, true); } catch (e) { console.warn('avatar', e); }
 }
 function renderLooks() {
   const sw = (list, key, kind) => list.map(x => { const ok = ach.has(x.ach), r = ACH.find(a => a.id === x.ach);
     return `<button class="sw ${settings[key] === x.id ? 'on' : ''} ${ok ? '' : 'locked'}" data-k="${key}" data-v="${x.id}" title="${ok ? x.name : 'Gesperrt: Erfolg „' + r.name + '“ (' + r.desc + ')'}">${kind === 'c' ? `<i style="background:${x.c}"></i>` : ''}${x.name}${ok ? '' : ' 🔒'}</button>`; }).join('');
   $('looks').innerHTML = `<div class="k">Ganzkörper-Skins</div><div class="sws">${sw(bodies,'suit','c')}</div><div class="k">Klassische Anzüge</div><div class="sws">${sw(SUIT_COLORS.filter(x=>!bodies.includes(x)), 'suit', 'c')}</div><div class="k">Visier</div><div class="sws">${sw(VISORS, 'visor', 'c')}</div>
-    <div class="k">Abzeichen</div><div class="sws">${sw(PATCHES, 'patch')}</div><div class="k">Begleiter</div><div class="sws">${sw(PETS, 'pet')}</div><div id="avStudio"></div>`;
+    <div class="k">Abzeichen</div><div class="sws">${sw(PATCHES, 'patch')}</div><div class="k">Begleiter</div><div class="sws">${sw(PETS, 'pet')}</div><div id="avStudio"></div><div id="avPaint"></div>`;
   settings.custom = { ...CUSTOM0, ...(settings.custom || {}) };
   const cp = customPanel(settings.custom, (c, rerender) => { settings.custom = c; try{localStorage.setItem('vszs-settings',JSON.stringify(settings));}catch{} applySuit(); updateDressing('custom'); if (rerender) renderLooks(); if(running&&!visiting){dirty=true;queueSave();} });
   $('avStudio').innerHTML = cp.html; cp.bind($('avStudio'));
+  const pp = paintPanel(url => { settings.paint = url; try{localStorage.setItem('vszs-settings',JSON.stringify(settings));}catch{ toast('Die Zeichnung ist zu gross zum Speichern.', true); }
+    applyPaint(player, url, true); if (dressing) applyPaint(dressing.actor, url, true); if (coop.active) coop.send('paint', { url }); });
+  $('avPaint').innerHTML = pp.html; pp.bind($('avPaint'));
   $('looks').querySelectorAll('.sw[data-k]').forEach(b => b.onclick = () => { if (b.classList.contains('locked')) { toast(b.title, true); return; } settings[b.dataset.k] = b.dataset.v;
     try{localStorage.setItem('vszs-settings',JSON.stringify(settings));}catch{}
     applySuit();updateDressing(b.dataset.k);renderLooks();if(running&&!visiting){dirty=true;queueSave();} });
@@ -1708,7 +1713,8 @@ function updateAvatars(dt) {
     if (q.speed > 0.2 && a.emote) emotes.stop(a);
     if (a.emote) a.obj.position.y += emotes.apply(a, dt, clock.elapsedTime);
     if (q.suit && a.suit !== q.suit) { a.suit = q.suit; tintSuit(a.obj, q.suit);trim(a,q.suit); a.cj = undefined; }
-    { const cj = JSON.stringify(q.cust || null); if (a.cj !== cj) { a.cj = cj; try { applyCustom(a, q.cust); } catch {} } }
+    { const cj = JSON.stringify(q.cust || null); if (a.cj !== cj) { a.cj = cj; a.pu = undefined; try { applyCustom(a, q.cust); } catch {} } }
+    { const pu = peerPaint.get(id) || ''; if (a.pu !== pu) { a.pu = pu; try { applyPaint(a, pu); } catch {} } }
     if (!a.mic) { a.mic = nameTag('🔊'); a.mic.scale.set(0.8, 0.2, 1); a.mic.position.y = 2.65; a.obj.add(a.mic); } a.mic.visible = !!p.speaking;
   }
   for (const [id, a] of avatars) if (!coop.peers.get(id)?.pos) { scene.remove(a.obj); avatars.delete(id); }
@@ -1751,6 +1757,8 @@ coop.on('emote', p => { const a = avatars.get(p.from); if (a) emotes.play(a, p.i
   if (p.id === 'highfive' && player.emote?.id === 'highfive' && a && a.obj.position.distanceTo(player.obj.position) < 3) highFive(a); });
 coop.on('rtc', p => voice.onSignal(p));
 coop.on('treasure', p => setTreasure(p.x === null ? null : p));
+coop.on('paint', p => { if (p.from) peerPaint.set(p.from, p.url || ''); });
+setInterval(() => { if (coop.active && settings.paint) coop.send('paint', { url: settings.paint }); }, 15000);
 coop.on('race', p => { if (!race.active) { startRace(false); toast(`${p.name} hat ein Wettrennen gestartet!`); } });
 
 async function joinFriend(code) {
@@ -2095,7 +2103,7 @@ async function boot() {
     earn: n => v10.earn(n), markDirty: () => { dirty = true; }, setCamOverride: f => { camOverride = f; },
     spendItem: (k, n) => { if (coop.isGuest) coop.send('act', { a: { a: 'spend', k, n } }); state.inv[k] = Math.max(0, state.inv[k] - n); renderInv(); dirty = true; } });
     $('btnBook').onclick = () => v22.book('hb'); $('btnMoon').onclick = () => v22.moon(); }).catch(reportErr);
-  import('./v25.js').then(m => { v25 = m.createV25({ player, state, toast, sound, addModel, give: (k, n) => give(k, n, false), renderInv: () => renderInv(), itemIcon: k => ITEM_ICONS[k] || '•', refreshBuildMenu: () => renderBar(),
+  import('./v25.js').then(m => { v25 = m.createV25({ player, state, toast, sound, addModel, scene, particles, give: (k, n) => give(k, n, false), renderInv: () => renderInv(), itemIcon: k => ITEM_ICONS[k] || '•', refreshBuildMenu: () => renderBar(),
     get world() { return world; }, get places() { return places; }, getMode: () => mode, markDirty: () => { dirty = true; },
     spendItem: (k, n) => { if (coop.isGuest) coop.send('act', { a: { a: 'spend', k, n } }); state.inv[k] = Math.max(0, state.inv[k] - n); renderInv(); dirty = true; } }); }).catch(reportErr);
   import('./v24.js').then(m => { v24 = m.createV24({ scene, player, state, toast, give, sound, particles, sky, coop, v10, fade,
@@ -2105,7 +2113,7 @@ async function boot() {
     spendItem: (k, n) => { if (coop.isGuest) coop.send('act', { a: { a: 'spend', k, n } }); state.inv[k] = Math.max(0, state.inv[k] - n); renderInv(); dirty = true; } }); }).catch(reportErr);
   journey=expedition(scene,world,state);
   if(journey.blocked(player.pos.x,player.pos.z))player.pos.set(109,height(109,-2.5),-2.5);
-  accountMenu(save);applySuit();social.week();
+  accountMenu(save);loadPaint(settings.paint, () => applySuit());applySuit();social.week();
   ruins=createRuins(world);
   $('loading').textContent = cloudReady() ? 'Lokale Sicherung und Cloud-Speicher' : (cloud.reason||'Cloud nicht erreichbar')+' · Spielstand auf diesem Gerät';
   $('play').disabled = false;

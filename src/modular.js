@@ -29,7 +29,7 @@ export const CITY_DEFS = {
   weltraumlift: ['🗼', 'Weltraumlift (Megaprojekt)', { stein: 40, eisen: 20 }, 'Das grösste Bauwerk: in 5 Abschnitten bis ins All. Mit E Material spenden.', { size: 3 }],
 };
 export const DEEP_DEFS = {
-  baufabrik: ['🏭', 'Baufabrik', { holz: 20, stein: 20, kupfer: 6 }, 'Baut Bausätze für jedes Haus, jede Einrichtung und jedes Projekt – auch ohne Forschung – und eigene Blöcke nach deinem Entwurf. Mit E öffnen.', { size: 2 }],
+  baufabrik: ['🏭', 'Baufabrik', { holz: 20, stein: 20, kupfer: 6 }, 'Baut Bausätze für jedes Haus, jede Einrichtung und jedes Projekt – auch ohne Forschung – und eigene Blöcke nach deinem Entwurf. Mit E öffnen. Nimmt Material vom Band für den Dauerbetrieb.', { size: 2, kitFactory: true }],
   tiefbohrer: ['🛢️', 'Tiefbohrer', { eisen: 12, kupfer: 8, stein: 10 }, 'Bohrt mit Strom 40 m tief und legt Mineralien (Erz, Kohle, Gold, Kristalle, selten Diamanten) aufs Band davor. Ohne Band sammelt er bis 20 Stück – mit E abholen.', { size: 2, elec: true }],
   grubenlift: ['🛗', 'Grubenlift', { holz: 6, eisen: 2 }, 'Mit E fährst du zwischen Grubenboden und Grubenrand hin und her.'],
   wasserpumpe: ['🚰', 'Wasserpumpe', { holz: 4, kupfer: 3 }, 'Steht nah am Wasser (bis 6 Felder) und pumpt Wasser in die Grube vor ihr. So baust du eigene Seen.'],

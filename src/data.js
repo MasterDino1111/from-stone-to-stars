@@ -1,5 +1,7 @@
 // Game data: items, buildings, research. All numbers are prototype starting values.
+import { PART_ITEMS, PART_UNLOCKS } from './parts.js';
 export const ITEMS = {
+  ...PART_ITEMS,
   diamant:{name:'Diamant',color:'#c8f4ff',model:'item_kristall',epoch:3},
   mondgestein:{name:'Mondgestein',color:'#b8b8c0',model:'item_stein',epoch:4},
   helium3:{name:'Helium-3',color:'#9fe6ff',model:'item_glas',epoch:4},
@@ -171,6 +173,7 @@ export const RESEARCH = [
     fact: 'Eine Solarzelle wandelt Licht direkt in Strom um. Albert Einstein bekam 1921 den Nobelpreis dafür, dass er diesen Effekt erklärte.',
     luma: 'Elektrizität! Mit Kupferdraht, Glas und Gold aus den Stollen des Ostbergs baue ich Solarzellen, Lampen und Chips. Jetzt kann ich wieder richtig denken.' },
 ];
+for (const [rid, ids] of Object.entries(PART_UNLOCKS)) RESEARCH.find(r => r.id === rid)?.unlocks.push(...ids);
 
 export const RESEARCH_NAMES = { jagd: 'Speer und Grillstelle', stege: 'Holzsteg', spielplatz: 'Spielplatz', meiler: 'Kohlemeiler', rutsche: 'Holzrutsche, Kiste und Hausbau', holzfaeller: 'Holzfäller-Posten', steinbruch: 'Steinbruch',
   lehmofen: 'Lehmofen', erzmine: 'Erzmine', wasserrad: 'Wasserrad und Lederband', dorf: 'Dorf: Hütte, Feld, Fischerei', glas: 'Glas', zinn: 'Zinnmine',

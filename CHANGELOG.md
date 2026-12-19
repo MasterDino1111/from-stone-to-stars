@@ -1,5 +1,13 @@
 # Changelog
 
+- v2.7 – Teilefabrik, Block-Baukasten, Anzug bemalen
+  - Teilefabrik: 8 neue Maschinen machen aus Rohstoffen Bauteile – Sägewerk (Holzbalken), Ziegelei (Ziegel), Betonmischer (Betonplatte), Scheibenwerk (Glasscheibe), Plattenpresse (Metallplatte), Zahnradfräse (Zahnrad), Kabelzieher (Kabelrolle), Leuchtsteinwerk (Leuchtstein). Eingang hinten per Band oder Greifarm, Ausgang vorne. Der Crafter kann alle Rezepte auch.
+  - Baufabrik mit Dauerbetrieb (🔁): baut einen gewählten Bausatz immer wieder aus Material, das per Band ankommt – ohne Aufpreis. Lager einsehbar und leerbar.
+  - Eigene Blöcke werden aus Bauteilen gebaut und haben viel mehr Einstellungen: 13 Formen (u. a. Halbblock, Platte, Treppe, Schräge, Bogen, Zaun, Gitter, Kristall), 12 Muster mit zweiter Farbe, Breite, Leuchten, Durchsichtigkeit, Kantenrahmen, bis 32 Blöcke, bestehende Blöcke als Vorlage bearbeiten.
+  - Eigenschaften für Blöcke: Animationen (Drehen, Schweben, Pulsieren, Blinken, Wackeln, Hüpfen, mit Tempo) und Funktionen (Lichtquelle, Sprungfeld, Tempofeld, Klangblock mit Tonhöhe, Teleporter, Heilquelle). Jede Eigenschaft braucht eigene Bauteile.
+  - Modellieren: bis zu 8 eigene Formen (Quader, Kugel, Zylinder, Kegel, Ring) mit Farbe, Position, Grösse, Streckung und Drehung auf jeden Block setzen.
+  - Anzug bemalen: Vorder- und Rückseite frei zeichnen mit Pinsel, Radierer, Stempeln, Text, Spiegeln, Füllen und Rückgängig. Die Zeichnung bewegt sich mit Armen und Beinen. Mitspieler sehen sie.
+  - Fix: Die Knöpfe im Avatar-Studio funktionieren.
 - v2.6 – Flüssiger, Truhen, Avatar-Studio
   - Leistung: Ferne Bäume, Felsen und Erze nutzen vereinfachte Modelle (halb so viele Dreiecke pro Bild). Das Bergwerk und das Dorf werden zu wenigen Teilen zusammengefasst, das Dorf wird in der Ferne ausgeblendet.
   - Kein Ruckeln mehr beim Hinunterfliegen oder Umdrehen: Alle Shader werden beim Start vorbereitet.

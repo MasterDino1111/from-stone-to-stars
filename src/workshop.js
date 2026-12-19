@@ -1,4 +1,5 @@
-import {machines} from './automation.js';
+import {machines,recipes} from './automation.js';
+import {PART_MACHINES} from './parts.js';
 import {chamfer} from './craft.js';
 import * as T from 'three';
 import {HOUSE_DEFS,buildHouse} from './houses.js';
@@ -25,6 +26,8 @@ group('Logistik',{
 });
 group('Automatisierung',machines);
 for(const id of Object.keys(machines))extraBuildings[id].automatic=true;
+group('Teilefabrik',PART_MACHINES);
+for(const id of Object.keys(PART_MACHINES)){extraBuildings[id].automatic=true;if(!recipes.includes(id))recipes.push(id);}
 group('Industrie',{
  ladebahnhof:['🚂','Ladebahnhof',{eisen:8,kupfer:3,chip:1},'Mit E oder per Band beladen. Der Zug bringt bis zu 12 Stück über verbundene Gleise zum nächsten Zielbahnhof.',{kind:'storage',elec:true}],
  zielbahnhof:['🚉','Zielbahnhof',{eisen:5,holz:4},'Empfängt Züge. Gibt Waren in Pfeilrichtung aus.',{kind:'storage'}],
