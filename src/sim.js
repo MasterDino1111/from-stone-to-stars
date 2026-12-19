@@ -138,7 +138,7 @@ export class World {
   // Poles (Holzmast, Strommast) link to a powered node within their range and pass the power on.
   // Everything within reach of a source or a linked pole gets power (belts and electric machines).
   net() {
-    if (this._netT === this.tick) return this._net;
+    if (this._net && this._netT === this.tick) return this._net;
     const on = this.buildings.filter(b => !b.broken && (b.type === 'wasserrad' || b.type === 'damm' || (b.type === 'solarpanel' && this.daylight > 0.2)));
     const seen = new Set(on), parent = new Map(), c = b => [b.x + b.def.size / 2, b.z + b.def.size / 2];
     for (let i = 0; i < on.length; i++) { const [ax, az] = c(on[i]);
