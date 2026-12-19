@@ -13,7 +13,58 @@ export const supabase = URL && KEY ? createClient(URL, KEY) : null;
 let user = null;
 let checked=false;
 const registered=()=>!!user?.email;
-const slot=()=>registered()?LOCAL+'-'+user.id:LOCAL;
+// several save slots: slot 1 keeps the original keys and cloud table, slots 2–5 use their own
+export const SLOTS = 5;
+let active = (() => { try { const n = +localStorage.getItem('vszs-slot'); return n >= 1 && n <= SLOTS ? n : 1; } catch { return 1; } })();
+let curName = '';
+export const activeSlot = () => active;
+const keyFor = n => (registered() ? LOCAL + '-' + user.id : LOCAL) + (n > 1 ? '-s' + n : '');
+const slot = () => keyFor(active);
+const readLocal = n => { try { return JSON.parse(localStorage.getItem(keyFor(n)) || 'null'); } catch { return null; } };
+async function readCloud(n) {
+  if (!supabase || !user) return { data: null, error: true };
+  const q = n === 1 ? supabase.from('spielstaende').select('data').eq('user_id', user.id) : supabase.from('spielstand_slots').select('data').eq('user_id', user.id).eq('slot', n);
+  const { data, error } = await q.maybeSingle(); return { data: data?.data || null, error };
+}
+async function writeCloud(n, payload) {
+  if (!supabase || !user) return { error: true };
+  return n === 1 ? supabase.from('spielstaende').upsert({ user_id: user.id, data: payload, updated_at: payload.savedAt })
+    : supabase.from('spielstand_slots').upsert({ user_id: user.id, slot: n, data: payload, updated_at: payload.savedAt });
+}
+async function deleteCloud(n) {
+  if (!supabase || !user) return;
+  if (n === 1) await supabase.from('spielstaende').delete().eq('user_id', user.id);
+  else await supabase.from('spielstand_slots').delete().eq('user_id', user.id).eq('slot', n);
+}
+const summary = (n, d) => d ? { n, used: true, name: d.slotName || 'Welt ' + n, savedAt: d.savedAt || '', research: (d.researched || []).length, won: !!d.won, launched: !!d.launched } : { n, used: false, name: 'Welt ' + n };
+// overview of all slots (newest of local copy and cloud)
+export async function listSlots() {
+  const out = [];
+  let cloud = new Map();
+  if (supabase && user && checked) {
+    const a = await supabase.from('spielstaende').select('updated_at, slotName:data->slotName, savedAt:data->savedAt, researched:data->researched, won:data->won').eq('user_id', user.id).maybeSingle();
+    if (a.data) cloud.set(1, a.data);
+    const b = await supabase.from('spielstand_slots').select('slot, updated_at, slotName:data->slotName, savedAt:data->savedAt, researched:data->researched, won:data->won').eq('user_id', user.id);
+    for (const r of b.data || []) cloud.set(r.slot, r);
+  }
+  for (let n = 1; n <= SLOTS; n++) {
+    const l = readLocal(n), c = cloud.get(n);
+    out.push(summary(n, c && (!l || (c.savedAt || '') >= (l.savedAt || '')) ? c : l));
+  }
+  return out;
+}
+export function useSlot(n) { try { localStorage.setItem('vszs-slot', String(n)); } catch { /* ignore */ } location.reload(); }
+export async function renameSlot(n, name) {
+  name = String(name || '').trim().slice(0, 28) || 'Welt ' + n;
+  if (n === active) { curName = name; return name; }
+  let d = readLocal(n); const c = await readCloud(n);
+  if (c.data && (!d || (c.data.savedAt || '') >= (d.savedAt || ''))) d = c.data;
+  if (!d) return name;
+  d.slotName = name; try { localStorage.setItem(keyFor(n), JSON.stringify(d)); } catch { /* ignore */ }
+  await writeCloud(n, d); return name;
+}
+export async function deleteSlot(n) { try { localStorage.removeItem(keyFor(n)); } catch { /* ignore */ } await deleteCloud(n); }
+export const slotName = () => curName || 'Welt ' + active;
 export function cacheGame(payload){
   try {localStorage.setItem(slot(), JSON.stringify(payload));return true;} catch {return false;}
 }
@@ -36,32 +87,29 @@ export async function initCloud() {
 }
 
 export async function saveGame(state) {
-  const payload = { ...state, savedAt: new Date().toISOString() };
+  const payload = { ...state, slotName: slotName(), savedAt: new Date().toISOString() };
   const cached=cacheGame(payload);
   if (!supabase || !user || !checked) return cached?'lokal':'Fehler';
-  const { error } = await supabase.from('spielstaende').upsert({ user_id: user.id, data: payload, updated_at: payload.savedAt });
+  const { error } = await writeCloud(active, payload);
   if (error) { console.warn(error); return cached?'lokal':'Fehler'; }
   return 'cloud';
 }
 
 export async function loadGame() {
-  let local = null;
-  try { local = JSON.parse(localStorage.getItem(slot()) || 'null'); } catch (e) { local = null; }
+  const local = readLocal(active);
   if (supabase && user) {
-    const { data, error } = await supabase.from('spielstaende').select('data').eq('user_id', user.id).maybeSingle();
+    const { data: cloud, error } = await readCloud(active);
     checked=!error;
-    if (!error && data?.data) {
-      const cloud = data.data;
-      if (!local || (cloud.savedAt || '') >= (local.savedAt || '')) {cacheGame(cloud);return cloud;}
-    }
+    if (!error && cloud && (!local || (cloud.savedAt || '') >= (local.savedAt || ''))) { cacheGame(cloud); curName = cloud.slotName || ''; return cloud; }
   }
+  curName = local?.slotName || '';
   return local;
 }
 
 export function cloudReady(){return checked;}
 export async function resetGame() {
   try { localStorage.removeItem(slot()); } catch (e) { /* ignore */ }
-  if (supabase && user) await supabase.from('spielstaende').delete().eq('user_id', user.id);
+  await deleteCloud(active);
 }
 
 // Passwordless sign-in leaves the original guest slot untouched.
@@ -81,7 +129,7 @@ export function accountMenu(save){
  let guest;
  try {guest=JSON.parse(localStorage.getItem(LOCAL));}catch{}
  const copy=el('importWorld');
- if(signed&&checked&&!save&&guest?.v===1){
+ if(active===1&&signed&&checked&&!save&&guest?.v===1){
    copy.classList.remove('hidden');
    el('account').textContent='Mein Konto · Gastwelt übernehmen';
    info.textContent+=' Du kannst deine Gastwelt jetzt einmalig in dieses leere Konto kopieren. Wenn du eine neue Welt speicherst, bleibt die Gastwelt separat.';

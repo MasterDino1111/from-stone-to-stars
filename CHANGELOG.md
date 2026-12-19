@@ -1,5 +1,11 @@
 # Changelog
 
+- v1.5 – Speicherstände
+  - Bis zu 5 Welten pro Konto: Startmenü → „💾 Speicherstand“. Jede Welt hat einen Namen, zeigt Erfindungen und Speicherzeit, und lässt sich laden, umbenennen oder löschen.
+  - Die bisherige Welt ist automatisch „Welt 1“, nichts geht verloren.
+  - Pausenmenü: „Speichern und Welt wechseln“.
+  - Gespeichert wird wie bisher auf dem Gerät und in der Cloud (neue Tabelle spielstand_slots für Welt 2–5).
+
 - v1.4 – Häuser
   - Reparatur-Zeichen: Über kaputten Gebäuden schwebt ein rotes 🔧. Repariert gerade ein Dorfbewohner, wird es ein oranges 🔨 mit Fortschrittsbalken.
   - Dorfbewohner flicken kaputte Gebäude in der Nähe ihrer Hütte selbst (ca. 8 Sekunden, hungrig langsamer). Du kannst weiterhin selbst mit E reparieren.

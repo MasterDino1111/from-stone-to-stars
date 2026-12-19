@@ -39,7 +39,7 @@ import { setupTouch } from './touch.js';
 import { Achievements, ACH, SUIT_COLORS, PATCHES, VISORS, PETS } from './achievements.js';
 import { height, isWater, inIsland, buildTerrain, buildGrid, R } from './terrain.js';
 import { World } from './sim.js';
-import { accountMenu, cacheGame, cloudReady, initCloud, saveGame, loadGame, resetGame } from './save.js';
+import { accountMenu, cacheGame, cloudReady, initCloud, saveGame, loadGame, resetGame, listSlots, useSlot, renameSlot, deleteSlot, activeSlot, slotName } from './save.js';
 import { Sky } from './sky.js';
 import { buildWater } from './water.js';
 import { wind, swayMaterial, buildGrass } from './nature.js';
@@ -941,6 +941,27 @@ $('win2X').onclick = () => $('win2').classList.add('hidden');
 // ------------------------------------------------------------------ saving
 let visiting=false, saveTimer = null;
 function snapshot() { return { v: 1, berg: state.berg, xmas: state.xmas, morse: state.morse, stars: state.stars, pmods: state.pmods, meteors: state.meteors, dive: state.dive, recipes: state.recipes, companion: state.companion, buff: state.buff, chest: state.chest, money: state.money, week:state.week, visited:state.visited, outposts:state.outposts, up: state.up, disc: state.disc, dig: v10?.saveDig(), journey:state.journey,satiety, ruinRecovered: state.ruinRecovered, story: state.story, team: state.team, moon: places ? places.base : state.moon, profile: { ach: [...ach.done], local: { ...ach.local, emotes: undefined, emotesList: [...ach.local.emotes] }, looks: { suit: settings.suit, visor: settings.visor, patch: settings.patch, pet: settings.pet } }, time: sky.time, inv: state.inv, researched: state.researched, stats: state.stats, won: state.won, goals: state.goals, capsule: state.capsule, capsuleFixed: state.capsuleFixed, launched: state.launched, player: [player.pos.x, player.pos.z], cam, world: world.serialize() }; }
+// save slots: list, load, rename and delete worlds in the start menu
+function updateSlotBtn() {
+  $('mSlots').textContent = `💾 Speicherstand: ${slotName()}`; $('mSlots').disabled = false;
+  if (!$('reset').dataset.sure) $('reset').textContent = `„${slotName()}“ löschen und neu beginnen`;
+}
+async function renderSlots() {
+  const el = $('slotList'); el.innerHTML = '<small>Lädt …</small>';
+  const list = await listSlots(); el.innerHTML = '';
+  for (const s of list) {
+    const on = s.n === activeSlot(), row = document.createElement('div'); row.className = 'slot' + (on ? ' on' : '');
+    const when = s.savedAt ? new Date(s.savedAt).toLocaleString('de-CH', { dateStyle: 'short', timeStyle: 'short' }) : '';
+    row.innerHTML = `<div class="i"><b></b><small>${s.used ? `${s.research} Erfindungen · ${when}${s.won ? ' · 🚀' : ''}` : 'Leer'}${on ? ' · aktiv' : ''}</small></div>`;
+    row.querySelector('b').textContent = on ? slotName() : s.name;
+    const btn = (t, c, f) => { const b = document.createElement('button'); b.textContent = t; if (c) b.className = c; b.onclick = f; row.appendChild(b); return b; };
+    if (on) btn('Spielen', 'go', () => { $('slotsMenu').classList.add('hidden'); $('mMain').classList.remove('hidden'); $('play').click(); });
+    else btn(s.used ? 'Laden' : 'Neue Welt', 'go', () => useSlot(s.n));
+    if (s.used || on) btn('✏️', '', async () => { const n = prompt('Name der Welt', on ? slotName() : s.name); if (n === null) return; await renameSlot(s.n, n); if (on && s.used) await doSave(); renderSlots(); updateSlotBtn(); });
+    if (s.used && !on) { const d = btn('🗑', 'del', async () => { if (!d.classList.contains('sure')) { d.classList.add('sure'); d.textContent = 'Wirklich?'; return; } await deleteSlot(s.n); renderSlots(); }); }
+    el.appendChild(row);
+  }
+}
 async function doSave(manual = false) {
   if (coop.isGuest||visiting) return;
   const where = await saveGame(snapshot()); dirty = where==='Fehler';
@@ -1833,6 +1854,10 @@ async function boot() {
   $('play').disabled = false;
   renderInv(); renderGoal();
   initMenus(); $('mHost').disabled = false; $('mJoinOpen').disabled = false;
+  updateSlotBtn();
+  $('mSlots').onclick = () => { $('mMain').classList.add('hidden'); $('slotsMenu').classList.remove('hidden'); renderSlots(); };
+  $('slotsBack').onclick = () => { $('slotsMenu').classList.add('hidden'); $('mMain').classList.remove('hidden'); updateSlotBtn(); };
+  $('pSlots').onclick = async () => { $('pSlots').disabled = true; $('pSlots').textContent = 'Speichere …'; if (!coop.isGuest) await doSave(); location.reload(); };
   $('play').onclick = () => {
     startGame();
     if (!state.researched.length && state.stats.holz === 0) setTimeout(() => toast('LUMA: „Kannst du mich hören? Sammle zuerst Holz. Ich helfe dir dann weiter.“'), 600);

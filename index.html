@@ -244,6 +244,12 @@
 #bar .barhint{order:4}
 #bar #tip .cost{display:inline-flex;margin-left:8px}
 #accountForm{gap:10px}
+#slotList{display:flex;flex-direction:column;gap:8px;width:min(440px,86vw)}
+.slot{display:flex;align-items:center;gap:8px;padding:10px 12px;border-radius:11px;background:#0b1b23cc;border:1px solid #81bbae44;text-align:left}
+.slot.on{border-color:#8de7cb;box-shadow:0 0 0 2px #8de7cb33}
+.slot .i{flex:1;min-width:0}.slot b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.slot small{color:#a9c4bd}
+.slot button{padding:7px 10px;border-radius:8px;border:0;cursor:pointer;font-weight:700;background:#2a4a52;color:#fff}.slot button.go{background:#8de7cb;color:#08302a}
+.slot button.del.sure{background:#c0473a}
 #playerForm fieldset{border:0;display:grid;width:100%;gap:10px;min-width:0} #playerForm nav{display:flex;gap:6px} #playerForm nav button{flex:1} #playerForm [aria-pressed=true]{background:#29665f;color:white} #rescueOut{overflow-wrap:anywhere;color:#fbd582;user-select:all} #playerMessage{color:#ffbc96} #playerMessage:empty,#rescueOut:empty{display:none}
 #playerForm input,#accountForm input{width:100%;color:white;background:#0b1b23;border:1px solid #81bbae77;border-radius:9px;padding:12px;font-size:16px}
 #codeArea{padding:9px 12px;border:1px solid #75b0aa50;border-radius:10px;text-align:left}
@@ -374,10 +380,11 @@ body.touch.building-mode #tbtns{display:none}
 </dialog>
 <div id="start"  class="modal"><div class="box panel">
   <h1>Vom Stein<br>zu den Sternen</h1>
-  <div class="sub">Version 1.4 · Häuser</div>
+  <div class="sub">Version 1.5 · Speicherstände</div>
   <div id="mMain" class="menu">
     <p>Deine Kapsel ist abgestürzt. Sammle Rohstoffe, erfinde mit LUMA neue Maschinen und entdecke die Insel – allein oder mit Freunden.</p>
     <button class="big" id="play" disabled>Lädt …</button>
+    <button class="mbtn" id="mSlots" disabled>💾 Speicherstände</button>
     <button class="mbtn" id="account" disabled>Mein Konto</button>
     <button class="mbtn" id="mHost" disabled>Co-op: Spiel hosten</button>
     <button class="mbtn" id="mJoinOpen" disabled>Co-op: Beitreten</button>
@@ -386,6 +393,11 @@ body.touch.building-mode #tbtns{display:none}
     <button class="mbtn" data-open="controls">Steuerung</button>
     <div id="loading"></div>
     <button class="small" id="reset">Neues Spiel beginnen (Spielstand löschen)</button>
+  </div>
+  <div id="slotsMenu" class="menu hidden">
+    <p>Bis zu 5 Welten. Jede Welt wird auf diesem Gerät und in der Cloud gespeichert.</p>
+    <div id="slotList"></div>
+    <button class="mbtn" id="slotsBack">Zurück</button>
   </div>
   <form id="playerForm" class="menu hidden">
     <fieldset>
@@ -432,6 +444,7 @@ body.touch.building-mode #tbtns{display:none}
 <div id="pause" class="modal hidden"><div class="sbox panel menu" style="max-height:94vh;overflow:auto">
   <h2>Menü</h2><div id="pCode"></div>
   <button class="big" id="pResume">Weiterspielen</button>
+  <button class="mbtn" id="pSlots">💾 Speichern und Welt wechseln</button>
   <button class="mbtn" id="pInvite">Freunde einladen (Co-op)</button>
   <div id="pRoles" class="hidden"></div>
   <button class="mbtn" id="pVoice">Sprachchat an (Mikrofon)</button>
