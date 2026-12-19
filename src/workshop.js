@@ -1,5 +1,6 @@
 import {chamfer} from './craft.js';
 import * as T from 'three';
+import {HOUSE_DEFS,buildHouse} from './houses.js';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 const belt={kind:'belt',speed:2.6,top:.38};
@@ -29,6 +30,7 @@ group('Hausbau',{
  treppe:['◩','Treppe',{holz:3},'Stufen zur nächsten Ebene.',{walk:true}],
  tisch:['🍽','Tisch',{holz:2},'Esstisch mit Keramikschale.'],
  bank:['🪑','Sitzbank',{holz:2},'Mit E ausruhen.',{walk:true}],
+ ...HOUSE_DEFS,
 });
 group('Hof & See',{
  kanal:['💧','Bewässerung',{stein:4,holz:2},'Am Wasser bauen. Felder bis sechs Felder entfernt wachsen doppelt so schnell.',{water:true}],
@@ -112,6 +114,7 @@ export function workshop(tpl){
    if(id==='angel'){b(gold,.38,.77,0,.045,1.7,.045,-.66);b(light,.89,.77,0,.012,1.4,.012);}
    else {b(dark,0,1,0,.06,1.8,.06);b(red,.21,1.6,0,.4,.29,.05);}
  }
+ if(d.hollow){buildHouse(g,d);for(const n of ['upper','roof'])bake(g.getObjectByName(n));}
  tpl[id]=bake(g);
  }
 }

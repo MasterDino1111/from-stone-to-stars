@@ -57,6 +57,7 @@ export class World {
     if(b?.type==='lift')return b.y+.2+(b.rise||0);
     if(b?.type==='treppe'){const [dx,dz]=DIRS[b.rot];return b.y+.18*Math.ceil(5*(.5+dx*(x-b.x-.5)+dz*(z-b.z-.5)));}
     if(b?.type==='angel'||b?.type==='bootshaus')return b.y+.23;
+    if(b?.def.hollow)return b.y+.22;
     return Math.max(height(x, z), deck ? deck.y + .14 : -Infinity);
   }
   placementY(type, x, z) {

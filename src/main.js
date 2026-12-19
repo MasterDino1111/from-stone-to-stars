@@ -21,6 +21,8 @@ import { buildProcModels } from './procmodels.js';
 import { enhanceModels, ITEM_ICONS, BUILD_GROUPS, BUILD_ICONS } from './visuals.js';
 import { createRuins } from './exploration.js';
 import { Villagers } from './villagers.js';
+import { RepairSigns } from './repair.js';
+import { houseWallAt, insideHouse } from './houses.js';
 import { Minimap } from './minimap.js';
 import { PlayerFx } from './playerfx.js';
 import { Ports, addChute } from './ports.js';
@@ -268,6 +270,7 @@ function blocked(x, z) {
   if (!inIsland(x,z)||solid(x,z)||journey?.blocked(x,z)) return true;
   const tx = Math.floor(x), tz = Math.floor(z);
   const b = world.at(tx, tz); if (b && b.def.kind !== 'belt' && !b.def.walk) return true;
+  if (b?.def.hollow && houseWallAt(b, x, z)) return true;
   const n = world.nodeTiles.get(tx + ',' + tz);
   if (n && (n.type === 'deco' || (n.amount > 0 && Math.hypot(x - tx - 0.5, z - tz - 0.5) < 0.45))) return true;
   return false;
@@ -650,7 +653,7 @@ function findTarget() {
   else if (best.fire !== undefined) txt = 'Feuer löschen!';
   else if (best.capsule) txt = state.capsuleFixed ? 'Kapsel: repariert, LUMA hat volle Kraft' : 'Kapsel reparieren: ' + Object.entries(CAPSULE_NEED).map(([k, v]) => `${ITEMS[k].name} ${state.capsule[k]}/${v}`).join(', ');
   else if (best.node) txt = { baum: 'Holz sammeln', fels: 'Stein abbauen', erz: 'Erz abbauen', sand: 'Sand schaufeln', zinn: 'Zinnerz abbauen', magnetit: 'Eisenerz abbauen' }[best.node.type];
-  else if (best.building.broken) txt = `${best.building.def.name} ist kaputt: reparieren (2 Holz, 2 Stein)`;
+  else if (best.building.broken) txt = best.building.fixer ? `${best.building.fixer.name} repariert ${best.building.def.name} (${Math.round((best.building.fixProg || 0) * 100)} %) · selbst reparieren: 2 Holz, 2 Stein` : `${best.building.def.name} ist kaputt: reparieren (2 Holz, 2 Stein)`;
   else if (best.building.flooded) txt = `${best.building.def.name} ist überflutet und wartet, bis das Wasser sinkt`;
   else { const b = best.building, d = b.def;
     if(b.type==='schiene')txt='In die Güterlore steigen';
@@ -966,6 +969,8 @@ function updateFx(dt, time) {
   for (const b of world.buildings) {
     const s = b.def.size, cx = b.x + s / 2, cz = b.z + s / 2, d = Math.hypot(player.pos.x - cx, player.pos.z - cz);
     b.fx = (b.fx || Math.random()) - dt;
+    if (b.def.hollow && d < b.def.size + 3) { const inside = insideHouse(b, player.pos.x, player.pos.z) && player.pos.y < b.y + 2.4 * (b.def.levels || 1); for (const n of ['roof', 'upper']) { const o = b.obj.getObjectByName(n); if (o && o.visible === inside) o.visible = !inside; } }
+    else if (b.def.hollow) { const o = b.obj.getObjectByName('roof'); if (o && !o.visible) { o.visible = true; const u = b.obj.getObjectByName('upper'); if (u) u.visible = true; } }
     const rot = -b.rot * Math.PI / 2, local = (lx, lz) => [cx + lx * Math.cos(rot) - lz * Math.sin(rot), cz + lx * Math.sin(rot) + lz * Math.cos(rot)];
     if (b.type === 'holzfaeller' && b.working && b.fx <= 0) { b.fx = 1.3; const [x, z] = local(0.5, 0.33); particles.chips(x, b.y + 0.45, z, '#C99560', 6); sound.chop(x, b.y + 0.4, z); }
     if (b.type === 'steinbruch' && b.working && b.fx <= 0) { b.fx = 1.6; particles.dust(cx, b.y + 0.3, cz, 6, '#b8b2a6'); sound.clink(cx, b.y + 0.3, cz); }
@@ -1018,7 +1023,7 @@ const music = new Music(), stats = new Stats(), voice = new Voice(coop);
 let sprintOn = false, fpsN = 0, fpsT = 0, cullT = 0;
 let places = null, seasons = null, wfx = null, trader = null, storyT = 2, stamina = 1, bp = null, challenge = null, treasure = null, treasureObj = null, seasonInfo = { season: 0, winter: 0, growth: 1 }, landT = 0;
 let v10 = null, social = null, v12 = null;
-let pfx = null, villagers = null, minimap = null, capsuleLight = null, floodHold = 0, floodWarned = false, hungerT = 60, launching = null;
+let pfx = null, villagers = null, repairSigns = null, minimap = null, capsuleLight = null, floodHold = 0, floodWarned = false, hungerT = 60, launching = null;
 function loadExtra(d) {
   state.ruinRecovered=!!d.ruinRecovered;
   satiety = typeof d.satiety==='number' ? Math.max(0,Math.min(1,d.satiety)) : 1;
@@ -1399,6 +1404,7 @@ function applyEv(e) {
   if (e.a === 'burn') ignite(e.i, true); if (e.a === 'douse') douse(e.i); if (e.a === 'burnout') burnOut(e.i, true);
   if (e.a === 'capsule') { state.capsuleFixed = true; capsuleGlow(); toast('Die Kapsel ist repariert!'); }
   if (e.a === 'launch') { const b = world.byId(e.id); if (b) launch(b, false); }
+  if (e.a === 'fixed') { const b = world.byId(e.id); if (b) b.broken = false; }
   if (e.a === 'broken') { const b = world.byId(e.id); if (b) { b.broken = true; toast(`${b.def.name} ist kaputt gegangen`, true); } }
 }
 function applyInv(p) {
@@ -1714,7 +1720,7 @@ function frame(dt, time, draw = true) {
     if (!coop.isGuest) hostHazards(dt);
     });
     safe(() => {
-    villagers.hungry = state.hungry; villagers.update(dt, time, 1 - sky.day, player.pos);
+    villagers.hungry = state.hungry; villagers.canRepair = !coop.isGuest; villagers.update(dt, time, 1 - sky.day, player.pos); repairSigns.update(world, time, camera.position);
     });
     safe(() => {
     v6Tick(dt, time);
@@ -1783,7 +1789,9 @@ async function boot() {
   physics.onSplash = (x, z, p) => { particles.splash(x, z, 12, 0.6 + p * 0.4); sound.splash(x, 0, z, 0.5 + p * 0.3); };
   genWorld(); cullResources=distantModels(scene,world.nodes); makePlayer();
   animals = new Animals(scene, nature.flowerSpots, particles, sound);
-  villagers = new Villagers(scene, world); minimap = new Minimap($('minimap')); pfx = new PlayerFx(scene, renderer, player);
+  villagers = new Villagers(scene, world); repairSigns = new RepairSigns(scene);
+  villagers.onRepair = (v, b) => { const s = b.def.size; toast(`${v.name} hat ${b.def.name} repariert`); particles.sparks(b.x + s / 2, b.y + 1, b.z + s / 2, 12); particles.dust(b.x + s / 2, b.y + .3, b.z + s / 2, 10); sound.thunk?.(b.x + s / 2, b.y, b.z + s / 2); hostEv({ a: 'fixed', id: b.id }); };
+  minimap = new Minimap($('minimap')); pfx = new PlayerFx(scene, renderer, player);
   sky.onLightning = lightningStrike;
   ports = new Ports(scene, world); emotes = new Emotes(scene, particles, sound); pet = new Pet(scene); race = new Race(scene);
   pet.pos.copy(player.pos); applySuit();

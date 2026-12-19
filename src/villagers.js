@@ -96,7 +96,7 @@ export function person(seed) {
 const damp = (o, k, v, f) => { o.rotation[k] += (v - o.rotation[k]) * f; };
 
 export class Villagers {
-  constructor(scene, world) { this.scene = scene; this.world = world; this.list = []; this.hungry = false; this.seed = 1; }
+  constructor(scene, world) { this.scene = scene; this.world = world; this.list = []; this.hungry = false; this.seed = 1; this.canRepair = true; this.onRepair = null; }
   sync() {
     const huts = this.world.buildings.filter(b => b.type === 'steinhuette');
     for (const h of huts) for (let k = 0; k < 2; k++) if (!this.list.some(v => v.hut === h && v.k === k)) {
@@ -108,6 +108,16 @@ export class Villagers {
     for (const v of [...this.list]) if (!huts.includes(v.hut)) { this.scene.remove(v.g); this.list.splice(this.list.indexOf(v), 1); }
   }
   get count() { return this.list.length; }
+  // nearest broken building around the hut that nobody else is fixing yet
+  repairFor(v) {
+    let best = null, bd = 30;
+    for (const b of this.world.buildings) {
+      if (!b.broken || this.list.some(o => o !== v && o.fix === b)) continue;
+      const d = Math.hypot(b.x + b.def.size / 2 - v.hut.x - 1.5, b.z + b.def.size / 2 - v.hut.z - 1.5);
+      if (d < bd) { bd = d; best = b; }
+    }
+    return best;
+  }
   jobFor(v) {
     let best = null, bd = 16;
     for (const b of this.world.buildings) {
@@ -124,9 +134,12 @@ export class Villagers {
     for (const v of this.list) {
       v.t -= dt; v.bub.visible = this.hungry && Math.sin(t * 4) > -0.3;
       const sleep = night > 0.75;
+      if (v.fix && (!v.fix.broken || !this.world.buildings.includes(v.fix))) { if (v.fix.fixer === v) { v.fix.fixer = null; v.fix.fixProg = 0; } v.fix = null; if (v.goal === 'repair') { v.state = 'idle'; v.t = 0; } }
+      if (v.t <= 0 && !sleep && !v.fix && this.canRepair) { const fb = this.repairFor(v);
+        if (fb) { v.fix = fb; v.job = null; v.rep = 0; const sz = fb.def.size, a = Math.random() * 6.28; v.target = new THREE.Vector3(fb.x + sz / 2 + Math.cos(a) * (sz / 2 + 0.55), 0, fb.z + sz / 2 + Math.sin(a) * (sz / 2 + 0.55)); v.state = 'walk'; v.goal = 'repair'; v.t = 40; } }
       if (v.t <= 0) {
         v.t = 6 + Math.random() * 8;
-        if (sleep) { v.job = null; v.state = 'walk'; v.target = new THREE.Vector3(v.hut.x + 1.5, v.hut.y, v.hut.z + 1.6); v.goal = 'sleep'; }
+        if (sleep) { v.job = null; if (v.fix) { v.fix.fixer = null; v.fix = null; } v.state = 'walk'; v.target = new THREE.Vector3(v.hut.x + 1.5, v.hut.y, v.hut.z + 1.6); v.goal = 'sleep'; }
         else { const was = v.job; v.job = this.jobFor(v); v.state = 'walk'; v.basket.visible = !!was && !v.job;
           if (v.job) { const s = v.job.def.size, a = Math.random() * 6.28; v.target = new THREE.Vector3(v.job.x + s / 2 + Math.cos(a) * (s / 2 + 0.6), 0, v.job.z + s / 2 + Math.sin(a) * (s / 2 + 0.6)); v.goal = 'work'; }
           else { v.target = new THREE.Vector3(v.hut.x + 1.5 + (Math.random() - .5) * 7, 0, v.hut.z + 1.5 + (Math.random() - .5) * 7); v.goal = 'idle'; } }
@@ -143,9 +156,15 @@ export class Villagers {
       const moving = v.spd > 0.1, k = v.spd / 1.5;
       v.walk += dt * v.spd * 6;
       v.g.position.set(v.pos.x, v.visY + Math.abs(Math.sin(v.walk)) * 0.035 * k, v.pos.z);
-      const working = v.state === 'work' && v.job && this.world.buildings.includes(v.job);
+      const repairing = v.state === 'repair' && v.fix && v.fix.broken;
+      if (repairing) {
+        const b = v.fix; b.fixer = v; v.face = Math.atan2(-(b.z + b.def.size / 2 - v.pos.z), b.x + b.def.size / 2 - v.pos.x);
+        v.rep = (v.rep || 0) + dt * (this.hungry ? 0.5 : 1); b.fixProg = v.rep / 8;
+        if (v.rep >= 8 && this.canRepair) { b.broken = false; b.fixer = null; b.fixProg = 0; v.fix = null; v.state = 'idle'; v.t = 1; this.onRepair?.(v, b); }
+      }
+      const working = (v.state === 'work' && v.job && this.world.buildings.includes(v.job)) || repairing;
       const near = playerPos && v.g.visible && v.pos.distanceTo(playerPos) < 3.5 && !working;
-      if (working) { const b = v.job; v.face = Math.atan2(-(b.z + b.def.size / 2 - v.pos.z), b.x + b.def.size / 2 - v.pos.x); if (!this.hungry) boost.set(b.id, Math.min(1.9, (boost.get(b.id) || 1) + 0.3)); }
+      if (working && !repairing) { const b = v.job; v.face = Math.atan2(-(b.z + b.def.size / 2 - v.pos.z), b.x + b.def.size / 2 - v.pos.x); if (!this.hungry) boost.set(b.id, Math.min(1.9, (boost.get(b.id) || 1) + 0.3)); }
       if (near) v.face = Math.atan2(-(playerPos.z - v.pos.z), playerPos.x - v.pos.x);
       let df = v.face - v.g.rotation.y; df = Math.atan2(Math.sin(df), Math.cos(df)); v.g.rotation.y += df * Math.min(1, dt * 6);
       // walk cycle with knees and elbows

@@ -1,5 +1,11 @@
 # Changelog
 
+- v1.4 – Häuser
+  - Reparatur-Zeichen: Über kaputten Gebäuden schwebt ein rotes 🔧. Repariert gerade ein Dorfbewohner, wird es ein oranges 🔨 mit Fortschrittsbalken.
+  - Dorfbewohner flicken kaputte Gebäude in der Nähe ihrer Hütte selbst (ca. 8 Sekunden, hungrig langsamer). Du kannst weiterhin selbst mit E reparieren.
+  - Neue begehbare Häuser im Hausbau-Menü: Kleines Haus (2×2), Wohnhaus (3×3), Grosses Haus (4×4) und Stadthaus mit zwei Stockwerken. Immer symmetrisch: Steinsockel, Dielenboden, Fachwerkwände, Fenster mit Läden und Blumenkästen, Tür in der Mitte, Holzdecke mit Balken, Satteldach mit Ziegeln, First und Kamin.
+  - Gehst du hinein, wird das Dach ausgeblendet, damit du drinnen alles siehst.
+
 - v1.3 – Abenteuer
   - Intro-Cutscene: Sonnensturm, Absturz der Kapsel, Landung und das Ziel. Im Koop sieht man die Mitspieler. Jederzeit im Pausenmenü: „Intro ansehen“.
   - LUMA spricht nicht mehr (Stimme wieder entfernt).
