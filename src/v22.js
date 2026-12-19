@@ -22,7 +22,7 @@ const LIFT = [
 export function createV22(ctx) {
   const { scene, player, state: S, toast, give, sound, renderer } = ctx;
   const world = () => ctx.world;
-  S.moon ||= { mods: [], stock: {}, day: -1 }; S.lift ||= {}; S.city ||= 0; S.taxDay ??= -1;
+  S.moonbase ||= { mods: [], stock: {}, day: -1 }; S.lift ||= {}; S.city ||= 0; S.taxDay ??= -1;
   const css = document.createElement('style');
   css.textContent = `#v22hint{position:fixed;left:50%;bottom:178px;transform:translateX(-50%);padding:7px 13px;font-weight:700;font-size:13.5px;z-index:4}
   #v22city{position:fixed;right:14px;top:150px;padding:6px 11px;font-weight:800;font-size:13px;cursor:pointer;z-index:3}#v22drought{position:fixed;left:50%;top:14px;transform:translateX(-50%);padding:6px 12px;font-weight:800;z-index:3}
@@ -149,18 +149,18 @@ export function createV22(ctx) {
     for (const b of w.buildings) if (b.type === 'bewaesserung') { const s = b.obj.getObjectByName('spin'); if (s && b.wet) s.rotation.y += dt * 4; }
   }
   // ------------------------------------------------------------------ moon base
-  function moonPay() { const d = day(); if (S.moon.day === d) return; S.moon.day = d; const f = S.moon.mods.includes('kuppel') ? 1.5 : 1, st = S.moon.stock;
-    if (S.moon.mods.includes('bohrer')) st.mondgestein = (st.mondgestein || 0) + Math.round(6 * f);
-    if (S.moon.mods.includes('helium')) st.helium3 = (st.helium3 || 0) + Math.round(2 * f);
-    if (S.moon.mods.includes('labor')) st.chip = (st.chip || 0) + Math.round(1 * f); ctx.markDirty(); }
+  function moonPay() { const d = day(); if (S.moonbase.day === d) return; S.moonbase.day = d; const f = S.moonbase.mods.includes('kuppel') ? 1.5 : 1, st = S.moonbase.stock;
+    if (S.moonbase.mods.includes('bohrer')) st.mondgestein = (st.mondgestein || 0) + Math.round(6 * f);
+    if (S.moonbase.mods.includes('helium')) st.helium3 = (st.helium3 || 0) + Math.round(2 * f);
+    if (S.moonbase.mods.includes('labor')) st.chip = (st.chip || 0) + Math.round(1 * f); ctx.markDirty(); }
   function moon() {
     if (!done('rakete')) return modal('<h2>🌙 Mondbasis</h2><p>Erforsche zuerst die Rakete bei LUMA. Dann kannst du eine Basis auf dem Mond bauen.</p>');
-    const st = S.moon.stock, stockTxt = Object.entries(st).filter(([, n]) => n > 0).map(([k, n]) => `${n} ${nm(k)}`).join(', ') || 'leer', canFly = S.moon.mods.includes('lande'), fuel = (S.inv.treibstoff || 0) >= 2 ? 'treibstoff' : 'kohle', fuelN = fuel === 'treibstoff' ? 2 : 20;
+    const st = S.moonbase.stock, stockTxt = Object.entries(st).filter(([, n]) => n > 0).map(([k, n]) => `${n} ${nm(k)}`).join(', ') || 'leer', canFly = S.moonbase.mods.includes('lande'), fuel = (S.inv.treibstoff || 0) >= 2 ? 'treibstoff' : 'kohle', fuelN = fuel === 'treibstoff' ? 2 : 20;
     const m = modal(`<h2>🌙 Mondbasis</h2><p>Die Basis arbeitet jeden Tag. Mit einer Frachtrakete holst du die Waren auf die Insel. Helium-3 und Mondgestein brauchst du für den Weltraumlift.</p>
-      <div class="v17list">${MOON_MODS.map(([id, ic, n, need, d]) => { const b = S.moon.mods.includes(id), can = (id === 'lande' || canFly) && has(need);
+      <div class="v17list">${MOON_MODS.map(([id, ic, n, need, d]) => { const b = S.moonbase.mods.includes(id), can = (id === 'lande' || canFly) && has(need);
         return `<div class="v17row"><div class="v17big">${ic}</div><div class="i"><b>${n}</b><br><small>${d}</small><br><small>${b ? '✓ gebaut' : needTxt(need)}</small></div><button data-m="${id}" ${b || !can ? 'disabled' : ''}>${b ? '✓' : 'Bauen'}</button></div>`; }).join('')}</div>
       <h3>📦 Lager auf dem Mond: ${stockTxt}</h3><button class="v17btn" id="v22fly" ${!canFly || stockTxt === 'leer' || (!S.creative && (S.inv[fuel] || 0) < fuelN) ? 'disabled' : ''}>🚀 Frachtrakete schicken (${fuelN} ${nm(fuel)})</button>`);
-    m.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { const mod = MOON_MODS.find(x => x[0] === b.dataset.m); if (!has(mod[3])) return; pay(mod[3]); S.moon.mods.push(mod[0]); ctx.markDirty(); toast(`🌙 ${mod[2]} steht auf dem Mond!`); moon(); });
+    m.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { const mod = MOON_MODS.find(x => x[0] === b.dataset.m); if (!has(mod[3])) return; pay(mod[3]); S.moonbase.mods.push(mod[0]); ctx.markDirty(); toast(`🌙 ${mod[2]} steht auf dem Mond!`); moon(); });
     m.querySelector('#v22fly').onclick = () => { if (!S.creative) ctx.spendItem(fuel, fuelN); const got = []; for (const [k, n] of Object.entries(st)) if (n > 0) { give(k, n); got.push(`${n} ${nm(k)}`); st[k] = 0; }
       ctx.markDirty(); toast(`🚀 Die Frachtrakete ist gelandet: ${got.join(', ')}`); m.remove(); ctx.launchFx?.(); };
   }
