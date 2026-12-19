@@ -1,5 +1,19 @@
 # Changelog
 
+- v2.4 – Wasser und Lava
+  - Wasserphysik: Gruben unter dem Meeresspiegel laufen voll, wenn sie ans Meer stossen. Wasser fliesst bergab, verteilt sich und füllt Senken. In tiefem Wasser schwimmt man.
+  - Wasserpumpe (Wasserrad-Forschung): pumpt Wasser in die Grube vor ihr – eigene Seen und Häfen.
+  - Lavaphysik: Ab 55 m Tiefe quillt Lava aus dem Boden und fliesst langsam. Trifft sie Wasser, erstarrt sie zu Obsidian. Lava verbrennt dich.
+  - Erdwärme-Kraftwerk (Eisen-Forschung): Strom aus Lava in der Nähe.
+  - Tiefbohrer (Eisen-Forschung): bohrt mit Strom Mineralien aus 40 m Tiefe aufs Band.
+  - Grubenlift (Erzmine): fährt zwischen Grubenboden und Rand.
+  - Fossilien ab 6 m Tiefe und Museum (Dorf-Forschung) mit 8 Fossilien und 5 Fundstücken.
+  - Archäologie-Expedition: Fünf Grabungsstellen mit gelben Fahnen auf den äusseren Inseln erzählen die Geschichte der alten Siedler.
+  - Tiefenrekord mit Erfolgen bei 10, 25, 40 und 60 m und Bestenliste mit Freunden (im Museum).
+  - Feuerwerksrampe, und an Silvester und Neujahr gibt es nachts automatisch Feuerwerk.
+  - Erdbeben (selten): beschädigt Gebäude und legt neue Erzadern frei.
+  - Handelshafen (Holzsteg-Forschung): Handelsschiffe zu vier Nachbarinseln mit täglich wechselnden Angeboten.
+
 - v2.3 – Tief und hoch
   - Graben bis 60 m tief und Aufschütten bis 40 m hoch (vorher 7 m / 6 m), Schaufel gräbt schneller.
   - Gruben auf dem Land bleiben trocken, Wasser gibt es nur dort, wo von Anfang an Wasser war.

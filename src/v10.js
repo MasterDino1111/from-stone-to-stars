@@ -420,6 +420,7 @@ export function createV10(ctx) {
     }
     for (let tz = Math.floor(z - r); tz <= Math.ceil(z + r); tz++) for (let tx = Math.floor(x - r); tx <= Math.ceil(x + r); tx++) if (Math.abs(digAt(tx + .5, tz + .5)) > .12) nature.clearTile(tx, tz);
     refreshMesh(x - r - 1, z - r - 1, x + r + 1, z + r + 1);
+    digHook?.('apply', x, z, r);
     return vol;
   }
   function canDig(x, z) {
@@ -451,7 +452,7 @@ export function createV10(ctx) {
   const FINDS = [ // [from depth, item, chance]
     [1.5, 'stein', .5], [1.5, 'erz', .12], [5, 'stein', .6], [5, 'erz', .22], [5, 'zinn', .12], [5, 'kohle', .15], [12, 'eisenerz', .2], [12, 'kohle', .18], [12, 'gold', .05], [12, 'kristall', .03],
     [25, 'gold', .1], [25, 'kristall', .08], [25, 'eisenerz', .2], [25, 'diamant', .015], [40, 'obsidian', .25], [40, 'diamant', .04], [40, 'kristall', .12]];
-  let lastLayer = 0;
+  let lastLayer = 0, digHook = null;
   function digFinds(x, z) {
     const depth = -digAt(x, z), y = height(x, z), got = [];
     if (depth < 5) give('erde', 1);
@@ -461,6 +462,7 @@ export function createV10(ctx) {
     const li = LAYERS.reduce((a, l, i) => depth >= l[0] ? i : a, 0);
     if (li > lastLayer) { lastLayer = li; toast(`⛏️ ${Math.round(depth)} m tief – neue Schicht: ${LAYERS[li][1]}. Hier gibt es ${[...new Set(FINDS.filter(f => f[0] === LAYERS[li][0]).map(f => ITEMS[f[1]].name))].join(', ')}.`); }
     if (li < lastLayer && depth < LAYERS[lastLayer][0] - 3) lastLayer = li;
+    digHook?.('find', x, z, depth);
   }
   function remoteDig(a) { applyDig(a.x, a.z, a.s, a.p || 0, a.f); state.digDirty = true; }
   function setTool(t) {
@@ -648,7 +650,7 @@ export function createV10(ctx) {
     if (e.code === 'KeyZ') { scan(); return true; }
     return false;
   }
-  return { tick, key, harvestBonus, usePlace, openShop, openGalaxy, remoteDig, saveDig, loadDig, enterPlanet, fly, renderMoney, get tool() { return tool; }, get hit() { return hit; }, canDig, setTool, applyUpgrades,
+  return { setDigHook: f => { digHook = f; }, refreshMesh: (...a) => refreshMesh(...a), tick, key, harvestBonus, usePlace, openShop, openGalaxy, remoteDig, saveDig, loadDig, enterPlanet, fly, renderMoney, get tool() { return tool; }, get hit() { return hit; }, canDig, setTool, applyUpgrades,
     useBuilding(b) { if (b.type === 'ballon') { startBalloon(b); return true; } if (b.type !== 'verkauf') return false; openShop(); return true; }, earn, get balloon() { return balloon; }, collectOutpost, buildOutpost,
     light(sun, hemi, sc, renderer) { if (places.kind !== 'planet' || !planet) return; const b = planet.p.biome; sc.background = new THREE.Color(b.sky); sc.fog.color.set(b.fog); sc.fog.near = 30; sc.fog.far = 190;
       sun.intensity = b.glow ? 1.2 : 2.6; sun.color.set(b.glow ? '#ffd0e0' : '#fff6e0'); hemi.intensity = b.glow ? .8 : .6; hemi.color.set(b.sky); hemi.groundColor.set(b.ground[1]); renderer.toneMappingExposure = 1; },

@@ -263,7 +263,7 @@ export class World {
   // Everything within reach of a source or a linked pole gets power (belts and electric machines).
   net() {
     if (this._net && this._netT === this.tick) return this._net;
-    const on = this.buildings.filter(b => !b.broken && !b.paused && ((b.type==='akku'&&this.daylight<=.2&&b.charge>0&&!b.flooded)||(b.type==='generator'&&b.timer>0&&!b.flooded)||b.type === 'wasserrad' || b.type === 'damm' || (b.type === 'solarpanel' && this.daylight > 0.2)));
+    const on = this.buildings.filter(b => !b.broken && !b.paused && ((b.type==='akku'&&this.daylight<=.2&&b.charge>0&&!b.flooded)||(b.type==='generator'&&b.timer>0&&!b.flooded)||b.type === 'wasserrad' || b.type === 'damm' || (b.type === 'solarpanel' && this.daylight > 0.2) || (b.type === 'geothermie' && b.hot)));
     const seen = new Set(on), parent = new Map(), c = b => [b.x + b.def.size / 2, b.z + b.def.size / 2];
     for (let i = 0; i < on.length; i++) { const [ax, az] = c(on[i]);
       for (const m of this.buildings) if (m.def.relay && !seen.has(m) && !m.broken) { const [mx, mz] = c(m);

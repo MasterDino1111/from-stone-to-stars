@@ -28,6 +28,15 @@ export const CITY_DEFS = {
   bewaesserung: ['💦', 'Bewässerung', { holz: 2, kupfer: 1 }, 'Sprinkler für Felder bis 5 Felder weit. Muss höchstens 6 Felder vom Wasser entfernt stehen. Schützt vor Dürre und verdoppelt die Ernte.'],
   weltraumlift: ['🗼', 'Weltraumlift (Megaprojekt)', { stein: 40, eisen: 20 }, 'Das grösste Bauwerk: in 5 Abschnitten bis ins All. Mit E Material spenden.', { size: 3 }],
 };
+export const DEEP_DEFS = {
+  tiefbohrer: ['🛢️', 'Tiefbohrer', { eisen: 12, kupfer: 8, stein: 10 }, 'Bohrt mit Strom 40 m tief und legt Mineralien (Erz, Kohle, Gold, Kristalle, selten Diamanten) aufs Band davor. Ohne Band sammelt er bis 20 Stück – mit E abholen.', { size: 2, elec: true }],
+  grubenlift: ['🛗', 'Grubenlift', { holz: 6, eisen: 2 }, 'Mit E fährst du zwischen Grubenboden und Grubenrand hin und her.'],
+  wasserpumpe: ['🚰', 'Wasserpumpe', { holz: 4, kupfer: 3 }, 'Steht nah am Wasser (bis 6 Felder) und pumpt Wasser in die Grube vor ihr. So baust du eigene Seen.'],
+  geothermie: ['🌋', 'Erdwärme-Kraftwerk', { eisen: 15, kupfer: 10, stein: 20 }, 'Gibt viel Strom, wenn bis 4 Felder daneben Lava fliesst (ganz unten in einer 55-m-Grube).', { size: 2, relay: true, radius: 10 }],
+  museum: ['🏛️', 'Museum', { stein: 30, holz: 20, glas: 6 }, 'Stelle Fossilien aus der Tiefe und Fundstücke der Expedition aus. Mit E öffnen, auch Tiefenrekord und Expeditionskarte.', { size: 3 }],
+  feuerwerk: ['🎆', 'Feuerwerksrampe', { holz: 3, kohle: 3 }, 'Mit E ein Feuerwerk abschiessen (kostet 1 Kohle). An Silvester knallt es von selbst!'],
+  handelshafen: ['⚓', 'Handelshafen', { holz: 20, stein: 10 }, 'Schicke ein Handelsschiff zu den Nachbarinseln. Jede Insel will andere Waren, die Preise ändern sich täglich.', { size: 2 }],
+};
 export const DORF_DEFS = {
   auftragstafel: ['📋', 'Auftragstafel', { holz: 4 }, 'Hier hängen jeden Tag neue Aufträge deiner Dorfbewohner. Mit E lesen.'],
   leuchtturm_bau: ['🗼', 'Leuchtturm-Baustelle', { holz: 6 }, 'Gemeinschaftsprojekt: Alle spenden Material, bis der Leuchtturm steht. Mit E spenden.', { size: 2 }],
@@ -180,6 +189,32 @@ export function buildModular(id, g) {
       for (const x of [-1, 1]) for (const z of [-1, 1]) add(sg, '#c8ccd4', x * w / 2, y0 + 4, z * w / 2, .1, 8, .1);
       for (let k = 0; k < 4; k++) { add(sg, '#e0a030', 0, y0 + 1 + k * 2, w / 2, w, .06, .06); add(sg, '#e0a030', 0, y0 + 1 + k * 2, -w / 2, w, .06, .06); add(sg, '#e0a030', w / 2, y0 + 1 + k * 2, 0, .06, .06, w); add(sg, '#e0a030', -w / 2, y0 + 1 + k * 2, 0, .06, .06, w); }
       if (st === 5) { cyl(sg, '#d8dce4', 0, y0 + 8 + 60, 0, .05, 120, 6); const c = new T.Mesh(new T.BoxGeometry(.8, 1, .8), new T.MeshStandardMaterial({ color: '#ffd860', emissive: '#ff9a20', emissiveIntensity: .5 })); c.name = 'climber'; c.position.y = y0 + 10; sg.add(c); } }
+  }
+  else if (id === 'tiefbohrer') {
+    add(g, '#6a6e76', 0, .2, 0, 1.9, .4, 1.9); for (const x of [-1, 1]) for (const z of [-1, 1]) add(g, '#c49a30', x * .7, 1.6, z * .7, .12, 3.2, .12);
+    for (let y = .8; y < 3.2; y += .8) { add(g, '#c49a30', 0, y, .7, 1.4, .06, .06); add(g, '#c49a30', 0, y, -.7, 1.4, .06, .06); }
+    add(g, '#3a3f48', 0, 3.25, 0, 1.6, .2, 1.6); add(g, '#8a2a2a', .55, .7, .55, .5, .6, .5);
+    const d = new T.Group(); d.name = 'drill'; g.add(d); cyl(d, '#9aa0aa', 0, 1.8, 0, .12, 3.0, 8); for (let k = 0; k < 6; k++) add(d, '#5a5f68', 0, .5 + k * .45, 0, .34, .06, .1, { ry: k * .5 });
+  } else if (id === 'grubenlift') {
+    for (const x of [-1, 1]) add(g, '#c49a30', x * .4, 1.5, 0, .1, 3, .1); add(g, '#c49a30', 0, 3, 0, .9, .1, .12);
+    cyl(g, '#3a3a3a', 0, 2.85, 0, .14, .1, 10, { rx: Math.PI / 2 }); add(g, '#7a5a3a', 0, .15, 0, .8, .08, .8); for (const x of [-1, 1]) add(g, '#2a2a2a', x * .3, 1.55, 0, .02, 2.8, .02);
+  } else if (id === 'wasserpumpe') {
+    add(g, '#7a7f88', 0, .25, 0, .8, .5, .8); cyl(g, '#3f6f8a', 0, .8, 0, .18, .7, 10); add(g, '#3f6f8a', 0, 1.1, .35, .14, .14, .7); add(g, '#c49a30', .3, .7, 0, .08, .6, .08, { rz: .5 });
+  } else if (id === 'geothermie') {
+    add(g, '#5a5e66', 0, .3, 0, 1.9, .6, 1.9); cyl(g, '#d8dce4', -.45, 1.4, -.45, .38, 2.2, 12); cyl(g, '#d8dce4', .45, 1.1, -.45, .3, 1.6, 12);
+    add(g, '#8a2a2a', .4, .9, .45, .7, .6, .6); cyl(g, '#e86a20', -.45, 2.55, -.45, .3, .1, 12);
+  } else if (id === 'museum') {
+    add(g, '#d8d2c4', 0, .15, 0, 3, .3, 3); add(g, '#ece6d8', 0, 2.55, -1.3, 3, .3, .4);
+    for (let i = 0; i < 6; i++) cyl(g, '#f2ede2', -1.25 + i * .5, 1.35, 1.25, .1, 2.2, 10);
+    const tri = new T.Shape(); tri.moveTo(-1.6, 0); tri.lineTo(1.6, 0); tri.lineTo(0, .7); tri.closePath(); const t2 = new T.Mesh(new T.ExtrudeGeometry(tri, { depth: .3, bevelEnabled: false }), M('#ece6d8')); t2.position.set(0, 2.45, 1.1); g.add(t2);
+    add(g, '#ece6d8', 0, 2.5, 1.25, 3.2, .15, .4);
+    for (let i = 0; i < 13; i++) { const x = -1.2 + (i % 5) * .6, z = -.9 + Math.floor(i / 5) * .55; add(g, '#a8a296', x, .45, z, .32, .3, .32); const f = new T.Group(); f.name = 'f' + i; f.visible = false; f.position.set(x, .66, z); g.add(f);
+      i < 8 ? add(f, ['#c8b89a', '#a89070', '#e8e0d0', '#d8ccb0', '#d8ccb0', '#d8ccb0', '#d8ccb0', '#e8dcc0'][i], 0, .07, 0, .18, .14, .14) : add(f, ['#e0b040', '#8a6a4a', '#5a8a9a', '#c06040', '#9a7ab0'][i - 8], 0, .09, 0, .12, .18, .12); }
+  } else if (id === 'feuerwerk') {
+    add(g, '#7a5a3a', 0, .15, 0, .8, .3, .8); for (let i = 0; i < 4; i++) cyl(g, ['#d84a4a', '#4a8ad8', '#e0c040', '#5ab84a'][i], (i % 2 - .5) * .35, .6, (Math.floor(i / 2) - .5) * .35, .07, .6, 8, { rz: (i % 2 - .5) * .3 });
+  } else if (id === 'handelshafen') {
+    add(g, '#8a6a4a', 0, .12, 0, 2, .12, 2); for (const x of [-1, 1]) for (const z of [-1, 1]) cyl(g, '#5a4030', x * .9, .2, z * .9, .09, .8, 8);
+    add(g, '#a8784a', -.5, .6, -.5, .7, .7, .7); add(g, '#7a5a3a', .45, .45, -.6, .5, .5, .5); cyl(g, '#5a4030', .7, 1.4, .6, .06, 2.6, 6); add(g, '#d84a4a', .95, 2.5, .6, .5, .3, .02);
   }
   // ---------------------------------------------------------------- decorations
   else if (id === 'blumenbeet') {

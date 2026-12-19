@@ -1,0 +1,211 @@
+import * as THREE from 'three';
+import { ITEMS } from './data.js';
+import { DIG, DIGW, HALF_N, N as TN, height, height0, isWater, inIsland, R } from './terrain.js';
+import { supabase } from './save.js';
+// v2.4: water and lava physics in dug pits, deep drill, pit lift, water pump, geothermal power, fossils and museum,
+// depth record with friends, new year fireworks, earthquakes, trade with neighbour islands, archaeology expedition.
+
+const FOSSILS = ['Ammonit', 'Trilobit', 'Haizahn', 'Dino-Schädel', 'Dino-Rippen', 'Dino-Beine', 'Dino-Schwanz', 'Urzeit-Ei'];
+const RELICS = [
+  ['Goldene Maske', 'Die ersten Siedler kamen über das Meer. Ihr Anführer trug eine goldene Maske, die im Sonnenlicht leuchtete.'],
+  ['Bronzeschwert', 'Sie lernten, Kupfer und Zinn zu Bronze zu schmelzen – genau wie du. Dieses Schwert wurde nie benutzt.'],
+  ['Sternenkarte', 'Auf Tontafeln zeichneten sie die Sterne. Sie wussten, dass die Sonne alle paar hundert Jahre zornig wird.'],
+  ['Zahnrad aus Kupfer', 'Kurz vor dem grossen Sonnensturm bauten sie Maschinen. Ein Zahnrad wie dieses steckt vielleicht in deinem Wasserrad.'],
+  ['Kristallkugel', 'Die letzte Tafel: „Wer diese Kugel findet, soll die Sterne wieder erreichen.“ Jetzt bist du dran.'],
+];
+const ISLES = [['Nordinsel', '🌲'], ['Sonneninsel', '☀️'], ['Felseninsel', '🪨'], ['Fischerinsel', '🐟']];
+const GOODS = ['holz', 'stein', 'kohle', 'kupfer', 'glas', 'nahrung', 'eisen', 'bronze', 'zinn', 'fell'];
+
+export function createV24(ctx) {
+  const { scene, player, state: S, toast, give, sound, particles } = ctx;
+  const world = () => ctx.world;
+  S.fossils ||= {}; S.museum ||= []; S.deepest ||= 0; S.trade ||= {}; S.arch ||= []; S.fluid ||= null;
+  const css = document.createElement('style');
+  css.textContent = `#v24hint{position:fixed;left:50%;bottom:216px;transform:translateX(-50%);padding:7px 13px;font-weight:700;font-size:13.5px;z-index:4}`;
+  document.head.appendChild(css);
+  const el = (id, cls, html = '') => { const d = document.createElement('div'); d.id = id; d.className = cls; d.innerHTML = html; document.body.appendChild(d); return d; };
+  const hint = el('v24hint', 'panel hidden');
+  const modal = html => { document.querySelectorAll('.v10m').forEach(e => e.remove()); const m = el('v24m', 'v10m', `<div class="panel" style="max-width:760px;width:min(760px,95vw);max-height:90vh;overflow:auto"><button class="x">×</button>${html}</div>`); m.querySelector('.x').onclick = () => m.remove(); return m; };
+  const nm = k => ITEMS[k]?.name || k;
+  const day = () => Math.floor(ctx.sky.time / 600);
+  const near = (b, r) => Math.hypot(b.x + b.def.size / 2 - player.pos.x, b.z + b.def.size / 2 - player.pos.z) < r;
+
+  // ==================================================================== fluids
+  // One value per terrain grid point: water depth W and lava depth L. Sea cells (water from the start) are a fixed level 0.
+  const W = new Map(), L = new Map(), wake = new Set(), lavaSrc = new Set();
+  const idx = (ix, iz) => (iz + HALF_N) * DIGW + ix + HALF_N, gx = o => o % DIGW - HALF_N, gz = o => Math.floor(o / DIGW) - HALF_N;
+  const ground = o => height0(gx(o), gz(o)) + DIG[o], sea = o => height0(gx(o), gz(o)) < 0.05 && ground(o) < 0.05;
+  const NB = [1, -1, DIGW, -DIGW];
+  function wakeArea(x, z, r) { for (let iz = Math.floor(z - r - 2); iz <= Math.ceil(z + r + 2); iz++) for (let ix = Math.floor(x - r - 2); ix <= Math.ceil(x + r + 2); ix++) { const o = idx(ix, iz); if (o >= 0 && o < DIG.length) wake.add(o); } }
+  let stepT = 0, dirty = true;
+  function step() {
+    // newly dug cells: fill from the sea if lower than sea level and touching it; deep cells start a lava spring
+    for (const o of wake) { const g = ground(o), b0 = height0(gx(o), gz(o));
+      if (!sea(o) && g < -0.02 && NB.some(d => sea(o + d) || (W.get(o + d) || 0) + ground(o + d) > g + .02)) W.set(o, Math.max(W.get(o) || 0, .02));
+      if (b0 - g >= 55) { lavaSrc.add(o); L.set(o, Math.max(L.get(o) || 0, .3)); }
+      if (NB.some(d => (L.get(o + d) || 0) > .05)) L.set(o, L.get(o) || 0); }
+    wake.clear();
+    const dW = new Map(), dL = new Map(), add = (m, o, v) => m.set(o, (m.get(o) || 0) + v);
+    for (const [o, d] of W) { if (d < .003) { W.delete(o); dirty = true; continue; } const s = ground(o) + d;
+      for (const k of NB) { const n = o + k; if (n < 0 || n >= DIG.length) continue;
+        if (sea(n)) { if (s > 0.002) add(dW, o, -Math.min(d, (s - 0) * .2)); continue; }
+        const sn = ground(n) + (W.get(n) || 0), diff = s - sn; if (diff > .002) { const f = Math.min(d * .25, diff * .22); add(dW, o, -f); add(dW, n, f); } }
+      if (s < 0 && NB.some(k => sea(o + k))) add(dW, o, Math.min(.3, -s * .3)); }
+    for (const [o, v] of dW) { const nv = (W.get(o) || 0) + v; if (nv > .003) W.set(o, nv); else W.delete(o); dirty = true; }
+    for (const o of lavaSrc) { if (height0(gx(o), gz(o)) - ground(o) < 55) { lavaSrc.delete(o); continue; } L.set(o, Math.min(1.2, (L.get(o) || 0) + .02)); }
+    for (const [o, d] of L) { if (d < .01 && !lavaSrc.has(o)) { L.delete(o); dirty = true; continue; } const s = ground(o) + d;
+      for (const k of NB) { const n = o + k; if (n < 0 || n >= DIG.length) continue; const sn = ground(n) + (L.get(n) || 0), diff = s - sn; if (diff > .02) { const f = Math.min(d * .06, diff * .05); add(dL, o, -f); add(dL, n, f); } } }
+    for (const [o, v] of dL) { const nv = (L.get(o) || 0) + v; if (nv > .01) L.set(o, nv); else L.delete(o); dirty = true; }
+    // lava meets water: it cools to obsidian rock with a puff of steam
+    for (const [o] of L) if ((W.get(o) || 0) > .05 || NB.some(k => (W.get(o + k) || 0) > .2)) { const x = gx(o), z = gz(o); L.delete(o); lavaSrc.delete(o); W.set(o, Math.max(0, (W.get(o) || 0) - .3)); DIG[o] += .5;
+      ctx.refreshMesh(x - 1, z - 1, x + 1, z + 1); particles.smoke?.(x, ground(o) + .5, z, 1.2); if (Math.hypot(x - player.pos.x, z - player.pos.z) < 12 && Math.random() < .3) { give('obsidian', 1); toast('Zisch! Lava trifft Wasser und erstarrt zu Obsidian.'); } dirty = true; }
+  }
+  // rendering: one flat tile per wet grid point
+  const geo = new THREE.PlaneGeometry(1.02, 1.02).rotateX(-Math.PI / 2), MAXI = 15000;
+  const wMesh = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({ color: '#2f7fa6', transparent: true, opacity: .72, roughness: .15, metalness: .1, depthWrite: false }), MAXI);
+  const lMesh = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({ color: '#ff5a10', emissive: '#ff4a00', emissiveIntensity: 1.4, roughness: .8 }), MAXI);
+  wMesh.count = lMesh.count = 0; wMesh.frustumCulled = lMesh.frustumCulled = false; wMesh.renderOrder = 3; scene.add(wMesh, lMesh);
+  const tmp = new THREE.Matrix4(); let drawT = 0;
+  function draw(t) {
+    let i = 0; for (const [o, d] of W) { if (d < .02 || i >= MAXI) continue; tmp.makeTranslation(gx(o), ground(o) + d, gz(o)); wMesh.setMatrixAt(i++, tmp); } wMesh.count = i; wMesh.instanceMatrix.needsUpdate = true;
+    i = 0; for (const [o, d] of L) { if (d < .02 || i >= MAXI) continue; tmp.makeTranslation(gx(o), ground(o) + d, gz(o)); lMesh.setMatrixAt(i++, tmp); } lMesh.count = i; lMesh.instanceMatrix.needsUpdate = true;
+    lMesh.material.emissiveIntensity = 1.2 + Math.sin(t * 3) * .25; dirty = false;
+  }
+  const at = (x, z) => idx(Math.round(x), Math.round(z));
+  // floor for the player: swim on deep water, null otherwise
+  function swimFloor(x, z) { const o = at(x, z), d = W.get(o) || 0; return d > .6 ? ground(o) + d - .45 : null; }
+  let safe = null, burnT = 0;
+  function lavaCheck(dt) {
+    const o = at(player.pos.x, player.pos.z), d = L.get(o) || 0; burnT -= dt;
+    if (d > .05 && player.pos.y < ground(o) + d + .3) { if (burnT <= 0) { burnT = 1.5; toast('🔥 Aua, Lava! Zurück an den Rand.', true); particles.sparks?.(player.pos.x, player.pos.y + .5, player.pos.z, 20); }
+      if (safe) { player.pos.x = safe.x; player.pos.z = safe.z; player.pos.y = safe.y + .5; player.vy = 3; } }
+    else if (!d && !(W.get(o) > .6) && Math.random() < .1) safe = player.pos.clone();
+  }
+  function saveFluids() { const w = [], l = []; for (const [o, d] of W) if (d > .01 && w.length < 30000) w.push(o, Math.round(d * 100)); for (const [o, d] of L) if (d > .01 && l.length < 20000) l.push(o, Math.round(d * 100)); return { w, l }; }
+  function loadFluids(f) { W.clear(); L.clear(); lavaSrc.clear(); if (!f) return; for (let i = 0; i < (f.w || []).length; i += 2) W.set(f.w[i], f.w[i + 1] / 100); for (let i = 0; i < (f.l || []).length; i += 2) { L.set(f.l[i], f.l[i + 1] / 100); const o = f.l[i]; if (height0(gx(o), gz(o)) - ground(o) >= 55) lavaSrc.add(o); } dirty = true; }
+
+  // ==================================================================== dig hook: fossils, depth record, fluids
+  let recT = 0;
+  ctx.v10.setDigHook((kind, x, z, v) => {
+    if (kind === 'apply') { wakeArea(x, z, v); return; }
+    const depth = v;
+    if (depth > 6 && Math.random() < .025) { const missing = FOSSILS.map((_, i) => i).filter(i => !S.fossils[i] && !S.museum.includes(i)), i = missing.length && Math.random() < .7 ? missing[Math.floor(Math.random() * missing.length)] : Math.floor(Math.random() * FOSSILS.length);
+      S.fossils[i] = (S.fossils[i] || 0) + 1; toast(`🦴 Fossil gefunden: ${FOSSILS[i]}! Bring es ins Museum.`); particles.sparks?.(x, height(x, z) + .3, z, 10); ctx.markDirty(); }
+    if (depth > S.deepest + .5) { const old = S.deepest; S.deepest = +depth.toFixed(1); for (const m of [10, 25, 40, 60]) if (old < m && S.deepest >= m) { toast(`🏆 Tiefenrekord: ${m} m! ${m >= 60 ? 'Tiefer geht es nicht!' : ''}`); ctx.earn(m * 5); }
+      ctx.markDirty(); if (performance.now() - recT > 15000) { recT = performance.now(); uploadDepth(); } }
+  });
+  async function uploadDepth() { try { const { data } = await supabase.auth.getUser(); if (data?.user) await supabase.from('spieler').update({ tiefe: Math.floor(S.deepest) }).eq('user_id', data.user.id); } catch { /* offline */ } }
+
+  // ==================================================================== museum, depth record, expedition map
+  const SITES = (() => { const out = [], rnd = (s => () => (s = (s * 16807) % 2147483647) / 2147483647)(4242);
+    for (let k = 0; k < 4000 && out.length < 5; k++) { const a = rnd() * 6.28, r = R * (.62 + rnd() * .33), x = Math.cos(a) * r, z = Math.sin(a) * r;
+      if (inIsland(x, z) && height0(x, z) > .8 && !out.some(p => Math.hypot(p[0] - x, p[1] - z) < R * .35)) out.push([Math.round(x), Math.round(z)]); }
+    return out; })();
+  const siteObjs = SITES.map(([x, z], i) => { const g = new THREE.Group(), M = c => new THREE.MeshStandardMaterial({ color: c, flatShading: true });
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(.05, .05, 2.4, 6), M('#6a4a30')); pole.position.y = 1.2; g.add(pole);
+    const flag = new THREE.Mesh(new THREE.BoxGeometry(.6, .35, .02), M('#e0b040')); flag.position.set(.32, 2.2, 0); g.add(flag);
+    for (let k = 0; k < 4; k++) { const rope = new THREE.Mesh(new THREE.BoxGeometry(3, .04, .04), M('#d8c8a0')); rope.position.set(0, .5, 0); rope.rotation.y = k * Math.PI / 2; rope.translateZ(1.5); g.add(rope); }
+    const mound = new THREE.Mesh(new THREE.ConeGeometry(1.1, .5, 8), M('#8a6a4a')); mound.position.y = .2; mound.name = 'mound'; g.add(mound);
+    g.position.set(x, height(x, z), z); scene.add(g); return g; });
+  const dir = (x, z) => { const a = Math.atan2(z - player.pos.z, x - player.pos.x) * 180 / Math.PI; return ['Osten', 'Südosten', 'Süden', 'Südwesten', 'Westen', 'Nordwesten', 'Norden', 'Nordosten'][Math.round(((a + 360) % 360) / 45) % 8]; };
+  async function museum(b, tab = 'f') {
+    const tabs = `<div class="v17tabs">${[['f', '🦴 Ausstellung'], ['x', '📜 Expedition'], ['r', '🏆 Tiefenrekord']].map(([k, n]) => `<button data-tab="${k}" class="${k === tab ? 'on' : ''}">${n}</button>`).join('')}</div>`;
+    let html = '';
+    if (tab === 'f') { const all = [...FOSSILS.map((n, i) => [i, n, '🦴']), ...RELICS.map((r, i) => [8 + i, r[0], '🏺'])];
+      html = `<h2>🏛️ Museum</h2><p>${S.museum.length} von ${all.length} Stücken ausgestellt. Für jedes Stück gibt es 50 Münzen, für die ganze Sammlung 1000.</p><div class="v17list">${all.map(([i, n, ic]) => { const shown = S.museum.includes(i), have = i < 8 ? S.fossils[i] > 0 : S.arch.includes(i - 8);
+        return `<div class="v17row"><div class="v17big">${shown ? ic : '❔'}</div><div class="i"><b>${shown || have ? n : '???'}</b><br><small>${shown ? 'ausgestellt' : have ? 'im Rucksack – jetzt ausstellen!' : i < 8 ? 'Tief graben (ab 6 m)' : 'Bei der Expedition finden'}</small></div><button data-give="${i}" ${shown || !have ? 'disabled' : ''}>${shown ? '✓' : 'Ausstellen'}</button></div>`; }).join('')}</div>`; }
+    if (tab === 'x') html = `<h2>📜 Expedition</h2><p>Auf den äusseren Inseln liegen fünf Grabungsstellen mit gelben Fahnen. Geh hin und grab mit E. Jedes Fundstück erzählt ein Stück Geschichte.</p><div class="v17list">${SITES.map(([x, z], i) => { const done = S.arch.includes(i);
+      return `<div class="v17row"><div class="v17big">${done ? '🏺' : '🚩'}</div><div class="i"><b>${done ? RELICS[i][0] : `Grabungsstelle ${i + 1}`}</b><br><small>${done ? RELICS[i][1] : `${Math.round(Math.hypot(x - player.pos.x, z - player.pos.z))} m Richtung ${dir(x, z)}`}</small></div></div>`; }).join('')}</div>`;
+    if (tab === 'r') { let rows = `<p>Dein Rekord: <b>${S.deepest} m</b></p>`;
+      try { const { data } = await supabase.from('spieler').select('name,tiefe').order('tiefe', { ascending: false }).limit(20); if (data?.length) rows += `<div class="v17list">${data.map((r, i) => `<div class="v17row"><div class="v17big">${['🥇', '🥈', '🥉'][i] || i + 1}</div><div class="i"><b>${r.name || 'Spieler'}</b></div><b>${r.tiefe || 0} m</b></div>`).join('')}</div>`; else rows += '<p><small>Noch keine Freunde mit Tiefenrekord.</small></p>'; } catch { rows += '<p><small>Bestenliste gerade nicht erreichbar.</small></p>'; }
+      html = `<h2>🏆 Tiefenrekord</h2><p>Wer gräbt am tiefsten? Du und deine Freunde (Freunde unter 👥).</p>${rows}`; }
+    const m = modal(tabs + html); m.querySelectorAll('[data-tab]').forEach(t => t.onclick = () => museum(b, t.dataset.tab));
+    m.querySelectorAll('[data-give]').forEach(btn => btn.onclick = () => { const i = +btn.dataset.give; if (i < 8) S.fossils[i]--; S.museum.push(i); ctx.earn(50); toast(`🏛️ ${i < 8 ? FOSSILS[i] : RELICS[i - 8][0]} ist jetzt im Museum! +50 Münzen`);
+      if (S.museum.length === 13) { ctx.earn(1000); toast('🎉 Die Sammlung ist komplett! +1000 Münzen'); } showMuseum(); ctx.markDirty(); museum(b, 'f'); });
+  }
+  function showMuseum() { for (const b of world()?.buildings || []) if (b.type === 'museum') for (let i = 0; i < 13; i++) { const f = b.obj.getObjectByName('f' + i); if (f) f.visible = S.museum.includes(i); } }
+  const dig = {};
+  function excavate(i) { dig[i] = (dig[i] || 0) + 1; player.swing = 1; const [x, z] = SITES[i]; particles.dust?.(x, height(x, z) + .3, z, 12, '#8a6a4a'); sound.step?.(x, height(x, z), z, false);
+    if (dig[i] < 5) return toast(`⛏️ Graben … ${dig[i]}/5`);
+    S.arch.push(i); ctx.markDirty(); const g = siteObjs[i].getObjectByName('mound'); if (g) g.visible = false; ctx.earn(150);
+    modal(`<h2>🏺 ${RELICS[i][0]}</h2><p><i>${RELICS[i][1]}</i></p><p>+150 Münzen. Stelle es im Museum aus! (${S.arch.length}/5 Fundstücke)</p>`); }
+
+  // ==================================================================== machines
+  const DRILL = [['erz', 20], ['kohle', 18], ['eisenerz', 16], ['stein', 20], ['zinn', 10], ['gold', 6], ['kristall', 4], ['diamant', .8]];
+  function drillPick() { const sum = DRILL.reduce((a, d) => a + d[1], 0); let r = Math.random() * sum; for (const [k, w] of DRILL) if ((r -= w) <= 0) return k; return 'stein'; }
+  function pumpWet(b) { for (let x = -6; x <= 6; x++) for (let z = -6; z <= 6; z++) if (x * x + z * z <= 36 && isWater(b.x + .5 + x, b.z + .5 + z)) return true; return false; }
+  function lift(b) { let lo = 1e9, hi = -1e9; for (let x = -4; x <= 4; x++) for (let z = -4; z <= 4; z++) { const h = height(b.x + .5 + x, b.z + .5 + z); lo = Math.min(lo, h); hi = Math.max(hi, h); }
+    const up = player.pos.y < (lo + hi) / 2; let best = null, bd = 1e9; for (let x = -4; x <= 4; x++) for (let z = -4; z <= 4; z++) { const px = b.x + .5 + x, pz = b.z + .5 + z, h = height(px, pz), d = Math.abs(h - (up ? hi : lo)) + Math.hypot(x, z) * .05; if (d < bd) { bd = d; best = [px, pz, h]; } }
+    ctx.fade(() => { player.pos.set(best[0], best[2] + .1, best[1]); player.vy = 0; toast(up ? '🛗 Oben am Grubenrand' : '🛗 Unten in der Grube'); }); }
+  function harbour(b) {
+    const d = day(), ship = S.trade[`${b.x},${b.z}`];
+    const offer = i => { const r = (s => () => (s = (s * 16807) % 2147483647) / 2147483647)(d * 31 + i * 7 + 1); r(); const want = GOODS[Math.floor(r() * GOODS.length)]; let give2; do give2 = GOODS[Math.floor(r() * GOODS.length)]; while (give2 === want); return { want, give: give2, rate: +(0.6 + r() * 1.1).toFixed(2) }; };
+    if (ship && Date.now() < ship.back) return modal(`<h2>⚓ Handelshafen</h2><p>Dein Schiff ist unterwegs zur ${ISLES[ship.i][0]} und kommt in ${Math.ceil((ship.back - Date.now()) / 1000)} Sekunden zurück.</p>`);
+    if (ship) { give(ship.get, ship.n); toast(`⛵ Das Schiff ist zurück von der ${ISLES[ship.i][0]}: +${ship.n} ${nm(ship.get)}`); delete S.trade[`${b.x},${b.z}`]; ctx.markDirty(); }
+    const m = modal(`<h2>⚓ Handelshafen</h2><p>Die Nachbarinseln tauschen jeden Tag andere Waren. Eine Fahrt dauert 90 Sekunden.</p><div class="v17list">${ISLES.map(([n, ic], i) => { const o = offer(i);
+      return `<div class="v17row"><div class="v17big">${ic}</div><div class="i"><b>${n}</b><br><small>will ${nm(o.want)} · gibt ${nm(o.give)} (1 → ${o.rate}) · du hast ${S.inv[o.want] || 0}</small></div>${[10, 25, 50].map(k => `<button data-i="${i}" data-n="${k}" ${(S.inv[o.want] || 0) < k ? 'disabled' : ''}>${k}</button>`).join('')}</div>`; }).join('')}</div>`);
+    m.querySelectorAll('[data-i]').forEach(btn => btn.onclick = () => { const i = +btn.dataset.i, n = +btn.dataset.n, o = offer(i); if ((S.inv[o.want] || 0) < n) return;
+      ctx.spendItem(o.want, n); S.trade[`${b.x},${b.z}`] = { i, get: o.give, n: Math.max(1, Math.round(n * o.rate)), back: Date.now() + 90000 }; ctx.markDirty(); m.remove(); toast(`⛵ Das Schiff segelt zur ${ISLES[i][0]} …`); });
+  }
+
+  // ==================================================================== fireworks
+  const sparks = [], sparkGeo = new THREE.BufferGeometry(), MAXS = 3000, sp = new Float32Array(MAXS * 3), sc = new Float32Array(MAXS * 3);
+  sparkGeo.setAttribute('position', new THREE.BufferAttribute(sp, 3)); sparkGeo.setAttribute('color', new THREE.BufferAttribute(sc, 3));
+  const sparkPts = new THREE.Points(sparkGeo, new THREE.PointsMaterial({ size: .5, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })); sparkPts.frustumCulled = false; scene.add(sparkPts);
+  const rockets = [];
+  function launch(x, z, y0) { rockets.push({ p: new THREE.Vector3(x, y0, z), v: new THREE.Vector3((Math.random() - .5) * 2, 18 + Math.random() * 6, (Math.random() - .5) * 2), t: 1 + Math.random() * .5, c: new THREE.Color().setHSL(Math.random(), 1, .6) }); sound.whoosh?.(); }
+  function burst(r) { const n = 120; for (let i = 0; i < n && sparks.length < MAXS; i++) { const v = new THREE.Vector3().randomDirection().multiplyScalar(6 + Math.random() * 4); sparks.push({ p: r.p.clone(), v, t: 1.6 + Math.random() * .6, c: Math.random() < .2 ? new THREE.Color('#ffffff') : r.c }); } sound.thunk?.(r.p.x, r.p.y, r.p.z); }
+  function updateFireworks(dt) {
+    for (const r of [...rockets]) { r.t -= dt; r.v.y -= 6 * dt; r.p.addScaledVector(r.v, dt); if (sparks.length < MAXS) sparks.push({ p: r.p.clone(), v: new THREE.Vector3(), t: .35, c: new THREE.Color('#ffd27a') }); if (r.t <= 0) { burst(r); rockets.splice(rockets.indexOf(r), 1); } }
+    let i = 0; for (const s of [...sparks]) { s.t -= dt; if (s.t <= 0) { sparks.splice(sparks.indexOf(s), 1); continue; } s.v.y -= 4 * dt; s.v.multiplyScalar(1 - dt * .9); s.p.addScaledVector(s.v, dt); sp.set([s.p.x, s.p.y, s.p.z], i * 3); const k = Math.min(1, s.t); sc.set([s.c.r * k, s.c.g * k, s.c.b * k], i * 3); i++; }
+    sparkGeo.setDrawRange(0, i); sparkGeo.attributes.position.needsUpdate = sparkGeo.attributes.color.needsUpdate = true;
+  }
+  let nyT = 0;
+  function newYear(dt) { const d = new Date(), on = (d.getMonth() === 11 && d.getDate() === 31) || (d.getMonth() === 0 && d.getDate() === 1); if (!on || ctx.sky.day > .3) return;
+    nyT -= dt; if (nyT > 0) return; nyT = .6 + Math.random() * 1.2; const a = Math.random() * 6.28, r = 15 + Math.random() * 25; launch(player.pos.x + Math.cos(a) * r, player.pos.z + Math.sin(a) * r, height(player.pos.x, player.pos.z) + 1);
+    if (!S.nyShown) { S.nyShown = d.getFullYear(); toast('🎆 Frohes neues Jahr! Feuerwerk über der Insel!'); } }
+
+  // ==================================================================== earthquakes
+  let quakeT = 0, quakeDay = -1;
+  function quakes(dt) {
+    if (quakeT > 0) { quakeT -= dt; if (quakeT <= 0) ctx.setCamOverride(null); return; }
+    const d = day(), w = world(); if (ctx.coop.isGuest || quakeDay === d || w.buildings.length < 10) return; quakeDay = d; if (Math.random() > .05) return;
+    quakeT = 3.5; ctx.setCamOverride(cam => { const k = Math.min(1, quakeT) * .25; cam.position.x += (Math.random() - .5) * k; cam.position.y += (Math.random() - .5) * k; });
+    const list = w.buildings.filter(b => !b.broken && !b.def.walk); for (let k = 0; k < 2 && list.length; k++) ctx.breakBuilding(list.splice(Math.floor(Math.random() * list.length), 1)[0]);
+    let made = 0; for (let k = 0; k < 200 && made < 4; k++) { const x = Math.floor(player.pos.x + (Math.random() - .5) * 50), z = Math.floor(player.pos.z + (Math.random() - .5) * 50);
+      if (inIsland(x, z) && !isWater(x, z) && !w.at(x, z) && !w.nodeTiles.get(x + ',' + z)) { w.addNode(made % 2 ? 'erz' : 'zinn', x, z, 1, Math.random() * 6, 10); made++; } }
+    toast('🌍 Erdbeben! Zwei Gebäude sind beschädigt, aber der Boden hat neue Erzadern freigelegt.', true);
+  }
+
+  // ==================================================================== per frame
+  let prompt0 = null, machT = 0;
+  function tick(dt, t) {
+    const w = world(); if (!w || ctx.places?.kind) { hint.classList.add('hidden'); return; }
+    stepT -= dt; if (stepT <= 0 && (W.size || L.size || wake.size)) { stepT = .08; step(); }
+    drawT -= dt; if (drawT <= 0 && (dirty || L.size)) { drawT = .2; draw(t); }
+    lavaCheck(dt); updateFireworks(dt); newYear(dt); quakes(dt);
+    machT -= dt; if (machT <= 0) { machT = 1;
+      for (const b of w.buildings) {
+        if (b.type === 'tiefbohrer') { if (b.broken || !w.hasElec(b)) continue; b.dt = (b.dt || 0) + 1; if (b.dt >= 7) { b.dt = 0; const k = drillPick(); if (!w.push(b, k)) { b.buf ||= []; if (b.buf.length < 20) b.buf.push(k); } } }
+        if (b.type === 'wasserpumpe' && !b.broken) { if (b.wet === undefined || Math.random() < .05) b.wet = pumpWet(b); if (b.wet) { const [ox, oz] = w.outTile(b), o = idx(ox, oz); if (ground(o) < height0(ox, oz) - .3 || ground(o) < height(b.x + .5, b.z + .5) - .5) { W.set(o, (W.get(o) || 0) + .35); dirty = true; } } }
+        if (b.type === 'geothermie') { let hot = false; for (let x = -4; x <= 5 && !hot; x++) for (let z = -4; z <= 5 && !hot; z++) if ((L.get(idx(b.x + x, b.z + z)) || 0) > .05) hot = true; if (hot !== !!b.hot) { b.hot = hot; if (hot) toast('🌋 Das Erdwärme-Kraftwerk liefert Strom aus der Lava!'); } }
+      } }
+    for (const b of w.buildings) if (b.type === 'tiefbohrer' && w.hasElec(b)) { const d = b.obj.getObjectByName('drill'); if (d) d.rotation.y += dt * 6; }
+    prompt0 = null;
+    for (const b of w.buildings) { if (!near(b, b.def.size / 2 + 1.4)) continue;
+      if (b.type === 'museum') prompt0 = { t: 'E: Museum (Fossilien, Expedition, Tiefenrekord)', fn: () => museum(b) };
+      if (b.type === 'grubenlift') prompt0 = { t: 'E: Grubenlift fahren', fn: () => lift(b) };
+      if (b.type === 'feuerwerk') prompt0 = { t: 'E: Feuerwerk zünden (1 Kohle)', fn: () => { if ((S.inv.kohle || 0) < 1 && !S.creative) return toast('Du brauchst 1 Kohle.', true); if (!S.creative) ctx.spendItem('kohle', 1); for (let k = 0; k < 5; k++) setTimeout(() => launch(b.x + .5, b.z + .5, b.y + .8), k * 350); } };
+      if (b.type === 'handelshafen') prompt0 = { t: 'E: Handelshafen', fn: () => harbour(b) };
+      if (b.type === 'tiefbohrer' && b.buf?.length) prompt0 = { t: `E: ${b.buf.length} Mineralien abholen`, fn: () => { const c = {}; for (const k of b.buf) c[k] = (c[k] || 0) + 1; for (const [k, n] of Object.entries(c)) give(k, n); toast(`Abgeholt: ${Object.entries(c).map(([k, n]) => `${n} ${nm(k)}`).join(', ')}`); b.buf = []; } };
+      if (b.type === 'wasserpumpe') prompt0 = { t: b.wet ? 'Wasserpumpe läuft' : 'Die Pumpe ist zu weit vom Wasser weg (max. 6 Felder)', fn: () => {} };
+      if (b.type === 'geothermie') prompt0 = { t: b.hot ? '🌋 Liefert Strom aus der Lava' : 'Braucht Lava bis 4 Felder daneben (ganz unten in einer 55-m-Grube)', fn: () => {} };
+    }
+    SITES.forEach(([x, z], i) => { if (!S.arch.includes(i) && Math.hypot(x - player.pos.x, z - player.pos.z) < 2.5) prompt0 = { t: `E: Grabungsstelle ${i + 1} ausgraben`, fn: () => excavate(i) }; });
+    if (prompt0 && !ctx.getMode()) { hint.textContent = prompt0.t; hint.classList.remove('hidden'); } else hint.classList.add('hidden');
+  }
+  function key(e) { if (document.querySelector('.v10m')) return false; if (e.code === 'KeyE' && prompt0 && !ctx.getMode()) { prompt0.fn(); return true; } return false; }
+  function afterLoad() { loadFluids(S.fluid); showMuseum(); SITES.forEach((_, i) => { const g = siteObjs[i].getObjectByName('mound'); if (g) g.visible = !S.arch.includes(i); }); }
+  afterLoad();
+  return { tick, key, afterLoad, swimFloor, saveFluids };
+}
