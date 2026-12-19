@@ -7,6 +7,7 @@ for(const g of BUILD_GROUPS)for(const id of g.items){
  const d=BUILDINGS[id];
  terms.set(id,normalize([d.name,g.name,d.desc,ITEMS[d.makes]?.name,RESEARCH_NAMES[unlockTech(id)?.id],...Object.keys(d.cost).map(k=>ITEMS[k].name)].join(' ')));
 }
+export const addTerm=(id,text)=>terms.set(id,normalize(text));
 export function catalog(category,search,favorites,known,affordable,ready){
  const query=normalize(search.trim()).split(/\s+/);
  const group=category<0?[...favorites]:query[0]?[...terms.keys()]:BUILD_GROUPS[category].items;

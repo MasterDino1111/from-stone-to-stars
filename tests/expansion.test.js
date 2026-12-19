@@ -13,7 +13,7 @@ const make=()=>new World(new T.Scene(),{clone:k=>models[k]?.clone()||new T.Group
 const run=(w,n)=>{for(let i=0;i<n;i++)w.step(.05,i*.05);};
 test('all new buildings have models, research and persistent state',()=>{
  const w=make(),ids=Object.keys(extraBuildings);
- assert.equal(ids.length,114);
+ assert.equal(ids.length,115);
  for(const [i,key] of ids.entries()){
    assert.ok(RESEARCH.some(r=>r.unlocks.includes(key)));
    assert.ok(models[key].children.length);

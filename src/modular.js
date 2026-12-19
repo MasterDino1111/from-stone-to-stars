@@ -29,6 +29,7 @@ export const CITY_DEFS = {
   weltraumlift: ['🗼', 'Weltraumlift (Megaprojekt)', { stein: 40, eisen: 20 }, 'Das grösste Bauwerk: in 5 Abschnitten bis ins All. Mit E Material spenden.', { size: 3 }],
 };
 export const DEEP_DEFS = {
+  baufabrik: ['🏭', 'Baufabrik', { holz: 20, stein: 20, kupfer: 6 }, 'Baut Bausätze für jedes Haus, jede Einrichtung und jedes Projekt – auch ohne Forschung – und eigene Blöcke nach deinem Entwurf. Mit E öffnen.', { size: 2 }],
   tiefbohrer: ['🛢️', 'Tiefbohrer', { eisen: 12, kupfer: 8, stein: 10 }, 'Bohrt mit Strom 40 m tief und legt Mineralien (Erz, Kohle, Gold, Kristalle, selten Diamanten) aufs Band davor. Ohne Band sammelt er bis 20 Stück – mit E abholen.', { size: 2, elec: true }],
   grubenlift: ['🛗', 'Grubenlift', { holz: 6, eisen: 2 }, 'Mit E fährst du zwischen Grubenboden und Grubenrand hin und her.'],
   wasserpumpe: ['🚰', 'Wasserpumpe', { holz: 4, kupfer: 3 }, 'Steht nah am Wasser (bis 6 Felder) und pumpt Wasser in die Grube vor ihr. So baust du eigene Seen.'],
@@ -190,7 +191,12 @@ export function buildModular(id, g) {
       for (let k = 0; k < 4; k++) { add(sg, '#e0a030', 0, y0 + 1 + k * 2, w / 2, w, .06, .06); add(sg, '#e0a030', 0, y0 + 1 + k * 2, -w / 2, w, .06, .06); add(sg, '#e0a030', w / 2, y0 + 1 + k * 2, 0, .06, .06, w); add(sg, '#e0a030', -w / 2, y0 + 1 + k * 2, 0, .06, .06, w); }
       if (st === 5) { cyl(sg, '#d8dce4', 0, y0 + 8 + 60, 0, .05, 120, 6); const c = new T.Mesh(new T.BoxGeometry(.8, 1, .8), new T.MeshStandardMaterial({ color: '#ffd860', emissive: '#ff9a20', emissiveIntensity: .5 })); c.name = 'climber'; c.position.y = y0 + 10; sg.add(c); } }
   }
-  else if (id === 'tiefbohrer') {
+  else if (id === 'baufabrik') {
+    add(g, '#8a8f98', 0, .9, 0, 1.9, 1.8, 1.9); add(g, '#c0473a', 0, 1.9, 0, 2.0, .2, 2.0); add(g, '#3a3f48', -.5, 2.6, -.5, .3, 1.2, .3);
+    add(g, '#2a2f38', 0, .6, .96, .9, 1.2, .04); add(g, '#e0a030', 0, 1.35, .97, 1.4, .18, .02);
+    const arm = new T.Group(); arm.name = 'arm'; arm.position.set(.5, 2.0, .5); g.add(arm); add(arm, '#e0a030', .3, .35, 0, .7, .1, .1); add(arm, '#e0a030', .62, .2, 0, .08, .4, .08); add(arm, '#9aa0aa', 0, .2, 0, .14, .4, .14);
+    for (let i = 0; i < 3; i++) add(g, ['#c49a6a', '#9aa0a6', '#5ab84a'][i], -.6 + i * .6, .15, 1.15, .4, .3, .3);
+  } else if (id === 'tiefbohrer') {
     add(g, '#6a6e76', 0, .2, 0, 1.9, .4, 1.9); for (const x of [-1, 1]) for (const z of [-1, 1]) add(g, '#c49a30', x * .7, 1.6, z * .7, .12, 3.2, .12);
     for (let y = .8; y < 3.2; y += .8) { add(g, '#c49a30', 0, y, .7, 1.4, .06, .06); add(g, '#c49a30', 0, y, -.7, 1.4, .06, .06); }
     add(g, '#3a3f48', 0, 3.25, 0, 1.6, .2, 1.6); add(g, '#8a2a2a', .55, .7, .55, .5, .6, .5);

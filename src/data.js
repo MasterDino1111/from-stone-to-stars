@@ -129,7 +129,7 @@ export const RESEARCH = [
   { id: 'wasserrad', unlocks: ['wasserpumpe', 'bergband','weiche','wasserrad', 'lederband', 'holzmast'], cost: { holz: 20, stein: 12, kupfer: 5 }, needs: ['erzmine', 'steinbruch'],
     fact: 'Wasserräder trieben über 2000 Jahre lang Mühlen, Sägen und Hämmer an.',
     luma: 'Fliessendes Wasser trägt Energie. Ein Wasserrad verwandelt sie in Drehung, und Rollen mit Leder tragen Lasten sogar bergauf.' },
-  { id: 'dorf', unlocks: ['steinhuette', 'feld', 'fischerei', 'haus3', 'haus4', 'haus3o', 'kamin', 'brunnen', 'auftragstafel', 'leuchtturm_bau', 'dorfplatz_bau', 'strasse', 'bewaesserung', 'museum'], cost: { holz: 30, stein: 20 }, needs: ['holzfaeller'], epoch: 2,
+  { id: 'dorf', unlocks: ['steinhuette', 'feld', 'fischerei', 'haus3', 'haus4', 'haus3o', 'kamin', 'brunnen', 'auftragstafel', 'leuchtturm_bau', 'dorfplatz_bau', 'strasse', 'bewaesserung', 'museum', 'baufabrik'], cost: { holz: 30, stein: 20 }, needs: ['holzfaeller'], epoch: 2,
     fact: 'Weizen wurde vor etwa 10 000 Jahren gezüchtet. Erst dadurch konnten Menschen in festen Dörfern leben.',
     luma: 'Ich empfange Signale: Es gibt Überlebende! Baue ihnen Hütten und Felder, dann helfen sie dir an den Maschinen.' },
   { id: 'glas', unlocks: ['leselicht','panorama','glasdach','fenster','sandgrube', 'glasofen', 'fachfenster'], cost: { stein: 20, kupfer: 6, kohle: 6 }, needs: ['wasserrad'], epoch: 2,

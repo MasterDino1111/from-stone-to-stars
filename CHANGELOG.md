@@ -1,5 +1,9 @@
 # Changelog
 
+- v2.5 – Baufabrik und eigene Blöcke
+  - Baufabrik (Dorf-Forschung, 2×2): baut Bausätze für jedes Haus, jede Einrichtung, Verzierung, jedes Projekt und Gebäude der Stadt und Tiefe – auch ohne die passende Forschung (z. B. Museum, Leuchtturm, Weltraumlift).
+  - Ein Bausatz kostet 25 % mehr Material und braucht Zeit (mit Strom doppelt so schnell, mehrere Fabriken arbeiten zusammen). Danach steht das Gebäude im Baumenü und wird gratis gebaut.
+  - Block-Werkstatt: eigene Blöcke entwerfen mit Name, Farbe (18 Farben oder frei), Material (Holz, Stein, Ziegel, Glas, Metall, Leuchtend) und Form (Würfel, Säule, Fensterblock, Zinne, Kugel auf Sockel) mit 3D-Vorschau. Bis 16 eigene Blöcke, stapelbar, gespeichert und im Mehrspieler sichtbar.
 - v2.4 – Wasser und Lava
   - Wasserphysik: Gruben unter dem Meeresspiegel laufen voll, wenn sie ans Meer stossen. Wasser fliesst bergab, verteilt sich und füllt Senken. In tiefem Wasser schwimmt man.
   - Wasserpumpe (Wasserrad-Forschung): pumpt Wasser in die Grube vor ihr – eigene Seen und Häfen.
