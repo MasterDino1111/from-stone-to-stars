@@ -361,7 +361,7 @@ function genWorld() {
     }
   };
   world.onRegrow = n => { n.obj.matrixWorldAutoUpdate=true;n.obj.visible = true; n.obj.rotation.x = n.obj.rotation.z = 0; n.obj.quaternion.setFromEuler(new THREE.Euler(0, n.obj.userData.ry || 0, 0));
-    n.obj.position.y = height(n.x + .5, n.z + .5) - 0.05; if(!world.saplings70.has(n))anims.push(grow(n.obj, n.baseScale, 2.5)); nodeCollider(n, !n.covered70); };
+    n.obj.position.y = height(n.x + .5, n.z + .5) - 0.05; if(n.type!=='baum')anims.push(grow(n.obj, n.baseScale, 2.5)); nodeCollider(n, !n.covered70); };
   for(const n of world.nodes){
     if(Math.hypot(n.x+89,n.z+24)<7||Math.hypot(n.x-37,n.z-84)<6||height(n.x+.5,n.z+.5)<0)world.removeNode(n);
   }
@@ -2129,7 +2129,9 @@ function applySync(p) {
     if(b.type==='schiebefenster')b.open=s.windowOpen;
     b.side=!!s.side;b.buf = s.buf; b.out = s.out; b.store = s.store; b.timer = s.timer; setItem(b, s.item);if(b.item)b.item.dir=s.dir;if(b.item&&Number.isFinite(s.prog))b.item.prog=s.prog;
   }
+  const ages=new Map(p.ages||[]);
   p.n.forEach((a, i) => { if(p.delta)[i,a]=a; const n = world.nodes[i]; if (!n) return;
+    if(n.type==='baum'&&a>0&&p.ages&&(!p.delta||ages.has(i)||n.amount<=0))world.setTreeAge(n,ages.get(i));
     if (n.amount > 0 && a <= 0) { world.depleted.add(n);world.resourceVersion++;n.amount = a; n.regrow = 50; world.onDeplete(n, true); }
     else if (n.amount <= 0 && a > 0) { world.depleted.delete(n);world.resourceVersion++;n.amount = a; world.onRegrow(n); } else n.amount = a; });
   if (Math.abs(sky.time - p.time) > 3) sky.time = p.time;

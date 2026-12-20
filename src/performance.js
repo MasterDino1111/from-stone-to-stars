@@ -46,14 +46,18 @@ export function bakeStatic(root, skip = []) {
 // Nearby models keep individual meshes for chopping, fading and picking.
 // Distant copies sharing the same geometry and material use one draw call; very far ones use the low-poly copy.
 export function distantModels(scene,nodes){
- const buckets=new Map(), LOD=42;
+ const buckets=new Map(), LOD=42, treeMatrix=new THREE.Matrix4();
  for(const n of nodes){
    n.obj.updateMatrixWorld(true);
+   // Keep child offsets relative to the trunk, so the canopy grows with it.
+   const inverse=n.type==='baum'?n.obj.matrixWorld.clone().invert():null;
    n.obj.traverse(o=>{
      if(!o.isMesh)return;
      const key=o.geometry.uuid+o.material.uuid;
      if(!buckets.has(key))buckets.set(key,{source:o,instances:[]});
-     buckets.get(key).instances.push({n,transform:o.matrixWorld.clone()});
+     const transform=o.matrixWorld.clone();
+     const local=inverse?transform.clone().premultiply(inverse):null;
+     buckets.get(key).instances.push({n,transform,local,scale:n.obj.scale.x,y:n.obj.position.y});
    });
  }
  const inst=(geo,mat,n)=>{const mesh=new THREE.InstancedMesh(geo,mat,n);mesh.frustumCulled=false;mesh.receiveShadow=true;mesh.visible=false;mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);scene.add(mesh);return mesh;};
@@ -70,7 +74,20 @@ export function distantModels(scene,nodes){
    }
    for(const b of buckets.values()){
      let c=0,f=0;
-     for(const {n,transform} of b.instances)if(n.far){ if(b.far&&n.lod)b.far.setMatrixAt(f++,transform); else b.mesh.setMatrixAt(c++,transform); }
+     for(const part of b.instances){
+       const {n,transform,local}=part;
+       if(!n.far)continue;
+       // Hidden originals have world matrix updates disabled. Refresh only changed trees.
+       if(local&&(part.scale!==n.obj.scale.x||part.y!==n.obj.position.y)){
+         n.obj.updateMatrix();
+         treeMatrix.copy(n.obj.matrix);
+         if(n.obj.parent)treeMatrix.premultiply(n.obj.parent.matrixWorld);
+         transform.multiplyMatrices(treeMatrix,local);
+         part.scale=n.obj.scale.x;part.y=n.obj.position.y;
+       }
+       if(b.far&&n.lod)b.far.setMatrixAt(f++,transform);
+       else b.mesh.setMatrixAt(c++,transform);
+     }
      b.mesh.count=c;b.mesh.visible=c>0;if(c){b.mesh.instanceMatrix.clearUpdateRanges();b.mesh.instanceMatrix.addUpdateRange(0,c*16);b.mesh.instanceMatrix.needsUpdate=true;}
      if(b.far){b.far.count=f;b.far.visible=f>0;if(f){b.far.instanceMatrix.clearUpdateRanges();b.far.instanceMatrix.addUpdateRange(0,f*16);b.far.instanceMatrix.needsUpdate=true;}}
    }
@@ -104,11 +121,14 @@ export class Changes{
      this.buildings.set(id,key);
    }
    for(const id of this.buildings.keys())if(!current.has(id)){removed.push(id);this.buildings.delete(id);}
-   world.nodes.forEach(({amount},i)=>{
+   const ages=[];
+   world.nodes.forEach((node,i)=>{
+     const {amount}=node;
+     if(amount>0&&(full||this.nodes[i]!==amount)&&world.saplings70?.has(node))ages.push([i,node.age70]);
      if(full)n.push(amount);else if(this.nodes[i]!==amount)n.push([i,amount]);
      this.nodes[i]=amount;
    });
-   return {b,n,removed,delta:!full};
+   return {b,n,removed,delta:!full,ages};
  }
 }
 

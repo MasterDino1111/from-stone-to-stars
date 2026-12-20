@@ -49,6 +49,13 @@ export class World {
     obj.traverse(o => o.userData.nodeRef = n);
     return n;
   }
+  setTreeAge(n,age=14400) {
+    n.age70=Math.min(14400,Math.max(0,age));
+    n.obj.scale.setScalar(n.baseScale*(.35+.65*Math.sqrt(n.age70/14400)));
+    n.obj.updateMatrix();
+    if(n.age70>=14400)this.saplings70.delete(n);
+    else if(!this.saplings70.has(n))this.saplings70.add(n);
+  }
   harvest(n) {
     if (n.amount <= 0) return null;
     n.amount--;
@@ -388,16 +395,13 @@ export class World {
     const eng = this.engineBoost(), happy = this.buildings.filter(b => b.def.kind === 'village' && b.type !== 'schule').length;
     for(const n of this.saplings70){
       if(n.removed||!n.amount){this.saplings70.delete(n);continue;}
-      n.age70=Math.min(14400,n.age70+dt);
-      n.obj.scale.setScalar(n.baseScale*(.35+.65*Math.sqrt(n.age70/14400)));
-      n.obj.updateMatrix();n.obj.matrixWorldNeedsUpdate=true;
-      if(n.age70>=14400)this.saplings70.delete(n);
+      this.setTreeAge(n,n.age70+dt);
     }
     for(const n of this.depleted){
       if(n.removed||n.amount>0){this.depleted.delete(n);continue;}
       n.regrow-=dt;
       if(n.regrow<=0){this.depleted.delete(n);this.resourceVersion++;n.amount=n.max;
-        if(n.type==='baum'){n.age70=0;this.saplings70.add(n);}
+        if(n.type==='baum')this.setTreeAge(n,0);
         this.onRegrow(n);}
     }
     for (const b of this.buildings) {
@@ -558,7 +562,7 @@ export class World {
   serialize() {
     return {
       buildings: this.buildings.map(b => ({ id: b.id, t: b.type, x: b.x, z: b.z, r: b.rot, kitT:b.kitT,dir:b.item?.dir,up:b.up,level:b.level,windowOpen:b.type==="schiebefenster"&&b.open,charge:b.charge,rule:b.rule,jobs:b.jobs,recipe:b.recipe, item: b.item?.type || null, prog:b.item?.prog||0,side:!!b.side, buf: b.buf, out: b.out, store: b.store, timer: b.timer, broken: !!b.broken })),
-      wv: 3, nodes: this.nodes.map(n => this.saplings70.has(n)?[n.amount,0,Math.floor(n.age70)]:[n.amount, Math.min(9999, Math.round(n.regrow))]),
+      wv: 3, nodes: this.nodes.map(n => n.amount>0&&this.saplings70.has(n)?[n.amount,0,Math.floor(n.age70)]:[n.amount, Math.min(9999, Math.round(n.regrow))]),
     };
   }
   load(data) {
@@ -577,8 +581,7 @@ export class World {
     this.saplings70.clear();
     (data.nodes || []).forEach(([a, r,age], i) => { if (this.nodes[i]?.removed) return; const n = this.nodes[i]; if (!n) return; const was = n.amount; n.amount = a; n.regrow = r;this.resourceVersion++;if(a<=0)this.depleted.add(n);else this.depleted.delete(n);
       if(n.type==='baum'&&a>0){
-        if(age>=0&&age<14400){n.age70=age;this.saplings70.add(n);}
-        else n.obj.scale.setScalar(n.baseScale);
+        this.setTreeAge(n,age);
       }
       if(n.type!=='baum'&&a>0){n.obj.scale.y=n.baseScale*(.45+.55*a/n.max);n.obj.scale.x=n.baseScale*(.68+.32*a/n.max);}
       if (a <= 0 && was > 0) this.onDeplete(n, true); if (a > 0 && was <= 0) this.onRegrow(n); });
