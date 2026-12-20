@@ -166,8 +166,11 @@ export function useUnit(s,p,o,target){
    s.inv.braten=(s.inv.braten||0)+1;return 'Braten zubereitet.';
  }
  if(o.unit===3){
-   const tank=v.items.find(t=>t.unit===6&&distance(t,o)<8&&t.store>=1);
+   const tank=v.items.find(t=>t.unit===6&&t.store>=1&&(distance(t,o)<8||linked70(v,t,o,17)));
    if(!tank||distance(o,p.pos)>2.6)return 'Stelle dich zur Dusche. Wassertank im Umkreis von 8 m nötig.';
+   const drain=v.items.find(t=>t.kind==='filter'&&t.active&&linked70(v,o,t,18));
+   if(drain)drain.storage=Math.min(6,drain.storage+.8);
+   else if(s.journey.district?.soc)s.journey.district.soc.waste++;
    tank.store--;c.dirt=0;c.wet=1;return 'Anzug gereinigt.';
  }
  o.active=!o.active;return o.active?'Ein':'Aus';
@@ -184,7 +187,7 @@ export function tick60(s,w,p,dt,sky,winter,fluid,fx){
  const units=v.items.filter(o=>o.kind==='device');
  for(const o of units){
    if(o.unit===0)o.store=Math.max(0,o.store-dt);
-   o.powered=o.unit===0?o.store>0:units.some(t=>t.unit===0&&t.store>0&&distance(o,t)<8&&Math.abs(t.y-o.y)<5);
+   o.powered=o.unit===0?o.store>0:units.some(t=>t.unit===0&&t.store>0&&(distance(o,t)<8&&Math.abs(t.y-o.y)<5||linked70(v,t,o,19)));
    if(o.unit===5&&o.powered)o.lift+=Math.sign(o.level*3-o.lift)*Math.min(dt,Math.abs(o.level*3-o.lift));
    if(o.unit===7&&o.powered&&o.active)o.store=Math.min(10,o.store+dt*.35);
    if(o.unit===8&&o.active&&o.powered){
@@ -220,4 +223,21 @@ export function tick60(s,w,p,dt,sky,winter,fluid,fx){
      if(tank&&o.running){tank.store-=.2;o.air=1;}
    }
  }
+}
+
+// Link fittings by their two physical ends, including bends between pipes.
+export function linked70(v,source,target,shape){
+ const ends=[];
+ for(const o of v.items)if(o.shape===shape&&!o.ruin){
+   const dx=Math.cos(o.a)*o.l/2,dz=-Math.sin(o.a)*o.l/2;
+   ends.push([{x:o.x-dx,z:o.z-dz,y:o.y},{x:o.x+dx,z:o.z+dz,y:o.y}]);
+ }
+ const near=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z,(a.y||0)-(b.y||0))<1.35;
+ const queue=[source],seen=new Set();
+ for(const p of queue)for(const pair of ends){
+   if(seen.has(pair)||!pair.some(q=>near(q,p)))continue;
+   if(pair.some(q=>near(q,target)))return true;
+   seen.add(pair);queue.push(...pair);
+ }
+ return false;
 }

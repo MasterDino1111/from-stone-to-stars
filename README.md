@@ -1,4 +1,34 @@
-# Vom Stein zu den Sternen · v6.0.1
+# Vom Stein zu den Sternen · v7.0
+
+## Die lebendige Stadt
+
+### Dein erster Auftrag
+
+Öffne **F10 → Lieferketten** auf der Heimatinsel. Auf dem Handy findest du das Weltlabor im Menü. Die Leiste mit den Bereichen lässt sich seitlich verschieben.
+
+1. Ziehe eine zusammenhängende Strasse. Baue das Warenlager und den Supermarkt auf freiem Boden etwa vier Meter neben der Mittellinie. Jedes Gebäude braucht seinen eigenen Halt. Zwischen zwei Halten müssen mindestens drei Strassenfelder liegen. Der Standort darf höchstens sechs Meter von der Strasse entfernt sein.
+2. Stelle eine Verkaufskraft ein. Der erste Monat kostet beim Einstellen 120 Taler, danach werden jeweils 120 Taler zum Monatswechsel fällig. Ohne Personal wartet die Lieferung im Markt.
+3. Wähle **8 Lebensmittel liefern**. Der Lieferwagen fährt zum Markt. Sechs Sekunden nach der Ankunft kann die Ware ins Regal. Die Kunden kaufen aus diesem Bestand.
+4. Baue für einen Autoauftrag zusätzlich Autofabrik und Autohaus. Verbinde beide mit einem bewohnten Stadthaus. Für dessen Anschluss zählt die erste Tür. Ein Haushalt ohne Fahrzeug braucht genügend Erspartes für den Marktpreis und die Miete.
+5. Wähle **Auto bestellen**. Das Warenlager entnimmt 6 Stahl, 2 Glas, 4 Gummi, 1 Chip und 1 Motor aus deinem Inventar. Nach der Anlieferung dauert die Montage 24 Sekunden. Die nächste Fahrt führt zum Händler. Beim letzten Abschnitt fährt der Käufer nach Hause. Erst dann bekommst du den Kaufpreis.
+
+Die Automatik bearbeitet jeweils einen Auftrag und prüft etwa alle acht Sekunden den nächsten Bedarf. Bei unterbrochener Strasse bleibt der Auftrag offen. Stornieren beendet auch die Automatik und gibt reservierte Rohstoffe und den Kaufpreis zurück. Im Kreativmodus kostet das Material nichts. Die letzten zwölf Abschlüsse stehen im Auftragsbuch. Lieferfahrten laufen in der aktiven Spielwelt. Der ältere Direktverkauf im Handy bleibt ein separater Handelsweg.
+
+### Mobilität
+
+- **Stadtbau → Handy → Verkehr** bietet am aktuellen Strassenfeld auch Zebrastreifen, Baustelle, Gehweg und Veloweg. Wiederhole die Auswahl entlang der gewünschten Strecke. Autobahnfelder benötigen für vier Spuren bis zu neun Meter Platz. Ein durchgehender Veloweg ermöglicht Pendlern ohne Auto die Fahrt zur Arbeit.
+- **F10 → Fahrzeuge** bietet die Fahrschule und Navigation. Wähle auf einer Strasse dein Ziel und folge den blauen Punkten. Für eine Probefahrt musst du beim Öffnen neben einem parkierten Stadtfahrzeug stehen. E beendet die Fahrt und gibt das Fahrzeug sofort an den Standplatz zurück. Einsatz- und Lieferfahrzeuge bleiben für ihre Aufträge reserviert.
+- Nach einem Roverunfall kannst du zu Fuss einen Pannendienst für 80 Taler anfordern. Er braucht einen Strassenanschluss zum Warenlager oder zur Tankstelle. Nach seiner Rückfahrt werden die Reifen und ein Teil der Schäden repariert. Die Tankstelle bietet für nahe Elektroautos eine Ladung zum Tagespreis an.
+
+### Wohnen und Umwelt
+
+- Ziehe mit gedrückter Maustaste Wände und Strassen. Unter **F10 → Bauen** gibt es einen Raum mit Satteldach, Terrasse, Balkon und Garagentor. Für den Keller brauchst du eine ebene freie Fläche von 7 × 7 Metern fünf Meter vor dir, mindestens drei Meter über Meer. Steige durch die Öffnung und nutze E an der Leiter für den Rückweg. Der Aushub verändert das Gelände dauerhaft.
+- Für längere Versorgungswege verbindest du die Enden der Kabel und Rohre mit höchstens 1,35 m Abstand. Stromkabel verlängern die Reichweite der Steckdose. Wasserrohre führen vom Tank zur Dusche und Abwasserrohre von der Dusche zum Klärwerk. Die bisherigen Kurzanschlüsse bleiben erhalten.
+- **Stadtbau → Handy → Handel** lässt dich in Schritten von zehn Prozent bis zu vierzig Prozent einer profitablen Firma verkaufen. Dein Anteil am ausgeschütteten Gewinn sinkt entsprechend.
+- Stadtpost meldet Beschwerden. Verkehr und Montage erhöhen die Luftbelastung, Parks helfen beim Abbau. Ungeklärtes Abwasser erhöht die Abfallmenge. Mit aktivierten Naturgefahren trägt starke Strömung im simulierten Wasser Boden ab und lagert ihn im nächsten Feld ab. Nachgewachsene Bäume erreichen ihre volle Grösse nach zwei Jahreszyklen.
+
+Die Stadt bleibt ein Spielmodell. Tiefgaragen sind überdachte Stellflächen. Velowege, Gehwege und Kreuzungen verwenden das Strassenraster. Probefahrten nutzen die Roversteuerung. Der Pannendienst zeigt ein Ersatzmodell auf der Rückfahrt. Personal und Einkauf werden teilweise als Bestände und Zeitabläufe simuliert. Der Regen verändert den Glanz der Strassen. Individuelle Warenherkunft wird für die neuen Aufträge protokolliert.
+
 
 ## Eine lebendige Welt
 

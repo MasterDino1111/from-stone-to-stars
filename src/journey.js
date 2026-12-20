@@ -201,6 +201,7 @@ export function expedition(scene,world,state){
      if(active){active.visible=false;if(p.design)scene.remove(active);active=null;}
      p.design=null;p.factor=null;
      const parked=p.garage?.obj.getObjectByName('parked');if(parked)parked.visible=true;
+     if(world.loan70?.driver===p){world.loan70=null;p.loan70=null;}
      p.vehicle=null;p.garage=null;cart=null;p.alt=0;return;
    }
    p.vehicle=b.type;
@@ -307,6 +308,8 @@ export function expedition(scene,world,state){
        active.userData.mud.children.forEach((m,i)=>m.visible=i<(p.grime60||0)*.26);
      }
      if(p.design)for(const wheel of active.children)if(wheel.name==='wheel')wheel.rotation.z-=dt*p.speed*p.factor*18;
+   }else if(p.loan70){
+     p.obj.position.y=p.pos.y+.12;
    }else if(p.vehicle){
      const car=rail?train:boat;
      car.position.copy(p.pos);car.position.y=rail?p.pos.y-.22:world.waterAt(p.pos.x,p.pos.z)+.06+.045*Math.sin(time*3);

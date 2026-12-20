@@ -43,6 +43,7 @@ export function createV24(ctx) {
   const tide=()=>world()?.floodLevel||0;
   const edits=new Set();
   function wakeArea(x, z, r) {waterDirty=true; for (let iz = Math.floor(z - r - 2); iz <= Math.ceil(z + r + 2); iz++) for (let ix = Math.floor(x - r - 2); ix <= Math.ceil(x + r + 2); ix++) { const o = idx(ix, iz); if (Math.abs(ix)<=HALF_N&&Math.abs(iz)<=HALF_N){wake.add(o);edits.add(o);dirty=true;} } }
+  let erosionClock=0;
   let stepT = 0, dirty = true,waterDirty=true;
   function step() {
     // newly dug cells: fill from the sea if lower than sea level and touching it; deep cells start a lava spring
@@ -71,6 +72,27 @@ export function createV24(ctx) {
       nd.set(o, Math.max(0,v)+seaInflow(ground(o)+v,tide(),inlets)); }
     for (const [o, v] of nd) { const old = W.get(o) || 0; if (v > .004) W.set(o, v); else { W.delete(o); F.delete(o); } if (Math.abs(v - old) > .001) dirty = true; }
     for (const o of F.keys()) if (!W.has(o) && !nd.has(o)) F.delete(o);
+    // Move a small amount of sediment from a fast stream to the next bed cell.
+    if(++erosionClock>=32&&S.journey?.world50?.six?.hazards&&!ctx.coop.isGuest){
+      erosionClock=0;
+      const w=world();
+      const safe=o=>{
+        const x=gx(o),z=gz(o);
+        if(L.has(o)||basalt50.has(o)||sea(o)||Math.abs(DIG[o])>2||Math.hypot(x,z)<6)return false;
+        for(const i of [x-1,x])for(const j of [z-1,z]){
+          if(w.at(i,j)||w.cityTiles?.has(i+','+j)||w.street60?.cells.has(i+','+j))return false;
+        }
+        return !S.journey.world50.items.some(a=>Math.hypot(x-a.x,z-a.z)<3);
+      };
+      for(const [o,f] of F){
+        if((W.get(o)||0)<.12)continue;
+        const rate=Math.max(...f),n=o+NB[f.indexOf(rate)];
+        if(rate<.45||!valid(o,n)||ground(o)-ground(n)<.15||!safe(o)||!safe(n))continue;
+        DIG[o]-=.012;DIG[n]+=.012;edits.add(o);edits.add(n);
+        digState.on=true;S.digDirty=dirty=waterDirty=true;
+        ctx.refreshMesh(gx(o)-2,gz(o)-2,gx(o)+2,gz(o)+2);ctx.markDirty();break;
+      }
+    }
     for(const o of lavaSrc)if(-DIG[o]<55)lavaSrc.delete(o);
     if(L.size||lavaSrc.size){
       let x0=Infinity,z0=Infinity,x1=-Infinity,z1=-Infinity,steam=0;

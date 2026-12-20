@@ -9,11 +9,11 @@ export const facilities={
  garden:['Bewässerung',{rohrteil:2}],drain:['Kanalablauf',{stein:2,rohrteil:1}],
  cafe:['Restaurant',{holz:18,glas:3}],shop:['Supermarkt',{holz:20,glas:6}],cinema:['Kino',{holz:18,ledmodul:1}],
  club:['Fussballplatz',{holz:12}],park:['Freizeitpark',{stahl:6,motor:1}],law:['Gericht',{stein:24}],
- watch:['Polizei',{stein:12}],jail:['Gefängnis',{stein:20,stahl:3}],dealer:['Autohaus',{glas:10,stahl:5}]
+ watch:['Polizei',{stein:12}],jail:['Gefängnis',{stein:20,stahl:3}],depot70:['Warenlager',{holz:12,stein:6}],plant70:['Autofabrik',{stahl:12,motor:2,glas:4}],fuel70:['Tankstelle',{stahl:5,rohrteil:3}],dealer:['Autohaus',{glas:10,stahl:5}]
 };
 export const waterTypes=Object.keys(facilities).slice(0,8);
 export const skins50=['Fichte','Granit','Messing','Glas'];
-export const forms=['Wand','Rundwand','Dach','Wendeltreppe','Tür','Fenster','Lamellen','Tisch','Stuhl','Leiter','Bett','Podest','Seilwinde','Betonfundament'];
+export const forms=['Wand','Rundwand','Dach','Wendeltreppe','Tür','Fenster','Lamellen','Tisch','Stuhl','Leiter','Bett','Podest','Seilwinde','Betonfundament','Garagentor','Balkon','Terrasse','Wasserleitung','Abwasserrohr','Stromkabel'];
 export const log=(v,t)=>{v.messages.unshift(t);v.messages.length=Math.min(v.messages.length,18);};
 export function normalize50(raw){
  if(!raw||!Number.isInteger(raw.shape)||!forms[raw.shape]||!Number.isInteger(raw.mat)||!skins50[raw.mat])throw Error('Bauteil ungültig');
@@ -47,7 +47,7 @@ export function floor50(v,x,z,feet){
      const top=o.y+o.h*Math.ceil(u*24)/24;
      if(top<feet+.34)y=Math.max(y,top);
    }
-   if((o.shape===11||o.shape===13)&&Math.max(Math.abs(a),Math.abs(b))<=o.l/2&&o.y+o.h<=feet+.34)y=Math.max(y,o.y+o.h);
+   if(!(o.cellar&&Math.max(Math.abs(a),Math.abs(b))<.78)&&[11,13,15,16].includes(o.shape)&&Math.max(Math.abs(a),Math.abs(b))<=o.l/2&&o.y+o.h<=feet+.34)y=Math.max(y,o.y+o.h);
    if(o.shape===12&&Math.abs(a)<.65&&Math.abs(b)<.65&&o.y+(o.lift||0)<feet+.35)y=Math.max(y,o.y+(o.lift||0));
  }
  return y;
@@ -58,7 +58,7 @@ export function solid50(v,x,z,feet){
    if(o.ruin||o.kind!=='part'||feet>o.y+o.h-.04||feet+1.45<o.y||Math.abs(x-o.x)>6||Math.abs(z-o.z)>6)continue;
    const [a,b]=local50(o,x,z);
    if(o.shape===1&&Math.abs(Math.hypot(a,b)-o.l/2)<.18&&b<0)return true;
-   if([0,4,5,6].includes(o.shape)&&(!o.open||o.shape===5)&&Math.abs(a)<o.l*.5+.1&&Math.abs(b)<.19)return true;
+   if([0,4,5,6,14].includes(o.shape)&&(!o.open||o.shape===5)&&Math.abs(a)<o.l*.5+.1&&Math.abs(b)<.19)return true;
    if(o.shape===7&&Math.abs(a)<o.l/2&&Math.abs(b)<.38)return true;
  }
  return false;
@@ -75,7 +75,10 @@ export function install50(s,w,p,list){
    if(o.shape===13){
      o.mat=1;o.cure=0;
      for(const mat of ['zement','sand','wasserkanne'])bill[mat]=(bill[mat]||0)+Math.ceil(o.l*o.l*o.h);
-   }else bill[k]=(bill[k]||0)+Math.ceil(o.l*o.h);
+   }else if(o.shape>=17){
+     const key=o.shape===19?'kupfer':'rohrteil';bill[key]=(bill[key]||0)+Math.ceil(o.l);
+   }else if(o.shape===15||o.shape===16)bill[k]=(bill[k]||0)+Math.ceil(o.l*o.l);
+   else bill[k]=(bill[k]||0)+Math.ceil(o.l*o.h);
    pending.push(o);
  }
  if(!spend(s,bill))return 'Material fehlt · '+cost50(bill);

@@ -3,6 +3,7 @@ import {applicants,roles,wishes,offer,survey,appraisal,syncPeople} from './distr
 import {height,isWater} from './terrain.js';
 import {inspectPlan} from './garage.js';
 import {listHouse,apartments,expand42,actions42,market42,life42,month42,name42} from './living42.js';
+import {cityMonth70} from './city70.js';
 import {develop} from './civic41.js';
 import {transport} from './traffic41.js';
 import {region} from './regions.js';
@@ -228,7 +229,7 @@ export function societyMonth(s,d){
      for(const product of c.products){
        if(!product.count)continue;
        const k=product.k;
-       if(k==='auto'&&f.car||k==='nahrung'&&f.food>1||k==='balken'&&f.decor>=4)continue;
+       if(k==='auto'&&(f.car||f.reserved70)||k==='nahrung'&&f.food>1||k==='balken'&&f.decor>=4)continue;
        const amount=Math.round(salePrice(c,k)*product.factor/100);
        if(f.cash<amount||product.factor===120&&f.joy<70)continue;
        f.cash-=amount;product.count--;ledger.sales+=amount;
@@ -260,7 +261,7 @@ export function societyMonth(s,d){
      c.waste+=1+f.kids;
    }
  }
- develop(d);month42(s,d);
+ develop(d);month42(s,d);cityMonth70(d);
  c.products=c.products.filter(p=>p.count);
  for(const k of Object.keys(goods)){
    const supply=c.products.filter(p=>p.k===k).reduce((a,p)=>a+p.count,0);

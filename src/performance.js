@@ -64,8 +64,8 @@ export function distantModels(scene,nodes){
  return (camera,hidden,range)=>{
    for(const n of nodes){
      const d=n.obj.position.distanceToSquared(camera);
-     n.far=!hidden&&d>17**2&&d<range**2&&n.amount>0&&!n.removed; n.lod=d>LOD**2;
-     if(n.amount>0)n.obj.visible=!hidden&&d<=17**2;
+     n.far=!hidden&&!n.covered70&&d>17**2&&d<range**2&&n.amount>0&&!n.removed; n.lod=d>LOD**2;
+     if(n.amount>0)n.obj.visible=!hidden&&!n.covered70&&d<=17**2;
      n.obj.matrixWorldAutoUpdate=n.obj.visible;
    }
    for(const b of buckets.values()){

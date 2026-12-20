@@ -2,6 +2,7 @@ import {plan42,night42} from './living42.js';
 import {atCity,rise,storey,railing,liftPanel} from './storeys.js';
 import {stamp,upgrade} from './urban40.js';
 import * as T from 'three';
+const windowLight=new T.MeshBasicMaterial();
 const cube=new T.BoxGeometry(),material=new T.MeshStandardMaterial({roughness:.81});
 function box(g,c,x,y,z,w,h,d){
  (g.blocks??=[]).push([c,new T.Matrix4().makeScale(w,h,d).setPosition(x,y,z)]);
@@ -17,6 +18,7 @@ import {indexSites,W} from './district.js';
 export const paints=[['Sandstein','#ead3ab','#a14f40'],['Fjord','#8abfc7','#365879'],['Salbei','#99b69b','#254c48'],['Kreide','#eee8de','#484154']];
 export function model(b){
  const root=new T.Group(),roof=new T.Group(),walls=new T.Group(),inside=new T.Group();
+ const snow=new T.Group(),glow=new T.Group();
  const [,original,tile]=paints[b.paint]||paints[0],wood='#8d5838',oak='#c49053';
  const wall=[original,'#a87a52','#87939a','#efe7df'][b.finish||0];
  root.position.set(b.x,b.y,b.z);root.add(roof,walls,inside);root.userData.roof=roof.uuid;root.userData.site=b;
@@ -32,6 +34,15 @@ export function model(b){
      (inside.blocks??=[]).push([c,mat]);
    };
    put((i%2)?'#c4a27d':'#c9ab87',-.34,1,.68,1);
+   const top=(b.floors||0)*rise;
+   box(snow,0xe8f4fa,x,top+(top?2.85:2.77),z,1.005,.065,1.005);
+   if(k==='G'){
+     const along=i%W>0&&'WGD'.includes(b.code[i-1])||i%W<W-1&&'WGD'.includes(b.code[i+1]);
+     for(let j=0;j<=(b.floors||0);j++)for(const side of [-1,1]){
+       const off=side*(j?.52:.06);
+       box(glow,0xffcf75,x+(along?0:off),1.5+j*rise,z+(along?off:0),along?.78:.025,1.19,along?.025:.78);
+     }
+   }
    put(tile,2.64,1.006,.22,1.006,0,0,roof);
    if(k==='D'&&b.floors){
      put('#236361',.012,.97,.022,.97);
@@ -74,6 +85,9 @@ export function model(b){
  }
  lower.userData.perLevel=(lower.blocks?.length||0)/(b.floors||1);
  for(const g of root.children)bake(g);
+ bake(snow);bake(glow);
+ if(glow.children.length)glow.children[0].material=windowLight;
+ roof.add(snow,glow);snow.name='snow70';glow.name='lit70';
  lower.children[0]?.computeBoundingSphere();return root;
 }
 function dispose(o){o.removeFromParent();o.traverse(m=>{if(m.isInstancedMesh)m.dispose();else if(m.isMesh&&m.geometry!==cube)m.geometry.dispose();else if(m.isMesh)m.material.dispose();});}
@@ -99,6 +113,12 @@ export function drawDistrict(w,s,p,dt){
      dispose(o);o=model({...b,code:plan});o.userData.site=b;o.userData.shown=plan;o.userData.key=stamp(b);models.set(b.id,o);w.root.add(o);
    }
    o.children[0].visible=!near;
+   if(o.visible&&!near){
+     const layer=o.children[0],snow=layer.getObjectByName('snow70'),glow=layer.getObjectByName('lit70');
+     const amount=s.journey.world50?.snow||0;
+     if(snow){snow.visible=amount>.06;snow.position.y=amount*.12;}
+     if(glow)glow.visible=!!b.power&&!!b.lit&&(w.clockHour40>=18||w.clockHour40<6);
+   }
    o.children[1].position.y=o.children[2].position.y=n*rise;
    const lower=o.children[3];if(!lower)continue;lower.visible=n>0;
    if(n&&lower.children.length)lower.children[0].count=n*lower.userData.perLevel;

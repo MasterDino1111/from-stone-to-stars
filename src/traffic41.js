@@ -79,6 +79,8 @@ export function signals42(w,roads={}){
    if(!kind&&links.length<3)continue;
    signs.push({x:o.x,z:o.z,kind,axis:links.some(d=>d[0])?0:1,signal:links.length>=3&&kind!==2});
  }
+ const signature=JSON.stringify(roads);
+ if(w.signs70!==signature){w.signs70=signature;if(w.street60)w.street60.version=-1;}
  w.roads41.signs=signs;
  w.roads41.lookup=new Map(signs.map(s=>[key(s.x,s.z),s]));
 }

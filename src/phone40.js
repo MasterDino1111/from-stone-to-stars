@@ -59,7 +59,7 @@ export function phoneHTML(s,w,tab,selected){
  }
  if(tab===5){
    row(c.crisis?'Wirtschaftskrise':'Marktlage','<p>Preisänderung '+(c.inflation||0)+' % · Konkurrenz '+c.rival+'</p>');
-   for(const o of sites.filter(t=>t.kind!==0))row(o.name,o.firm?'<p>'+esc(o.firm.name)+' · Kapital '+o.firm.fund+' · Ergebnis '+o.firm.profit+' Taler. Lieferung reserviert 5 '+(o.kind===6?'Balken':'Nahrung')+' pro leerem Regal.</p>'+btn('supply42','Liefervertrag',o.id,0,o.firm.supply):btn('company42','Firma gründen · 500',o.id));
+   for(const o of sites.filter(t=>t.kind!==0))row(o.name,o.firm?'<p>'+esc(o.firm.name)+' · Kapital '+o.firm.fund+' · Ergebnis '+o.firm.profit+' Taler. Lieferung reserviert 5 '+(o.kind===6?'Balken':'Nahrung')+' pro leerem Regal.</p>'+btn('supply42','Liefervertrag',o.id,0,o.firm.supply)+btn('issue42','10 % verkaufen · eigener Anteil '+(100-(o.firm.sold||0))+' %',o.id):btn('company42','Firma gründen · 500',o.id));
    for(const [i,t] of (c.towns||[]).entries())row(t.name+' · '+t.people+' Einwohner',btn('trade42','5 Holz → 4 Stein · Vorrat '+t.stock,0,i));
    row('Architektur- und Fahrzeugmarke',field('brand',c.brand)+select('logo',['◆','⚙','✦','▲','☀'].map(x=>[x,x]),c.logo)+btn('brand','Speichern'));
    const cars=w.buildings.filter(o=>o.type==='rover'&&s.journey.designs?.[o.id]);

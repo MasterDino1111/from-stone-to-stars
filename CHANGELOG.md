@@ -1,5 +1,6 @@
 # Changelog
 
+- v7.0 – Die lebendige Stadt. Lieferketten, Supermarktregale, Probefahrten, Velowege, Navigation, Pannenhilfe, Firmenanteile, Hausleitungen, Keller, Dachschnee und Erosion.
 - v6.0.1 – Das Strassenhologramm zeigt die volle Breite auf dem Gelände und spart belegte Randfelder aus.
 
 - v6.0 – Breitere Strassen, grössere Autos mit Fahrgästen, Arbeitswege, Taxilinien und Scheinwerfer. Dynamische Kraterfüllung mit Abfluss, optionale Naturgefahren, Beton, Haustechnik, Fahrzeugbau für Helikopter und Schienen, Patenthandel, Forschung und Familienbetriebe.

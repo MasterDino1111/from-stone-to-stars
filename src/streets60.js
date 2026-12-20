@@ -1,7 +1,9 @@
 import * as T from 'three';
+import {leg70} from './city70.js';
 import {height} from './terrain.js';
 import {green42,pathFor,transport} from './traffic41.js';
 import {box,bake} from './workshop.js';
+const Y=new T.Vector3(0,1,0);
 const key=(x,z)=>x+','+z;
 const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
 const smooth=x=>x*x*(3-2*x);
@@ -23,21 +25,37 @@ export function roadFootprint(w,preview=null){
    const horizontal=links[0]||links[1],vertical=links[2]||links[3];
    const axis=horizontal||!vertical&&!(b.rot%2)?0:1;
    const cross=horizontal&&vertical;
-   for(let i=-2;i<=2;i++)for(let j=-2;j<=2;j++){
+   const kind=w.roads41?.lookup?.get(key(b.x,b.z))?.kind||0;
+   const width=[1,5,6].includes(kind)?4:[8,9].includes(kind)?3:2;
+   for(let i=-width;i<=width;i++)for(let j=-width;j<=width;j++){
      const x=b.x+i,z=b.z+j,k=key(x,z),other=w.at(x,z);
      if((!preview||i||j)&&(other&&other.type!=='strasse'||w.cityTiles?.has(k)||w.slabs?.has(k)))continue;
      const dist=i*i+j*j;
      if((out.get(k)?.dist??Infinity)<=dist)continue;
-     out.set(k,{x,z,dist,axis,cross,center:!dist,b});
+     out.set(k,{x,z,dist,axis,cross,center:!dist,b,kind});
    }
  }
  return out;
 }
 export function roadScene(w){
  const old=w.street60;
+ if(old){
+   old.mesh.material.roughness=.88-.7*(w.rain40||0);
+   old.mesh.material.metalness=.32*(w.rain40||0);
+ }
  if(old&&old.version===w.layoutVersion&&old.sites===w.cityTiles&&old.dig===w.dig60)return;
  if(old){old.mesh.removeFromParent();old.mesh.geometry.dispose();old.mesh.material.dispose();}
  const cells=roadFootprint(w);
+ if(w.nodeTiles){
+   for(const k of old?.cells.keys()||[])if(!cells.has(k)){
+     const node=w.nodeTiles.get(k);
+     if(node?.covered70){node.covered70=false;w.roadCover70?.(node,false);}
+   }
+   for(const k of cells.keys()){
+     const node=w.nodeTiles.get(k);
+     if(node?.obj&&!node.covered70){node.covered70=true;w.roadCover70?.(node,true);}
+   }
+ }
  const mesh=new T.Mesh(roadGeometry(w,cells),new T.MeshStandardMaterial({vertexColors:true,roughness:.88}));
  mesh.receiveShadow=true;w.root.add(mesh);
  w.street60={version:w.layoutVersion,sites:w.cityTiles,dig:w.dig60,mesh,cells};
@@ -66,7 +84,21 @@ function roadGeometry(w,cells,preview=false){
      }
    }
    tile(0,0,1,1,preview?(center?0xffffff:0xbfcaca):b.broken?0x695048:0x434950);
-   if(center&&!cross&&(axis?z:x)%4<2&&Math.abs((axis?z:x)%4)<2){
+   const offset=Math.abs(axis?x-b.x:z-b.z);
+   if((a.kind===5||a.kind===6)&&offset>=3&&Math.abs(axis?z-b.z:x-b.x)===2){
+     if(axis)tile(0,.45,1,.55,0xd9e9fd,.025);else tile(.45,0,.55,1,0xd9e9fd,.025);
+   }
+   if(a.kind===7){
+     if(axis)tile(.14,.08,.86,.92,0xfffce5,.024);
+     else tile(.08,.14,.92,.86,0xfffce5,.024);
+   }
+   if(a.kind===1&&offset===2&&Math.abs((axis?z:x)%4)<2){
+     if(axis)tile(.46,0,.54,1,0xf7f7ed,.02);else tile(0,.46,1,.54,0xf7f7ed,.02);
+   }
+   if(offset===3&&(a.kind===8||a.kind===9)){
+     tile(.016,.016,.984,.984,a.kind===9?0xac4938:0x959f9f,.024);
+   }
+   if(center&&a.kind!==7&&!cross&&(axis?z:x)%4<2&&Math.abs((axis?z:x)%4)<2){
      if(!axis)tile(0,.455,1,.545,0xffeec3,.018);else tile(.455,0,.545,1,0xffeec3,.018);
    }
    for(const [dx,dz] of directions)if(!cells.has(key(x+dx,z+dz))){
@@ -126,7 +158,7 @@ export function advanceTrip(t,path,dt,request,limit=1,blocked=false){
  else if(t.stage==='turn'&&t.timer>=2.5){t.back=!t.back;next('park');}
  return t;
 }
-function body(bus,paint){
+function body(bus,paint,freight){
  const g=new T.Group(),half=bus?2.72:1.91,wide=bus?.96:.86,h=bus?2.28:1.57;
  const ink=0x18272e,trim=0x394b57;
  box(g,ink,0,.33,0,2*half-.08,.18,2*wide-.06);
@@ -146,6 +178,13 @@ function body(bus,paint){
      box(g,trim,x-.3,1.25,.38*s,.13,.22,.33);
    }
    if(bus)for(let x=-1.57;x<2;x+=1.04)box(g,paint,x,1.47,wide*s,.065,1.4,.06);
+ }
+ if(freight){
+   box(g,0xe5ece8,-1.04,1.39,0,1.87,1.84,1.8);
+   for(const side of [-1,1]){
+     box(g,0x246580,-1.04,1.42,side*.912,1.86,.44,.03);
+     for(let j=0;j<3;j++)box(g,0xffb339,-1.5+j*.42,1.42,side*.94,.24,.23,.025);
+   }
  }
  bake(g);
  const glass=new T.Mesh(new T.BoxGeometry(front-tail-.06,h-.85,2*wide-.13),new T.MeshStandardMaterial({color:0x78b3c5,opacity:.19,transparent:true,depthWrite:false,roughness:.1}));
@@ -214,6 +253,7 @@ export function vehicles60(w,s,p,dt,time){
  const d=s.journey.district,c=d?.soc;
  if(!c)return;
  if(!w.roads41||w.roads41.layout!==w.layoutVersion||(!d.sites.length&&(w.nextBus60??0)<=time)){transport(w,d);w.nextBus60=time+3;}
+ guide70(w,c,p,time);
  const models=w.vehicles60??=new Map(),active=new Set(),trips=c.trips60??={},hour=w.clockHour40??12;
  const actors=w.riding60??=new Set();actors.clear();
  const traffic=w.flow60??=new Map();
@@ -225,13 +265,32 @@ export function vehicles60(w,s,p,dt,time){
    if(route.length<3){if(trips[id]){active.add(id);trips[id].speed=0;}return;}
    active.add(id);
    const t=trips[id]??={d:0,back:false,timer:0,stage:'park',speed:0};
+   if(w.loan70?.id===id){
+     const {driver,car}=w.loan70;
+     car.visible=true;car.position.copy(driver.pos);car.rotation.set(0,driver.face,0);
+     car.userData.lamps.visible=hour<6||hour>=18;
+     for(const wheel of car.userData.wheels)wheel.rotation.z-=dt*driver.speed*22;
+     const g=models.get(id);if(g){
+       g.visible=true;
+       for(const [i,a] of g.userData.passengers.entries()){
+         a.visible=!i&&!driver.first70;
+         if(!a.visible)continue;
+         a.position.set(bus?1.54:.31,.04,-.37).applyAxisAngle(Y,driver.face).add(driver.pos);
+         a.rotation.y=driver.face;a.scale.y=.895;
+         for(const {arm,leg} of a.userData.limbs){arm.rotation.z=1.1;leg.rotation.z=1.41;}
+       }
+     }
+     return;
+   }
    const request=mode==='work'?(t.back?hour>=17||hour<7:!away&&hour>=7&&hour<17):
+      mode==='social'?(t.back?hour>=21||hour<18:hour>=18&&hour<21):
       mode==='visit'?t.back||!t.arrivals:t.timer>=2;
    const prev=routePoint(route,clamp(t.d,0,route.length-1),t.back);
    const dx=Math.cos(prev.yaw),dz=-Math.sin(prev.yaw),direction=t.back?-1:1;
    let stop=false;
    const site=route[clamp(Math.round(t.d),0,route.length-1)];
-   const limit=w.roads41.lookup?.get(key(site.x,site.z))?.kind===1?1.35:1;
+   const kind=w.roads41.lookup?.get(key(site.x,site.z))?.kind;
+   const limit=kind===1?1.35:kind===10?.24:kind===2||kind===7?.52:1;
    for(let j=1;j<=4;j++){
      const o=route[Math.round(t.d)+direction*j];
      if(!o)break;
@@ -245,13 +304,33 @@ export function vehicles60(w,s,p,dt,time){
    const px=p.x-prev.x,pz=p.z-prev.z;
    if(Math.abs(p.y-(site.y??0))<2&&px*dx+pz*dz>0&&px*dx+pz*dz<4.5&&Math.abs(px*dz-pz*dx)<1.1)stop=true;
    advanceTrip(t,route,Math.min(dt,.1),request,limit*(1-(c.congestion||0)/150),stop);
-   const pose=tripPose(t,route),{x,z,yaw,seat}=pose;
-   traffic.set(id,{x,z,yaw,time,bus});
-   if(mode==='work'&&(pose.walking||pose.inside||t.back&&t.stage==='park'))actors.add('h'+seed);
+   const pose=tripPose(t,route);
+   if(kind===1&&!bus&&mode!=='freight'){
+     const wide=routePoint(route,t.d,t.back,3.09);
+     if(w.street60.cells.has(key(Math.floor(wide.x),Math.floor(wide.z)))&&t.stage==='drive')
+       t.outer=Math.min(1,(t.outer||0)+dt*.75);
+     else t.outer=Math.max(0,(t.outer||0)-dt*1.5);
+   }else if(t.outer)t.outer=Math.max(0,t.outer-dt*2);
+   if(t.outer){pose.x+=Math.sin(pose.yaw)*2*t.outer;pose.z+=Math.cos(pose.yaw)*2*t.outer;}
+   const onLot=kind===5||kind===6;
+   if(onLot){
+     const park=t.stage==='board'?1-clamp(t.timer/3.4):t.stage==='turn'?clamp(t.timer/2.5):t.stage==='park'?1:0;
+     pose.x+=Math.sin(pose.yaw)*1.9*park;pose.z+=Math.cos(pose.yaw)*1.9*park;
+   }
+   const {x,z,yaw,seat}=pose;
+   if(t.stage==='park'||t.stage==='turn')traffic.delete(id);
+   else traffic.set(id,{x,z,yaw,time,bus});
+   if((mode==='work'||mode==='social')&&(pose.walking||pose.inside||t.back&&t.stage==='park'))actors.add('h'+seed);
    let model=models.get(id);
    if(Math.hypot(p.x-x,p.z-z)>95){if(model)model.visible=false;return;}
    if(!model){
-     const car=body(bus,bus?0xd89b38:palettes[seed%palettes.length]);
+     const car=body(bus,bus?0xd89b38:palettes[seed%palettes.length],mode==='freight');
+     if(id==='tow70'){
+       const beacon=new T.Mesh(new T.BoxGeometry(.32,.17,1.12),new T.MeshBasicMaterial({color:0xff8f18}));
+       beacon.position.y=1.75;car.add(beacon);car.userData.beacon=beacon;
+       const load=body(false,0x41879a,false);load.position.set(-4.08,.14,0);
+       load.rotation.z=.09;car.add(load);car.userData.load=load;
+     }
      const g=new T.Group(),passengers=[rider(seed)];
      if(bus)passengers.push(rider(seed+1),rider(seed+2));
      g.add(car,...passengers);w.root.add(g);model=g;model.userData={car,passengers};models.set(id,g);
@@ -259,6 +338,17 @@ export function vehicles60(w,s,p,dt,time){
    model.visible=true;
    const {car,passengers}=model.userData;
    const {wheels,door,brake,lamps,half}=car.userData;
+   if(car.userData.beacon){
+     car.userData.beacon.visible=Math.floor(time*5)%2===0;
+     car.userData.load.visible=t.back;
+   }
+   const steer=routePoint(route,clamp(t.d+direction*1.5,0,route.length-1),t.back).yaw-yaw;
+   for(const wheel of wheels){
+     if(wheel.position.x>0)wheel.rotation.y=T.MathUtils.damp(wheel.rotation.y,clamp(Math.sin(steer),-.54,.54),9,dt);
+     const q=wheel.position.x,r=wheel.position.z;
+     const delta=streetY(w,x+dx*q-dz*r,z+dz*q+dx*r)-streetY(w,x,z);
+     wheel.position.y=T.MathUtils.damp(wheel.position.y,(bus?.406:.339)+clamp(delta-q*Math.sin(car.rotation.z),-.13,.13),11,dt);
+   }
    lamps.visible=(hour<6||hour>=18)&&(pose.inside||pose.walking);
    const distance=Math.hypot(p.x-x,p.z-z);
    if(lamps.visible&&distance<closest){
@@ -300,6 +390,11 @@ export function vehicles60(w,s,p,dt,time){
  for(const [i,l] of c.lines.entries())if(l.type===0)run('line:'+l.from+':'+l.to,find(l.from),find(l.to),true,100+i);
  for(const home of d.sites){
    for(const f of home.families||[])if(f.car&&f.work)run('ride:'+f.i,home,find(f.work),false,f.i,'work',f.sick||f.holiday===d.months);
+   for(const f of home.families||[]){
+     if(!f.car||f.work||f.friend==null||f.sick||!(f.bond>=65))continue;
+     const buddy=d.sites.find(b=>b!==home&&b.families?.some(q=>q.i===f.friend));
+     if(buddy)run('friend:'+f.i,home,buddy,false,f.i,'social');
+   }
    const visiting=trips['visit:'+home.id];
    if(home.visitor||home.visit42||visiting&&(visiting.arrivals||0)<2){
      const from=d.sites.find(o=>o!==home&&pathFor(w,o,home,0).length>=3);
@@ -316,10 +411,73 @@ export function vehicles60(w,s,p,dt,time){
    const target=d.sites.find(b=>b!==origin&&b.damage>0);
    if(origin&&target&&!active.has('rescue:'+origin.id+':'+target.id))run('rescue:'+origin.id+':'+target.id,origin,target,false,15,'visit');
  }
+ for(const home of d.sites)for(const f of home.families||[]){
+   if(f.car||!f.work||f.sick||f.holiday===d.months)continue;
+   const work=find(f.work),route=pathFor(w,home,work,0);
+   if(route.length<3||!route.every(q=>w.roads41.lookup.get(key(q.x,q.z))?.kind===9))continue;
+   const id='bike:'+f.i;
+   active.add(id);
+   const t=trips[id]??={};
+   advanceTrip(t,route,Math.min(dt,.1),t.back?hour>=17||hour<7:hour>=7&&hour<17,.68);
+   const pose=tripPose(t,route);
+   const {yaw}=pose;
+   const x=pose.x+Math.sin(yaw)*1.9,z=pose.z+Math.cos(yaw)*1.9;
+   if(pose.walking||pose.inside)actors.add('h'+f.i);
+   let g=models.get(id);
+   if(Math.hypot(p.x-x,p.z-z)>65){if(g)g.visible=false;continue;}
+   if(!g){
+     g=new T.Group();
+     for(const sign of [-1,1]){
+       const wheel=new T.Mesh(new T.TorusGeometry(.33,.037,6,18),new T.MeshStandardMaterial({color:0x263139}));
+       wheel.position.set(.54*sign,.36,0);g.add(wheel);
+       box(g,0xd85c34,.28*sign,.57,0,.062,.74,.062).rotation.z=sign*.72;
+     }
+     box(g,0xd85c34,0,.79,0,1,.07,.07);box(g,0x172834,.48,1.02,0,.06,.06,.54);
+     box(g,0x172834,-.13,.89,0,.29,.08,.18);box(g,0x172834,.48,.7,0,.065,.62,.065);
+     const person=rider(f.i);g.add(person);g.userData.person=person;
+     models.set(id,g);w.root.add(g);
+   }
+   g.visible=true;g.position.set(x,streetY(w,x,z),z);g.rotation.y=yaw;
+   const person=g.userData.person;
+   person.visible=pose.walking||pose.inside;
+   const origin=entrance((t.stage==='exit')!==t.back?work:home);
+   person.position.set(origin.x-x,0,origin.z-z).applyAxisAngle(Y,-yaw).multiplyScalar(1-pose.walk);
+   person.position.x-=.12*pose.seat;person.position.z+=.5*pose.walk*(1-pose.seat);person.position.y=.32*pose.seat;
+   for(const {leg,arm,s} of person.userData.limbs){
+     arm.rotation.z=pose.seat*1.1;leg.rotation.z=pose.seat*.55+Math.sin(t.timer*8)*s*.43;
+   }
+ }
+ if(c.seven?.tow)run('tow70',c.seven.tow.from,c.seven.tow,false,3,'visit');
+ const order=c.seven?.order;
+ if(order){
+   const leg=leg70(s.journey.world50,d,order);
+   if(leg)run(...leg,false,order.buyer??4,order.phase===3?'pickup':'freight');
+ }
  for(const l of c.shuttles60||[]){
    const a=w.byId(l.a),b=w.byId(l.b);
    if(a&&b)run('taxi:'+l.a+':'+l.b,{x:a.x,z:a.z,code:'D',taxi:true},{x:b.x,z:b.z,code:'D',taxi:true},false,l.a);
  }
  for(const [id,g] of models)if(!active.has(id)){remove(g);models.delete(id);traffic.delete(id);}
  for(const id of Object.keys(trips))if(!active.has(id))delete trips[id];
+}
+
+function guide70(w,c,p,time){
+ const to=c.seven?.destination;
+ if(!to){if(w.guide70)w.guide70.visible=false;return;}
+ if((w.guideAt70||0)>time)return;
+ w.guideAt70=time+.45;
+ const from={x:Math.floor(p.x),z:Math.floor(p.z),code:'D'};
+ const path=pathFor(w,from,to,0);
+ if(!w.guide70){
+   const marks=new T.InstancedMesh(new T.CylinderGeometry(.18,.18,.04,10),new T.MeshBasicMaterial({color:0x42dcff}),28);
+   marks.frustumCulled=false;w.root.add(marks);w.guide70=marks;
+ }
+ const marks=w.guide70,m=new T.Matrix4();
+ marks.visible=!!path.length;marks.count=Math.min(28,path.length);
+ for(let i=0;i<marks.count;i++){
+   const x=path[i].x+.5,z=path[i].z+.5;
+   marks.setMatrixAt(i,m.makeTranslation(x,streetY(w,x,z)+.1,z));
+ }
+ marks.instanceMatrix.needsUpdate=true;
+ if(path.length&&path.length<=3)delete c.seven.destination;
 }

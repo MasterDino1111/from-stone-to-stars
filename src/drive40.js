@@ -59,7 +59,10 @@ export function drive40(scene,s,p,dt,t,sound,guest,hidden){
  p.grime60=f.dirt;p.steer60=Math.atan2(p.rollX||0,-(p.rollZ||0)||.001);
  const hit=p.crash50;p.crash50=false;
  if(!guest&&p.speed>.02){
-   if(hit&&!(p.cool50>t)){p.cool50=t+1.6;f.tyre=Math.min(100,f.tyre+18);f.wear=Math.min(100,f.wear+6*damping);p.rollX=p.rollZ=0;}
+   if(hit&&!(p.cool50>t)){
+     const r=s.journey.district.soc.seven;
+     if(r&&!r.crash)r.crash={id:p.garage.id,x:Math.floor(p.pos.x),z:Math.floor(p.pos.z),code:'D'};
+     p.cool50=t+1.6;f.tyre=Math.min(100,f.tyre+18);f.wear=Math.min(100,f.wear+6*damping);p.rollX=p.rollZ=0;}
    f.wear=Math.min(100,f.wear+Math.abs(p.pos.y-(p.lastY50??p.pos.y))*.04*damping);
    p.lastY50=p.pos.y;
    f.charge=Math.max(0,f.charge-dt*p.speed*.14);f.wear=Math.min(100,f.wear+dt*p.speed*.025);

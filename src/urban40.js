@@ -107,7 +107,10 @@ export function streetLife(w,s,p,dt,time){
      if(s.kind===1)for(const k of [-1,1])box(g,'#ffeda0',0,.06,k*2.2,1,.02,.05);
      if(s.kind===3)for(const k of [-1,1]){box(g,metal,0,.45,k*2.4,1,.09,.09);box(g,metal,0,.2,k*2.4,.09,.6,.09);}
      if(s.kind===4||s.kind===6){box(g,'#677780',0,2.45,0,1.1,.2,5.2);for(const k of [-1,1])box(g,metal,0,1.2,k*2.54,1,2.45,.16);}
-     if(s.kind>=5){box(g,'#2b69b0',0,1.26,.89,.53,.52,.11);box(g,metal,0,.55,.89,.08,1.1,.08);box(g,'#ffffff',-.1,1.25,.96,.065,.32,.02);box(g,'#ffffff',0,1.34,.96,.22,.14,.02);}
+     if(s.kind===5||s.kind===6){box(g,'#2b69b0',0,1.26,.89,.53,.52,.11);box(g,metal,0,.55,.89,.08,1.1,.08);box(g,'#ffffff',-.1,1.25,.96,.065,.32,.02);box(g,'#ffffff',0,1.34,.96,.22,.14,.02);}
+     if(s.kind===10)for(const x of [-.4,.4])for(const side of [-1,1]){
+       box(g,0xff7639,x,.36,side*2,.22,.66,.22);box(g,0xffefd0,x,.46,side*2,.24,.1,.24);
+     }
      if(s.signal){box(g,metal,2.55,1,2.55,.08,2,.08);box(g,'#192c38',2.55,1.95,2.55,.32,.64,.32);}
      o=bake(g);
      if(s.signal){

@@ -43,6 +43,8 @@ import {atelier} from './atelier50.js';
 import {draw50} from './build50.js';
 import {solid50,floor50,distance,step50} from './world50.js';
 import {roadPreview} from './streets60.js';
+import {cellar70} from './projects.js';
+import {tick70} from './city70.js';
 import {streetLife} from './urban40.js';
 import {cityPulse,manageTown} from './town40.js';
 import {cityUI} from './cityUI.js';
@@ -320,6 +322,7 @@ function genWorld() {
     const body=physics.statics.get('b'+b.id);
     if(body){body.position.y=b.y+(b.def.slab?-.07:b.def.block?WALL_H/8:b.def.kind==='floor'?.06:.7);body.aabbNeedsUpdate=true;}
   };
+  world.roadCover70=(n,covered)=>{world.resourceVersion++;nodeCollider(n,!covered&&n.amount>0);};
   world.onPlace = (b, loading) => {
     if(b.type==='strasse')for(let i=-2;i<=2;i++)for(let j=-2;j<=2;j++)nature.clearTile(b.x+i,b.z+j);
     const s = b.def.size;
@@ -356,7 +359,7 @@ function genWorld() {
     }
   };
   world.onRegrow = n => { n.obj.matrixWorldAutoUpdate=true;n.obj.visible = true; n.obj.rotation.x = n.obj.rotation.z = 0; n.obj.quaternion.setFromEuler(new THREE.Euler(0, n.obj.userData.ry || 0, 0));
-    n.obj.position.y = height(n.x + .5, n.z + .5) - 0.05; anims.push(grow(n.obj, n.baseScale, 2.5)); nodeCollider(n, true); };
+    n.obj.position.y = height(n.x + .5, n.z + .5) - 0.05; if(!world.saplings70.has(n))anims.push(grow(n.obj, n.baseScale, 2.5)); nodeCollider(n, !n.covered70); };
   for(const n of world.nodes){
     if(Math.hypot(n.x+89,n.z+24)<7||Math.hypot(n.x-37,n.z-84)<6||height(n.x+.5,n.z+.5)<0)world.removeNode(n);
   }
@@ -403,7 +406,7 @@ function blocked(x, z) {
   const b = world.at(tx, tz); if(world.obstructed(x,z,player.pos.y))return true;
   if (b?.def.hollow && houseWallAt(b, x, z, player.pos.y)) return true;
   const n = world.nodeTiles.get(tx + ',' + tz);
-  if (n && (n.type === 'deco' || (n.amount > 0 && Math.hypot(x - tx - 0.5, z - tz - 0.5) < 0.45))) return true;
+  if (n && !n.covered70 && (n.type === 'deco' || (n.amount > 0 && Math.hypot(x - tx - 0.5, z - tz - 0.5) < 0.45))) return true;
   return false;
 }
 function updatePlayer(dt) {
@@ -570,6 +573,7 @@ function updatePlayer(dt) {
   if (!grounded) player.wasAir = true;
   // headlamp at night
   const first=cam.dist===0&&!photo&&!camOverride;
+  player.first70=first;
   showGloves(first&&!player.passenger&&(!player.vehicle||player.vehicle==='rover'),player,dt,cam.pitch,state.journey.world50?.six);
   if(first)player.face=cam.yaw+Math.PI/2;
   const fwd = new THREE.Vector3(Math.cos(player.face), 0, -Math.sin(player.face));
@@ -593,8 +597,8 @@ function updatePlayer(dt) {
       }
     }
   }
-  player.obj.visible=!first&&(photo||!!camOverride||camera.position.distanceToSquared(tgt)>1.15**2);
-  if(!player.obj.visible){
+  player.obj.visible=!player.loan70&&!first&&(photo||!!camOverride||camera.position.distanceToSquared(tgt)>1.15**2);
+  if(!player.obj.visible&&(!player.loan70||first)){
     camera.position.copy(tgt);camera.position.y=first?(player.visY??player.pos.y)+1.59-(player.float42||0)*(.72-.03*Math.sin((player.stroke||0)*2)):player.camY+1.54;
     headlamp.target.position.copy(camera.position).addScaledVector(off,-6);
     camera.lookAt(tgt.copy(camera.position).addScaledVector(off,-1));
@@ -697,7 +701,12 @@ function open50(){
  if(coop.isGuest)return toast('Die Spielleitung verwaltet das Weltlabor.');
  for(const k in keys)keys[k]=false;
  district(state);
- atelier(state,world,player,v24,()=>{dirty=true;renderInv();v10.renderMoney();queueSave();sendInv(true);},openStudio,openGarage37,b=>{watch36={b,rig:true,until:performance.now()+8000};toast('Roboterkamera · Bewegen zum Beenden');});
+ atelier(state,world,player,v24,()=>{dirty=true;renderInv();v10.renderMoney();queueSave();sendInv(true);},openStudio,openGarage37,b=>{watch36={b,rig:true,until:performance.now()+8000};toast('Roboterkamera · Bewegen zum Beenden');},()=>{
+   const result=cellar70(state,world,player);
+   if(result.error)return result.error;
+   terraform(result.pts,v10,nature);world.rebuildReservoirs();state.digDirty=true;
+   hostEv({a:'land34',pts:result.pts});return 'Keller gebaut · E an der Leiter zum Hochsteigen.';
+ });
 }
 function openStudio(b){
  if(!running)return;
@@ -1071,7 +1080,7 @@ function findTarget() {
 function interact(t = target) {
   if(!places?.kind&&!player.vehicle&&!mode&&state.journey.world50){
     if(player.rest50){player.rest50=null;player.emote=null;return;}
-    const o=state.journey.world50.items.filter(a=>a.kind==='part'&&!a.ruin&&[4,5,6,8,9,10,12].includes(a.shape)&&distance(player.pos,a)<2.15&&Math.abs(player.pos.y-a.y)<2).sort((a,b)=>distance(player.pos,a)-distance(player.pos,b))[0];
+    const o=state.journey.world50.items.filter(a=>a.kind==='part'&&!a.ruin&&[4,5,6,8,9,10,12,14].includes(a.shape)&&distance(player.pos,a)<2.15&&Math.abs(player.pos.y-a.y)<2).sort((a,b)=>distance(player.pos,a)-distance(player.pos,b))[0];
     if(o){
       if(o.shape===9){player.ladder50=o;return;}
       if(o.shape===8||o.shape===10){player.rest50=o;player.pos.set(o.x,o.y,o.z);player.face=o.a; if(o.shape===8)doEmote('sit');return;}
@@ -1079,6 +1088,7 @@ function interact(t = target) {
       player.handBuild=.34;o.open=!o.open;dirty=true;queueSave();return;
     }
   }
+  if(player.loan70){journey.ride(player);toast('Probefahrt beendet · Fahrzeug zurück am Standplatz');return;}
   if (!t || performance.now() < player.coolUntil) return;
   if(player.passenger){player.passenger=null;return;}
   if(t.rideWith){player.passenger=t.rideWith;return;}
@@ -1446,6 +1456,22 @@ cv.addEventListener('contextmenu', e => e.preventDefault());
 cv.addEventListener('pointermove', e => {
   mouse.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
   if (rdrag) { cam.yaw -= (e.clientX - rdrag[0]) * 0.006 * settings.sens; cam.pitch = Math.min(1.35, Math.max(cam.dist===0?-1.38:.12, cam.pitch + (e.clientY - rdrag[1]) * 0.004 * settings.sens * (settings.invertY ? -1 : 1))); rdrag = [e.clientX, e.clientY]; }
+  if(dragging&&mode==='build'&&lastDrag&&(BUILDINGS[sel].wall||sel==='strasse')){
+    const t=hoverTile();if(!t)return;
+    const [x,z]=lastDrag,dx=t[0]-x,dz=t[1]-z;
+    if(!dx&&!dz)return;
+    const axis=Math.abs(dx)>=Math.abs(dz)?0:1;
+    if(BUILDINGS[sel].wall&&rot%2!==axis){
+      const prev=world.at(x,z);
+      if(prev?.type===sel&&prev===placed.at(-1)?.b)act({a:'rot',id:prev.id,r:axis});
+      rot=axis;
+    }
+    for(let n=0;n<10&&lastDrag[axis]!==t[axis];n++){
+      const next=[...lastDrag];next[axis]+=Math.sign(t[axis]-next[axis]);
+      if(world.at(...next)?.type!==sel&&!tryPlace(...next,rot,true)&&!coop.isGuest)break;
+      lastDrag=next;
+    }
+  }
   if (dragging && mode === 'build' && BUILDINGS[sel].kind === 'belt') {
     const t = hoverTile(); if (!t || !lastDrag) return;
     const dx = t[0] - lastDrag[0], dz = t[1] - lastDrag[1];
@@ -1466,7 +1492,7 @@ cv.addEventListener('pointerdown', e => {
   if (mode === 'build' && sel) {
     const t = hoverTile(); if (!t) return;
     const b = tryPlace(t[0], t[1], rot);
-    if (BUILDINGS[sel].kind === 'belt') { dragging = true; lastDrag = t; }
+    if (BUILDINGS[sel].kind === 'belt'||BUILDINGS[sel].wall||sel==='strasse') { dragging = true; lastDrag = t; }
     return;
   }
   if (mode === 'remove') {
@@ -2530,6 +2556,7 @@ function frame(dt, time, draw = true) {
         step50(state,world,player.pos,systemTick,sky,seasonInfo.winter,v24);
         if(!places.kind){
           const changed=state.journey.world50?.six?.months;
+          tick70(state,world,systemTick);
           tick60(state,world,player.pos,systemTick,sky,seasonInfo.winter,v24,events60);
           world.conveyor60=state.journey.world50.six;
           if(changed!==world.conveyor60.months){dirty=true;v10?.renderMoney();}
@@ -2841,7 +2868,7 @@ function updateSurvival(dt){
    else if(s.hit)toast('Treffer!');
   }
  }
- hudTimer-=dt;if(hudTimer<=0){hudTimer=.15;$('vitals').classList.toggle('hidden', !settings.hunger||!!mode||photo);$('food').style.width=(satiety*100)+'%';$('food').style.background=satiety<.18?'#ff7967':satiety<.4?'#eac36d':'#86d6a5';}
+ hudTimer-=dt;if(hudTimer<=0){hudTimer=.15;$('vitals').classList.toggle('hidden', !settings.hunger||!!mode||photo||!!player.vehicle);$('food').style.width=(satiety*100)+'%';$('food').style.background=satiety<.18?'#ff7967':satiety<.4?'#eac36d':'#86d6a5';}
 }
 function startSlide(b){
  if(player.slide||photo||places?.kind)return;

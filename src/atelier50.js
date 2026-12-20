@@ -1,12 +1,14 @@
-import {lab,facilities,forms,skins50,waterTypes,distance,cost50,normalize50,parse50,install50,place50,pipe50,orbit50,launch50,mission50,worlds,log} from './world50.js';
+import {height,isWater} from './terrain.js';
+import {lab,floor50,facilities,forms,skins50,waterTypes,distance,cost50,normalize50,parse50,install50,place50,pipe50,orbit50,launch50,mission50,worlds,log} from './world50.js';
 import {draft,examples,workshopState} from './invent.js';
 import {surname,manageTown,city} from './town40.js';
 import {spend} from './research36.js';
 import './atelier50.css';
+import {panel70,mobility70} from './city70.js';
 import {panels} from './panel60.js';
 import {utilityNames} from './civil60.js';
 let page=0;
-export function atelier(s,w,p,fluid,commit,studio,garage,watch){
+export function atelier(s,w,p,fluid,commit,studio,garage,watch,cellar){
  const v=lab(s),d=s.journey.district,el=document.createElement('dialog');
  el.id='atelier50';el.innerHTML='<header><strong>Weltlabor</strong><small>F10</small><button aria-label="Schliessen">×</button></header><nav></nav><section></section><footer>Du baust 3 m vor dir. Mit E bedienst du Bauteile.</footer>';
  document.body.append(el);
@@ -36,7 +38,7 @@ export function atelier(s,w,p,fluid,commit,studio,garage,watch){
  }
  function render(){
    const scroll=body.scrollTop,offset=nav.scrollLeft;body.replaceChildren();nav.replaceChildren();
-   ['Wasser & Lava','Bauen','Maschinen','Stadt','Fahrzeuge','Orbit','Haustechnik','Patente & Handel'].forEach((n,i)=>{
+   ['Wasser & Lava','Bauen','Maschinen','Stadt','Fahrzeuge','Orbit','Haustechnik','Patente & Handel','Lieferketten'].forEach((n,i)=>{
      const b=put(nav,'button',n);b.classList.toggle('on',i===page);
      b.onclick=()=>{page=i;body.scrollTop=0;render();};
    });
@@ -58,12 +60,19 @@ export function atelier(s,w,p,fluid,commit,studio,garage,watch){
        if(values)input.oninput=()=>{
          part[key]=+input.value;
          if(key==='shape'){
-           [part.length,part.high]=({3:[3000,2600],4:[1050,2200],5:[1400,1400],7:[1600,750],8:[520,430],9:[660,3000],10:[2100,360],11:[2200,200],12:[1300,3200],13:[3000,200]})[part.shape]||[2500,2400];
+           [part.length,part.high]=({3:[3000,2600],4:[1050,2200],5:[1400,1400],7:[1600,750],8:[520,430],9:[660,3000],10:[2100,360],11:[2200,200],12:[1300,3200],13:[3000,200],14:[3200,2400],15:[3000,200],16:[4000,200],17:[3000,200],18:[3000,200],19:[3000,200]})[part.shape]||[2500,2400];
            render();
          }
        };
      }
      btn('Montieren',()=>install50(s,w,p,[part]));
+     btn('Keller · 20 Stein + 8 Balken',cellar);
+     btn('Raum mit Satteldach',()=>{
+       const L=Math.max(3000,part.length),H=Math.max(2200,part.high);
+       const half=Math.round(L/2),side=Math.round((L-1200)/2),q=Math.round((L-side)/2);
+       const panel=(shape,dx,dz,angle,length=L,high=H,up=0)=>({...part,shape,dx,dz,angle,length,high,up});
+       return install50(s,w,p,[panel(0,0,-half,0),panel(0,-half,0,90),panel(0,half,0,90),panel(0,-q,half,0,side),panel(0,q,half,0,side),panel(4,0,half,0,1200),panel(2,0,0,0,L,Math.round(L*.32),H)]);
+     });
      btn('Zum Bauplan',()=>{const arr=code?parse50(code):[];arr.push(normalize50(part));if(arr.length>48)throw Error('Plan voll');code='BAU5-'+JSON.stringify(arr);return arr.length+' Teile vorgemerkt';});
      card('Bauplan teilen','Code kopieren oder einfügen. Alle Teile beziehen sich auf denselben Ursprung.');
      const area=put(box,'textarea','');area.placeholder='BAU5-…';area.value=code;area.oninput=()=>code=area.value.trim();
@@ -143,6 +152,13 @@ export function atelier(s,w,p,fluid,commit,studio,garage,watch){
      if(o.kind==='device')continue;
      if(page!==(o.kind==='part'?1:o.kind==='rig'?2:waterTypes.includes(o.kind)?0:3))continue;
      card(label(o)+' · '+distance(p.pos,o).toFixed(1)+' m',page===0?(o.storage||0).toFixed(2)+' m³ · '+(o.pressure||0).toFixed(2)+' bar · '+(o.flow||0).toFixed(2)+' m³/s'+(o.to?' → #'+o.to:''):page===2?Math.round(o.temp||20)+' °C · '+Math.round(o.wear)+' % Verschleiss':page===3?(o.visits||0)+' Besuche · '+o.storage+' Vorräte':'');
+     if(page===1&&[7,8,10].includes(o.shape)){
+       btn('Vor mir abstellen',()=>{
+         const x=p.pos.x+2*Math.cos(p.face),z=p.pos.z-2*Math.sin(p.face);
+         if(w.at(Math.floor(x),Math.floor(z))||isWater(x,z)||w.cityTiles?.has(Math.floor(x)+','+Math.floor(z)))return 'Standort blockiert';
+         o.x=x;o.z=z;o.y=Math.max(height(x,z),floor50(v,x,z,p.pos.y));o.a=p.face;return 'Möbel verschoben';
+       });
+     }
      if(page!==1)btn(o.active?'Stoppen':'Einschalten',()=>{o.active=!o.active;return label(o);});
      if(page===2){
        put(box,'p',(o.running?'In Betrieb':'Ruht')+' · '+(o.moved||0)+' Waren bewegt');
@@ -153,6 +169,8 @@ export function atelier(s,w,p,fluid,commit,studio,garage,watch){
      if(['cafe','shop'].includes(o.kind))for(const k of ['nahrung','braten'])btn('+ 5 '+(k==='braten'?'Braten':'Nahrung'),()=>{if(!spend(s,{[k]:5}))return 'Vorrat fehlt';o.storage+=5;return 'Aufgefüllt';});
      if(distance(p.pos,o)<12)btn('Abbauen',()=>{v.items.splice(v.items.indexOf(o),1);for(const t of v.items)if(t.to===o.id)delete t.to;return 'Entfernt · kein Material zurück';});
    }
+   if(page===8)panel70({s,p,w,v,card,btn,field});
+   if(page===4)mobility70({s,p,w,v,card,btn,field,el});
    panels({s,p,w,v,page,plans,card,btn,field,label});
    body.scrollTop=scroll;nav.scrollLeft=offset;
    const chosen=nav.querySelector('.on');

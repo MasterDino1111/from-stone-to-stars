@@ -137,8 +137,8 @@ export function life42(s,d,b,f,job){
  if(c.policy===1&&f.kids)f.education=Math.min(100,f.education+2);
  if(c.policy===0&&!f.owner)f.cash+=15;
 }
-export const roadKinds=['Strasse','Autobahn','Kreisel','Brücke','Tunnel','Parkplatz','Tiefgarage'];
-export const fees=[0,250,350,600,900,150,700];
+export const roadKinds=['Strasse','Autobahn','Kreisel','Brücke','Tunnel','Parkplatz','Tiefgarage','Zebrastreifen','Gehweg','Veloweg','Baustelle'];
+export const fees=[0,250,350,600,900,150,700,55,40,65,30];
 export function business42(s,d,b,a){
  const c=city(d),i=a.i;
  if(a.cmd==='road42'&&b&&roadKinds[i]&&s.money>=fees[i]){
@@ -151,6 +151,12 @@ export function business42(s,d,b,a){
  }
  if(a.cmd==='company42'&&b&&b.kind!==0&&!b.firm&&s.money>=500){
    s.money-=500;b.firm={name:c.brand,fund:500,profit:0};return 'Firma gegründet · 500 Startkapital.';
+ }
+ if(a.cmd==='issue42'&&b?.firm){
+   const f=b.firm;
+   if((f.sold||0)>=40||f.profit<=0)return 'Positive Gewinne nötig. Höchstens 40 % verkaufen.';
+   const price=Math.floor((f.fund+6*f.profit)/10);
+   f.sold=(f.sold||0)+10;s.money+=price;return '10 % verkauft · '+price+' Taler';
  }
  if(a.cmd==='supply42'&&b?.firm){
    b.firm.supply=!b.firm.supply;return b.firm.supply?'Liefervertrag aktiv.':'Lieferung gestoppt.';
@@ -187,14 +193,14 @@ export function month42(s,d){
    const profit=units*(c.crisis?2:25)-14-2*c.rival;
    f.profit=profit;f.fund+=profit;
    if(f.fund<=0){news(c,f.name+' ist insolvent.');delete b.firm;continue;}
-   if(f.fund>500){s.money+=f.fund-500;f.fund=500;}
+   if(f.fund>500){s.money+=Math.floor((f.fund-500)*(100-(f.sold||0))/100);f.fund=500;}
    if(f.supply&&staff.length&&c.products.length<12&&!c.products.some(p=>p.shop===b.id&&p.count)){
      const k=b.kind===6?'balken':'nahrung';
      if(s.inv[k]>=5){s.inv[k]-=5;c.products.push({k,count:5,shop:b.id,name:f.name,factor:100});}
    }
  }
  const busy=c.lines.filter(l=>!l.blocked&&l.type===0).length;
- c.congestion=Math.min(90,Math.max(0,busy*9+people.filter(f=>f.car).length*3-Object.values(c.roads||{}).filter(k=>k>=5).length*8));
+ c.congestion=Math.min(90,Math.max(0,busy*9+people.filter(f=>f.car).length*3-Object.values(c.roads||{}).filter(k=>k===5||k===6).length*8));
  c.incident=busy&&m%10===0?['Polizei','Feuerwehr','Ambulanz'][Math.floor(m/10)%3]:null;
  if(c.incident)news(c,'Verkehrsunfall · '+c.incident+' unterwegs. Umleitung im Busverkehr.');
 }

@@ -209,3 +209,21 @@ export function alternative(s,w,p,a,known){
  }
  return null;
 }
+
+// A shallow underground room with a walkable ceiling and a ladder opening.
+export function cellar70(s,w,p){
+ const x=Math.round(p.pos.x+5*Math.cos(p.face)),z=Math.round(p.pos.z-5*Math.sin(p.face));
+ const v=s.journey.world50,y=height(x,z),pts=[];
+ if(!v||v.items.length>158||y<3||Math.max(Math.abs(x),Math.abs(z))>Math.min(HALF_N-5,485))return {error:'Mindestens 3 m über Meer und Platz für zwei Bauteile nötig.'};
+ if(v.items.some(o=>Math.max(Math.abs(o.x-x),Math.abs(o.z-z))<4)||s.journey.tunnels?.some(t=>Math.hypot(x-t.x,z-t.z)<t.n+6))return {error:'Kellerbereich freihalten.'};
+ for(let i=-3;i<=3;i++)for(let j=-3;j<=3;j++){
+   const a=x+i,b=z+j,k=a+','+b;
+   if(Math.max(Math.abs(a-p.pos.x),Math.abs(b-p.pos.z))<.8||Math.hypot(a,b)<4||reserved(a,b)||w.at(a,b)||w.cityTiles?.has(k)||w.slabs?.has(k)||w.deckAt(a,b)||w.street60?.cells.has(k)||w.nodeTiles.get(k)?.amount||Math.abs(height(a,b)-y)>.65)return {error:'7 × 7 m ebene freie Fläche fünf Meter vor dir nötig.'};
+   pts.push([a,b,Math.max(Math.abs(i),Math.abs(j))===3?y:y-2.7]);
+ }
+ if(!pay(s,{stein:20,balken:8}))return {error:'20 Stein und 8 Balken nötig.'};
+ const base={x,z,kind:'part',a:0,mat:1,up:0};
+ v.items.push({...base,id:++v.serial,cellar:true,y:y-.2,l:6,h:.2,shape:11},
+ {...base,id:++v.serial,y:y-2.7,l:.85,h:2.8,shape:9});
+ return {pts};
+}

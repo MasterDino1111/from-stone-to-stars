@@ -15,6 +15,22 @@ function build(o){
  const k=o.kind;
  if(k==='part'){
    const {l,h,shape:n}=o,c=o.mat===3?ice:shades[o.mat];g.rotation.y=o.a;
+   if(n===14){
+     for(const side of [-1,1])box(g,metal,side*l/2,h/2,0,.1,h,.2);
+     for(let i=0;i<10;i++)box(rot,i===2?ice:c,0,h*(i+.5)/10,0,l,h*.095,.12);
+   }
+   if(n===15||n===16){
+     box(g,c,0,h/2,0,l,h,l);
+     if(n===15){
+       for(let j=0;j<=8;j++)box(g,metal,l*(j/8-.5),h+.48,l/2,.05,.96,.05);
+       box(g,metal,0,h+.96,l/2,l,.08,.08);
+     }
+   }
+   if(n>=17){
+     const r=n===19?.023:n===18?.105:.064;
+     disc(g,[0x299de3,metal,amber][n-17],0,r,0,r,l).rotation.z=Math.PI/2;
+     for(const j of [-1,1])disc(g,cream,j*(l/2-.06),r,0,r*1.22,.09).rotation.z=Math.PI/2;
+   }
    if(n===0)box(g,c,0,h/2,0,l,h,.14);
    if(n===1)for(let i=0;i<24;i++){
      const a=(i+.5)*Math.PI/24;
@@ -47,7 +63,12 @@ function build(o){
      if(n===10){box(g,green,0,h+.14,0,l,.2,d);box(g,cream,-l*.35,h+.26,0,l*.22,.12,.86);}
    }
    if(n===9){for(const j of [-1,1])box(g,c,l*j/2,h/2,0,.08,h,.08);for(let i=.16;i<h;i+=.26)box(g,c,0,i,0,l,.05,.06);}
-   if(n===11||n===13)box(g,c,0,h/2,0,l,h,l);
+   if(o.cellar){
+     for(const side of [-1,1]){
+       box(g,c,side*1.89,h/2,0,2.22,h,6);
+       box(g,c,0,h/2,side*1.89,1.56,h,2.22);
+     }
+   }else if(n===11||n===13)box(g,c,0,h/2,0,l,h,l);
    if(n===12){
      box(rot,c,0,0,0,1.3,.12,1.3);
      for(const j of [-1,1]){box(g,metal,j*.73,h/2,0,.08,h,.08);box(g,amber,j*.6,h/2,0,.023,h,.023);}
@@ -117,7 +138,23 @@ function build(o){
    if(k==='cinema')box(g,0xa9cdf0,0,1.27,1.32,2.6,1.34,.06);
    if(k==='jail')for(let i=-6;i<=6;i++)box(g,metal,i*.22,.98,1.34,.04,1.95,.04);
    if(k==='law')for(const x of [-1.3,-.52,.52,1.3])disc(g,cream,x,1,1.39,.094,2);
-   if(k==='shop')for(let j=0;j<5;j++)box(g,amber,1.6+.05*j,.3,1.56,.18,.52,.04);
+   if(k==='shop'){
+     for(let j=0;j<2;j++)box(g,metal,1,.34+j*.42,1.52,1.25,.055,.45);
+     for(let j=0;j<8;j++)box(rot,j%2?amber:green,.55+.3*(j%4),.51+.42*Math.floor(j/4),1.54,.225,.3,.25);
+   }
+   if(k==='plant70'){
+     for(const side of [-1,1]){
+       disc(g,metal,side,2.74,0,.23,1.35);disc(g,red,side,3.22,0,.24,.16);
+       box(g,amber,side,.54,1.34,.92,.13,.11);
+     }
+     for(let i=0;i<6;i++)box(g,metal,0,i*.29+.17,1.33,1.5,.26,.08);
+   }
+   if(k==='depot70')for(let j=0;j<5;j++)box(g,j%2?amber:metal,(j%3-1)*.82,.36+Math.floor(j/3)*.72,1.64,.78,.71,.77);
+   if(k==='fuel70')for(const j of [-1,1]){
+     box(g,red,j,.66,1.72,.51,1.32,.42);box(g,ice,j,1.02,1.94,.4,.26,.04);
+     box(g,metal,j,1.75,1.58,.1,1.12,.1);
+   }
+   if(k==='fuel70')box(g,red,0,2.23,1.8,3.5,.18,1.7);
  }
  g.add(rot);g.position.set(o.x,o.y,o.z);
  if(!machine)bakeStatic(g,[rot]);
@@ -139,6 +176,14 @@ export function draw50(w,s,p,time,dt){
      g.scale.y=o.ruin?.075:1;
      if(o.shape===13)g.scale.x=g.scale.z=.983+.017*(o.cure||0)/60;
    }
+   if(o.kind==='part'&&o.shape===2){
+     if(!rot.children.length)for(const j of [-1,1])box(rot,0xf4f9ff,0,o.h/2+.085,j*o.l/4,o.l,.055,Math.hypot(o.h,o.l/2)+.12).rotation.x=j*Math.atan2(o.h,o.l/2);
+     rot.visible=v.snow>.04;rot.position.y=v.snow*.09;
+   }
+   if(o.kind==='part'&&o.shape===5){
+     const lit=w.clockHour40>=18||w.clockHour40<6;
+     rot.children[0].material.emissive.setHex(lit?0xfdab48:0);
+   }
    if(o.unit===5)rot.position.y=o.lift||0;
    if(o.unit===6||o.unit===7)rot.scale.y=Math.max(.01,o.store/(o.unit===6?8:10));
    if(o.unit===1||o.unit===8)rot.children[0].material.emissive.setHex(o.active&&o.powered?0x36b393:0);
@@ -151,7 +196,12 @@ export function draw50(w,s,p,time,dt){
      if(o.flex)for(const n of machine.nodes)if(n.p.kind==='feder')n.g.scale.y+=o.flex;
      if(o.plan.parts.some(q=>q.kind==='fuss')){machine.group.position.x=o.stride||0;machine.group.position.y=.13*Math.abs(Math.sin(o.phase*6.28));}
    }
+   if(o.kind==='shop')rot.children.forEach((m,j)=>m.visible=j<o.storage);
    if(o.kind==='part'){
+     if(o.shape===14){
+       rot.scale.y=T.MathUtils.damp(rot.scale.y,o.open?.04:1,6,dt);
+       rot.position.y=o.h*(1-rot.scale.y);
+     }
      if(o.shape===6)rot.scale.y=T.MathUtils.damp(rot.scale.y,o.open?.07:1,8,dt);
      if([4,5].includes(o.shape))rot.rotation.y=T.MathUtils.damp(rot.rotation.y,o.open?1.55:0,8,dt);
      if(o.shape===12)rot.position.y=o.lift||0;
