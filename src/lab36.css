@@ -1,0 +1,18 @@
+#life36{box-sizing:border-box;width:min(730px,96vw);max-height:94dvh;overflow:auto;color:#edf8f4;background:linear-gradient(138deg,#143439,#0b1d28 65%);border:1px solid #557275;border-radius:20px;padding:0;font:15px/1.45 system-ui;text-align:left;touch-action:pan-y;user-select:text}
+#life36::backdrop{background:#0410199e}
+#life36 header,#life36 footer{position:sticky;top:0;z-index:1;background:#102831;display:flex;align-items:center;justify-content:space-between;padding:10px 16px;gap:6px}
+#life36 footer{top:auto;bottom:0;font-size:13px;color:#fee0a7}
+#life36 nav,#life36 section,#life36 .row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#life36 nav{padding:8px 15px;background:#061b245e}
+#life36 article{padding:14px;display:grid;gap:12px}
+#life36 section{background:#abcbd00d;padding:12px;border:1px solid #abcbd02c;border-radius:12px;overflow-wrap:anywhere;min-width:0}
+#life36 h3,#life36 p,#life36 .row{width:100%;margin:0}
+#life36 p,#life36 label{color:#b8d3d4;font-size:14px}
+#life36 :is(button,input,select,textarea){font:inherit;box-sizing:border-box;max-width:100%;border:1px solid #537279;background:#0c2029;color:inherit;border-radius:9px;padding:8px;min-height:38px}
+#life36 input{width:135px}#life36 textarea{width:100%;height:62px;user-select:text}
+#life36 button{cursor:pointer;background:#20424d;font-weight:650}
+#life36 button:is(:hover,.selected){background:#87e5c1;color:#082638}
+#life36 output{display:block;width:100%;color:#8ae8cd}
+#life36 meter{width:100%;height:14px;accent-color:#5aebad}
+@media(max-height:480px),(max-width:550px){#life36{font-size:13px;border-radius:12px;max-height:96dvh}#life36 header,#life36 footer,#life36 nav,#life36 section{padding:6px 10px}#life36 article{padding:8px}#life36 nav{gap:4px}#life36 button{padding:6px}}
+#speed36{position:fixed;pointer-events:none;bottom:calc(96px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);padding:4px 10px;background:#0a202dd9;border:1px solid #71938c;border-radius:12px;color:#d6fff2;font:bold 13px system-ui}body.touch #speed36{bottom:calc(8px + env(safe-area-inset-bottom))}

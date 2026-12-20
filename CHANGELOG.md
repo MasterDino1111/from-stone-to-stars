@@ -1,5 +1,12 @@
 # Changelog
 
+- v3.6 – Forschung und Stadtleben
+  - Legierungstests mit Materialverbrauch, Versuchsbuch und Motoreinbau. Profilbohrungen, RAM, Bildschirm, Bewegungsmelder und Wachkamera.
+  - Stadtbuch mit Versorgung, Ausbildungswegen, Stadtwährung und Kredit. Koop-Bauplanbörse und Baurechte auf Firmengrundstücken.
+  - Pflanzbare Bäume, Bodenfruchtbarkeit, Kompost, Abgase, Fuchs und Eis im Südwestsee.
+  - Frachtanhänger, Geschwindigkeitsanzeige, winterliche Haftung, Lieferampeln und Zugtakt.
+  - Sieben zusätzliche automatisierte Tests.
+
 - v3.5 – Bauplanung und Leitstand
   - Feldvorschau mit Materialbilanz und alternativer Richtung. Geländeveränderungen brauchen eine zweite Bestätigung.
   - Produktionsmessung im Spiel, Suche nach Engpässen und Materialquellen, persönliche Navigation und Team-Markierungen.

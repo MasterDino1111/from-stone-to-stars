@@ -47,7 +47,16 @@ function order(w,b,dt){
    if(!src){b.problem='Strasse zum Vorratslager oder Überschuss fehlt';return;}
    b.ride={...src,p:0};b.problem='';return;
  }
- const trip=b.ride;trip.p+=dt*4;
+ const trip=b.ride;
+ if(w.traffic){
+   const end=trip.points.length-1,back=trip.p>=end,i=back?Math.ceil(2*end-trip.p):Math.floor(trip.p);
+   const current=trip.points[i],next=trip.points[i+(back?-1:1)];
+   if(next&&w.traffic[w.at(...next)?.id]&&Math.floor((w.meterTime||0)/5)%2!==Number(current[0]===next[0])){
+     b.problem='Rote Ampel';return;
+   }
+   b.problem='';
+ }
+ trip.p+=dt*4;
  if(trip.p<2*(trip.points.length-1))return;
  b.ride=null;
  const src=w.byId(trip.id);
@@ -57,13 +66,15 @@ function order(w,b,dt){
 }
 function train(w,b,dt){
  if(!b.ride){
+   const interval=w.traffic?.[b.id],now=w.meterTime||0;
+   if(interval&&now<(b.departure||0)+interval){b.problem='Abfahrt in '+Math.ceil((b.departure||0)+interval-now)+' s';return;}
    if((b.timer+=dt)<1)return;
    b.timer=0;const k=stock(b);
    b.problem=k?'Gleis zum Ziel fehlt':'Wartet auf Fracht';
    if(!k)return;
    const line=route(w,b,'schiene','zielbahnhof',()=>true);
    if(line){
-     b.ride={...line,k,n:Math.min(12,b.store[k]),p:0};
+     b.departure=now;b.ride={...line,k,n:Math.min(12,b.store[k]),p:0};
      b.problem='';
    }
    return;

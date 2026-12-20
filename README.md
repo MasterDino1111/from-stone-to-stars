@@ -1,4 +1,18 @@
-# Vom Stein zu den Sternen · v3.5
+# Vom Stein zu den Sternen · v3.6
+
+## Forschung und Stadtleben
+
+Öffne **Forschung** im Menü. Auf dem Handy findest du die fünf Reiter im selben Fenster. Die Spielleitung verwaltet die Heimatinsel zu Fuss. Ein erneuter Tipp auf den Reiter aktualisiert die Werte.
+
+- **Labor**. Gib deiner Probe einen Namen und mische vier Stücke aus zwei Metallen. Die Prüfung verbraucht das Material auch bei einem Bruch. Vergleiche die Werte im Versuchsbuch. Montiere zunächst über F3 und F8 einen eigenen Aufbau mit Zusatzantrieb. Stelle dich im Umkreis von fünf Metern daneben und wähle bei einer bestandenen Probe „Einbauen“. Die Materialwerte und die Wirkung auf den Antrieb sind für das Spiel vereinfacht.
+- **Natur**. Pflanze vor dir einen Baum und ernte später sechs Holz. Im Winter verlangsamt sich das Wachstum. Grundwasser und Abgase beeinflussen Bäume und Felder. Kompost und Anbaupausen helfen ausgelaugtem Boden. Das Eis im Südwestsee trägt dich im tiefen Winter.
+- **Stadt**. Baue mehrere Wohnhäuser. Wähle vor dem Einlagern der ersten Rationen die öffentlichen Dienste an den freien Häusern. Schule, Klinik, Laden und Restaurant beeinflussen in der Stadtsimulation Ausbildung, Gesundheit, Einnahmen und Verbrauch. Jede Minute vergeht ein Stadtjahr. Die Familien sind im Stadtbuch modelliert. Die bestehenden Dorfbewohner haben ihren eigenen Tagesablauf.
+- **Verkehr**. Baue einen Rover-Anhänger aus zwei Stahl und vier Holz. Er transportiert bis zu 30 Stück einer Sorte. Beladen und Entladen erfolgen beim Rover-Stellplatz. Am Ladebahnhof stellst du den Mindestabstand der Abfahrten ein. Ampeln schalten alle fünf Sekunden zwischen Ost-West und Nord-Süd um.
+- **Markt**. Exportiere im Erfinderstudio einen Plan und biete den Code in der laufenden Koop-Sitzung an. Gold vorher über F2 ins persönliche Gepäck legen. Gekaufte Pläne vor dem Verlassen in F7 importieren und speichern. Der gemeinsame Spielraum ist für vertraute Gruppen gedacht. Teilnehmende teilen die Sitzungsdaten. Baurechte für gekaufte Firmenflächen gelten für Bauen, Drehen, Entfernen und neue Bauroboter-Aufträge. Nach einem erneuten Beitritt die Freigabe für die neue Sitzungskennung aktualisieren.
+
+An der Montagebank bietet **F7** Vorlagen für einen Bordrechner und eine Wachkamera. Der Rechner hat 32 Speicherplätze und einen 8×8-Bildschirm. Unter „Rechner“ lassen sich Programme laden und Befehle anhängen. Ein Bewegungsmelder erkennt Bewegungen bis fünf Meter Entfernung und kann einen Funkimpuls senden. Die montierte Kamera mit Strom liefert über das Labor für acht Sekunden ein Livebild aus bis zu 35 Metern Entfernung. Bewegung beendet die Ansicht.
+
+Die Hintergrunddienste berechnen weiterhin ausgewählte Produktions- und Siedlungsabläufe. Stadtjahre, Bäume, Tiere, Fahrzeuge und Kamera laufen in der aktiven Spielwelt.
 
 ## Bauplanung und Leitstand
 

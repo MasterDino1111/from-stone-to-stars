@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {trailer} from './scenery36.js';
 import {chassis,fleet,spin,fly} from './fleet.js';
 import {drivePower,mount} from './projects.js';
 import {rig} from './rig.js';
@@ -216,10 +217,11 @@ export function expedition(scene,world,state){
  for(const s of [-1,1])box(camp,wood,.56*s,.46,0,.064,.96,.06);
  box(camp,dark,0,.91,0,1.35,.05,.05);
  const roast=box(camp,'#b75e39',0,.91,0,.59,.29,.24,0,'roast');bake(camp);
- let cart=null,active=null,engine=null,baseSpeed=1,shaft=0;const cars=new Map();
+ let wagon=null,cart=null,active=null,engine=null,baseSpeed=1,shaft=0;const cars=new Map();
  function ride(p,b){
    if(p.vehicle){
      engine?.dispose();engine=null;
+     if(wagon){wagon.removeFromParent();wagon.traverse(o=>o.geometry?.dispose());wagon=null;}
      if(active){active.visible=false;if(p.design)scene.remove(active);active=null;}
      p.design=null;p.factor=null;
      const parked=p.garage?.obj.getObjectByName('parked');if(parked)parked.visible=true;
@@ -238,6 +240,9 @@ export function expedition(scene,world,state){
      if(active){scene.add(active);p.factor=active.userData.factor;}
      else active=cars.get(b.type);
      active.visible=true;
+   }
+   if(active&&b.type==='rover'&&state.journey.trailers?.[b.id]){
+     wagon=trailer(state.journey.trailers[b.id]);active.add(wagon);
    }
    const d=mount(state,b);
    if(active&&p.design&&d){
@@ -312,6 +317,8 @@ export function expedition(scene,world,state){
    train.visible=rail;boat.visible=p.vehicle==='bootshaus'&&!active;
    if(p.vehicle&&active){
      active.position.copy(p.pos);active.rotation.y=p.face;
+     if(wagon){const x=p.pos.x-2.1*Math.cos(p.face),z=p.pos.z+2.1*Math.sin(p.face);
+       wagon.rotation.z=T.MathUtils.damp(wagon.rotation.z,T.MathUtils.clamp((p.pos.y-world.ground(x,z))/2.1,-.32,.32),9,dt);}
      p.obj.position.y=p.pos.y+.18;spin(active,dt);
      if(p.design)for(const wheel of active.children)if(wheel.name==='wheel')wheel.rotation.z-=dt*p.speed*p.factor*18;
    }else if(p.vehicle){

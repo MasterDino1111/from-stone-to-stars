@@ -1,6 +1,6 @@
 const key=(x,z)=>Math.floor(x/32)+','+Math.floor(z/32);
 const percent=x=>Math.min(100,Math.max(0,x));
-const fresh=()=>({water:75,smog:0});
+const fresh=()=>({water:75,smog:0,fertility:85});
 export function region(s,x,z){return s.journey.regions?.[key(x,z)]||fresh();}
 export function updateRegions(w,s,dt,rain,winter){
  w.soilClock=(w.soilClock||0)+dt;
@@ -22,7 +22,9 @@ export function updateRegions(w,s,dt,rain,winter){
    const c=cells[k]??=fresh();
    c.water=percent(c.water+elapsed*((75-c.water)*.003+rain*.64+.02*winter-f.draw));
    c.smog=percent(c.smog+elapsed*(f.ash-.035-rain*.25-c.smog*.002));
-   for(const b of f.fields)b.soil=(.45+.55*Math.min(1,c.water/50))*(1-c.smog*.006);
+   const used=f.fields.filter(b=>!b.paused&&!b.flooded&&!b.broken).length;
+   c.fertility=percent((c.fertility??85)+elapsed*(used?-.012*used-.0002*c.smog:.14));
+   for(const b of f.fields)b.soil=(.65+.004*c.fertility)*(.45+.55*Math.min(1,c.water/50))*(1-c.smog*.006);
  }
  for(const k in cells)if(!flows.has(k)){
    const c=cells[k];c.smog=Math.max(0,c.smog-elapsed*.09);c.water+=(75-c.water)*.01*elapsed;

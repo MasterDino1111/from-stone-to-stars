@@ -1,3 +1,4 @@
+import {fox} from './scenery36.js';
 import {detail} from './craft.js';
 import {reserved} from './mountain.js';
 import * as THREE from 'three';
@@ -168,14 +169,31 @@ export class Animals {
       const a = Math.random() * 6.28, r = 3 + Math.random() * 14, x = player.x + Math.cos(a) * r, z = player.z + Math.sin(a) * r;
       if (inIsland(x, z)) this.particles.firefly(x, height(x, z) + 0.4 + Math.random() * 1.4, z);
     }
+    if(!this.predator){
+      const o=fox();this.scene.add(o);o.position.copy(this.rabbits[0].home);this.predator={o,rest:12};
+    }
+    const f=this.predator,q=f.o.position;
+    f.rest-=dt;
+    if(f.rest<=0){
+      const prey=this.rabbits.filter(r=>r.o.visible).sort((a,b)=>q.distanceToSquared(a.o.position)-q.distanceToSquared(b.o.position))[0];
+      if(prey){
+        const v=prey.o.position,dx=v.x-q.x,dz=v.z-q.z,len=Math.hypot(dx,dz);
+        if(len<.55){prey.o.visible=false;prey.respawn=45;f.rest=55;}
+        else {
+          const x=q.x+dx/len*dt*2.5,z=q.z+dz/len*dt*2.5;
+          if(free(x,z)){q.set(x,height(x,z)+.04*Math.abs(Math.sin(t*10)),z);f.o.rotation.y=Math.atan2(-dz,dx);}
+          else {f.rest=8;q.copy(randomLand());}
+        }
+      }
+    }
     // rabbits: hop around, flee from the player
     for (const r of this.rabbits) {
       if (!this.revive(r, dt)) continue;
       const close=r.o.position.distanceToSquared(player)<36**2;
       r.o.children.forEach(o=>o.visible=close);
       if(!close)continue;
-      const o = r.o, d = Math.hypot(player.x - o.position.x, player.z - o.position.z);
-      if (d < 4 && !r.flee) { r.flee = true; const away = new THREE.Vector3(o.position.x - player.x, 0, o.position.z - player.z).normalize().multiplyScalar(7);
+      const o = r.o, threat=f.rest<=0&&q.distanceToSquared(o.position)<14?q:player,d = Math.hypot(threat.x - o.position.x, threat.z - o.position.z);
+      if (d < 4 && !r.flee) { r.flee = true; const away = new THREE.Vector3(o.position.x - threat.x, 0, o.position.z - threat.z).normalize().multiplyScalar(7);
         const tgt = o.position.clone().add(away); if (free(tgt.x, tgt.z)) r.target.copy(tgt); else r.target.copy(randomLand(r.home.x, r.home.z, 8)); r.rest = 0; }
       if (r.rest > 0) { r.rest -= dt; o.userData.body.rotation.z = Math.sin(t * 9) * 0.04 + 0.1; continue; }
       const dx = r.target.x - o.position.x, dz = r.target.z - o.position.z, dist = Math.hypot(dx, dz);

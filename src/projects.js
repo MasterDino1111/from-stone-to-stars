@@ -1,3 +1,4 @@
+import {alloy} from './research36.js';
 import {inspect,workshopState} from './invent.js';
 import {inspectPlan,supported} from './garage.js';
 import {DIRS,BUILDINGS} from './data.js';
@@ -18,7 +19,8 @@ export const mount=(s,b)=>s.journey.drives?.[b?.id];
 export function engineStats(plan,frame){
  const a=inspect(plan),mass=frame.mass+a.kg;
  const boost=Math.min(1.55,Math.sqrt(a.available*a.rpm/60)*1.85/mass**.54);
- return {mass,boost,rate:(mass/70+.35*a.motors)/120};
+ const v=plan.alloy,f=v?alloy(v.a,v.b,v.ratio)?.efficiency||1:1;
+ return {mass,boost:boost*f,rate:(mass/70+.35*a.motors)/(120*f)};
 }
 export function install(s,b,index){
  const kit=inspectPlan(s.journey.designs?.[b?.id],b?.type);
@@ -56,7 +58,7 @@ export function company(s,p,op,name){
  if(op==='deposit'&&s.money>=10){s.money-=10;c.cash+=10;return '10 Taler eingezahlt.';}
  if(op==='withdraw'&&c.cash>=10){s.money+=10;c.cash-=10;return '10 Taler abgehoben.';}
  if(op==='buy'&&!c.lots[key]&&c.cash>=12){c.cash-=12;c.lots[key]=true;return 'Betriebsgrundstück gekauft.';}
- if(op==='sell'&&c.lots[key]){delete c.lots[key];c.cash+=10;return 'Grundstück verkauft.';}
+ if(op==='sell'&&c.lots[key]){if(c.rights)delete c.rights[key];delete c.lots[key];c.cash+=10;return 'Grundstück verkauft.';}
  if(op==='hire'&&c.staff<8&&c.cash>=2){c.staff++;return 'Arbeitsplatz eingerichtet.';}
  if(op==='dismiss'&&c.staff){c.staff--;return 'Stelle aufgehoben.';}
  if(op==='route'){

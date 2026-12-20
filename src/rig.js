@@ -18,9 +18,11 @@ export function rig(plan,preview=false){
    if(p.axis===0)g.rotation.y=Math.PI/2;
    if(p.axis===1)g.rotation.x=Math.PI/2;
    const box=(...args)=>shape(g,cube,...args),disc=(...args)=>shape(g,cylinder,...args);
-   let glow;
-   if(k==='profil'){
-     const outline=new T.Shape(contour(p).map(pt=>new T.Vector2(...pt)));
+   let glow,screen;
+   if(k==='profil'||k==='block'&&p.bore){
+     const points=k==='profil'?contour(p):[[-.5,-.5],[.5,-.5],[.5,.5],[-.5,.5]];
+     const outline=new T.Shape(points.map(pt=>new T.Vector2(...pt)));
+     if(p.bore){const path=new T.Path();path.absarc(0,0,p.bore/200,0,2*Math.PI,true);outline.holes.push(path);}
      const geo=new T.ExtrudeGeometry(outline,{depth:1,steps:1,bevelEnabled:false}).translate(0,0,-.5);
      shape(g,geo,c,w,h,d);
    }else if(k==='rad'||k==='rolle'){
@@ -40,18 +42,26 @@ export function rig(plan,preview=false){
      disc(k==='motor'?gold:c,w,h,d);disc(ink,w*.6,h*.6,d*1.12);
      disc(k==='linse'?mint:c,w*.32,h*.32,d*1.3);
      box(gold,w*.12,h*.24,d*1.16,0,h*.32);
+   }else if(k==='display'){
+     box(ink,w,h,d);screen=new T.InstancedMesh(cube,new T.MeshBasicMaterial({color:mint}),64);
+     screen.frustumCulled=false;g.add(screen);
+   }else if(k==='ram'){
+     box(0x116e5c,w,h,d);for(let m=-1;m<=1;m++)box(ink,w*.23,h*.65,d*.2,m*w*.3,0,d*.55);
+   }else if(k==='sensor'){
+     box(c,w,h,d);disc(ink,w*.85,h*.85,d*.5,0,0,d*.53);glow=disc(mint,w*.43,h*.43,d*.1,0,0,d*.81);
    }else if(k==='kolben'||k==='pumpe'){
      box(c,w,h*.55,d,0,h*.21);box(ink,w*.5,h*.65,d*.55,0,-h*.15);box(gold,w,h*.14,d,0,-h*.45);
    }else{
      box(k==='chip'?ink:c,w,h,d);
      if(['licht','chip','spiegel'].includes(k))glow=box(mint,w*.85,h*.75,d*.1,0,0,d*.54);
    }
-   nodes.push({joint,g,p,axis,glow});
+   nodes.push({joint,g,p,axis,glow,screen});
  }
  const box=new T.Box3().setFromObject(root),size=box.getSize(new T.Vector3()),center=box.getCenter(new T.Vector3());
  const group=new T.Group(),scale=1/Math.max(size.x,size.y,size.z,100);group.add(root);
  root.scale.setScalar(scale);root.position.set(-center.x*scale,-box.min.y*scale,-center.z*scale);
- function animate(time,on=true){
+ const matrix=new T.Matrix4();
+ function animate(time,on=true,pixels){
    for(const [i,{joint,g,p,axis,glow}] of nodes.entries()){
      const a=time*info.ratios[i]*Math.PI*2;
      joint.rotation[axis]=p.angle*Math.PI/180+(p.join==='dreh'?Math.sin(a)*.8:0);
@@ -59,10 +69,20 @@ export function rig(plan,preview=false){
      if(['rad','rolle','motor','welle'].includes(p.kind))g.rotation.z=a;
      if(p.kind==='feder')g.scale.y=.88+.12*Math.sin(a);
      if(glow)glow.visible=on;
+     const display=nodes[i].screen;
+     if(display){
+       let count=0;
+       for(let j=0;j<64;j++)if(pixels?pixels[j]:j%8===(Math.floor(time*4)%8)){
+         matrix.makeScale(p.w/10,p.h/10,2);matrix.setPosition((j%8-3.5)*p.w/9,(3.5-Math.floor(j/8))*p.h/9,p.d*.52+1);
+         display.setMatrixAt(count++,matrix);
+       }
+       display.count=count;display.instanceMatrix.needsUpdate=true;
+     }
    }
  }
  animate(0);return {group,animate,nodes,dispose(){
    group.removeFromParent();
+   for(const n of nodes)if(n.screen){n.screen.dispose();n.screen.material.dispose();}
    group.traverse(o=>{if(o.geometry?.isExtrudeGeometry||o.geometry?.type==='ExtrudeGeometry')o.geometry.dispose();});
  }};
 }
@@ -79,7 +99,7 @@ export function drawRigs(w,s,dt){
      b.rig.group.position.y=.28;b.obj.add(b.rig.group);
    }
    if(u.running)b.rigTime=(b.rigTime||0)+dt;
-   b.rig.animate(b.rigTime||0,u.running);
+   b.rig.animate(b.rigTime||0,u.running,u.vm?.pixels);
  }
 }
 let renderer;

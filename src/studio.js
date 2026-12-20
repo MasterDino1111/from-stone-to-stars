@@ -1,3 +1,4 @@
+import {chipPrograms} from './research36.js';
 import {ITEMS} from './data.js';
 import {draft,contour,examples,parts,part,mats,inspect,run,cleanPlan,workshopState,handleStudio} from './invent.js';
 import {preview} from './rig.js';
@@ -64,11 +65,13 @@ export function studio({state,b,commit,guest,build}){
      '<div class="igrid"><label>Bauteil'+select('kind',partsList,o.kind)+'</label><label>Werkstoff'+select('mat',options(mats),o.mat)+'</label><label>Bezugsteil'+select('parent',parent,o.parent)+'</label><label>Verbindung'+select('join',{fest:'Verschraubt',schweiss:'Verschweisst',dreh:'Drehgelenk',hub:'Schubgelenk'},o.join)+'</label><label>Achse'+select('axis',['X','Y','Z'],o.axis)+'</label>'+number('angle','Winkel °',o.angle,-360,360)+'</div>'+
      '<div class="igrid three">'+['x','y','z','w','h','d'].map((k,j)=>number(k,['X','Y','Z','Breite','Höhe','Tiefe'][j],o[k],j<3?-1000:10,1000)).join('')+'</div>'+
      (o.kind==='profil'?'<p>Ziehe die zwölf Eckpunkte. Die Tiefe bestimmt die Stärke des Profils.</p><canvas width="240" height="240" id="iv-profile" style="display:block;max-width:100%;touch-action:none;margin:auto;background:#0c202e"></canvas>':'')+
+     (['block','profil'].includes(o.kind)?number('bore','Zentrale Bohrung · % der Achsen',o.bore||0,0,80):'')+
      (o.kind==='rad'?number('teeth','Zähne',o.teeth,6,64):'')+
      '<p>Verbinde zwei Räder als Bezugsteil und Kind für eine Übersetzung. Ein Motor mit Greifer oder Magnet transportiert die gewählte Ware von hinten nach vorne.</p>'+button('tab2','Zum Prüfstand →');
      if(o.kind==='profil')profile(o);
    }else if(tab===1){
      article.innerHTML='<h2>Mikrorechner · 4 Hz</h2><p>Für den Einsatz einen Rechner einbauen. Register A–H speichern Zahlen, T ist der Takt. Kanal 0–15 verbindet Maschinen.</p>'+
+     '<details open><summary>LUMA OS · Programme und Blöcke</summary><div class="iline">'+select('program',Object.keys(chipPrograms),0)+button('boot','Starten')+button('empty','Leeren')+'</div><div class="iline">'+['Licht lesen','Bewegung lesen','Wert umkehren','Motor schalten','Pixel setzen','Wert senden','In RAM speichern','Aus RAM laden','Ware holen','Ware liefern'].map((k,j)=>button('block'+j,k)).join('')+'</div><p>Die Blöcke arbeiten mit Register A. LOAD A 0 liest Speicherzelle 0. STORE 0 A speichert A. 32 Speicherzellen stehen zur Verfügung.</p></details>'+
      '<div class="iline">'+button('demo','Spiel laden')+button('reset','Neustart')+button('left','◀')+button('right','▶')+'</div><div class="iedit"><textarea id="iv-code" spellcheck="false" maxlength="1300">'+esc(plan.code)+'</textarea><div><div class="iled">'+'<i></i>'.repeat(64)+'</div>'+number('channel','Funkkanal',plan.channel,0,15)+'</div></div><output id="iv-register"></output>'+
      '<details><summary>Befehle & Spielregeln</summary><p>Fange den fallenden Punkt mit ◀ und ▶. Bei einem Treffer leuchtet der Ausgang für einen Takt.</p><p>IN A HINTEN liest die Eingangsmenge. Weitere Eingänge sind VORNE, REGEN, LICHT, TEMP, FUNK, TASTE. SET A 4 setzt A. ADD B A 1 addiert. SUB, MUL, MOD, AND, OR, XOR, EQ und GT folgen demselben Muster. NOT B A kehrt den Wahrheitswert um. SKIP B überspringt bei null eine Zeile. CLR löscht die Anzeige. PIX X Y W setzt einen Punkt auf dem 8×8-Feld. OUT A schaltet den Motor. SEND A sendet A im gewählten Kanal. Roboterzelle benötigt rechts vom Ausgangspfeil ein versorgtes Roboterdepot. IN A DEPOT liest den Bestand. HOLE 1 holt die gewählte Ware aus der hinteren Kiste. BRING 1 liefert sie nach vorne.</p></details>';
    }else if(tab===2){
@@ -87,7 +90,7 @@ export function studio({state,b,commit,guest,build}){
    }
    if(tab!==1)return;
    try{
-     const a=validate();run(a.rows,vm,{HINTEN:10,VORNE:0,REGEN:0,LICHT:80,FUNK:0,TASTE:press,TEMP:20});press=0;
+     const a=validate();run(a.rows,vm,{BEWEGUNG:press?1:0,HINTEN:10,VORNE:0,REGEN:0,LICHT:80,FUNK:0,TASTE:press,TEMP:20});press=0;
      q('.iled').childNodes.forEach((node,j)=>node.classList.toggle('lit',!!vm.pixels[j]));
      get('register').textContent='ABCDEFGH'.split('').map(k=>k+' '+(vm.r[k]||0)).join('  ')+' · '+(vm.on?'AN':'AUS');
    }catch(e){msg(e.message);}
@@ -99,13 +102,14 @@ export function studio({state,b,commit,guest,build}){
  };
  el.onchange=e=>{
    const k=e.target.id.slice(3),v=e.target.value;
-   if(['new','name','code','transfer','n'].includes(k))return;
+   if(['program','new','name','code','transfer','n'].includes(k))return;
    if(k==='item'){i=+v;render();return;}
    if(!e.target.checkValidity()){msg('Wert ausserhalb des Bereichs');return;}
    record();
    if(k==='cargo')plan.cargo=v;
    else if(k==='channel')plan.channel=+v;
    else plan.parts[i][k]=['mat','kind','join'].includes(k)?v:+v;
+   if(k==='kind'&&!['profil','block'].includes(v))plan.parts[i].bore=0;
    if(k==='kind'&&v==='profil')plan.parts[i].outline??=Array(12).fill(85);
    if(e.target.type==='number'){try{msg('');validate();view?.set(plan,i);}catch(err){msg(err.message);}return;}
    const old=q('article').scrollTop;render();q('article').scrollTop=old;
@@ -114,6 +118,12 @@ export function studio({state,b,commit,guest,build}){
    const cmd=e.target.dataset.do;if(!cmd)return;
    try{
      if(cmd==='exit')return dispose();
+     if(cmd==='boot'||cmd==='empty'||cmd.startsWith('block')){
+       const line=['IN A LICHT','IN A BEWEGUNG','NOT A A','OUT A','PIX 4 4 A','SEND A','STORE 0 A','LOAD A 0','HOLE A','BRING A'][+cmd.slice(5)];
+       const code=cmd==='boot'?Object.values(chipPrograms)[+val('program')]:cmd==='empty'?'':[plan.code,line].filter(Boolean).join('\n');
+       if(code.length>1300||code.split('\n').length>64)return msg('Programm voll');
+       record();plan.code=code;get('code').value=code;vm={};return;
+     }
      if(cmd==='pause')return view?.pause();
      if(cmd==='build'){dispose();return build();}
      if(cmd.startsWith('tab')){tab=+cmd.slice(3);render();return;}

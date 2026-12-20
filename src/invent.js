@@ -1,14 +1,14 @@
 import {material} from './systems.js';
 import {ITEMS,DIRS} from './data.js';
 export const parts={
- profil:['Freies Profil','platte'],block:['Körper','schraube'],welle:['Achse','achse'],rad:['Zahnrad','zahnrad'],lager:['Kugellager','kugellager'],
+ ram:['RAM','chip'],display:['Bildschirm','ledmodul'],sensor:['Bewegungsmelder','sensor'],profil:['Freies Profil','platte'],block:['Körper','schraube'],welle:['Achse','achse'],rad:['Zahnrad','zahnrad'],lager:['Kugellager','kugellager'],
  motor:['Motor','motor'],kolben:['Kolben','rohrteil'],feder:['Feder','feder'],gelenk:['Gelenk','schraube'],
  rolle:['Seilrolle','seil'],magnet:['Elektromagnet','kabel'],greifer:['Greifer','winkel'],licht:['Lampe','ledmodul'],
  spiegel:['Spiegel','scheibe'],linse:['Linse','optik'],chip:['Rechner','chip'],pumpe:['Pumpe','rohrteil']
 };
 export const mats=['stahl','balken','aluminium','kupfer','glas','plastik','keramik'];
 export function part(kind='block',parent=-1,x=0,y=0,z=0){
- return {outline:kind==="profil"?Array(12).fill(85):undefined,kind,parent,x,y,z,w:160,h:160,d:100,angle:0,mat:'aluminium',axis:2,join:'fest',teeth:16};
+ return {bore:0,outline:kind==="profil"?Array(12).fill(85):undefined,kind,parent,x,y,z,w:160,h:160,d:100,angle:0,mat:'aluminium',axis:2,join:'fest',teeth:16};
 }
 export const examples={
  'Frachtarm':[
@@ -21,17 +21,19 @@ export const examples={
  part('greifer',6,0,-148,0),part('chip',0,-190,110,0)],
  'Federpresse':[{...part(),w:440,h:90,d:330},part('motor',0,-160,140,0),{...part('feder',0,0,180,0),h:300},{...part('kolben',2,0,210,0),join:'hub'},part('pumpe',0,160,140,0)],
  'Signallicht':[part('chip'),{...part('licht',0,0,200,0),mat:'glas'}],
+ 'Wachkamera':[part('chip'),part('sensor',0,0,170,0),part('linse',0,0,170,110),part('licht',0,180,0,0)],
+ 'Bordrechner':[part('chip'),part('ram',0,180,0,0),{...part('display',0,90,210,0),w:330,h:230,d:45},part('sensor',0,-120,190,0)],
  'Roboterzelle':[part('chip'),part('licht',0,0,180,0)],
  'Kompaktantrieb':[part('motor'),{...part('welle',0,0,0,142),d:210},part('rad',1,0,0,128),{...part('rad',2,144,0,0),teeth:12,w:130,h:130}],
  'Druckgreifer':[part('motor'),part('pumpe',0,180,0,0),{...part('kolben',1,0,200,0),join:'hub',axis:1},part('greifer',2,0,120,0),part('chip',0,-160,0,0)],
  'Leer':[part()]
 };
 export function draft(name='Frachtarm'){
- return {name,parts:structuredClone(examples[name]),cargo:'holz',channel:0,code:name==='Roboterzelle'?'IN A DEPOT\nGT B A 0\nSKIP B\nBRING 1\nNOT C B\nSKIP C\nHOLE 1':'IN A HINTEN\nGT B A 0\nOUT B\nSET C 1\nMOD D T 8\nCLR\nPIX D C B'};
+ return {name,parts:structuredClone(examples[name]),cargo:'holz',channel:0,code:name==='Wachkamera'?'IN A BEWEGUNG\nSEND A\nOUT A':name==='Bordrechner'?'LOAD A 0\nADD A A 1\nSTORE 0 A\nMOD B A 8\nCLR\nPIX B 4 1':name==='Roboterzelle'?'IN A DEPOT\nGT B A 0\nSKIP B\nBRING 1\nNOT C B\nSKIP C\nHOLE 1':'IN A HINTEN\nGT B A 0\nOUT B\nSET C 1\nMOD D T 8\nCLR\nPIX D C B'};
 }
 // Small, bounded instruction set. No JS, network or host access.
-const ops={HOLE:1,BRING:1,SET:2,IN:2,ADD:3,SUB:3,MUL:3,MOD:3,AND:3,OR:3,XOR:3,NOT:2,GT:3,EQ:3,OUT:1,SEND:1,PIX:3,CLR:0,SKIP:1};
-const inputs=['DEPOT','HINTEN','VORNE','LICHT','REGEN','FUNK','TASTE','TEMP'];
+const ops={LOAD:2,STORE:2,HOLE:1,BRING:1,SET:2,IN:2,ADD:3,SUB:3,MUL:3,MOD:3,AND:3,OR:3,XOR:3,NOT:2,GT:3,EQ:3,OUT:1,SEND:1,PIX:3,CLR:0,SKIP:1};
+const inputs=['BEWEGUNG','DEPOT','HINTEN','VORNE','LICHT','REGEN','FUNK','TASTE','TEMP'];
 export function compile(code){
  if(typeof code!=='string'||code.length>1300)throw Error('Maximal 1300 Zeichen');
  const rows=[];
@@ -41,7 +43,7 @@ export function compile(code){
    const register=/^[A-H]$/,operand=/^(?:[A-HT]|-?\d{1,4})$/;
    if(!Object.hasOwn(ops,op)||a.length!==ops[op]||
       (op==='IN'?(!register.test(a[0])||!inputs.includes(a[1])):
-       !a.every(x=>operand.test(x))||(ops[op]>=2&&op!=='PIX'&&!register.test(a[0]))))throw Error('Fehler in Zeile '+(i+1));
+       !a.every(x=>operand.test(x))||(ops[op]>=2&&op!=='PIX'&&op!=='STORE'&&!register.test(a[0]))))throw Error('Fehler in Zeile '+(i+1));
    rows.push([op,...a]);
  }
  if(rows.length>64)throw Error('Maximal 64 Befehle');
@@ -54,6 +56,8 @@ export function run(rows,vm,io){
  for(let i=0;i<rows.length;i++){
    const [op,k,b,c]=rows[i],x=val(b),y=val(c);
    switch(op){
+    case 'LOAD':r[k]=vm.ram?.[x&31]||0;break;
+    case 'STORE':(vm.ram??=Array(32).fill(0))[val(k)&31]=(x<<16)>>16;break;
     case 'IN':r[k]=io[b]||0;break;
     case 'SET':r[k]=x;break;
     case 'ADD':r[k]=x+y;break;
@@ -96,8 +100,10 @@ export function inspect(p){
    if(o.outline!==undefined||o.kind==='profil'){
      if(!Array.isArray(o.outline)||o.outline.length!==12||!o.outline.every(n=>Number.isInteger(n)&&n>=10&&n<=100))throw Error('Ungültige Kontur');
    }
+   const hole=o.bore??0;
+   if(!Number.isInteger(hole)||hole<0||hole>80||hole&&(!['profil','block'].includes(o.kind)||o.kind==='profil'&&hole>Math.min(...o.outline)*.9))throw Error('Bohrung verkleinern oder Profil vergrössern');
    const area=o.kind==='profil'?o.outline.reduce((s,n,j)=>s+n*o.outline[(j+1)%12],0)/160000:1;
-   const intrinsic=parts[o.kind][1],m=material(o.mat),vol=area*o.w*o.h*o.d/1e6;
+   const intrinsic=parts[o.kind][1],m=material(o.mat),vol=(area-Math.PI*(hole/200)**2)*o.w*o.h*o.d/1e6;
    add(o.mat,Math.ceil(vol/10));add(intrinsic,1);
    if(o.join==='schweiss')add('stahl',1);
    if(o.join==='dreh'||o.join==='hub'){add('kugellager',1);joints++;}
@@ -128,12 +134,13 @@ export function fabricate(s,b,plan,n){
  if(b?.type!=='montage33'||!Number.isInteger(n)||n<1||n>10)return 'Ungültige Montage';
  const store=workshopState(s),p=cleanPlan(plan),info=inspect(p);
  if(info.fault)return info.fault;
+ if(info.rows.some(([op])=>['LOAD','STORE'].includes(op))&&!p.parts.some(k=>k.kind==='ram'))return 'RAM-Bauteil fehlt';
  const unit=store.units[b.id]??={queue:[],done:0};
  if(unit.queue.length+n>10)return 'Höchstens zehn Aufträge';
  const bill=Object.entries(info.bill);
  if(!s.creative&&bill.some(([k,v])=>!(s.inv[k]>=v*n)))return 'Material fehlt';
  if(!s.creative)for(const [k,v] of bill)s.inv[k]-=v*n;
- for(let i=0;i<n;i++)unit.queue.push(p);
+ for(let i=0;i<n;i++)unit.queue.push(structuredClone(p));
  return '';
 }
 const count=(b,k)=>b?.store?.[k]??b?.buf?.[k]??0;
@@ -160,7 +167,9 @@ export function operate(w,s,dt,env){
    if(b.blueprint!==u.plan){b.blueprint=u.plan;b.info=inspect(u.plan);}
    const p=u.plan,a=b.info,k=p.cargo,[x,z]=DIRS[b.rot],src=w.at(b.x-x,b.z-z),dst=w.at(b.x+x,b.z+z);
    const vm=u.vm,bot=w.at(b.x-z,b.z+x);
-   const io={DEPOT:bot?.def.bot?count(bot,k):0,HINTEN:count(src,k),VORNE:count(dst,k),TEMP:Math.round(u.temp||20),LICHT:Math.round(w.daylight*100),REGEN:Math.round(env.rain*100),FUNK:store.signals?.[p.channel]||0,TASTE:u.key||0};
+   const motion=p.parts.some(t=>t.kind==='sensor')&&((w.pilot&&Math.hypot(w.pilot.x-b.x-.5,w.pilot.z-b.z-.5)<5&&Math.hypot((u.px??w.pilot.x)-w.pilot.x,(u.pz??w.pilot.z)-w.pilot.z)>.03)||env.visitors?.some(q=>q?.speed>.03&&Math.hypot(q.x-b.x-.5,q.z-b.z-.5)<5));
+   u.px=w.pilot?.x;u.pz=w.pilot?.z;
+   const io={BEWEGUNG:+!!motion,DEPOT:bot?.def.bot?count(bot,k):0,HINTEN:count(src,k),VORNE:count(dst,k),TEMP:Math.round(u.temp||20),LICHT:Math.round(w.daylight*100),REGEN:Math.round(env.rain*100),FUNK:store.signals?.[p.channel]||0,TASTE:u.key||0};
    run(a.cpu?a.rows:[],vm,io);u.key=0;
    if(vm.send)signals[p.channel]=vm.send;
    u.temp=heating(u.temp||20,a.motors,vm.on&&!a.fault,dt,env.rain);
@@ -172,6 +181,8 @@ export function operate(w,s,dt,env){
      const pressure=vm.on&&(!hydraulic||u.reserve)?(hydraulic?.46:.84):-.25;
      u.pressure=Math.min(1,Math.max(0,(u.pressure||0)+dt*pressure));
    }
+   if(u.temp>=100)u.overheat=(u.overheat||0)+dt;
+   if(u.overheat>=4){b.broken=true;u.overheat=0;u.temp=20;u.status='Hitzeschaden · reparieren';continue;}
    u.running=vm.on&&u.temp<100&&!a.fault;
    u.status=!vm.on?'Pause per Programm':u.temp>=100?'Kühlt ab':a.fault||'In Betrieb';
    if(!u.running)continue;

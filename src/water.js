@@ -56,7 +56,7 @@ export function buildWater(skyUniforms) {
         foam += flow * smoothstep(0.15, 0.6, noise(vW.xz * 1.5 + vec2(0.0, uTime * 2.0))) * 0.35;
         col = mix(col, vec3(0.95) * (0.35 + 0.65 * (1.0 - night)), clamp(foam, 0.0, 1.0) * 0.8);
         float alpha = mix(0.45, 0.94, smoothstep(0.0, 2.0, depth)); alpha = max(alpha, fres * 0.9); alpha = max(alpha, foam * 0.9);
-        col = mix(col, vec3(0.86, 0.93, 0.99) * (0.35 + 0.65 * (1.0 - night)), uIce * flow); alpha = mix(alpha, 0.98, uIce * flow);
+        col = mix(col, vec3(0.86, 0.93, 0.99) * (0.35 + 0.65 * (1.0 - night)), uIce * max(flow,1.0-smoothstep(11.0,12.0,distance(vW.xz,vec2(-50.0,44.0))))); alpha = mix(alpha, 0.98, uIce * max(flow,1.0-smoothstep(11.0,12.0,distance(vW.xz,vec2(-50.0,44.0)))));
         float fd = length(cameraPosition - vW); col = mix(col, fogColor, smoothstep(fogNear, fogFar, fd));
         gl_FragColor = vec4(col, alpha);
       }` });

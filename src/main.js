@@ -2,7 +2,11 @@ import {offlineRoutes} from './offline.js';
 import {cockpit} from './gloves.js';
 import {compass} from './siteUI.js';
 import {projects} from './projectUI.js';
-import {mount,company,businessTick,applyLines,configureSite,digRoute,terraform,layRow,sendProbe,probeTick,drivePower} from './projects.js';
+import {manage,lifeTick,ice} from './life36.js';
+import {openLab} from './lab36.js';
+import {drawLife} from './scenery36.js';
+import {exchange,privatePlot} from './exchange36.js';
+import {plot,mount,company,businessTick,applyLines,configureSite,digRoute,terraform,layRow,sendProbe,probeTick,drivePower} from './projects.js';
 import {showTunnels,snowSlide,galleryWall} from './landworks.js';
 import {studio} from './studio.js';
 import {operate} from './invent.js';
@@ -99,6 +103,8 @@ scene.matrixAutoUpdate=false;
 const factoryBatches=new FactoryBatches(scene);
 scene.background = new THREE.Color('#9fd3ec');
 scene.fog = new THREE.Fog('#bfe2f0', 45, 140);
+let watch36=null;
+const lens36=new THREE.PerspectiveCamera(68,1,.08,130);
 const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.1, 500);
 scene.add(camera);const showGloves=cockpit(camera);
 const hemi = new THREE.HemisphereLight('#d8eefa', '#6b5a3a', 0.9); scene.add(hemi);
@@ -157,7 +163,7 @@ async function loadModels() {
 const state = { journey:{}, inv: { rohoel:0,treibstoff:0,fleisch: 0, braten: 0, fell: 0, holz: 0, stein: 0, erz: 0, kohle: 0, kupfer: 0, sand: 0, glas: 0, zinn: 0, bronze: 0, nahrung: 0, eisenerz: 0, eisen: 0, gold: 0, kristall: 0, chip: 0, mondstein: 0 }, researched: [],
   stats: { holz: 0, stein: 0, erz: 0, sand: 0, zinn: 0, nahrung: 0, glas: 0, bronze: 0, made_kohle: 0, made_kupfer: 0, made_glas: 0, made_bronze: 0, made_eisen: 0, eisenerz: 0, eisen: 0, auto: 0, kisteKupfer: 0 },
   won: false, goals: [], story: [], team: { i: 0, base: null }, moon: null, capsule: { bronze: 0, glas: 0, kupfer: 0 }, capsuleFixed: false, launched: false, hungry: false, ruinRecovered: false };
-const coop = new Coop(),bags=pockets();let guestBag={};
+const coop = new Coop(),bags=pockets(),market36=exchange();let guestBag={},remote36={};
 const SET0 = { adaptive:true, name: '', vol: 0.8, music: 0.5, shadows: true, suit: 'weiss', visor: 'blau', patch: 'ch', pet: 'fuchs', quality: 'mittel', res: 1, shadowQ: 'mittel', grass: 0.6, view: 1, fov: 50, sens: 1, invertY: false, fps: false, shake: true, ui: 1, hints: true, map: true, effects: 1, selfEcho: true, sprintToggle: false, hunger: true, intro: '' };
 const settings = (() => { try { return { ...SET0, ...JSON.parse(localStorage.getItem('vszs-settings') || '{}') }; } catch (e) { return { ...SET0 }; } })();
 if (!settings.name) settings.name = 'Astronaut ' + (10 + Math.floor(Math.random() * 90));
@@ -360,7 +366,8 @@ function zoomView(first) {
   toast(first?'Ich-Perspektive · Rechte Maustaste zum Umsehen · Herauszoomen oder F4':'Aussenansicht');
 }
 // in water you swim at the surface (-0.2); in a dry pit you stand on its floor
-const waterFloor = (x, z) => isWater(x, z) ? -.2 : (v24?.swimFloor(x, z) ?? -1e9);
+const frozen36=(x,z)=>ice(x,z,seasonInfo.winter);
+const waterFloor = (x, z) => isWater(x, z) ? (frozen36(x,z) ? .06 : -.2) : (v24?.swimFloor(x, z) ?? -1e9);
 function blocked(x, z) {
   if (places?.kind==='moon'||places?.kind==='planet') return places.blocked(x,z);
   if(fly(player.vehicle)&&player.alt>3)return !inIsland(x,z);
@@ -402,7 +409,7 @@ function updatePlayer(dt) {
   }
   const driving=!!player.vehicle&&!places?.kind;
   if(driving){
-    const grip=player.vehicle==='rover'?6-3*sky.rain:8;
+    const grip=player.vehicle==='rover'?(frozen36(player.pos.x,player.pos.z)?1.2:6-2*sky.rain-1.6*seasonInfo.winter):8;
     player.rollX=THREE.MathUtils.damp(player.rollX||0,fx,grip,dt);
     player.rollZ=THREE.MathUtils.damp(player.rollZ||0,fz,grip,dt);
     fx=Math.abs(player.rollX)>.015?player.rollX:0;fz=Math.abs(player.rollZ)>.015?player.rollZ:0;
@@ -415,8 +422,8 @@ function updatePlayer(dt) {
     const l = Math.max(driving?1:0,Math.hypot(fx, fz)); fx /= l; fz /= l;
     const s = Math.sin(cam.yaw), c = Math.cos(cam.yaw);
     const dx = fx * c + fz * s, dz = -fx * s + fz * c;
-    const wet = fleet[player.vehicle]?(player.factor||fleet[player.vehicle][2]):player.vehicle==='bootshaus'?(player.factor||1.55):!places?.kind && isWater(player.pos.x, player.pos.z) && !world.deckAt(player.pos.x, player.pos.z) ? 0.5 : 1;
-    player.sprint = (keys.touchSprint || (settings.sprintToggle ? sprintOn : keys.ShiftLeft)) && stamina > 0.05 && !photo && (!settings.hunger || satiety > .18); player.snowSlow=Math.max(0,(player.snowSlow||0)-dt);const sp = (player.snowSlow?1.4:player.sprint ? 8.8 : 5.2) * (.35+.65*player.drive) * wet * dt * (settings.hunger && satiety < .18 ? .72 : 1) * (world.at(Math.floor(player.pos.x), Math.floor(player.pos.z))?.type === 'strasse' ? 1.35 : 1);
+    const wet = fleet[player.vehicle]?(player.factor||fleet[player.vehicle][2]):player.vehicle==='bootshaus'?(player.factor||1.55):!places?.kind && !frozen36(player.pos.x,player.pos.z) && isWater(player.pos.x, player.pos.z) && !world.deckAt(player.pos.x, player.pos.z) ? 0.5 : 1;
+    player.sprint = (keys.touchSprint || (settings.sprintToggle ? sprintOn : keys.ShiftLeft)) && stamina > 0.05 && !photo && (!settings.hunger || satiety > .18); player.snowSlow=Math.max(0,(player.snowSlow||0)-dt);const sp = (player.snowSlow?1.4:player.sprint ? 8.8 : 5.2) * (.35+.65*player.drive) * wet * dt / (1+(state.journey.trailers?.[player.garage?.id]?.n||0)/100) * (settings.hunger && satiety < .18 ? .72 : 1) * (world.at(Math.floor(player.pos.x), Math.floor(player.pos.z))?.type === 'strasse' ? 1.35 : 1);
     // Limit the travel per stair update so sprinting cannot skip three risers.
     const ahead=world.at(Math.floor(player.pos.x+dx*sp),Math.floor(player.pos.z+dz*sp));
     const travel=!places?.kind&&ahead?.def.stairs!=null?Math.min(sp,.32):sp;
@@ -454,7 +461,7 @@ function updatePlayer(dt) {
   if (places?.kind === 'cave' || player.visY === undefined || !grounded || Math.abs(player.visY - player.pos.y) > 1) player.visY = player.pos.y; else player.visY += (player.pos.y - player.visY) * (-Math.expm1(-dt * 12));
   player.speed += ((moving ? 1 : 0) - player.speed) * (-Math.expm1(-dt * 10));
   const deck = player.vehicle||world.deckAt(player.pos.x,player.pos.z)||['bootshaus','angel'].includes(world.at(Math.floor(player.pos.x),Math.floor(player.pos.z))?.type);
-  const wet = places?.kind!=='moon' && places?.kind!=='planet' && !deck && isWater(player.pos.x, player.pos.z), deep = wet && height(player.pos.x, player.pos.z) < -0.25;
+  const wet = places?.kind!=='moon' && places?.kind!=='planet' && !deck && !frozen36(player.pos.x,player.pos.z) && isWater(player.pos.x, player.pos.z), deep = wet && height(player.pos.x, player.pos.z) < -0.25;
   if (moving && grounded) player.walk += dt * (wet ? 5 : player.sprint ? 13 : 9.5);
   player.idle = moving || player.swing > 0 ? 0 : (player.idle || 0) + dt;
   const sw = Math.sin(player.walk) * 0.75 * player.speed, air = grounded ? 0 : 1;
@@ -569,6 +576,25 @@ function openProjects(initial=0){
    share:coop.active?t=>{makePing(t.x,t.z,settings.name,'#ffd23a');coop.send('ping',{x:t.x,z:t.z,name:settings.name});}:null
  });
 }
+$('life36open').onclick=()=>{
+ if(!running||document.getElementById('life36'))return;
+ for(const k in keys)keys[k]=false;
+ openLab(state,world,player,coop,a=>{
+   if(a.op==='view'){
+     const b=world.byId(a.i);
+     if(!b||b.broken||b.paused||b.flooded||!world.hasElec(b)||places.kind||Math.hypot(player.pos.x-b.x,player.pos.z-b.z)>35)return 'Strom und höchstens 35 m Entfernung erforderlich.';
+     watch36={b,until:performance.now()+8000};toast('Wachkamera · 8 Sekunden · Bewegen zum Beenden');return '';
+   }
+   if(coop.isGuest||places.kind||player.vehicle)return 'Die Spielleitung verwaltet die Heimatinsel zu Fuss.';
+   let result;
+   if(a.op==='right'){
+     const c=state.journey.company,key=plot(player.pos);
+     if(!c?.lots[key])return 'Kein eigenes Grundstück.';
+     (c.rights??={})[key]=a.who;result='Baurechte aktualisiert.';
+   }else result=manage(state,world,player,a);
+   v10.renderMoney();dirty=true;renderInv();queueSave();sendInv(true);return result;
+ },()=>coop.isGuest?remote36:market36.packet(),act);
+};
 $('projectOpen').onclick=()=>openProjects();
 function openStudio(b){
  if(!running)return;
@@ -833,7 +859,7 @@ function buildHistory(redo){
    while(placed.length&&world.byId(placed.at(-1).b.id)!==placed.at(-1).b)placed.pop();
    const p=placed.at(-1);if(!p)return toast('Keine neue Platzierung verfügbar');
    const {b,x,z,cost}=p;
-   if(mount(state,b)||state.journey.inventions?.units?.[b.id]?.plan||state.journey.inventions?.units?.[b.id]?.queue.length||b.item||b.out.length||Object.values(b.buf).some(Boolean)||Object.values(b.store).some(Boolean)||b.jobs?.length||b.trip||b.kitT||state.journey.lab?.devices?.[b.id]?.job||b===player.garage)return toast('Erst leeren oder Auftrag beenden');
+   if(state.journey.trailers?.[b.id]||mount(state,b)||state.journey.inventions?.units?.[b.id]?.plan||state.journey.inventions?.units?.[b.id]?.queue.length||b.item||b.out.length||Object.values(b.buf).some(Boolean)||Object.values(b.store).some(Boolean)||b.jobs?.length||b.trip||b.kitT||state.journey.lab?.devices?.[b.id]?.job||b===player.garage)return toast('Erst leeren oder Auftrag beenden');
    if(b.def.block&&world.stackAt(x,z).at(-1)!==b||b.def.slab&&(world.upperAt(x,z)||world.roofs.has(x+','+z))||b.def.kind==='floor'&&(world.at(x,z)||world.slabAt(x,z)||world.stackAt(x,z).length||world.roofs.has(x+','+z)))return toast('Zuerst die Teile darüber entfernen');
    placed.pop();undone.push(p);world.remove(b);
    for(const [k,n] of Object.entries(cost))state.inv[k]+=n;
@@ -1037,8 +1063,12 @@ function hostEv(e) { if (coop.isHost) coop.send('ev', { e }); }
 function note(to, msg, bad = false) { if (!to) { toast(msg, bad); if (bad) sound.error(); } else coop.send('deny', { to, msg, bad }); }
 function act(a) { if (coop.isGuest) { coop.send('act', { a }); return; } applyAct(a, null); }
 function applyAct(a, from) {
-  if (a.a === 'dig') { if (from !== null) v10?.remoteDig(a); hostEv({ ...a, by: from ?? coop.id }); dirty = true; return; }
   if(!a||typeof a.a!=='string')return;
+  if (a.a === 'dig') { if (from !== null) v10?.remoteDig(a); hostEv({ ...a, by: from ?? coop.id }); dirty = true; return; }
+  if(a.a==='market36'){
+    if(from&&!coop.peers.has(from))return;
+    note(from,market36.act(a,from||coop.id,bags,state));publishMarket();dirty=true;queueSave();sendInv(true);return;
+  }
   const who = from ? (coop.peers.get(from)?.name || 'Mitspieler') : null;
   if(a.a==='lab'||a.a==='lesson'){
     if(from)return note(from,'Nur der Host kann diese Aktion ausführen.',true);
@@ -1059,6 +1089,14 @@ function applyAct(a, from) {
     if(!b||!p||!(Math.hypot(p.x-b.x-.5,p.z-b.z-.5)<4)||!fitPlan(state,b,a.code,a.base))return note(from,'Teile fehlen, Aufbau ungültig oder Zelle im Team geändert. Öffne F3 erneut.',true);
     dirty=true;renderInv();note(from,'Aufbau montiert · Mit E losfahren');return;
   }
+  if(from){
+    const target=world.byId(a.id);
+    const restricted=(w,x,z,size)=>privatePlot(state,from,x,z,size)||protectedTile(w,x,z,size);
+    if(a.a==='place'&&(a.t==='schutzzone'||restricted(world,a.x,a.z,BUILDINGS[a.t]?.size))||
+       ['remove','rot'].includes(a.a)&&target&&restricted(world,target.x,target.z,target.def.size)||
+       a.a==='buildPlan'&&(!Array.isArray(a.parts)||a.parts.length>400||a.parts.some(p=>!p||p.t==='schutzzone'||restricted(world,p.x,p.z,BUILDINGS[p.t]?.size))))
+      return note(from,'Baugrenze der Spielleitung',true);
+  }
   if(['rule','cancelBuild','buildPlan'].includes(a.a)){
     const b=world.byId(a.id),pos=from?coop.peers.get(from)?.pos:player.pos;
     if(!b||!pos||Math.hypot(pos.x-b.x-.5,pos.z-b.z-.5)>(a.a==='buildPlan'?30:5))return;
@@ -1073,13 +1111,6 @@ function applyAct(a, from) {
       note(from,'Bauroboter übernimmt '+b.jobs.length+' Bauteile');
     }else return;
     dirty=true;sendSync();queueSave();return;
-  }
-  if(from){
-    const target=world.byId(a.id);
-    if(a.a==='place'&&(a.t==='schutzzone'||protectedTile(world,a.x,a.z,BUILDINGS[a.t]?.size))||
-       ['remove','rot'].includes(a.a)&&target&&protectedTile(world,target.x,target.z,target.def.size)||
-       a.a==='buildPlan'&&(!Array.isArray(a.parts)||a.parts.length>400||a.parts.some(p=>!p||p.t==='schutzzone'||protectedTile(world,p.x,p.z,BUILDINGS[p.t]?.size))))
-      return note(from,'Baugrenze der Spielleitung',true);
   }
   if(a.a==='utility'){
     const b=world.byId(a.id),p=from?coop.peers.get(from)?.pos:player.pos;
@@ -1140,6 +1171,7 @@ function applyAct(a, from) {
     pay(cost); const b = world.place(a.t, a.x, a.z, a.r); hostEv({ a: 'place', t: a.t, x: a.x, z: a.z, r: a.r, id: b.id }); dirty = true; queueSave(); return; }
   if (a.a === 'rot') { const b = world.byId(a.id); if (b && b.def.kind === 'belt' && Number.isInteger(a.r)&&DIRS[a.r]) { world.setRot(b, a.r); hostEv(a); } return; }
   if (a.a === 'remove') { const b = world.byId(a.id); if (!b) return;
+    if(state.journey.trailers?.[b.id])return note(from,'Erst den Anhänger unter Forschung zerlegen.',true);
     if(mount(state,b))return note(from,'Baue den Zusatzantrieb unter F8 aus.',true);
     const assembly=state.journey.inventions?.units?.[b.id];
     if(assembly?.plan||assembly?.queue.length)return note(from,'Erst Aufträge abschliessen und die Maschine einlagern.',true);
@@ -1199,7 +1231,7 @@ function countMade() {
 // ------------------------------------------------------------------ input
 const shown = id => !$(id).classList.contains('hidden');
 addEventListener('keydown', e => {
-  if(document.querySelector('.mobilePrefs[open],#projects34[open]')||document.getElementById('pocket')?.open||document.getElementById('academy')?.open||document.getElementById('studio')?.open)return;
+  if(document.querySelector('.mobilePrefs[open],#projects34[open],#life36[open]')||document.getElementById('pocket')?.open||document.getElementById('academy')?.open||document.getElementById('studio')?.open)return;
   if(document.getElementById('garage')?.open||$('controls21').open||$('factoryBook').open)return;
   if($('warehouse').open){
     if(e.code==='Escape'){e.preventDefault();$('warehouse').close();}
@@ -1918,7 +1950,7 @@ function applyInv(p) {
   renderInv(); if(mode||before!==state.researched.length)renderBar(); renderGoal(); if (!$('luma').classList.contains('hidden')) renderLuma();
 }
 function applySnap(d) {
-  guestBag={};placed.length=0;undone.length=0;
+  market36.clear();guestBag={};placed.length=0;undone.length=0;
   visiting=true;clearTimeout(saveTimer);
 
   Object.assign(state.inv, d.inv); state.researched = d.researched || []; Object.assign(state.stats, d.stats); state.won = !!d.won; state.goals = d.goals || [];
@@ -2008,8 +2040,18 @@ function chatLine(name, text) {
 }
 coop.on('peers', renderPeers);
 coop.on('joined', p => { if (running) toast(`${p.name} ist beigetreten`); });
-coop.on('left', p => { if(coop.isHost){bags.release(p.id,state.inv);renderInv();sendInv(true);}toast(`${p.name} hat das Spiel verlassen`); if (coop.isGuest && p.host) { if(rooms.code)return rooms.lost();toast('Der Host hat das Spiel beendet', true); setTimeout(() => backToMenu(), 2500); } });
-coop.on('hello', p => { if (coop.peers.size > 4) return; coop.send('snap', { to: p.from,name:settings.name, data: { ...snapshot(), inv:state.inv,profile:undefined, rain: sky.rainTarget, goals: state.goals } }); sendSync(true); });
+function publishMarket(){
+ if(!coop.isHost)return;
+ const {offers,orders}=market36.packet();
+ coop.send('market36',{offers});
+ for(const [to,items] of Object.entries(orders))if(to!==coop.id)coop.send('market36',{to,items});
+}
+coop.on('market36',msg=>{
+ if(msg.to===coop.id&&Array.isArray(msg.items))remote36.orders={[coop.id]:msg.items};
+ if(Array.isArray(msg.offers))remote36.offers=msg.offers;
+});
+coop.on('left', p => { if(coop.isHost){market36.leave(p.id);publishMarket();bags.release(p.id,state.inv);renderInv();sendInv(true);}toast(`${p.name} hat das Spiel verlassen`); if (coop.isGuest && p.host) { if(rooms.code)return rooms.lost();toast('Der Host hat das Spiel beendet', true); setTimeout(() => backToMenu(), 2500); } });
+coop.on('hello', p => { if (coop.peers.size > 4) return;publishMarket(); coop.send('snap', { to: p.from,name:settings.name, data: { ...snapshot(), inv:state.inv,profile:undefined, rain: sky.rainTarget, goals: state.goals } }); sendSync(true); });
 coop.on('act', p => { applyAct(p.a, p.from); sendInv(); });
 coop.on('ev', p => applyEv(p.e));
 coop.on('inv', applyInv);
@@ -2072,6 +2114,7 @@ function pause(show) {
     $('pSave').classList.toggle('hidden', coop.isGuest); $('pMoon').classList.toggle('hidden', !state.launched); $('pVoice').classList.toggle('hidden', !coop.active); $('pVoice').textContent = voice.on ? 'Sprachchat aus' : 'Sprachchat an (Mikrofon)'; $('pRoles').classList.toggle('hidden', !coop.active); renderRoles(); openM('pause'); } else closeM('pause');
 }
 async function backToMenu() {
+  market36.clear();remote36={};watch36=null;
   if(rooms.code&&coop.isHost){if(!await rooms.commit(true)){rooms.timer=setInterval(()=>rooms.commit(),10000);return;}}
   else if (!coop.isGuest && world && running) await doSave();
   coop.leave(); const u = new URL(location.href); u.searchParams.delete('join');u.searchParams.delete('recover'); location.href = u.toString();
@@ -2213,7 +2256,23 @@ function reportErr(e) {
 const safe = fn => { try { fn(); } catch (e) { reportErr(e); } };
 let regionTick=0,systemTick=0;
 function frame(dt, time, draw = true) {
+  if((!running||!player?.vehicle)&&!$('speed36').hidden)$('speed36').hidden=true;
   if(running&&(regionTick-=dt)<=0){
+    const pos=player.pos,prev=player.prev36,bag=coop.isGuest?guestBag:bags.get(coop.id);
+    if(player.vehicle&&!photo){
+      const speed=prev?Math.hypot(pos.x-prev.x,pos.z-prev.z)/Math.max(.01,time-prev.t)*3.6:0;
+      const box=state.journey.trailers?.[player.garage?.id];
+      $('speed36').textContent=Math.round(speed)+' km/h'+(box?' · '+(box.n||0)+'/30':'');$('speed36').hidden=false;
+    }else $('speed36').hidden=true;
+    player.prev36={x:pos.x,z:pos.z,t:time};
+    const carry=Object.keys(bag).find(k=>bag[k]>0&&ITEMS[k]?.model);
+    if(player.carryKey!==carry){
+      player.carry?.removeFromParent();player.carryKey=carry;player.carry=null;
+      if(carry){
+        const o=player.carry=models.clone(ITEMS[carry].model);
+        o.position.set(-.46,1.12,-.14);o.scale.setScalar(.56);player.torso.add(o);
+      }
+    }
     regionTick=.5;
     if(!coop.isGuest)advanceSettlements(state.journey,sky.time);
     if(player.area!=='Heimat')terrain.seasons(state.journey,sky.time);
@@ -2269,8 +2328,8 @@ function frame(dt, time, draw = true) {
         if(coop.isHost)for(const peer of coop.peers.values()){
           const q=peer.pos;if(q?.vehicle&&q.garage&&q.garage!==player.garage?.id)drivePower(state.journey.drives?.[q.garage],systemTick,Math.min(1,Math.max(0,+q.speed||0)));
         }
-        updateRegions(world,state,systemTick,sky.rain,seasonInfo.winter);
-        operate(world,state,systemTick,{rain:sky.rain});
+        updateRegions(world,state,systemTick,sky.rain,seasonInfo.winter);lifeTick(world,state,systemTick,seasonInfo.winter);
+        operate(world,state,systemTick,{rain:sky.rain,visitors:Array.from(coop.peers.values(),peer=>peer.pos)});
         runSystems(world,state,systemTick,{time:sky.time,rain:sky.rain});
         const l=progress(state,world);
         const ready=Object.keys(l.completed).filter(k=>!l.claimed[k]).length;
@@ -2281,7 +2340,7 @@ function frame(dt, time, draw = true) {
       }
       systemTick=0;
     }
-    visualSystems(world,state,dt);drawRigs(world,state,dt);showTunnels(world,state);
+    visualSystems(world,state,dt);drawRigs(world,state,dt);showTunnels(world,state);drawLife(world,state,dt,particles,seasonInfo.winter);
     if(!places.kind)snowSlide(world,player,dt,seasonInfo.winter,sky.rain,particles,toast);
     if (!coop.isGuest) countMade();
     });
@@ -2356,7 +2415,15 @@ function frame(dt, time, draw = true) {
   else if(draw)safe(()=>{
     try{
       if(running&&world)factoryBatches.begin(world);
-      renderer.render(scene,camera);
+      if(watch36){
+        const {b,until}=watch36;
+        if(!running||performance.now()>until||player.speed>.08||places.kind||world.byId(b.id)!==b||b.broken||b.paused||!world.hasElec(b))watch36=null;
+        else {
+          const [x,z]=DIRS[b.rot];lens36.aspect=camera.aspect;lens36.updateProjectionMatrix();
+          lens36.position.set(b.x+.5,b.y+2.5,b.z+.5);lens36.lookAt(b.x+.5+x*6,b.y+.6,b.z+.5+z*6);
+        }
+      }
+      renderer.render(scene,watch36?lens36:camera);
     }finally{factoryBatches.end();}
   });
 }
