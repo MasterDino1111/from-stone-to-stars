@@ -1,3 +1,4 @@
+import {prepare80} from './orbit80.js';
 import {height,isWater} from './terrain.js';
 import {lab,floor50,facilities,forms,skins50,waterTypes,distance,cost50,normalize50,parse50,install50,place50,pipe50,orbit50,launch50,mission50,worlds,log} from './world50.js';
 import {draft,examples,workshopState} from './invent.js';
@@ -8,7 +9,8 @@ import {panel70,mobility70} from './city70.js';
 import {panels} from './panel60.js';
 import {utilityNames} from './civil60.js';
 let page=0;
-export function atelier(s,w,p,fluid,commit,studio,garage,watch,cellar){
+export function atelier(s,w,p,fluid,commit,studio,garage,watch,cellar,visit,space=false){
+ if(space)page=5;
  const v=lab(s),d=s.journey.district,el=document.createElement('dialog');
  el.id='atelier50';el.innerHTML='<header><strong>Weltlabor</strong><small>F10</small><button aria-label="Schliessen">×</button></header><nav></nav><section></section><footer>Du baust 3 m vor dir. Mit E bedienst du Bauteile.</footer>';
  document.body.append(el);
@@ -124,6 +126,13 @@ export function atelier(s,w,p,fluid,commit,studio,garage,watch,cellar){
    }
 
    if(page===5){
+     card('✦ Raumstation · 3D','Betritt deine Station, baue Module an und fliege mit dem Jetpack. Tastenkürzel Shift + J. '+(v.orbit.length||s.station?.includes('kern')?'':s.creative?'Eine Station mit sieben Anbauten steht bereit.':'Startkosten · 6 Stahl, 2 Chips, 4 Kabel, 2 Motoren.'));
+     btn(v.orbit.length?'Zur Station '+(sat+1):s.station?.includes('kern')?'Alte Station betreten':'Station starten',()=>{
+       const station=prepare80(s,sat);
+       if(typeof station==='string')return station;
+       el.close();commit();visit(station);
+     }).className='on';
+     if(v.orbit.length>1)field('Station wählen',v.orbit.map((o,i)=>(i+1)+' · '+(o.plan?.name||'Standard')),sat).onchange=e=>{sat=+e.target.value;render();};
      card('Satellit starten','Perigäum 180–36’000 km · Exzentrizität 0–0.7 · Neigung 0–180°');
      const a=field('Höhe',1,400),b=field('Exzentrizität',.01,.05),c=field('Neigung',1,32),m=field('Nutzlast',['Standard',...plans.map(o=>o.name)]);
      btn('Start',()=>{const n=v.orbit.length,r=launch50(s,+a.value,+b.value,+c.value,plans[m.value-1]);if(v.orbit.length>n)sat=n;return r;});
@@ -142,7 +151,7 @@ export function atelier(s,w,p,fluid,commit,studio,garage,watch,cellar){
        dot(280+scale*a*o.e,119,6371*scale,'#20638c');
        dot(...pt(q),8,'#ffbf57');
        ctx.fillStyle='#aeeedb';ctx.font='20px system-ui';ctx.fillText('Erde',16,30);
-       field('Station',v.orbit.map((o,i)=>(i+1)+' · '+(o.plan?.name||'Standard')),sat).onchange=e=>{sat=+e.target.value;render();};
+
        field('Ziel',worlds.map((n,i)=>n+' · '+(v.climate?.[i]||0)+' %'),planet).onchange=e=>planet=+e.target.value;
        for(const [k,n] of Object.entries(names))btn(n,()=>mission50(s,k,sat,planet)).disabled=o.modules.includes(k);
        if(o.trip)put(box,'p','Fracht unterwegs · '+Math.ceil(o.trip.left)+' s');

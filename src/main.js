@@ -39,6 +39,8 @@ import {drive40,drawRear} from './drive40.js';
 import {transport} from './traffic41.js';
 import {resumeCity} from './civic41.js';
 import {civ,tick60,catchUp} from './civil60.js';
+import {visit80} from './space80.js';
+import {step80} from './orbit80.js';
 import {atelier} from './atelier50.js';
 import {draw50} from './build50.js';
 import {solid50,floor50,distance,step50} from './world50.js';
@@ -696,7 +698,14 @@ $('life36open').onclick=()=>{
  },()=>coop.isGuest?remote36:market36.packet(),act);
 };
 $('projectOpen').onclick=()=>openProjects();
-function open50(){
+let orbitalView=null;
+function enterOrbit(o){
+ if(orbitalView)return;
+ if(mode)setMode(null);
+ for(const k in keys)keys[k]=false;
+ orbitalView=visit80(state,o,()=>{dirty=true;queueSave();renderInv();sendInv(true);},()=>{orbitalView=null;for(const k in keys)keys[k]=false;});
+}
+function open50(space=false){
  if(!running||places?.kind||player.vehicle)return toast('Zu Fuss auf der Heimatinsel öffnen.');
  if(coop.isGuest)return toast('Die Spielleitung verwaltet das Weltlabor.');
  for(const k in keys)keys[k]=false;
@@ -706,7 +715,7 @@ function open50(){
    if(result.error)return result.error;
    terraform(result.pts,v10,nature);world.rebuildReservoirs();state.digDirty=true;
    hostEv({a:'land34',pts:result.pts});return 'Keller gebaut · E an der Leiter zum Hochsteigen.';
- });
+ },enterOrbit,space===true);
 }
 function openStudio(b){
  if(!running)return;
@@ -1394,6 +1403,7 @@ addEventListener('keydown', e => {
   if (shown('settings') || shown('controls') || shown('achs')) { if (e.code === 'Escape') closeM('achs'); if (e.code === 'Escape') { closeM('settings'); closeM('controls'); } return; }
   if (shown('start')) return;
   if((e.ctrlKey||e.metaKey)&&['KeyZ','KeyY'].includes(e.code)){e.preventDefault();buildHistory(e.shiftKey||e.code==='KeyY');return;}
+  if(e.code==='KeyJ'&&e.shiftKey&&!e.repeat&&running&&!photo&&!mode){e.preventDefault();open50(true);return;}
   if(e.code==='F10'&&!e.repeat){e.preventDefault();open50();return;}
   if(e.code==='F9'&&!e.repeat){e.preventDefault();openProjects(5);return;}
   if(e.code==='F8'&&!e.repeat){e.preventDefault();openProjects();return;}
@@ -2495,8 +2505,8 @@ function frame(dt, time, draw = true) {
     safe(() => {
     if(!dedicated37){
       player.eff40=drive40(scene,state,player,dt,time,sound,coop.isGuest,photo||places.kind);
-      updatePlayer(dt);
-    }journey?.update(player,places.kind,time,dt);if(!dedicated37)updateSurvival(dt); ruins?.update(time,state.ruinRecovered);
+      if(!orbitalView)updatePlayer(dt);
+    }journey?.update(player,places.kind,time,dt);if(!dedicated37&&!orbitalView)updateSurvival(dt); ruins?.update(time,state.ruinRecovered);
     });
     safe(() => {
     const env = sky.update(dt, player.pos, sound);
@@ -2554,6 +2564,7 @@ function frame(dt, time, draw = true) {
       if(!coop.isGuest){
         businessTick(state,world,villagers.list,systemTick);
         step50(state,world,player.pos,systemTick,sky,seasonInfo.winter,v24);
+        for(const o of state.journey.world50?.orbit||[])step80(o,systemTick);
         if(!places.kind){
           const changed=state.journey.world50?.six?.months;
           tick70(state,world,systemTick);
@@ -2655,6 +2666,12 @@ function frame(dt, time, draw = true) {
     safe(() => {
     if (Math.floor(time * 2) !== Math.floor((time - dt) * 2)) renderGoal();
     });
+  }
+  if(orbitalView){
+    if(!running||places?.kind||coop.isGuest){orbitalView.close();return;}
+    const view=orbitalView.frame(dt,draw);
+    if(view)renderer.render(view.scene,view.camera);
+    return;
   }
   if(draw&&dressing&&shown('settings'))safe(()=>dressing.draw(dt));
   else if(draw)safe(()=>{

@@ -1,4 +1,15 @@
-# Vom Stein zu den Sternen · v7.0
+# Vom Stein zu den Sternen · v8.0
+
+## Aufbruch ins All
+
+Gehe auf der Heimatinsel zu Fuss und öffne **Umschalt + J** oder **Weltlabor → Orbit** (F10). Wähle einen Satelliten oder starte deine erste Station für 6 Stahl, 2 Chips, 4 Kabel und 2 Motoren. Im Kreativmodus hat die erste neue Station bereits acht Module.
+
+1. Unter **Bauen** wählst du ein Modul und ein Plus an der Station. Drücke **Andocken**. Du kannst die Ansicht drehen und freie Anschlüsse durchschalten. Die Gänge müssen beim Abbau verbunden bleiben. Pro Station passen bis zu 36 Module zusammen.
+2. Baue Solarflügel, Speicher, Raumhafen, Wohnquartier und Luftaufbereitung. Hole unter **Betrieb** die erste Person an Bord. Ein Gewächshaus ernährt zwei Personen. Plane Akkureserven für den Erdschatten ein. Ein aktives Schutzfeld wehrt Mikrometeoriten ab.
+3. Mit **Betreten** erkundest du die Station. Ziehe zum Umsehen und laufe mit WASD oder den Bildschirmtasten. Draussen kannst du mit dem **Jetpack** einen Asteroiden anpeilen, vorwärts fliegen und unter 3,5 Metern Abstand mit **E** eine Probe bergen. Leertaste und linke Umschalttaste steuern die Höhe. Unter **Betrieb** schickst du die Fracht zur Erde.
+4. Mit Crew und Strom liefern Drohnen Eisenerz und die Werft macht daraus Stahl. Sammle Forschungspunkte im Labor. Baue unter **Missionen** die AURORA und schicke sie für je 2 Treibstoff auf Expedition. Für die Saturnringe und das Helix-System brauchst du eine Sternwarte.
+
+Die Spielleitung steuert die Station im Koop. Expeditionen laufen während des Spiels automatisch weiter, auch wenn du zur Erde zurückkehrst. Der Spielstand enthält die Module, Crew, Vorräte und laufenden Expeditionen.
 
 ## Die lebendige Stadt
 

@@ -1,5 +1,7 @@
 # Changelog
 
+- v8.0 – Aufbruch ins All. Begehbare Raumstationen mit zwölf Modultypen, Jetpack, Asteroidenbergbau, Crewversorgung, Orbitalwerft und vier Expeditionen.
+
 - v7.0 – Die lebendige Stadt. Lieferketten, Supermarktregale, Probefahrten, Velowege, Navigation, Pannenhilfe, Firmenanteile, Hausleitungen, Keller, Dachschnee und Erosion.
 - v6.0.1 – Das Strassenhologramm zeigt die volle Breite auf dem Gelände und spart belegte Randfelder aus.
 
