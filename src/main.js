@@ -1,5 +1,6 @@
 import {offlineRoutes} from './offline.js';
 import {cockpit} from './gloves.js';
+import {compass} from './siteUI.js';
 import {projects} from './projectUI.js';
 import {mount,company,businessTick,applyLines,configureSite,digRoute,terraform,layRow,sendProbe,probeTick,drivePower} from './projects.js';
 import {showTunnels,snowSlide,galleryWall} from './landworks.js';
@@ -558,12 +559,17 @@ function projectAction(a){
  else msg=configureSite(state,world,player.pos,a.op,a.value);
  dirty=true;renderInv();queueSave();sendInv(true);return msg;
 }
-function openProjects(){
+const navigator35=compass();
+function openProjects(initial=0){
  if(!running||document.getElementById('projects34'))return;
  for(const k in keys)keys[k]=false;
- projects(state,world,player.pos,coop.isGuest,projectAction);
+ projects(state,world,player,coop.isGuest,projectAction,{
+   known:unlocked,initial,
+   guide:t=>{navigator35.go(t);makePing(t.x,t.z,t.name,'#7cecd1');},
+   share:coop.active?t=>{makePing(t.x,t.z,settings.name,'#ffd23a');coop.send('ping',{x:t.x,z:t.z,name:settings.name});}:null
+ });
 }
-$('projectOpen').onclick=openProjects;
+$('projectOpen').onclick=()=>openProjects();
 function openStudio(b){
  if(!running)return;
  for(const k in keys)keys[k]=false;
@@ -1210,6 +1216,7 @@ addEventListener('keydown', e => {
   if (shown('settings') || shown('controls') || shown('achs')) { if (e.code === 'Escape') closeM('achs'); if (e.code === 'Escape') { closeM('settings'); closeM('controls'); } return; }
   if (shown('start')) return;
   if((e.ctrlKey||e.metaKey)&&['KeyZ','KeyY'].includes(e.code)){e.preventDefault();buildHistory(e.shiftKey||e.code==='KeyY');return;}
+  if(e.code==='F9'&&!e.repeat){e.preventDefault();openProjects(5);return;}
   if(e.code==='F8'&&!e.repeat){e.preventDefault();openProjects();return;}
   if(e.code==='F7'&&!e.repeat){e.preventDefault();openStudio();return;}
   if(e.code==='F6'&&!e.repeat){e.preventDefault();lessons();return;}
@@ -1457,6 +1464,7 @@ const addModel = (id, obj) => { TPL[id] = obj; };
 let v10 = null, social = null, v12 = null, v17 = null, powerLines = null, camOverride = null;
 let pfx = null, villagers = null, repairSigns = null, minimap = null, capsuleLight = null, floodHold = 0, floodWarned = false, hungerT = 60, launching = null;
 function loadExtra(d) {
+  navigator35.clear();
   state.ruinRecovered=!!d.ruinRecovered;
   satiety = typeof d.satiety==='number' ? Math.max(0,Math.min(1,d.satiety)) : 1;
   state.week=d.week||null;state.visited=d.visited||[];state.outposts=d.outposts||{};
@@ -2311,6 +2319,7 @@ function frame(dt, time, draw = true) {
     $('minimap').style.visibility = places.kind==='moon'||places.kind==='planet' ? 'hidden' : '';
     });
     safe(() => {
+    if(mapT<=dt)navigator35.update(player.pos,cam.yaw,places.kind,minimap);
     mapT -= dt;
     if(mapT<=0 && !$('minimap').offsetWidth)mapT=.15;
     if (mapT<=0 && places.kind==='cave' && !$('minimap').classList.contains('hidden')) {mapT=.12;minimap.tunnels(player);}

@@ -1,6 +1,6 @@
 import {ITEMS} from './data.js';
 const get=id=>document.getElementById(id);
-const actions={KeyE:'Benutzen',Space:'Springen',KeyF:'Speer',KeyH:'Essen',KeyT:'Emotes',F4:'Ansicht',KeyQ:'Senken',KeyV:'Bauplan',F2:'Werkstatt',F3:'Fahrzeug',F6:'Akademie',F7:'Erfinden',F8:'Projekte',KeyB:'Bauen',Tab:'LUMA',KeyR:'Drehen'};
+const actions={KeyE:'Benutzen',Space:'Springen',KeyF:'Speer',KeyH:'Essen',KeyT:'Emotes',F4:'Ansicht',KeyQ:'Senken',KeyV:'Bauplan',F2:'Werkstatt',F3:'Fahrzeug',F6:'Akademie',F7:'Erfinden',F8:'Projekte',F9:'Leitstand',KeyB:'Bauen',Tab:'LUMA',KeyR:'Drehen'};
 for(const [k,it] of Object.entries(ITEMS))actions['item_'+k]=it.name;
 export function handy(ui,menu,keys,cam,press,zoom,book){
  let pref={size:1,show:false,slots:['KeyF','KeyH','F4','F3','F8'],pos:{}};

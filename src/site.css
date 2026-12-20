@@ -1,0 +1,61 @@
+#projects34:has(.siteGrid,#build35,.plantRows){width:min(720px,96vw);padding:14px}
+#projects34 nav{scrollbar-width:thin;gap:2px}
+#projects34 nav button{flex:1;margin:0;white-space:nowrap}
+#projects34 article{min-width:0}
+#projects34 .siteGrid{display:grid;grid-template-columns:1fr 1.2fr;gap:14px;padding-top:10px}
+#projects34 .siteGrid label{color:#b0d4d9;font-size:13px;display:grid;min-width:0}
+#projects34 .siteFields{display:grid;grid-template-columns:1.5fr 1fr;gap:6px}
+#projects34 .siteGrid :is(select,input,button){margin:3px 0 6px;width:100%;min-width:0;box-sizing:border-box;font-size:15px}
+#map35{display:block;width:100%;border-radius:12px;outline:1px solid #5c958f60}
+.mapKey{font-size:12px;color:#ffd477;text-align:center;padding:6px 0}
+.mapKey span{color:#6ce1bc}
+.mapKey em,.low35{color:#ffa28c;font-style:normal}
+#bill35{padding:4px 0 9px;font-size:13px;color:#d2dedb}
+#projects34 #commit35:enabled{background:#8ce9d5;color:#08222a;font-weight:bold}
+#projects34 button:disabled{opacity:.6}
+#check35{font-size:13px;text-align:center}
+#projects34 output:empty{display:none}
+.factoryFilter{display:flex;gap:5px;margin-top:6px}
+.factoryFilter input{min-width:0;flex:1}
+.factorySummary{color:#b4cfcf;margin:6px 3px 10px;font-size:13px}
+.plant35{background:#15343e;border:1px solid #36616a;border-radius:11px;margin:6px 0}
+#projects34 .plant35 [data-pick]{border:0;display:flex;align-items:center;justify-content:space-between;text-align:left;gap:8px;width:100%;margin:0;background:transparent}
+.plant35 small{display:block}
+.plant35 button span:last-child{text-align:right}
+.spark35{display:inline-flex;align-items:end;gap:2px;height:24px}
+.spark35 i{width:5px;background:#65d8ba;border-radius:2px}
+.inspect35{padding:6px 10px;border-top:1px solid #335562}
+.inspect35 div{display:inline-block;margin-left:4px;font-size:12px}
+#compass35{position:fixed;top:62px;left:50%;transform:translateX(-50%);z-index:7;display:flex;align-items:center;gap:9px;color:#edfffc;background:#0c242eee;padding:5px 11px;border:1px solid #81d8c9;border-radius:22px;max-width:42vw;font-weight:700;min-height:38px}
+#compass35[hidden],body:is(.photo,.building-mode) #compass35,body:has(.modal:not(.hidden)) #compass35{display:none}
+#compass35 b{color:#80ffdf;font-size:20px;line-height:1}
+#compass35 span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#compass35 small{font-size:16px}
+body.touch #compass35{top:var(--edgeT);left:calc(50% + 42px);max-width:calc(100vw - 224px)}
+body.touch:has(#toast div) #compass35{top:calc(var(--edgeT) + 52px)}
+@media(max-width:555px){
+ #projects34 .siteGrid{grid-template-columns:1fr;gap:5px}
+ #projects34 .siteGrid>div:last-child{grid-row:1}
+ #map35{max-height:175px;object-fit:contain;background:#071922}
+ body.touch #compass35{top:calc(var(--edgeT) + 53px);left:50%;max-width:75vw}
+ body.touch:has(#toast div) #compass35{top:calc(var(--edgeT) + 105px)}
+}
+@media(max-height:450px){
+ #projects34:has(#build35,.plantRows){max-height:96dvh;padding:7px 12px}
+ #projects34:has(#build35,.plantRows) header{font-size:15px}
+ #projects34:has(#build35,.plantRows) :is(button,select,input){min-height:33px;padding:5px 8px}
+ #projects34 .siteGrid{grid-template-columns:1fr 1fr;padding-top:4px}
+ #map35{height:135px;object-fit:contain;background:#071922}
+}
+/* Keep the direction control in the same flow as touch messages. */
+body.touch #touchui #touchHints{width:min(460px,78vw);grid-template-columns:minmax(0,1fr)}
+body.touch #touchui #touchHints>*{box-sizing:border-box;min-width:0;overflow-wrap:anywhere}
+body.touch #touchui #touchHints #compass35{display:flex;width:auto;max-width:min(260px,75vw);min-height:34px;border-radius:16px;background:#0b2932eb;border-color:#5cbaa9;pointer-events:auto;margin:auto}
+body.touch #touchui #touchHints #compass35[hidden],body.touch.building-mode #touchHints #compass35{display:none}
+body.touch #touchHints #radio .msg{font-size:12px;line-height:1.35}
+#projects34 #check35 button{padding:3px 9px;min-height:30px;font-size:13px}
+#projects34 #check35{overflow-wrap:anywhere}
+@media(max-width:555px) and (min-height:451px){
+ dialog#projects34 nav{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}
+ dialog#projects34 nav button{padding:4px;min-height:34px;font-size:13px}
+}

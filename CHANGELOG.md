@@ -1,5 +1,10 @@
 # Changelog
 
+- v3.5 – Bauplanung und Leitstand
+  - Feldvorschau mit Materialbilanz und alternativer Richtung. Geländeveränderungen brauchen eine zweite Bestätigung.
+  - Produktionsmessung im Spiel, Suche nach Engpässen und Materialquellen, persönliche Navigation und Team-Markierungen.
+  - Kompass und Nachrichten untereinander auf Touch-Geräten. Ergänzung der Akademie.
+
 - v3.4 – Die lebendige Welt
   - F8 für Motoren, Drucksysteme, Bandtempo, Reihenbau, Geländearbeiten, Firmen und Sonden.
   - Roboterbefehle, kooperativer Fahrzeugbau, Kabel und Rohre in Wänden, Elektroherd, Schneerutsche und Rehfamilien.

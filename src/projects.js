@@ -117,35 +117,65 @@ export function applyLines(w,s){
    if(l.wire&&!b.def.relay){b.def={...b.def,relay:true,radius:4};w._net=null;}
  }
 }
+const rowTypes=['wand','steinwand','boden','steinboden','wasserleitung','ogboden'];
+// Shared by the preview and the final host-side operation. Never reserve stock here.
+export function survey(s,w,p,{op,type,dir,n},known=[]){
+ const row=op==='row',tunnel=op==='stollen',pts=[],blocked=[],bill={};
+ const r={pts,blocked,bill,earth:0};
+ if(!Number.isInteger(dir)||!DIRS[dir]||!Number.isInteger(n)||n<(row?1:2)||n>24||
+    (row?!rowTypes.includes(type):!['kanal','damm','stollen'].includes(op)))return {...r,error:'Richtung und Länge prüfen. Gelände braucht mindestens 2 m.'};
+ const [dx,dz]=DIRS[dir],x=row?Math.floor(p.x):Math.round(p.x),z=row?Math.floor(p.z):Math.round(p.z);
+ r.x=x;r.z=z;
+ if(row){
+   for(const [k,v] of Object.entries(BUILDINGS[type].cost))bill[k]=v*n;
+   if(!known.includes(type))r.error='Zuerst bei LUMA erforschen.';
+   for(let i=1;i<=n;i++){
+     const a=x+i*dx,b=z+i*dz,why=w.canPlace(type,a,b);
+     pts.push([a,b,height(a+.5,b+.5)]);
+     if(why)blocked.push([a,b,why]);
+   }
+ }else{
+   if(tunnel){bill.balken=n;bill.stein=n;}
+   if(op==='damm'){bill.erde=n*2;bill.stein=n;}
+   if(tunnel&&(s.journey.tunnels?.length||0)>=48)r.error='48 Stollen erreicht.';
+   r.floor=Math.max(.35,height(x,z));
+   for(let i=1;i<=n;i++)for(let j=-1;j<=1;j++){
+     const a=x+i*dx+j*dz,b=z+i*dz-j*dx,h=height(a,b);
+     const y=op==='kanal'?-.7:op==='damm'?Math.max(1.6,h):r.floor;
+     pts.push([a,b,y]);
+     if(op==='kanal'&&h>y+.6)r.earth++;
+     let why='';
+     if(Math.max(Math.abs(a),Math.abs(b))>490||reserved(a,b)||Math.hypot(a,b)<4)why='Schutzzone freihalten';
+     else if(Math.abs(h-y)>12)why='Höhenunterschied über 12 m';
+     else for(const u of [a-1,a])for(const v of [b-1,b]){
+       const k=u+','+v;
+       if(w.at(u,v)||w.deckAt(u,v)||w.roofs?.has(k)||w.slabs?.has(k)||w.stackAt?.(u,v)?.length||w.nodeTiles.get(k)?.amount)why='Feld '+u+' / '+v+' räumen';
+     }
+     if(why)blocked.push([a,b,why]);
+   }
+ }
+ for(const [a,b] of pts)if((s.journey.tunnels||[]).some(t=>{
+   const [u,v]=DIRS[t.dir],i=(a-t.x)*u+(b-t.z)*v;
+   return i>0&&i<=t.n&&Math.abs((a-t.x)*v-(b-t.z)*u)<2;
+ }))blocked.push([a,b,'Stollen freihalten']);
+ if(blocked.length)r.error=blocked[0][2]+(blocked[0][2].startsWith('Feld ')?'':' · '+blocked[0][0]+' / '+blocked[0][1]);
+ if(!s.creative&&Object.entries(bill).some(([k,v])=>!(s.inv[k]>=v)))r.error??='Material fehlt für das gesamte Projekt.';
+ return r;
+}
 export function layRow(s,w,p,type,dir,n,known,emit){
- if(!['wand','steinwand','boden','steinboden','wasserleitung','ogboden'].includes(type)||!known.includes(type)||!Number.isInteger(dir)||!DIRS[dir]||!Number.isInteger(n)||n<1||n>24)return 'Forschung, Länge oder Richtung prüfen.';
- const [dx,dz]=DIRS[dir],list=Array.from({length:n},(_,i)=>[Math.floor(p.x)+(i+1)*dx,Math.floor(p.z)+(i+1)*dz]);
- for(const [x,z] of list){const why=w.canPlace(type,x,z);if(why)return 'Baufeld '+x+' / '+z+' · '+why;}
- if(!pay(s,Object.fromEntries(Object.entries(BUILDINGS[type].cost).map(([k,v])=>[k,v*n]))))return 'Material fehlt für die gesamte Reihe.';
- for(const [x,z] of list)emit(w.place(type,x,z,(dir+3)%4));
+ const r=survey(s,w,p,{op:'row',type,dir,n},known);
+ if(r.error)return r.error;
+ if(!pay(s,r.bill))return 'Material fehlt.';
+ for(const [x,z] of r.pts)emit(w.place(type,x,z,(dir+3)%4));
  return n+' Teile gebaut.';
 }
 export function digRoute(s,w,p,kind,dir,n){
- if(!Number.isInteger(n)||n<2||n>24||!Number.isInteger(dir)||!DIRS[dir]||!['kanal','damm','stollen'].includes(kind))return {error:'Länge oder Richtung prüfen.'};
- const [dx,dz]=DIRS[dir],x=Math.round(p.x),z=Math.round(p.z),pts=[],tunnel=kind==='stollen';
- const floor=Math.max(.35,height(x,z));
- for(let i=1;i<=n;i++)for(let j=-1;j<=1;j++){
-   const a=x+i*dx+j*dz,b=z+i*dz-j*dx;
-   if(Math.max(Math.abs(a),Math.abs(b))>490||reserved(a,b)||Math.hypot(a,b)<4)return {error:'Zu nahe an einer Schutzzone.'};
-   for(const u of [a-1,a])for(const v of [b-1,b])if(w.at(u,v)||w.deckAt(u,v)||w.nodeTiles.get(u+','+v)?.amount)return {error:'Räume zuerst das Feld '+u+' / '+v+'.'};
-   const y=kind==='kanal'?-.7:kind==='damm'?Math.max(1.6,height(a,b)):floor;
-   if(Math.abs(height(a,b)-y)>12)return {error:'Der Höhenunterschied ist zu gross.'};
-   pts.push([a,b,y]);
- }
- if(tunnel&&(s.journey.tunnels?.length||0)>=48)return {error:'48 Stollen erreicht.'};
- if((s.journey.tunnels||[]).some(t=>pts.some(([a,b])=>{
-   const [u,v]=DIRS[t.dir],i=(a-t.x)*u+(b-t.z)*v;
-   return i>0&&i<=t.n&&Math.abs((a-t.x)*v-(b-t.z)*u)<2;
- })))return {error:'Hier liegt ein Stollen.'};
- if(!pay(s,tunnel?{balken:n,stein:n}:kind==='damm'?{erde:n*2,stein:n}:{}))return {error:'Material fehlt.'};
- if(kind==='kanal')s.inv.erde=(s.inv.erde||0)+pts.filter(([a,b,y])=>height(a,b)>y+.6).length;
- if(tunnel)(s.journey.tunnels??=[]).push({x,z,dir,n,floor});
- return {pts};
+ const r=survey(s,w,p,{op:kind,dir,n});
+ if(r.error)return r;
+ if(!pay(s,r.bill))return {error:'Material fehlt.'};
+ if(r.earth)s.inv.erde=(s.inv.erde||0)+r.earth;
+ if(kind==='stollen')(s.journey.tunnels??=[]).push({x:r.x,z:r.z,dir,n,floor:r.floor});
+ return {pts:r.pts};
 }
 export function terraform(pts,tools,nature){
  let x0=Infinity,z0=Infinity,x1=-Infinity,z1=-Infinity;
@@ -166,4 +196,14 @@ export function probeTick(s,dt){
  const j=s.journey;if(!(j.probe>0))return;
  j.probe=Math.max(0,j.probe-dt);
  if(!j.probe){j.surveys=(j.surveys||0)+1;s.inv.gold=(s.inv.gold||0)+3;return true;}
+}
+
+// An alternative is only a suggestion. The player still chooses and confirms it.
+export function alternative(s,w,p,a,known){
+ if(!Number.isInteger(a.n)||a.n<1||a.n>24)return null;
+ for(const turn of [1,3,2]){
+   const dir=(a.dir+turn)%4;
+   if(!survey(s,w,p,{...a,dir},known).error)return dir;
+ }
+ return null;
 }

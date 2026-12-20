@@ -46,7 +46,7 @@ export function setupTouch({keys,cam,press,zoom,book}){
  document.body.append(panel);
  const area=panel.querySelector('section'),slots=new Map();
  const actions=document.createElement('div');actions.id='pocketActions';
- actions.innerHTML='<button data-key="KeyQ">↓ Senken</button><button data-key="F3">Fahrzeug</button><button data-key="KeyV">Bauplan</button><button data-key="KeyF">🏹 Speer</button><button data-key="KeyH">🍖 Essen</button><button data-key="F4">◉ Ansicht</button><button data-key="KeyT">☺ Emotes</button>';
+ actions.innerHTML='<button data-key="F9">▥ Leitstand</button><button data-key="KeyQ">↓ Senken</button><button data-key="F3">Fahrzeug</button><button data-key="KeyV">Bauplan</button><button data-key="KeyF">🏹 Speer</button><button data-key="KeyH">🍖 Essen</button><button data-key="F4">◉ Ansicht</button><button data-key="KeyT">☺ Emotes</button>';
  const pages={menu:['menuBtns'],bag:['goal','inv'],map:['minimap','clock','v22drought','v22city','money','coop']};
  function restore(){
    for(const [el,slot] of slots)slot.replaceWith(el);

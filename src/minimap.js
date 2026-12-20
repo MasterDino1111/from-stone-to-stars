@@ -64,6 +64,10 @@ export class Minimap {
     if (ruins) {const [x,y]=this.toMap(ruins.x,ruins.z);g.fillStyle="#94efe0";g.beginPath();g.moveTo(x,y-5);g.lineTo(x+4,y);g.lineTo(x,y+5);g.lineTo(x-4,y);g.closePath();g.fill();}
     if (capsule) { const [x, y] = this.toMap(capsule.x, capsule.z); g.fillStyle = '#ffffff'; g.beginPath(); g.arc(x, y, 3, 0, 7); g.fill(); }
     for (const v of villagers) { const [x, y] = this.toMap(v.pos.x, v.pos.z); g.fillStyle = '#ffe0a0'; g.fillRect(x - 1, y - 1, 2, 2); }
+    if(this.destination){
+      const [x,y]=this.toMap(this.destination.x,this.destination.z);
+      g.beginPath();g.arc(x,y,5,0,Math.PI*2);g.fillStyle='#78ffe1';g.fill();g.strokeStyle='#112834';g.lineWidth=2;g.stroke();
+    }
     for (const p of this.pings) { p.t -= dt; const [x, y] = this.toMap(p.x, p.z), r = 4 + (1 - (p.t % 1)) * 6;
       g.strokeStyle = p.color; g.lineWidth = 2; g.globalAlpha = Math.min(1, p.t / 2); g.beginPath(); g.arc(x, y, r, 0, 7); g.stroke(); g.globalAlpha = 1; }
     this.pings = this.pings.filter(p => p.t > 0);

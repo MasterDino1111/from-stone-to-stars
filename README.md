@@ -1,4 +1,13 @@
-# Vom Stein zu den Sternen · v3.4
+# Vom Stein zu den Sternen · v3.5
+
+## Bauplanung und Leitstand
+
+**F8 → Bau** zeigt den geplanten Verlauf und die Kosten für Reihen, Leitungen, Kanäle, Erdwälle und Stollen. Gelb markiert den Start, Grün die geplanten Felder und ein rotes Kreuz ein Hindernis. Bei freiem Platz in einer anderen Richtung kannst du den Vorschlag antippen. Erst der separate Bauknopf löst den Auftrag aus. Bei Geländeprojekten wird die dauerhafte Änderung nochmals bestätigt. Die Spielleitung prüft die Felder und zieht das Material erst beim Ausführen ab.
+
+**F9** oder **Menü → Leitstand** zeigt Maschinen und priorisiert Engpässe. Suche nach dem Namen einer Anlage oder Ware. Die Balken zeigen die abgeschlossenen Produktionszyklen von Produzenten und Verarbeitern in zwölf Fünf-Sekunden-Abschnitten inklusive des laufenden Abschnitts. Die Messung beginnt bei jedem Laden neu. Gäste sehen eine lokale Schätzung. Das Lager kann sich durch Abholung und Verbrauch unabhängig vom Produktionszähler verändern.
+
+Tippe auf eine Anlage und wähle **Weg anzeigen**. Bei fehlenden Zutaten schlägt der Leitstand zuerst vorhandene Bestände, dann natürliche Vorkommen und zuletzt eine passende Produktionsanlage vor. Der Kompass zeigt die Luftlinie. Tippe zum Abbrechen auf den Pfeil. Im Koop kannst du die Anlage für dein Team markieren.
+
 
 ## Die lebendige Welt
 

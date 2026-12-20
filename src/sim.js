@@ -1,3 +1,4 @@
+import {recordOutput} from './monitor.js';
 import {utilities} from './home.js';
 import {grid} from './grid.js';
 import {prepareIndustry,industrialStep,industrialVisual} from './industry.js';
@@ -365,6 +366,7 @@ export class World {
   waterAt(x,z){return Math.max(this.floodLevel,this.pools?.get(key(Math.floor(x),Math.floor(z)))||0);}
   // ---------------------------------------------------------------- simulation step
   step(dt, time) {
+    this.meterTime=(this.meterTime||0)+dt;
     this.tick = (this.tick || 0) + 1; this.daylight = this.daylight ?? 1;
     prepareIndustry(this,dt);
     const eng = this.engineBoost(), happy = this.buildings.filter(b => b.def.kind === 'village' && b.type !== 'schule').length;
@@ -399,11 +401,11 @@ export class World {
           b.hasSource=this.nodesNear(d.near,b.x+d.size/2,b.z+d.size/2,d.radius).length>0;
         }
         b.working=!halt&&(!d.near||b.hasSource)&&b.out.length<5;
-        if (b.working) { b.timer += bdt; if (b.timer >= d.time) { b.timer = 0; b.out.push(d.makes); } }
+        if (b.working) { b.timer += bdt; if (b.timer >= d.time) { b.timer = 0; b.out.push(d.makes);recordOutput(b,this.meterTime,d.makes); } }
       } else if (d.kind === 'crafter') {
         const ready = !halt && Object.entries(d.input).every(([k, v]) => (b.buf[k] || 0) >= v) && b.out.length < 5;
         b.working = ready;
-        if (ready) { b.timer += bdt; if (b.timer >= d.time) { b.timer = 0; for (const [k, v] of Object.entries(d.input)) b.buf[k] -= v; b.out.push(d.makes); } }
+        if (ready) { b.timer += bdt; if (b.timer >= d.time) { b.timer = 0; for (const [k, v] of Object.entries(d.input)) b.buf[k] -= v; b.out.push(d.makes);recordOutput(b,this.meterTime,d.makes); } }
       }
       if (!b.paused && b.out.length && (d.kind === 'producer' || d.kind === 'crafter')) { if (this.push(b, b.out[0])) b.out.shift(); }
     }
