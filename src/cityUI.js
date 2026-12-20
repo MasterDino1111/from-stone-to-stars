@@ -1,7 +1,8 @@
-import {W,tools,kinds,wishes,roles,applicants,offer,district,example,survey,findPlot,costs,plotCheck} from './district.js';
+import {W,tools,kinds,wishes,roles,applicants,offer,appraisal,district,example,survey,findPlot,costs,plotCheck} from './district.js';
 import {paints} from './districtView.js';
 import {ITEMS} from './data.js';
 import './city.css';
+const taler=n=>String(n).replace(/\B(?=(\d{3})+(?!\d))/g,'’');
 const esc=t=>String(t).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 const button=(op,title,i='',on=false)=>'<button data-do="'+op+'" data-n="'+i+'" class="'+(on?'sel':'')+'">'+esc(title)+'</button>';
 const options=(list,i)=>list.map((v,n)=>'<option value="'+n+'" '+(i===n?'selected':'')+'>'+esc(v)+'</option>').join('');
@@ -20,7 +21,7 @@ export function cityUI(s,w,p,commit,drive){
    if(page===0){
      const v=survey(a.code,a.kind),bill=costs(v,sites.find(b=>b.id===a.id));
      const why=plotCheck(w,d,a)||v.errors.join(' ');
-     const deal=offer(a,client);
+     const deal=offer(a,client),price=appraisal(v);
      h='<div class="draft"><div><div class="line"><select id="ck" '+(a.id?'disabled':'')+'>'+options(kinds,a.kind)+'</select><input id="cn" maxlength="22" placeholder="Gebäudename" value="'+esc(a.name)+'"></div>'+
      '<div class="map37">'+[...a.code].map((k,i)=>'<button title="'+tools[k][0]+'" data-do="tile" data-n="'+i+'" style="background:'+tools[k][2]+'">'+tools[k][1]+'</button>').join('')+'</div>'+
      '<div class="line">'+button('preset','Vorlage')+button('clear','Leer')+button('undo','↶ Zurück')+button('fresh','Neuer Plan')+'</div></div><div><div class="line">'+Object.keys(tools).filter(k=>k!=='X'||a.kind===7).map(k=>button('brush',tools[k][1]+' '+tools[k][0],k,k===brush)).join('')+'</div>'+
@@ -28,15 +29,16 @@ export function cityUI(s,w,p,commit,drive){
      '<div class="line">X '+a.x+' / Z '+a.z+' '+(a.id?'':button('find','Bauplatz suchen')+['←','→','↑','↓'].map((v,i)=>button('move',v,i)).join(''))+'</div>'+
      '<p>'+v.rooms.length+' Räume'+(a.kind===1?' · '+v.classes.length+' Klassen · '+v.seats+' Sitzplätze':'')+'</p>'+
      '<p>'+Object.entries(bill).map(([k,n])=>n+' '+ITEMS[k].name).join(' · ')+'</p>'+
-     (deal?'<p>'+esc(wishes[client][0])+' · '+deal.percent+' % · '+deal.price+' / '+deal.value+' Taler<br>'+esc(deal.missing.join(' · '))+'</p>':'')+
+     (a.kind===0?'<section><b>Hauswert · '+taler(price.value)+' Taler</b><p>'+price.area+' m² · Fläche '+taler(price.space)+' · Räume +'+taler(price.layout)+' · Ausstattung +'+taler(price.interior)+'</p><small>1’000 bis 100’000 Taler vor Abzug für fehlende Wünsche</small></section>':'')+
+     (deal?'<p>'+esc(wishes[client][0])+' · '+deal.percent+' % · '+taler(deal.price)+' / '+taler(deal.value)+' Taler<br>'+esc(deal.missing.join(' · '))+'</p>':'')+
      '<p class="check">'+esc(why||'Bauplatz und Einrichtung passen.')+'</p>'+button('build',a.id?'Umbau ausführen':'Jetzt bauen','',true)+'</div></div>';
    }
-   if(page===1)wishes.forEach(([name,want,needs,reward],i)=>{
+   if(page===1)wishes.forEach(([name,want,needs],i)=>{
      const home=sites.find(o=>o.res===i);
      const available=sites.filter(o=>o.kind===0&&o.res==null);
-     row(name+' · Hauswert '+reward+' Taler','<p>'+esc(want)+'</p><p>'+Object.entries(needs).map(([k,n])=>n+' × '+tools[k][0]).join(' · ')+'</p>'+(home?'✓ '+esc(home.name)+' · '+home.sale.percent+' % · '+home.sale.price+' Taler bezahlt · Bildung '+(home.education||0)+' %':button('house','Für mich planen',i)+available.map(o=>{
+     row(name,'<p>'+esc(want)+'</p><p>'+Object.entries(needs).map(([k,n])=>n+' × '+tools[k][0]).join(' · ')+'</p>'+(home?'✓ '+esc(home.name)+' · '+home.sale.percent+' % · '+taler(home.sale.price)+' Taler bezahlt · Bildung '+(home.education||0)+' %':button('house','Für mich planen',i)+available.map(o=>{
        const deal=offer(o,i);
-       return '<p>'+esc(o.name)+' · '+deal.percent+' % · '+deal.price+' / '+deal.value+' Taler</p>'+(deal.missing.length?'<p>Fehlt · '+esc(deal.missing.join(' · '))+'</p>'+button('improve','Verbessern',o.id+'-'+i):'')+button('give','Für '+deal.price+' Taler verkaufen',o.id+'-'+i);
+       return '<p>'+esc(o.name)+' · '+deal.percent+' % · '+taler(deal.price)+' / '+taler(deal.value)+' Taler</p>'+(deal.missing.length?'<p>Fehlt · '+esc(deal.missing.join(' · '))+'</p>'+button('improve','Verbessern',o.id+'-'+i):'')+button('give','Für '+taler(deal.price)+' Taler verkaufen',o.id+'-'+i);
      }).join('')));
    });
    if(page===2){
@@ -59,7 +61,7 @@ export function cityUI(s,w,p,commit,drive){
    if(page===3){
      row('Bauverzeichnis',button('fresh','Neues Gebäude'));
      row('Bestehende Gebäude einbinden','<p>Wähle eine Anlage im Umkreis von acht Metern. Im freien Bau kannst du Wände, Türen und Räume darum herum zeichnen. ◩ lässt die ursprüngliche Funktion frei.</p><div class="line">'+w.buildings.filter(b=>Math.hypot(b.x+.5-p.x,b.z+.5-p.z)<8&&b.def.size<=5).map(b=>button('around',b.def.name+' #'+b.id,b.id)).join('')+'</div>');
-     for(const b of sites)row(b.name+' · '+kinds[b.kind],'<p>X '+(b.x+5)+' / Z '+(b.z+4)+' · '+Math.round(Math.hypot(b.x+5-p.x,b.z+4-p.z))+' m</p>'+button('edit','Umbauen',b.id)+button('guide','Weg zeigen',b.id)+(b.res==null?button('remove','Abbauen',b.id):''));
+     for(const b of sites)row(b.name+' · '+kinds[b.kind]+(b.kind===0?' · '+taler(appraisal(survey(b.code,0)).value)+' Taler':''),'<p>X '+(b.x+5)+' / Z '+(b.z+4)+' · '+Math.round(Math.hypot(b.x+5-p.x,b.z+4-p.z))+' m</p>'+button('edit','Umbauen',b.id)+button('guide','Weg zeigen',b.id)+(b.res==null?button('remove','Abbauen',b.id):''));
    }
    main.innerHTML=h;
  }
@@ -108,7 +110,7 @@ export function cityUI(s,w,p,commit,drive){
      const [id,k]=n.split('-').map(Number);
      if(op==='give'){
        const deal=offer(d.sites.find(b=>b.id===id),k);
-       if(deal.percent<100&&!confirm('Nur '+deal.percent+' % erfüllt. Für '+deal.price+' statt '+deal.value+' Taler endgültig verkaufen?'))return;
+       if(deal.percent<100&&!confirm('Nur '+deal.percent+' % erfüllt. Für '+taler(deal.price)+' statt '+taler(deal.value)+' Taler endgültig verkaufen?'))return;
      }
      tell(commit({op,id:op==='give'||op==='remove'?id:selected,i:op==='give'?k:i}));
    }

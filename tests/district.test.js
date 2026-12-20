@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {district,example,survey,offer,contract,monthly,syncPeople,tickDistrict,applicants,kinds,roles,wishes,findPlot,buildSite} from '../src/district.js';
+import {district,example,survey,offer,appraisal,contract,monthly,syncPeople,tickDistrict,applicants,kinds,roles,wishes,findPlot,buildSite} from '../src/district.js';
 import {starter,freeStats,encodeFree,freeModel} from '../src/free37.js';
 import {fitPlan,customCar} from '../src/garage.js';
 import {model,drawDistrict} from '../src/districtView.js';
@@ -16,19 +16,19 @@ test('All facility plans are furnished. Classroom checks accessible desks, chair
 });
 test('A house pays 100%, 80% or a lower amount one time only',()=>{
  const s=state(),d=district(s),a=site(0);d.sites.push(a,site(0,2));
- assert.equal(offer(a,0).price,25);assert.equal(offer(a,0).percent,100);
+ assert.equal(offer(a,0).price,39400);assert.equal(offer(a,0).percent,100);
  a.code=a.code.replace('R','F');const q=offer(a,0);
- assert.equal(q.percent,80);assert.equal(q.price,20);assert.match(q.missing[0],/Regal/);
- action(s,'give',1,0);action(s,'give',2,0);assert.equal(s.money,120);
- assert.equal(d.sites[0].sale.price,20);assert.equal(d.sites[1].res,undefined);
- a.code=a.code.replace('L','F');assert.equal(offer(a,0).price,15);
+ assert.equal(q.percent,80);assert.equal(q.price,30560);assert.match(q.missing[0],/Regal/);
+ action(s,'give',1,0);action(s,'give',2,0);assert.equal(s.money,30660);
+ assert.equal(d.sites[0].sale.price,30560);assert.equal(d.sites[1].res,undefined);
+ a.code=a.code.replace('L','F');assert.equal(offer(a,0).price,22320);
 });
 test('Every request is achievable and matching cannot overpay',()=>{
- for(const [i,[,,needs,value]] of wishes.entries()){
+ for(const [i,[,,needs]] of wishes.entries()){
    const a=site(0),tiles=[...a.code.replace(/[SRL]/g,'F')];
    if(i===2)tiles[25]='S';
    for(const [k,n] of Object.entries(needs))for(let j=tiles.filter(t=>t===k).length;j<n;j++)tiles[tiles.indexOf('F')]=k;
-   a.code=tiles.join('');assert.equal(offer(a,i).price,value,'family '+i);
+   a.code=tiles.join('');assert.equal(offer(a,i).price,appraisal(survey(a.code,0)).value,'family '+i);
  }
 });
 test('Teacher salaries accrue in game months, survive saves, and stop on dismissal',()=>{
@@ -45,7 +45,7 @@ test('All paid professions have a workplace and actual salary. Vacancies, income
  for(const [i,[name,skill,wage,r]] of applicants.entries()){
    const s=state(),d=district(s);d.sites.push(site(roles[r][1]),site(0,2));
    action(s,'give',2,0);action(s,'hire',1,i);action(s,'hire',1,i);assert.equal(d.staff.length,1);
-   monthly(s,d);assert.equal(s.money,125-wage+roles[r][3],name);assert.equal(d.staff[0].balance,wage);
+   monthly(s,d);assert.equal(s.money,39500-wage+roles[r][3],name);assert.equal(d.staff[0].balance,wage);
    assert.equal(d.people.length,2);
  }
 });
@@ -78,4 +78,14 @@ test('Absent guests simulate motion only. A second contract for an occupied trad
  action(s,'hire',1,8);action(s,'hire',1,9);
  assert.equal(d.staff.length,1);tickDistrict(s,302,true);assert.equal(s.money,100);assert.equal(d.months,0);
  assert.ok(d.people[0].xyz.every(Number.isFinite));
+});
+test('House values use interior area and furnishings, with a real minimum and ceiling',()=>{
+ const plan=rows=>survey([...rows,...Array(9-rows.length).fill('')].map(r=>r.padEnd(11,'.')).join(''),0);
+ const tiny=plan(['WWWW','WSFW','WWDW']);
+ assert.deepEqual(tiny.errors,[]);assert.equal(appraisal(tiny).value,1000);
+ assert.equal(appraisal(plan(['WWWWW','WSFFW','WWDWW'])).value,2000);
+ assert.equal(appraisal(plan(['WWWWW','WSLFW','WWDWW'])).value,3000);
+ const villa=plan(['WGGGGGGGGGW','WSSSSSFFFKW','WRRRRFFFFKW','WLLLLLLFFTW','WFFFFFFFFTW','WCCFFFFFFTW','WPPFFFFFFFW','WFFFFFFFFFW','WWWWWDWWWWW']);
+ assert.deepEqual(villa.errors,[]);assert.equal(appraisal(villa).value,100000);
+ assert.equal(appraisal(survey(example(1),1)).layout,6000);
 });

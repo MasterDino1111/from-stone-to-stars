@@ -9,16 +9,16 @@ export const tools={
 };
 export const kinds=['Wohnhaus','Schulhaus','Klinik','Restaurant','Laden','Bibliothek','Werkstatt','Freier Bau','Gärtnerei','Bäckerei','Hotel','Feuerwache','Post'];
 export const wishes=[
- ['Mira','Ich möchte ein helles Zimmer zum Lesen.',{S:1,R:1,L:1,G:2},25],
- ['Noah & Lea','Wir ziehen zusammen. Können wir zu zweit essen?',{S:2,T:1,C:2,K:1},36],
- ['Elif','Ich wünsche mir viele Pflanzen und ein Fenster am Bett.',{S:1,P:3,G:1},25],
- ['Luca','Ich brauche einen Arbeitsplatz mit Bücherregalen.',{S:1,C:1,T:1,R:2,L:1},30],
- ['Familie Aoki','Wir brauchen Platz für drei und eine Küche.',{S:3,G:2,K:1,T:1,C:3},50],
- ['Sofia','Ich brauche ein Atelier mit viel Licht.',{G:4,L:2,T:2,C:1,S:1},48],
- ['Ben','Ich liebe Pflanzen und koche selber.',{K:1,S:1,P:2,T:1},32],
- ['Nina & Tim','Wir wollen ein Lesezimmer mit zwei Sesseln.',{S:2,C:2,R:3,L:2},48],
- ['Jonas','Ich wünsche mir einen Arbeitsraum mit Tafel.',{S:1,B:1,T:1,C:1,G:2},36],
- ['Familie Frei','Wir brauchen vier Betten und zwei Esstische.',{S:4,T:2,C:4,K:1},60]
+ ['Mira','Ich möchte ein helles Zimmer zum Lesen.',{S:1,R:1,L:1,G:2}],
+ ['Noah & Lea','Wir ziehen zusammen. Können wir zu zweit essen?',{S:2,T:1,C:2,K:1}],
+ ['Elif','Ich wünsche mir viele Pflanzen und ein Fenster am Bett.',{S:1,P:3,G:1}],
+ ['Luca','Ich brauche einen Arbeitsplatz mit Bücherregalen.',{S:1,C:1,T:1,R:2,L:1}],
+ ['Familie Aoki','Wir brauchen Platz für drei und eine Küche.',{S:3,G:2,K:1,T:1,C:3}],
+ ['Sofia','Ich brauche ein Atelier mit viel Licht.',{G:4,L:2,T:2,C:1,S:1}],
+ ['Ben','Ich liebe Pflanzen und koche selber.',{K:1,S:1,P:2,T:1}],
+ ['Nina & Tim','Wir wollen ein Lesezimmer mit zwei Sesseln.',{S:2,C:2,R:3,L:2}],
+ ['Jonas','Ich wünsche mir einen Arbeitsraum mit Tafel.',{S:1,B:1,T:1,C:1,G:2}],
+ ['Familie Frei','Wir brauchen vier Betten und zwei Esstische.',{S:4,T:2,C:4,K:1}]
 ];
 export const teachers=[['Nina Frei',1,6],['Ben Roth',2,10],['Sofia Keller',3,15],['Jonas Graf',4,21],['Aiko Meier',5,28],['Tim Berger',2,10],['Mila Arif',4,21],['Noé Simon',3,15]];
 // [profession, workplace, base wage, service value per skill level]
@@ -101,6 +101,20 @@ export function survey(code,kind){
  if(kind===1&&!seats)errors.push('Tafel und Stuhl am Tisch brauchen je einen freien Zugang im gleichen Raum.');
  return {rooms,counts,bill,errors,seats,classes};
 }
+// The first bed is included in the base price. Credit only a limited number of each furnishing.
+const premiums={G:[800,8],R:[1200,4],L:[1000,6],S:[2000,4],K:[4000,2],T:[1600,3],C:[800,6],P:[600,6],B:[900,2],A:[1100,2]};
+export function appraisal({rooms,counts}){
+ const sizes=rooms.map(r=>Object.values(r.items).reduce((sum,n)=>sum+n,0));
+ const area=sizes.reduce((sum,n)=>sum+n,0);
+ const space=Math.max(1,area-1)*1000;
+ const layout=Math.min(3,Math.max(0,sizes.filter(n=>n>=4).length-1))*6000;
+ let interior=0;
+ for(const [key,[price,limit]] of Object.entries(premiums)){
+   const qty=Math.max(0,(counts[key]||0)-(key==='S'?1:0));
+   interior+=price*Math.min(limit,qty);
+ }
+ return {area,space,layout,interior,value:Math.min(100000,space+layout+interior)};
+}
 export function offer(site,i){
  const want=wishes[i];if(!want||site.kind!==0)return null;
  const a=survey(site.code,0),missing=[];
@@ -117,8 +131,8 @@ export function offer(site,i){
  }
  const valid=!a.errors.length;
  const percent=valid?Math.round(met*100/total):0;
- // Each family quotes a fixed full price up front. Fractional Taler are rounded down.
- return {valid,percent,value:want[3],price:valid?Math.floor(want[3]*met/total):0,missing:[...a.errors,...missing]};
+ const {value}=appraisal(a);
+ return {valid,percent,value,price:valid?Math.floor(value*met/total):0,missing:[...a.errors,...missing]};
 }
 export const fits=(site,i)=>offer(site,i)?.percent===100;
 export function plotCheck(w,d,a){

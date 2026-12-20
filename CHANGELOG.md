@@ -1,5 +1,7 @@
 # Changelog
 
+- v3.7.1 – Wohnfläche, Raumaufteilung und Ausstattung bestimmen den Hauswert zwischen 1’000 und 100’000 Talern. Käufer bezahlen nach erfüllten Wünschen. Frühere Verkäufe bleiben unverändert.
+
 - v3.7 – Stadtbau und freie Fahrzeuge
   - Zehn Hausaufträge mit anteiliger Bezahlung und verbindlicher Übergabe, 13 Bauarten, begehbare Räume und Schulmöbel.
   - 18 Berufe, 42 Bewerbungen, Monatslöhne, Schulplätze, Betriebseinnahmen und Kassenbuch.
