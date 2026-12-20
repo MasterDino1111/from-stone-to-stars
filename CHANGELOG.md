@@ -1,5 +1,9 @@
 # Changelog
 
+- v3.3.1 – Kompakte Handysteuerung
+  - Menü, Inventar und Karte öffnen auf Wunsch. Der Hungerbalken ist eine Taste zum Essen.
+  - Nach der Teilewahl klappt der Katalog ein. Der Joystick bleibt beim Platzieren erreichbar.
+
 - v3.3 – Eigene Maschinen
   - Erfinderstudio mit 3D-Entwurf, Profilen, Bauplänen, Prüfstand, Funk und programmierbarer Serienmontage.
   - Regionale Wasserbilanz, Luftbelastung und Ernte. Dorfbewohner sammeln bei der Arbeit Erfahrung und verdienen später mehr.

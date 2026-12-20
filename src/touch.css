@@ -1,0 +1,83 @@
+body.touch{--edgeL:max(10px,env(safe-area-inset-left));--edgeR:max(10px,env(safe-area-inset-right));--edgeB:max(10px,env(safe-area-inset-bottom));--edgeT:max(8px,env(safe-area-inset-top));--glass:#0a202ad6;--rim:1px solid #b9e8ef4a;--pad:clamp(86px,27dvh,112px)}
+body.touch>canvas:first-of-type{touch-action:none}
+body.touch>:is(#menuBtns,#inv,#goal,#clock,#v22drought,#minimap,#v22city,#money,#coop),body.touch:is(.photo,.intro) #touchui,body.touch:has(#start:not(.hidden)) #touchui{display:none!important}
+body.touch #touchui button,body.touch #pocket button{font:700 14px Nunito,sans-serif;color:#effffb;border:var(--rim);background:var(--glass);touch-action:manipulation;pointer-events:auto;margin:0;min-height:42px;border-radius:13px;padding:5px}
+body.touch #touchui button{display:grid;place-items:center;width:44px;height:44px;border-radius:50%;box-shadow:0 3px 12px #0002}
+body.touch #touchui button:active,body.touch #touchui [aria-pressed=true],body.touch #pocket header [aria-pressed=true]{background:#79e3cd;color:#09272d}
+#pocketNav{position:absolute;left:var(--edgeL);top:var(--edgeT);display:flex;background:var(--glass);border:var(--rim);border-radius:16px}
+body.touch #pocketNav button{border:none;background:none;box-shadow:none;border-radius:15px}
+#fastBuild{position:absolute;right:var(--edgeR);top:var(--edgeT)}
+body.touch #joy{width:var(--pad);height:var(--pad);left:calc(var(--edgeL) + 6px);bottom:calc(var(--edgeB) + 6px);background:#10283745;border:2px solid #efffff52;box-sizing:border-box}
+body.touch #knob{width:42%;height:42%;left:29%;top:29%;background:#efffffc4}
+body.touch #tbtns{bottom:var(--edgeB);right:var(--edgeR);display:block;width:116px;height:108px;pointer-events:none}
+body.touch #tbtns button{position:absolute}
+body.touch #tbtns #quickUse{bottom:0;right:0;width:58px;height:58px;color:#09282c;background:#88e6d6e8;font:bold 24px Nunito,sans-serif;border:2px solid #c7fff4}
+#quickSprint{bottom:3px;left:4px}
+#quickJump{right:5px;top:0}
+body.touch #vitals{zoom:1;bottom:var(--edgeB);font-size:14px;padding:5px 8px;min-height:34px;box-sizing:border-box;gap:6px;pointer-events:auto;touch-action:manipulation}
+body.touch #vitals .vb{width:clamp(36px,13vw,88px);height:6px}
+body.touch #vitals kbd{display:none}
+body.touch #staminaBox{bottom:calc(var(--edgeB) + 38px);width:clamp(48px,15vw,100px);height:4px}
+body.touch #prompt,body.touch #toast{zoom:1;max-width:calc(100vw - 285px);text-align:center;font-size:12px;white-space:normal}
+body.touch #prompt{top:auto;bottom:calc(var(--edgeB) + 52px);padding:6px 9px}
+body.touch #toast{bottom:auto;top:var(--edgeT);left:50%;width:max-content;max-width:calc(100vw - 340px)}
+body.touch #toast div{font-size:12px;padding:6px 10px}
+body.touch #toast div:not(:last-child){display:none}
+body.touch #pocket{box-sizing:border-box;position:fixed;inset:0;margin:auto;width:min(520px,calc(100vw - var(--edgeL) - var(--edgeR)));max-width:none;max-height:calc(100dvh - var(--edgeT) - var(--edgeB));border:var(--rim);background:#0c212bf7;color:#f2faf8;padding:10px;border-radius:20px;overflow:hidden}
+#pocket[open]{display:flex;flex-direction:column}
+#pocket::backdrop{background:#030c1490}
+#pocket header{display:flex;align-items:center;gap:4px;padding-bottom:8px}
+#pocket header button{flex:1;min-width:0}
+body.touch #pocket header button{font-size:13px;background:#ffffff0a;border:none}
+#pocket header #pocketClose{flex:0 0 42px;display:grid;place-items:center}
+#pocket section{min-height:0;overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:8px;align-items:center}
+body.touch #pocket section>*{flex-shrink:0;position:static;transform:none;inset:auto;zoom:1;margin:0;box-sizing:border-box;width:100%;max-width:none;max-height:none;pointer-events:auto;white-space:normal}
+body.touch #pocket :is(#pocketActions,#menuBtns){display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:6px;overflow:visible}
+body.touch #pocket #pocketActions button{background:#174440;color:#a9f9e8}
+body.touch #pocket #menuBtns button{background:#18333f;font-size:13px}
+body.touch #pocket #minimap{width:min(250px,65dvh,72vw);height:auto;aspect-ratio:1}
+body.touch #pocket #inv{grid-template-columns:repeat(auto-fill,minmax(86px,1fr));overflow:visible}
+body.touch #pocket #inv .chip small{max-width:100%;white-space:normal}
+body.touch #pocket :is(#clock,#money,#v22city,#v22drought){text-align:center;font-size:13px}
+body.touch.building-mode :is(#pocketNav,#fastBuild,#tbtns,#prompt,#staminaBox){display:none}
+body.touch.building-mode #bar{width:calc(100vw - var(--edgeL) - var(--edgeR));bottom:var(--edgeB);padding:5px;zoom:1;gap:4px}
+body.touch.building-mode #bar #tip,body.touch.building-mode #bar .barhint{display:none!important}
+body.touch #bar .buildRow button{min-height:34px}
+body.touch #bar.folded{width:max-content;max-width:calc(100vw - 24px)}
+body.touch #bar.folded :is(.catalogStrip,#buildSearch,#ready,.buildRow strong,.buildRow small){display:none}
+body.touch.building-mode #joy{display:block;bottom:calc(var(--edgeB) + 208px)}
+body.touch.building-mode:has(#bar.folded) #joy{bottom:calc(var(--edgeB) + 56px)}
+body.touch.building-mode #toast{max-width:85vw}
+@media(max-height:510px){
+ body.touch.building-mode:not(:has(#bar.folded)) #joy{display:none}
+ body.touch #bar #tools .tool{min-height:60px}
+ body.touch #bar #tools .tool .cost{display:none}
+}
+@media(max-width:575px){
+ body.touch #toast{top:calc(var(--edgeT) + 53px);max-width:88vw}
+ body.touch #prompt{max-width:84vw;bottom:calc(var(--edgeB) + 133px)}
+ body.touch #buildSearch{min-width:0;width:60px;font-size:16px}
+ body.touch #bar .buildRow button{padding:4px 6px}
+}
+@media(max-width:380px){
+ body.touch #vitals{bottom:calc(var(--edgeB) + 66px)}
+ body.touch #staminaBox{bottom:calc(var(--edgeB) + 104px)}
+ body.touch #pocket header button{font-size:12px}
+}
+#touchHints{position:absolute;top:calc(var(--edgeT) + 52px);left:50%;transform:translateX(-50%);width:max-content;max-width:75vw;display:grid;justify-items:center;gap:3px}
+body.touch #touchui #touchHints>*{position:static!important;transform:none!important;zoom:1;font-size:12px!important;padding:4px 8px!important;white-space:normal;max-width:100%;text-align:center}
+body.touch #chatlog{left:var(--edgeL);bottom:calc(var(--edgeB) + 122px);max-width:40vw;font-size:11px}
+body.touch #chatlog>*:not(:last-child){display:none}
+body.touch #pocket #pocketActions{grid-template-columns:repeat(2,1fr)}
+@media(min-width:520px){
+ body.touch #pocket #pocketActions{grid-template-columns:repeat(4,1fr)}
+ body.touch #pocket section[data-page=map]:has(#minimap){display:grid;grid-template-columns:auto 1fr;align-content:start}
+ body.touch #pocket section #minimap{grid-row:1/7;width:min(213px,calc(100dvh - 112px))}
+}
+@media(max-width:575px){
+ body.touch:has(#toast div) #touchHints{top:calc(var(--edgeT) + 100px)}
+}
+@media(max-height:510px){
+ body.touch #bar .catalogStrip #tools .tool{height:62px;min-height:62px;overflow:hidden}
+ body.touch #bar .catalogStrip #tools .tool em{display:none}
+}

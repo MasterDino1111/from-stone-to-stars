@@ -1,4 +1,10 @@
-# Vom Stein zu den Sternen · v3.3
+# Vom Stein zu den Sternen · v3.3.1
+
+## Auf dem Handy
+
+Oben links öffnest du Menü, Rucksack mit aktuellem Ziel oder Karte mit Dorf, Wetter und Talern. Tippe auf den Hungerbalken zum Essen. Links steuerst du die Figur, rechts kannst du sprinten, springen und mit **E** interagieren. Wische über die freie Spielfläche, um dich umzusehen.
+
+Der Hammer öffnet das Baumenü. Wähle ein freigeschaltetes Teil aus und tippe zum Platzieren auf die Welt. **Teile** öffnet die Auswahl wieder.
 
 ## Eigene Maschinen
 

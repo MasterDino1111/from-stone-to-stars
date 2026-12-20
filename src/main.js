@@ -412,7 +412,7 @@ function updatePlayer(dt) {
     const s = Math.sin(cam.yaw), c = Math.cos(cam.yaw);
     const dx = fx * c + fz * s, dz = -fx * s + fz * c;
     const wet = fleet[player.vehicle]?(player.factor||fleet[player.vehicle][2]):player.vehicle==='bootshaus'?(player.factor||1.55):!places?.kind && isWater(player.pos.x, player.pos.z) && !world.deckAt(player.pos.x, player.pos.z) ? 0.5 : 1;
-    player.sprint = (settings.sprintToggle ? sprintOn : keys.ShiftLeft) && stamina > 0.05 && !photo && (!settings.hunger || satiety > .18); const sp = (player.sprint ? 8.8 : 5.2) * (.35+.65*player.drive) * wet * dt * (settings.hunger && satiety < .18 ? .72 : 1) * (world.at(Math.floor(player.pos.x), Math.floor(player.pos.z))?.type === 'strasse' ? 1.35 : 1);
+    player.sprint = (keys.touchSprint || (settings.sprintToggle ? sprintOn : keys.ShiftLeft)) && stamina > 0.05 && !photo && (!settings.hunger || satiety > .18); const sp = (player.sprint ? 8.8 : 5.2) * (.35+.65*player.drive) * wet * dt * (settings.hunger && satiety < .18 ? .72 : 1) * (world.at(Math.floor(player.pos.x), Math.floor(player.pos.z))?.type === 'strasse' ? 1.35 : 1);
     // Limit the travel per stair update so sprinting cannot skip three risers.
     const ahead=world.at(Math.floor(player.pos.x+dx*sp),Math.floor(player.pos.z+dz*sp));
     const travel=!places?.kind&&ahead?.def.stairs!=null?Math.min(sp,.32):sp;
@@ -1167,7 +1167,7 @@ function countMade() {
 // ------------------------------------------------------------------ input
 const shown = id => !$(id).classList.contains('hidden');
 addEventListener('keydown', e => {
-  if(document.getElementById('academy')?.open||document.getElementById('studio')?.open)return;
+  if(document.getElementById('pocket')?.open||document.getElementById('academy')?.open||document.getElementById('studio')?.open)return;
   if(document.getElementById('garage')?.open||$('controls21').open||$('factoryBook').open)return;
   if($('warehouse').open){
     if(e.code==='Escape'){e.preventDefault();$('warehouse').close();}
@@ -1261,6 +1261,7 @@ cv.addEventListener('pointermove', e => {
   }
 });
 cv.addEventListener('pointerdown', e => {
+  if(e.pointerType==='touch')mouse.set(e.clientX/innerWidth*2-1,-e.clientY/innerHeight*2+1);
   if (e.button === 2 || (e.button === 0 && !mode && e.shiftKey)) { rdrag = [e.clientX, e.clientY]; return; }
   if (e.button !== 0) return;
   if (mode === 'build' && sel) {
@@ -1278,7 +1279,7 @@ cv.addEventListener('pointerdown', e => {
   const o = pickObject();
   if (o?.node && Math.hypot(o.node.x + .5 - player.pos.x, o.node.z + .5 - player.pos.z) < 3.2) { interact({ node: o.node }); return; }
   if (o?.building && Math.hypot(o.building.x + o.building.def.size / 2 - player.pos.x, o.building.z + o.building.def.size / 2 - player.pos.z) < 3.2) { interact({ building: o.building }); return; }
-  rdrag = [e.clientX, e.clientY];
+  if(e.pointerType!=='touch')rdrag = [e.clientX, e.clientY];
 });
 addEventListener('pointerup', () => { rdrag = null; dragging = false; lastDrag = null; });
 cv.addEventListener('wheel',e=>{
@@ -2274,7 +2275,9 @@ function frame(dt, time, draw = true) {
     $('minimap').style.visibility = places.kind==='moon'||places.kind==='planet' ? 'hidden' : '';
     });
     safe(() => {
-    mapT -= dt; if (mapT<=0 && places.kind==='cave' && !$('minimap').classList.contains('hidden')) {mapT=.12;minimap.tunnels(player);}
+    mapT -= dt;
+    if(mapT<=0 && !$('minimap').offsetWidth)mapT=.15;
+    if (mapT<=0 && places.kind==='cave' && !$('minimap').classList.contains('hidden')) {mapT=.12;minimap.tunnels(player);}
     if (mapT <= 0 && !places.kind && !$('minimap').classList.contains('hidden')) { mapT = 0.15; minimap.draw(0.15, { world, player: player.pos, face: player.face, villagers: villagers.list, capsule: CAPSULE, ruins: !coop.isGuest&&!state.ruinRecovered ? ruins:null,
       peers: [...coop.peers.entries()].map(([id, p]) => ({ pos: p.pos, color: SUIT[Math.max(0, [...avatars.keys()].indexOf(id)) % SUIT.length] })) }); }
     });
