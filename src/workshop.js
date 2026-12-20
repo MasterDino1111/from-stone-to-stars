@@ -49,6 +49,14 @@ group('Industrie',{
  generator:['⚡','Treibstoffgenerator',{eisen:6,kupfer:4},'Mit E oder Band befüllen. Ein Fass Treibstoff liefert 50 Sekunden Strom für 9 Felder.',{kind:'station',input:{treibstoff:1},radius:9}]
 });
 for(const id of groups.at(-1).items)Object.assign(extraBuildings[id],{industrial:true,special:id!=='raffinerie'});
+const lab={kind:'station',lab:true,elec:true};
+group('Erfinderwerkstatt',{
+ kranwerk:['⚙','Modulkran',{motor:1,stahl:3,seil:1},'E öffnet die Montage. Zwischen zwei Lagern aufstellen. Strom erforderlich.',lab],
+ formdruck:['▧','3D-Drucker',{motor:1,steuerung:1,stahl:2},'Eigene Blöcke der Baufabrik als Bausatz drucken. Mit E starten.',lab],
+ leitstand:['⌨','Prozessrechner',{chip:2,kabel:3,sensor:1},'Steuert die Maschine vor sich. Ein Roboterdepot an der Seite kann Waren transportieren.',lab],
+ kernlabor:['⚛','Materiallabor',{optik:1,glas:2,platine:1},'Untersuche mit E Materialproben und bestimme Isotope.',lab],
+ biotop:['♧','Forschungsbiotop',{scheibe:3,ton:2,sensor:1},'Beobachte den Nahrungskreislauf. Gib Erde und Wasser hinzu. Nahrung kommt vorne heraus.',lab]
+});
 group('Kernenergie',{
  reaktor:['⚛','Spaltungsreaktor',{messkopf:1,leichtbau:2,beton:8},'Spielmodell der Kernspaltung. Ein Kernmodul und vier Wasser liefern 96 kW für 120 Sekunden. Mit E oder Band befüllen.',{kind:'station',input:{kernmodul:1,wasserkanne:4},radius:14,industrial:true,special:true}]
 });
@@ -365,7 +373,38 @@ export function workshop(tpl){
    for(const s of [-1,1])b(gold,0,.092,s*.44,.93,.03,.06);
    const mini=chassis(id,box,bake);mini.scale.setScalar(.36);mini.position.y=.12;mini.name='parked';g.add(mini);
  }
- if(id==='reaktor'){
+ if(d.lab){
+   b(dark,0,.1,0,.97,.2,.97);
+   const cyan='#64efcf',navy='#203749',ivory='#e6ebe7';
+   for(const z of [-.43,.43])b(gold,0,.19,z,.94,.06,.04);
+   if(id==='kranwerk'){
+     b(steel,0,.91,0,.32,1.52,.32);
+     for(let i=0;i<5;i++)b(gold,0,.42+i*.24,0,.35,.08,.35);
+     const joint=new T.Group();joint.name='joint';joint.position.y=1.68;g.add(joint);
+     box(joint,gold,-.42,0,0,1.34,.14,.2);
+     box(joint,navy,.21,0,0,.38,.32,.32);
+     box(joint,navy,-1,-.39,0,.024,.78,.024);
+     box(joint,gold,-1,-.78,0,.16,.14,.16);
+   }else if(id==='formdruck'){
+     for(const x of [-.39,.39])for(const z of [-.39,.39])b(steel,x,.71,z,.07,1,.07);
+     b(navy,0,1.21,0,.95,.17,.95);b(cyan,0,.24,0,.75,.04,.75);
+     b(gold,0,.45,0,.22,.22,.19,0,'printHead');
+   }else if(id==='biotop'){
+     b(wood,0,.26,0,.82,.15,.82);
+     const crop=new T.Group();crop.name='crop';crop.position.y=.33;g.add(crop);
+     for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)box(crop,i===j?cyan:'#6bd05a',i*.23,.24,j*.23,.18,.5+i*.09,.18);
+     for(const z of [-.4,.4])b(steel,0,.78,z,.055,1.13,.055);
+     b(ivory,0,1.36,0,.85,.1,.88);
+   }else if(id==='kernlabor'){
+     b(ivory,-.23,.66,0,.16,.93,.35);b(navy,0,.42,0,.75,.075,.65);
+     b(blue,0,.5,0,.32,.065,.25);b(ivory,-.06,1,0,.5,.17,.25);
+     b(navy,.1,.99,0,.15,.56,.16);b(cyan,.1,.69,0,.12,.05,.12);
+   }else{
+     b(steel,0,.58,0,.84,.78,.86);b(navy,0,1.23,0,.28,.58,.92);
+     b(cyan,.15,1.23,0,.025,.44,.78,0,'screen');
+     for(let i=0;i<5;i++)b(ivory,.3,1,i*.125-.25,.15,.06,.1);
+   }
+ }else if(id==='reaktor'){
    b(dark,0,.13,0,.95,.26,.95);
    for(let i=0;i<12;i++){
      const a=i*Math.PI/6;

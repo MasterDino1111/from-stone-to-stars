@@ -97,6 +97,12 @@ export function person(seed) {
 
 const damp = (o, k, v, f) => { o.rotation[k] += (v - o.rotation[k]) * f; };
 
+const trades={
+ 'Bäckerin':['brot','kuchen'],'Schmied':['eisen','stahl','winkel'],'Fischerin':['nahrung','perle'],
+ 'Gärtner':['flachs','baumwolle','nahrung'],'Holzfällerin':['holz','balken'],'Bauer':['weizen','milch'],
+ 'Töpferin':['ton','keramik'],'Zimmermann':['balken','rahmen'],'Weberin':['tuch','garn'],
+ 'Müller':['mehl'],'Ärztin':['seife'],'Lehrer':['papier'],'Sternguckerin':['optik'],'Koch':['braten','proviant']
+};
 export class Villagers {
   constructor(scene, world) { this.scene = scene; this.world = world; this.list = []; this.hungry = false; this.seed = 1; this.canRepair = true; this.onRepair = null; }
   // where residents of a home stand in front of it (k = which resident) and where they sleep
@@ -106,6 +112,8 @@ export class Villagers {
     return new THREE.Vector3(h.x + half + lx * Math.cos(a) + lz * Math.sin(a), h.y + (inside ? .22 : 0), h.z + half - lx * Math.sin(a) + lz * Math.cos(a));
   }
   sync() {
+    if(this.synced&&this.version===this.world.layoutVersion)return;
+    this.version=this.world.layoutVersion;
     const SEATS = { steinhuette: 2, haus2: 1, haus3: 2, haus4: 3, haus3o: 3 };
     const huts = this.world.buildings.filter(b => SEATS[b.type]);
     for (const h of huts) for (let k = 0; k < SEATS[h.type]; k++) if (!this.list.some(v => v.hut === h && v.k === k)) {
@@ -137,7 +145,11 @@ export class Villagers {
       if (b.def.kind !== 'producer' && b.def.kind !== 'crafter') continue;
       const d = Math.hypot(b.x + b.def.size / 2 - v.hut.x - 1, b.z + b.def.size / 2 - v.hut.z - 1);
       const taken = this.list.filter(o => o !== v && o.job === b).length;
-      if (d + taken * 6 < bd) { bd = d + taken * 6; best = b; }
+      if(b.broken||b.labStop||b.flooded||b.paused||d>16||b.out.length>=5)continue;
+      const specialist=trades[v.prof]?.includes(b.def.makes);
+      const urgent=this.hungry&&['nahrung','braten','brot'].includes(b.def.makes);
+      const score=d+taken*6-(specialist?5:0)-(urgent?10:0)+(b.def.elec&&!this.world.hasElec(b)?12:0);
+      if(score<bd){bd=score;best=b;}
     }
     return best;
   }
@@ -181,14 +193,16 @@ export class Villagers {
         v.wallet=balances[id]||0;
         if(working&&(v.shift=(v.shift||0)+dt)>=30){
           v.shift=0;
-          balances[id]=++v.wallet;
-          if(v.wallet>=3&&this.world.buildings.some(b=>b.type==='markt')&&this.town.inv.brot>0){
-            this.town.inv.brot--;balances[id]-=3;this.town.money=(this.town.money||0)+3;this.onSale?.();
+          const skilled=trades[v.prof]?.includes(v.job?.def.makes);
+          v.wallet+=skilled?2:1;balances[id]=v.wallet;
+          const price=this.town.inv.brot<this.count?4:this.town.inv.brot>2*this.count?2:3;
+          if(v.wallet>=price&&this.world.buildings.some(b=>b.type==='markt')&&this.town.inv.brot>0){
+            this.town.inv.brot--;balances[id]-=price;v.wallet=balances[id];this.town.money=(this.town.money||0)+price;this.onSale?.();
           }
         }
       }
       const near = playerPos && v.g.visible && v.pos.distanceTo(playerPos) < 3.5 && !working;
-      if (working && !repairing) { const b = v.job; v.face = Math.atan2(-(b.z + b.def.size / 2 - v.pos.z), b.x + b.def.size / 2 - v.pos.x); if (!this.hungry) boost.set(b.id, Math.min(1.9, (boost.get(b.id) || 1) + 0.3)); }
+      if (working && !repairing) { const b = v.job; v.face = Math.atan2(-(b.z + b.def.size / 2 - v.pos.z), b.x + b.def.size / 2 - v.pos.x); if (!this.hungry) boost.set(b.id, Math.min(1.9, (boost.get(b.id) || 1) + (trades[v.prof]?.includes(b.def.makes)?.45:.3))); }
       if (near) v.face = Math.atan2(-(playerPos.z - v.pos.z), playerPos.x - v.pos.x);
       let df = v.face - v.g.rotation.y; df = Math.atan2(Math.sin(df), Math.cos(df)); v.g.rotation.y += df * Math.min(1, dt * 6);
       // walk cycle with knees and elbows

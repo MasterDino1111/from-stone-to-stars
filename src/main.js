@@ -1,3 +1,6 @@
+import {offlineRoutes} from './offline.js';
+import {academy,progress,reward} from './academy.js';
+import {labAction,runSystems,visualSystems} from './systems.js';
 import {openBook,manual} from './handbook.js';
 import './handbook.css';
 import {configure,plan} from './industry.js';
@@ -18,7 +21,7 @@ import {baseHeight} from './terrain.js';
 import {pockets} from './team.js';
 import {faucet,protectedTile} from './home.js';
 import {fleet,fly,spin} from './fleet.js';
-import {garage,fitPlan,customCar} from './garage.js';
+import {garage,fitPlan,customCar,supported} from './garage.js';
 import {carModel,vehicle,expedition,resolveJourney,objective,landmarks} from './journey.js';
 let journey;
 import {workshop} from "./workshop.js";
@@ -395,7 +398,7 @@ function updatePlayer(dt) {
     const l = Math.hypot(fx, fz); fx /= l; fz /= l;
     const s = Math.sin(cam.yaw), c = Math.cos(cam.yaw);
     const dx = fx * c + fz * s, dz = -fx * s + fz * c;
-    const wet = fleet[player.vehicle]?(player.factor||fleet[player.vehicle][2]):player.vehicle==='bootshaus'?1.55:!places?.kind && isWater(player.pos.x, player.pos.z) && !world.deckAt(player.pos.x, player.pos.z) ? 0.5 : 1;
+    const wet = fleet[player.vehicle]?(player.factor||fleet[player.vehicle][2]):player.vehicle==='bootshaus'?(player.factor||1.55):!places?.kind && isWater(player.pos.x, player.pos.z) && !world.deckAt(player.pos.x, player.pos.z) ? 0.5 : 1;
     player.sprint = (settings.sprintToggle ? sprintOn : keys.ShiftLeft) && stamina > 0.05 && !photo && (!settings.hunger || satiety > .18); const sp = (player.sprint ? 8.8 : 5.2) * (.35+.65*player.drive) * wet * dt * (settings.hunger && satiety < .18 ? .72 : 1) * (world.at(Math.floor(player.pos.x), Math.floor(player.pos.z))?.type === 'strasse' ? 1.35 : 1);
     // Limit the travel per stair update so sprinting cannot skip three risers.
     const ahead=world.at(Math.floor(player.pos.x+dx*sp),Math.floor(player.pos.z+dz*sp));
@@ -523,6 +526,18 @@ function book30(initial){
  for(const k of Object.keys(keys))keys[k]=false;
  openBook({world,state,coop,pouch:()=>coop.isGuest?guestBag:bags.get(coop.id),known:unlocked,act,villagers,guest:coop.isGuest,save:()=>{dirty=true;queueSave();},initial});
 }
+function lessons(station){
+ if(!running)return;
+ for(const k in keys)keys[k]=false;
+ academy({state,world,player,steps:STEPS,known:unlocked,act,book:book30,guest:coop.isGuest,
+   place:places?.kind,planet:state.planet,colonize:k=>{v10.colonize(k);renderInv();},
+   plan:id=>{
+     if(unlocked().includes(id)){setMode(null);setMode('build',id);}
+     else{$('researchSearch').value=BUILDINGS[id].name;$('researchFilter').value='all';toggleLuma(true);}
+   }
+ },station);
+}
+$('academyOpen').onclick=()=>lessons();
 $('book30').onclick=()=>book30();
 $('inv').onclick=e=>{const k=e.target.closest('[data-ware]')?.dataset.ware;if(k)book30(k);};
 function renderInv(bumpKey) {
@@ -766,7 +781,7 @@ function buildHistory(redo){
    while(placed.length&&world.byId(placed.at(-1).b.id)!==placed.at(-1).b)placed.pop();
    const p=placed.at(-1);if(!p)return toast('Keine neue Platzierung verfügbar');
    const {b,x,z,cost}=p;
-   if(b.item||b.out.length||Object.values(b.buf).some(Boolean)||Object.values(b.store).some(Boolean)||b.jobs?.length||b.trip||b.kitT||b===player.garage)return toast('Erst leeren oder Auftrag beenden');
+   if(b.item||b.out.length||Object.values(b.buf).some(Boolean)||Object.values(b.store).some(Boolean)||b.jobs?.length||b.trip||b.kitT||state.journey.lab?.devices?.[b.id]?.job||b===player.garage)return toast('Erst leeren oder Auftrag beenden');
    if(b.def.block&&world.stackAt(x,z).at(-1)!==b||b.def.slab&&(world.upperAt(x,z)||world.roofs.has(x+','+z))||b.def.kind==='floor'&&(world.at(x,z)||world.slabAt(x,z)||world.stackAt(x,z).length||world.roofs.has(x+','+z)))return toast('Zuerst die Teile darüber entfernen');
    placed.pop();undone.push(p);world.remove(b);
    for(const [k,n] of Object.entries(cost))state.inv[k]+=n;
@@ -803,7 +818,7 @@ function findTarget() {
     if (d < 1.4 && d < bd + 0.6) { bd = d; best = { building: b }; } }
   if(!places?.kind&&best?.building){
     const focus=world.at(Math.floor(p.x+Math.cos(player.face)),Math.floor(p.z-Math.sin(player.face)));
-    if(accessible(focus)||focus?.def.industrial||focus?.def.vehicle)best={building:focus};
+    if(accessible(focus)||focus?.def.lab||focus?.def.industrial||focus?.def.vehicle)best={building:focus};
   }
   if (!places?.kind) for (const [i] of burning) { const n = world.nodes[i]; if (n && Math.hypot(n.x + .5 - p.x, n.z + .5 - p.z) < 3) { best = { fire: i }; break; } }
   const event=journey?.target(player,places.kind);
@@ -843,9 +858,10 @@ function findTarget() {
     if (b.type === 'sternwarte') txt = 'Sternwarte: durch das Teleskop schauen';
     if (b.type === 'rakete') txt = state.launched ? 'Die Rakete ist gestartet' : !state.capsuleFixed ? 'Rakete: zuerst die Kapsel reparieren' : !world.buildings.some(o => o.type === 'sternwarte') ? 'Rakete: zuerst eine Sternwarte bauen' : 'RAKETE STARTEN';
     if (d.kind === 'storage') { const n = Object.values(b.store).reduce((a, c) => a + c, 0); txt = b.type === 'verkauf' ? 'Erzverkauf: Laden öffnen und verkaufen' : `${d.name} öffnen · ${n} Stück`; }
-    if(d.vehicle)txt=d.name+' · Einsteigen'+(b.type==='rover'?' · F3 Fahrzeugbau':'')+(b.type==='laster'?' · Umschalt + E für Ladung':'');
+    if(d.vehicle)txt=d.name+' · Einsteigen'+(supported.includes(b.type)?' · F3 Fahrzeugbau':'')+(b.type==='laster'?' · Umschalt + E für Ladung':'');
     else if (b.type === 'ballon') txt = 'Heissluftballon: einsteigen und losfliegen';
     else if(d.utility&&d.kind==='station')txt=d.name+' · '+(b.type==='hauslift'?'Stockwerk wechseln':b.type==='schiebefenster'?'Fenster bewegen':d.desc);
+    else if(d.lab)txt=d.name+' · '+(state.journey.lab?.devices?.[b.id]?.status||'Bedienen');
     else if(b.type==='werk_zuschnitt')txt='Laserschneider · '+(!world.hasElec(b)?'Strom fehlt':b.working?'Schneidet '+Math.floor(b.timer/b.def.time*100)+' %':b.out.length?'Zuschnitt nehmen':'Metallplatte einlegen');
     else if(b.type==='reaktor')txt='Spaltungsreaktor · '+(b.timer>0?'96 kW · '+Math.ceil(b.timer)+' s':(b.buf.kernmodul||0)+'/1 Kernmodul · '+(b.buf.wasserkanne||0)+'/4 Wasser');
     else if(d.kind==='station')txt=d.name+' · '+machineStatus(world,b)+(['logik','bauport'].includes(b.type)?' · Einstellen':(b.type==='generator'||b.type==='reaktor')?' · Befüllen':'');
@@ -883,6 +899,7 @@ function interact(t = target) {
     if(special.type==='laster'&&(keys.ShiftLeft||keys.ShiftRight)){
       warehouse({building:special,world,player,inv:state.inv,known:unlocked,act,toast});return;
     }
+    if(special.def.lab){lessons(special);return;}
     if(special.def.vehicle){
       if(special.type!=='velo'&&!world.hasElec(special)&&!state.creative){
         if(!state.inv.treibstoff)return toast('Zum Start Strom am Stellplatz oder 1 Treibstoff bereitstellen',true);
@@ -969,6 +986,15 @@ function applyAct(a, from) {
   if (a.a === 'dig') { if (from !== null) v10?.remoteDig(a); hostEv({ ...a, by: from ?? coop.id }); dirty = true; return; }
   if(!a||typeof a.a!=='string')return;
   const who = from ? (coop.peers.get(from)?.name || 'Mitspieler') : null;
+  if(a.a==='lab'||a.a==='lesson'){
+    if(from)return note(from,'Nur der Host kann diese Aktion ausführen.',true);
+    if(a.a==='lab'){
+      const b=world.byId(a.id);
+      if(!b||places.kind||Math.hypot(player.pos.x-b.x-.5,player.pos.z-b.z-.5)>5)return;
+      toast(labAction(state,world,b,a));
+    }else if(reward(state,world,a.i))sound.jingle();
+    renderInv();dirty=true;queueSave();sendInv(true);return;
+  }
   if(a.a==='frontier'){
     const p=from?coop.peers.get(from)?.pos:player.pos;
     note(from,frontierAction(state,p,sky.time,a,world.drought));renderInv();dirty=true;return;
@@ -1058,7 +1084,9 @@ function applyAct(a, from) {
     if (!canAfford(cost)) return note(from, `Zu wenig Material: ${costText(cost)}`, true);
     pay(cost); const b = world.place(a.t, a.x, a.z, a.r); hostEv({ a: 'place', t: a.t, x: a.x, z: a.z, r: a.r, id: b.id }); dirty = true; queueSave(); return; }
   if (a.a === 'rot') { const b = world.byId(a.id); if (b && b.def.kind === 'belt' && Number.isInteger(a.r)&&DIRS[a.r]) { world.setRot(b, a.r); hostEv(a); } return; }
-  if (a.a === 'remove') { const b = world.byId(a.id); if (!b) return; if(b.def.slab&&(world.upperAt(b.x,b.z)||world.roofs.has(b.x+','+b.z)))return note(from,'Zuerst das Obergeschoss und Dach abbauen',true);
+  if (a.a === 'remove') { const b = world.byId(a.id); if (!b) return;
+    if(state.journey.lab?.devices?.[b.id]?.job)return note(from,'Warte bis der Druck fertig ist.',true);
+     if(b.def.slab&&(world.upperAt(b.x,b.z)||world.roofs.has(b.x+','+b.z)))return note(from,'Zuerst das Obergeschoss und Dach abbauen',true);
     if(b.def.block&&world.stackAt(b.x,b.z).at(-1)!==b)return note(from,'Zuerst den obersten Block abbauen',true);
     if (b.def.kind==='floor' && (world.at(b.x,b.z)||world.slabAt(b.x,b.z)||world.stackAt(b.x,b.z).length||world.roofs.has(b.x+','+b.z))) return note(from,'Entferne zuerst die Teile über dem Boden',true); if(state.journey.pens)delete state.journey.pens[b.id];const ref = world.remove(b); for (const [k, v] of Object.entries(ref)) state.inv[k] += v; renderInv();
     note(from, `${b.def.name} abgerissen`); hostEv({ a: 'remove', id: a.id }); dirty = true; queueSave(); return; }
@@ -1113,6 +1141,7 @@ function countMade() {
 // ------------------------------------------------------------------ input
 const shown = id => !$(id).classList.contains('hidden');
 addEventListener('keydown', e => {
+  if(document.getElementById('academy')?.open)return;
   if(document.getElementById('garage')?.open||$('controls21').open||$('factoryBook').open)return;
   if($('warehouse').open){
     if(e.code==='Escape'){e.preventDefault();$('warehouse').close();}
@@ -1129,16 +1158,18 @@ addEventListener('keydown', e => {
   if (shown('settings') || shown('controls') || shown('achs')) { if (e.code === 'Escape') closeM('achs'); if (e.code === 'Escape') { closeM('settings'); closeM('controls'); } return; }
   if (shown('start')) return;
   if((e.ctrlKey||e.metaKey)&&['KeyZ','KeyY'].includes(e.code)){e.preventDefault();buildHistory(e.shiftKey||e.code==='KeyY');return;}
+  if(e.code==='F6'&&!e.repeat){e.preventDefault();lessons();return;}
   if(e.code==='F3'&&!e.repeat&&running){
     e.preventDefault();
-    const b=world.buildings.find(b=>b.type==='rover'&&Math.hypot(b.x+.5-player.pos.x,b.z+.5-player.pos.z)<4);
-    if(!b||player.vehicle||places?.kind)return toast('Zum Bauen neben ein geparktes Elektroauto stellen.');
+    const dist=b=>Math.hypot(b.x+.5-player.pos.x,b.z+.5-player.pos.z);
+    const b=world.buildings.filter(b=>supported.includes(b.type)&&dist(b)<4).sort((a,b)=>dist(a)-dist(b))[0];
+    if(!b||player.vehicle||places?.kind)return toast('Stell dich neben ein Elektroauto, Flugzeug oder Bootshaus.');
     for(const k in keys)keys[k]=false;
     garage(b,state,act);return;
   }
   if(e.code==='F2'&&!e.repeat){e.preventDefault();book30();return;}
   if (shown('pause')) { if (e.code === 'Escape') pause(false); return; }
-  if(e.code==="KeyE"&&(player.vehicle||player.passenger)){if(!e.repeat)interact();return;}
+  if(e.code==="KeyE"&&(player.vehicle||player.passenger||target?.building?.def.lab&&!mode)){if(!e.repeat)interact();return;}
   if (v25?.key(e)) { e.preventDefault(); return; }
   if (v24?.key(e)) { e.preventDefault(); return; }
   if (v22?.key(e)) { e.preventDefault(); return; }
@@ -1239,7 +1270,7 @@ $('winX').onclick = () => $('win').classList.add('hidden');
 $('win2X').onclick = () => $('win2').classList.add('hidden');
 
 // ------------------------------------------------------------------ saving
-const rooms=new Rooms(supabase,coop,snapshot,d=>{
+const rooms=new Rooms(supabase,coop,()=>({...snapshot(),routes:offlineRoutes(world)}),d=>{
   applySnap(d);sky.weatherTimer=120;
 },toast);
 let visiting=false, saveTimer = null;
@@ -1419,7 +1450,17 @@ function lightningStrike() {
   particles.sparks(n.x + .5, height(n.x + .5, n.z + .5) + 3, n.z + .5, 40);
   toast('Ein Blitz hat einen Baum getroffen! Lauf hin und drück E zum Löschen.', true);
 }
+let erosionTime=0;
 function hostHazards(dt) {
+  // Heavy rain erodes unbuilt banks, leaving foundations and existing excavations intact.
+  if(sky.rain>.65&&(erosionTime+=dt)>8){
+    erosionTime=0;
+    const z=Math.floor(Math.random()*123)-61;
+    const x=Math.round(-13+5*Math.sin(z/9)+2*Math.sin(z/4.3)+(Math.random()<.5?1.5:-1.5));
+    if(!world.buildings.some(b=>Math.hypot(b.x-x,b.z-z)<5)&&!world.nodeTiles.has(x+','+z)){
+      v10?.erosion(x,z);hostEv({a:'erosion',x,z});dirty=true;
+    }
+  }
   // flood: long heavy rain lets the river rise
   if (sky.rain > 0.8) floodHold += dt; else floodHold = Math.max(0, floodHold - dt * 2);
   const target = floodHold > 35 ? 0.42 : 0;
@@ -1750,7 +1791,7 @@ function extrasTick(dt, t) {
 // ------------------------------------------------------------------ co-op
 let lastInv = '', invT = 0, syncT = 0, posT = 0;
 function sendInv(force = false) {
-  if (!coop.isHost) return;
+  if (!coop.isHost||!coop.peers.size) return;
   const j = JSON.stringify({ bags:bags.all(),levy:state.levy,duties:state.duties,wallets:state.wallets,journey:state.journey,inv: state.inv, researched: state.researched, stats: state.stats, won: state.won, goals: state.goals, capsule: state.capsule, capsuleFixed: state.capsuleFixed, launched: state.launched, hungry: state.hungry });
   if (!force && j === lastInv) return; lastInv = j; coop.send('inv', JSON.parse(j));
 }
@@ -1772,7 +1813,7 @@ function applySync(p) {
     if (!b) { if (world.canPlace(s.t, s.x, s.z)) continue; b = world.place(s.t, s.x, s.z, s.r, { id: s.id }); }
     if (b.rot !== s.r) world.setRot(b, s.r);
     if(b.def.program&&s.recipe!==b.recipe)world.program(b,s.recipe);
-    if(b.def.mobile)b.trip=s.trip||null;
+    b.labStop=!!s.labStop;if(b.def.mobile)b.trip=s.trip||null;
     if(b.def.industrial)Object.assign(b,{charge:s.charge,rule:s.rule,flight:s.flight,ride:s.ride,problem:s.problem,jobsLeft:s.jobsLeft});
     if(b.def.kitFactory){b.kitT=s.kitT;b.recipe=s.recipe;}
     if(b.def.utility)Object.assign(b,{up:s.up,level:s.level,spray:s.spray});
@@ -1787,6 +1828,7 @@ function applySync(p) {
   const br = new Set(p.broken || []); for (const b of world.buildings) b.broken = br.has(b.id);
 }
 function applyEv(e) {
+  if(e.a==='erosion'){v10?.erosion(e.x,e.z);return;}
   if(e.a==='refresh'&&e.to===coop.id)stamina=1;
   if (e.a === 'dig') { if (e.by !== coop.id) v10?.remoteDig(e); return; }
   if (e.a === 'harvest') { const n = world.nodes[e.i]; if (!n || n.amount <= 0) return; world.harvest(n); if (e.by !== coop.id) hitFx(n); }
@@ -1852,13 +1894,13 @@ function updateAvatars(dt) {
     a.phase=(a.phase??q.walk)+dt*9.5*q.speed; a.phase+=(q.walk-a.phase)*Math.min(1,dt*7);
     const sw = Math.sin(a.phase) * 0.75 * q.speed, chop = q.swing > 0 ? Math.sin((1 - q.swing) * Math.PI) * 2.2 : 0;
     if (a.legL) { a.legL.rotation.z = sw; a.legR.rotation.z = -sw; a.armL.rotation.z = -sw * 0.8; a.armR.rotation.z = sw * 0.8 + chop; a.armR.rotation.x = 0; a.armL.rotation.x = 0; a.body.rotation.set(0, 0, 0); }
-    const design=q.vehicle==='rover'&&state.journey.designs?.[q.garage];
+    const design=supported.includes(q.vehicle)&&state.journey.designs?.[q.garage];
     if(a.vehicleType!==q.vehicle||a.design!==design){
       a.design=design;
       a.vehicleType=q.vehicle;
       if(a.ride)a.obj.remove(a.ride);
       if(q.vehicle){
-        a.ride=design&&customCar(design)|| (Object.hasOwn(fleet,q.vehicle)?((a.cars??={})[q.vehicle]??=carModel(q.vehicle)):q.vehicle==='schiene'?(a.train??=vehicle(true)):(a.boat??=vehicle(false)));
+        a.ride=design&&customCar(design,q.vehicle)|| (Object.hasOwn(fleet,q.vehicle)?((a.cars??={})[q.vehicle]??=carModel(q.vehicle)):q.vehicle==='schiene'?(a.train??=vehicle(true)):(a.boat??=vehicle(false)));
         a.ride.position.y=q.vehicle==='schiene'?-.22:-.1;
         a.obj.add(a.ride);
       }
@@ -1901,7 +1943,7 @@ function chatLine(name, text) {
 coop.on('peers', renderPeers);
 coop.on('joined', p => { if (running) toast(`${p.name} ist beigetreten`); });
 coop.on('left', p => { if(coop.isHost){bags.release(p.id,state.inv);renderInv();sendInv(true);}toast(`${p.name} hat das Spiel verlassen`); if (coop.isGuest && p.host) { if(rooms.code)return rooms.lost();toast('Der Host hat das Spiel beendet', true); setTimeout(() => backToMenu(), 2500); } });
-coop.on('hello', p => { if (coop.peers.size > 4) return; coop.send('snap', { to: p.from, data: { ...snapshot(), inv:state.inv,profile:undefined, rain: sky.rainTarget, goals: state.goals } }); sendSync(true); });
+coop.on('hello', p => { if (coop.peers.size > 4) return; coop.send('snap', { to: p.from,name:settings.name, data: { ...snapshot(), inv:state.inv,profile:undefined, rain: sky.rainTarget, goals: state.goals } }); sendSync(true); });
 coop.on('act', p => { applyAct(p.a, p.from); sendInv(); });
 coop.on('ev', p => applyEv(p.e));
 coop.on('inv', applyInv);
@@ -2103,7 +2145,7 @@ function reportErr(e) {
   if (!errSeen.has(msg)) { errSeen.add(msg); try { toast('Kleiner Fehler (das Spiel läuft weiter): ' + msg, true); } catch (x) { /* ignore */ } }
 }
 const safe = fn => { try { fn(); } catch (e) { reportErr(e); } };
-let regionTick=0;
+let regionTick=0,systemTick=0;
 function frame(dt, time, draw = true) {
   if(running&&(regionTick-=dt)<=0){
     regionTick=.5;
@@ -2150,9 +2192,24 @@ function frame(dt, time, draw = true) {
     });
     safe(() => {
     world.daylight = sky.day; world.growth = seasonInfo.growth;
+    world.rain=sky.rain;
     });
     safe(() => {
-    world.remote=coop.isGuest;world.pilot=places?.kind?null:player.pos;world.step(dt, time); if (!coop.isGuest) countMade();
+    world.remote=coop.isGuest;world.pilot=places?.kind?null:player.pos;world.step(dt, time);
+    if((systemTick+=dt)>=.25){
+      if(!coop.isGuest){
+        runSystems(world,state,systemTick,{time:sky.time,rain:sky.rain});
+        const l=progress(state,world);
+        const ready=Object.keys(l.completed).filter(k=>!l.claimed[k]).length;
+        const label='✦ Akademie'+(ready?' · '+ready:'');
+        if($('academyOpen').textContent!==label)$('academyOpen').textContent=label;
+      }else if(world.labVersion!==world.layoutVersion){
+        world.labVersion=world.layoutVersion;world.labs=world.buildings.filter(b=>b.def.lab);
+      }
+      systemTick=0;
+    }
+    visualSystems(world,state,dt);
+    if (!coop.isGuest) countMade();
     });
     safe(() => {
     netTick(dt);

@@ -85,7 +85,12 @@ export function runLogistics(world,b,dt,halt){
    const old=t.progress;t.progress+=dt/t.duration;
    if(old<1&&t.progress>=1){
      t.missed=true;
-     if(d.bot){
+     if(d.bot&&t.route){
+       const other=world.byId(t.dst),src=t.route===2?other:b,dst=t.route===2?b:other;
+       if(other&&!other.flooded&&!other.broken&&world.accepts(dst,t.item)&&world.takeFrom(src,k=>k===t.item)){
+         world.insert(dst,t.item,src.rot);t.missed=false;
+       }
+     }else if(d.bot){
        const it=b.pickup;
        if(it&&!it.magnet&&world.physics?.items.includes(it)){
          const p=it.body.position;
@@ -148,7 +153,7 @@ export function animateFactory(b,dt,time,ground){
    const y=b.def.bot?(t?ground(b.x+.5+x,b.z+.5+z)-b.y+.29:.48):.7+(t?.dy||0)*u+Math.min(1,u*5)*3.5+.045*Math.sin(time*5);
    v.position.set(x*c+z*s,y,z*c-x*s);
    v.rotation.y=t?a-Math.atan2(t.dz,t.dx)+(t.progress>1?Math.PI:0):0;
-   part('cargo').visible=!!t&&(b.def.bot?t.progress>=1&&!t.missed:t.progress<1||t.missed);
+   part('cargo').visible=!!t&&(b.def.bot&&t.route!==3?t.progress>=1&&!t.missed:t.progress<1||t.missed);
    for(const rotor of v.children)if(rotor.name==='rotor')rotor.rotation.y=time*32;
  }
  if(b.def.kind==='inserter'){

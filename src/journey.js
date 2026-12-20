@@ -219,16 +219,19 @@ export function expedition(scene,world,state){
    if(p.vehicle){
      if(active){active.visible=false;if(p.design)scene.remove(active);active=null;}
      p.design=null;p.factor=null;
-     if(p.garage)p.garage.obj.getObjectByName('parked').visible=true;
+     const parked=p.garage?.obj.getObjectByName('parked');if(parked)parked.visible=true;
      p.vehicle=null;p.garage=null;cart=null;p.alt=0;return;
    }
    p.vehicle=b.type;
-   if(fleet[b.type]){
+   if(b.type==='bootshaus'&&state.journey.designs?.[b.id]){
+     p.garage=b;p.design=state.journey.designs[b.id];active=customCar(p.design,b.type);
+     if(active){scene.add(active);p.factor=active.userData.factor;}
+   }else if(fleet[b.type]){
      p.garage=b;p.alt=0;
      b.obj.getObjectByName('parked').visible=false;
      if(!cars.has(b.type)){const model=carModel(b.type);cars.set(b.type,model);scene.add(model);}
-     p.design=b.type==='rover'?state.journey.designs?.[b.id]:null;
-     active=p.design&&customCar(p.design);
+     p.design=['rover','flieger'].includes(b.type)?state.journey.designs?.[b.id]:null;
+     active=p.design&&customCar(p.design,b.type);
      if(active){scene.add(active);p.factor=active.userData.factor;}
      else active=cars.get(b.type);
      active.visible=true;
@@ -291,7 +294,7 @@ export function expedition(scene,world,state){
      }
    }
    const rail=p.vehicle==='schiene';
-   train.visible=rail;boat.visible=p.vehicle==='bootshaus';
+   train.visible=rail;boat.visible=p.vehicle==='bootshaus'&&!active;
    if(p.vehicle&&active){
      active.position.copy(p.pos);active.rotation.y=p.face;
      p.obj.position.y=p.pos.y+.18;spin(active,dt);

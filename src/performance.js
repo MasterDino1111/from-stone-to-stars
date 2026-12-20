@@ -97,7 +97,7 @@ export class Changes{
    const b=[],n=[],removed=[],current=new Set();
    for(const obj of world.buildings){
      const {id,type:t,x,z,rot:r,buf,out,store,timer}=obj;
-     const row={id,t,x,z,r,kitT:obj.kitT,recipe:obj.recipe,dir:obj.item?.dir,up:obj.up,level:obj.level,windowOpen:t==="schiebefenster"?obj.open:undefined,spray:obj.spray,charge:obj.charge===undefined?undefined:Math.round(obj.charge),rule:obj.rule,flight:obj.flight,ride:obj.ride,problem:obj.problem,jobsLeft:obj.jobs?.length,trip:obj.trip?{...obj.trip,progress:+obj.trip.progress.toFixed(2)}:undefined,side:!!obj.side,buf,out,store,timer:+timer.toFixed(2),item:obj.item?.type||null,prog:obj.item?.prog||0};
+     const row={id,t,x,z,r,labStop:obj.labStop||undefined,kitT:obj.kitT,recipe:obj.recipe,dir:obj.item?.dir,up:obj.up,level:obj.level,windowOpen:t==="schiebefenster"?obj.open:undefined,spray:obj.spray,charge:obj.charge===undefined?undefined:Math.round(obj.charge),rule:obj.rule,flight:obj.flight,ride:obj.ride,problem:obj.problem,jobsLeft:obj.jobs?.length,trip:obj.trip?{...obj.trip,progress:+obj.trip.progress.toFixed(2)}:undefined,side:!!obj.side,buf,out,store,timer:+timer.toFixed(2),item:obj.item?.type||null,prog:obj.item?.prog||0};
      current.add(id);
      const key=JSON.stringify(row);
      if(full||this.buildings.get(id)!==key)b.push(row);

@@ -30,6 +30,7 @@ export function transfer(world,b,inv,a,known){
 }
 
 export function machineStatus(world,b){
+ if(b.labStop)return 'Prozessrechner hat abgeschaltet';
  if(b.broken)return 'Defekt';
  if(b.flooded)return 'Überflutet';
  if(b.paused)return 'Durch Schalter gestoppt';

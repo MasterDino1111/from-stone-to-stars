@@ -1,4 +1,25 @@
-# Vom Stein zu den Sternen · v3.1
+# Vom Stein zu den Sternen · v3.2
+
+## Die Erfinderwerkstatt
+
+Mit **F6** oder über **Akademie** gelangst du zu LUMAs 20 Grundzielen und zwölf neuen Übungen. Du kannst eine Übung frei wählen, eine passende Forschung suchen, das Hologramm im Baumodus öffnen und pro Erfolg einmal eine Belohnung abholen. Diagnose listet die nächsten 18 Anlagen und fehlende Zutaten auf. Nach der Stromforschung findest du fünf Stationen in der Gruppe Erfinderwerkstatt. Stelle sie in ein Stromnetz und öffne sie mit E. Im Koop bedient der Host die Stationen und holt die gemeinsamen Belohnungen ab.
+
+### Drei Experimente
+
+1. Stelle in einer geraden Reihe eine Kiste mit Holz, einen Modulkran und eine leere Kiste auf. Der Pfeil zeigt zum Ziel. Montiere einen Meter Stahl und ein Zahnrad. Wechsle danach auf grössere Abstände, Druckluft oder Hydraulik. Ein längerer Hebel steigert das Lastmoment. Überlast erhöht den Verschleiss. Schmieröl ermöglicht die Wartung und Wasserleitungen kühlen. Die Werte basieren auf Materialgruppen und vereinfachten Spielregeln.
+2. Stelle eine Kiste hinter den Prozessrechner, eine weitere davor und ein Roboterdepot seitlich. Zeigt der Rechner in Richtung +X, steht das Depot bei +Z. Wähle Holz und lege zwei Regeln an. Bei mindestens einem Holz hinten soll der Roboter holen. Bei weniger als einem Holz hinten soll er ablegen. Bis zu sechs Regeln laufen der Reihe nach. Der letzte passende Schaltbefehl steuert die Maschine vorne.
+3. Entwirf in der Baufabrik einen eigenen Block. Der 3D-Drucker verwandelt dessen Baustoffe und ein Granulat in einen Bausatz. Im Materiallabor untersuchst du fünf Modellproben. Im Forschungsbiotop brauchen Gräser Wasser und Nährstoffe. Hasen und Füchse bilden eine Nahrungskette. Stelle eine Kiste an den Ausgang und schliesse die Brunnenpumpe mit Wasserleitungen an.
+
+### Reisen und Leben
+
+- F3 öffnet auch neben einem Flugzeug oder Bootshaus das Bauraster. Tragflächen aus Rotorblättern oder Schwimmer aus Balken müssen auf beiden Seiten sitzen und die Gesamtmasse tragen. Das Flug- und Wasserverhalten ist vereinfacht.
+- Auf den sechs Planeten erreichst du mit F6 den Koloniebau. Module erscheinen vor der Figur. Baue ein Habitat und einen Garten in höchstens acht Metern Abstand zum Solarturm. Das Habitat lädt die Lebenserhaltung in seiner Nähe. Ein versorgter Garten liefert pro Minute vor Ort eine Nahrung. Pro Planet sind 64 Module möglich.
+- Der Brotpreis im Dorf richtet sich nach den Vorräten. Bewohner suchen passende Berufe und bei Hunger gezielt Lebensmittelbetriebe. Unbebaute Stellen am Heimatfluss können bei Starkregen erodieren.
+
+### Dauerwelten
+
+Zusätzlich zur Siedlungsversorgung berechnet die Datenbank in Minutenintervallen bis zu 256 einfache Produktionswege pro Welt. Verbinde die Ausgabe direkt oder über höchstens 20 leere gerade Bandstücke mit einer Kiste oder der passenden Folgemaschine. Voraussetzung sind leere Ausgänge und bei Strombedarf die direkte Reichweite von Wasserrad, Damm oder Geothermie. Der letzte gespeicherte Zustand zählt. Ab 500 Einheiten je Ware in einer Kiste oder bei vollen Eingängen pausiert die jeweilige Route. Für eigene Installationen die Migration 20261220153000_werkbetrieb.sql nach der Dauerwelt-Migration einspielen.
+
 
 ## Präzisionsbau und Dauerwelten
 
@@ -9,7 +30,7 @@
 - In den sechs Aussenregionen sammelt E Wasser aus Kakteen, Tropenholz, Harz, Erz, Obsidian oder Metallplatten. Während Dürre brauchen Pflanzen länger zum Nachwachsen. Gesteinsvorkommen und Schrott erscheinen nach einer Wartezeit erneut.
 - In der Ruinenstadt gründet **Umschalt + E** an einem intakten Gebäude für vier Balken und vier Ziegel eine Siedlung. Dieselbe Tastenkombination liefert Brot und Wasser aus dem Rucksack. Alle zwei Spielminuten verbraucht die Siedlung eine Ration, birgt pro Person eine Platte und wächst bis auf acht Bewohner. Ohne Vorrat ziehen Bewohner weg. E holt bis zu 60 Platten ab.
 - **Dauerwelt aus Spielstand erstellen** legt eine getrennte Kopie an. Der private Link ist im Koop-Fenster abrufbar. Alle mit dem 24-stelligen Code dürfen die Welt ändern. Bewahre die Links auf, das Gerät merkt sich den letzten. Bis zu fünf Welten pro Konto. Zum Verlassen ins Hauptmenü zurückkehren. Der Server speichert alle zehn Sekunden. Bei Verbindungsabbruch kann der letzte Abschnitt verloren gehen und die Übernahme etwa eine halbe Minute dauern.
-- Supabase verwaltet Schreibrechte, Spielstand und die Versorgung der Aussenposten. Ohne aktive Spieler läuft die Versorgung, bis Vorräte verbraucht sind und die Bevölkerung stabil ist. Zeit und Nachwachsen werden beim Öffnen nachgeführt. Bewegung, Bänder und Maschinen laufen auf dem aktiven Host. Für eigene Installationen die Migration 20261220143000_dauerwelt.sql mit pg_cron einspielen.
+- Supabase verwaltet Schreibrechte, Spielstand und die Versorgung der Aussenposten. Ohne aktive Spieler läuft die Versorgung, bis Vorräte verbraucht sind und die Bevölkerung stabil ist. Zeit und Nachwachsen werden beim Öffnen nachgeführt. Der aktive Host berechnet die Bewegung, die detaillierte Physik und komplexe Produktionswege. Für eigene Installationen die Migration 20261220143000_dauerwelt.sql mit pg_cron einspielen.
 
 
 ## Version 3.0 · Werkstoffe und Mobilität

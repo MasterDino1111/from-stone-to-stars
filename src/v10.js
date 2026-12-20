@@ -1,4 +1,5 @@
 import {detail} from './craft.js';
+import {buildModule,addModule,powered} from './colonies.js';
 import * as THREE from 'three';
 import { ITEMS, BUILDINGS, RESEARCH, RESEARCH_NAMES } from './data.js';
 import { BUILD_GROUPS, BUILD_ICONS, ITEM_ICONS } from './visuals.js';
@@ -52,7 +53,7 @@ RESEARCH.push({ id: 'chemie', unlocks: ['chemielabor', 'ballon'], cost: { glas: 
   luma: 'Chemie! Aus Fett und Asche wird Seife. Und mit einem Fell-Ballon voll heisser Luft können wir fliegen, wie die Brüder Montgolfier 1783.' });
 Object.assign(RESEARCH_NAMES, { bergbau: 'Bergbau-Handel', tiefbau: 'Tiefbohrer', chemie: 'Chemielabor und Heissluftballon' });
 
-export const PRICE = {...Object.fromEntries(Object.entries(ITEMS).filter(([,d])=>d.category).map(([id,d])=>[id,({Textilien:6,Geologie:3,Lebensmittel:5,Metallurgie:16,Chemie:9,Feintechnik:24,Raumfahrt:50})[d.category]])),diamant:120,rohoel:4,treibstoff:12, ersatzteil: 24, holz: 1, stein: 1, erde: 1, sand: 2, kohle: 3, erz: 3, zinn: 4, kupfer: 6, glas: 8, nahrung: 4, fleisch: 3, braten: 6, fell: 5,
+export const PRICE = {...Object.fromEntries(Object.entries(ITEMS).filter(([,d])=>d.category).map(([id,d])=>[id,({Textilien:6,Geologie:3,Lebensmittel:5,Metallurgie:16,Chemie:9,Feintechnik:24,Präzisionsbau:28,Raumfahrt:50})[d.category]])),diamant:120,rohoel:4,treibstoff:12, ersatzteil: 24, holz: 1, stein: 1, erde: 1, sand: 2, kohle: 3, erz: 3, zinn: 4, kupfer: 6, glas: 8, nahrung: 4, fleisch: 3, braten: 6, fell: 5,
   seife: 18, bronze: 12, eisenerz: 6, eisen: 14, gold: 30, kristall: 40, chip: 60, mondstein: 25, kobalt: 35, ferrit: 30, sporen: 45, obsidian: 50 };
 const UPGRADES = [
   { id: 'hacke', name: 'Spitzhacke', icon: '⛏️', max: 5, cost: [50, 120, 250, 500, 900], desc: l => `+${30 * l}% Chance auf ein Extra-Item beim Abbauen` },
@@ -423,6 +424,13 @@ export function createV10(ctx) {
     digHook?.('apply', x, z, r);
     return vol;
   }
+  function erosion(x,z){
+    if(!Number.isInteger(x)||!Number.isInteger(z)||Math.abs(z)>64||Math.abs(x)>23)return;
+    const i=(z+HALF_N)*DIGW+x+HALF_N;
+    if(Math.abs(DIG[i])>.32)return;
+    digState.on=true;DIG[i]-=.04;state.digDirty=true;
+    refreshMesh(x-1,z-1,x+1,z+1);
+  }
   function canDig(x, z) {
     if (places.kind) return 'Hier kannst du nicht graben.';
     if (!inIsland(x,z)||Math.max(Math.abs(x),Math.abs(z))>HALF_N-5) return 'Graben ist nur auf den Heimatinseln möglich.';
@@ -494,6 +502,27 @@ export function createV10(ctx) {
 
   // ================================================ PLANETS
   let planet = null;
+  function colonize(k){
+    if(!planet||places.kind!=='planet'||ctx.coop.isGuest)return;
+    const x=Math.round(player.pos.x-planet.o.x+2.6*Math.cos(player.face)),z=Math.round(player.pos.z-planet.o.z-2.6*Math.sin(player.face));
+    const err=buildModule(state,planet.p.i,x,z,k);
+    if(err)return toast(err,true);
+    ctx.markDirty();toast('Modul gebaut · F6 für weitere Module');
+  }
+  function updateColony(dt){
+    const list=state.journey.colonies?.[planet.p.i]||[];
+    while((planet.drawn||0)<list.length){
+      planet.drawn??=0;addModule(planet,list[planet.drawn++]);
+    }
+    for(const b of list){
+      if(b.k==='solar'||!powered(list,b))continue;
+      if(b.k==='haus'&&Math.hypot(player.pos.x-planet.o.x-b.x,player.pos.z-planet.o.z-b.z)<4)state.life=Math.min(1,state.life+dt*.12);
+      if(b.k==='garten'&&!ctx.coop.isGuest){
+        b.age=(b.age||0)+dt;
+        if(b.age>=60){b.age-=60;give('nahrung',1);}
+      }
+    }
+  }
   const moonShip = ctx.models.clone('raumschiff'); moonShip.position.set(-7, 0, 9); moonShip.rotation.y = -.6; places.moon.add(moonShip);
   const moonShipW = () => moonShip.getWorldPosition(new THREE.Vector3());
   // extend the Places object with a 'planet' kind
@@ -619,6 +648,7 @@ export function createV10(ctx) {
     const hostile = places.kind === 'planet' && planet.p.biome.hazard;
     lifeEl.classList.toggle('hidden', places.kind !== 'planet');
     if (places.kind === 'planet') {
+      if(planet&&places.kind==='planet')updateColony(dt);
       if (hostile) state.life = Math.max(0, state.life - dt / (160 * (1 + .5 * lvl('tank'))));
       const s = planet.ship.getWorldPosition(new THREE.Vector3()); if (Math.hypot(player.pos.x - s.x, player.pos.z - s.z) < 4) state.life = Math.min(1, state.life + dt * .2);
       $('lifeFill').style.width = state.life * 100 + '%'; $('lifeFill').style.background = state.life < .25 ? '#ff6b5b' : '#5fd0ff';
@@ -650,7 +680,7 @@ export function createV10(ctx) {
     if (e.code === 'KeyZ') { scan(); return true; }
     return false;
   }
-  return { setDigHook: f => { digHook = f; }, refreshMesh: (...a) => refreshMesh(...a), tick, key, harvestBonus, usePlace, openShop, openGalaxy, remoteDig, saveDig, loadDig, enterPlanet, fly, renderMoney, get tool() { return tool; }, get hit() { return hit; }, canDig, setTool, applyUpgrades,
+  return { erosion,colonize,setDigHook: f => { digHook = f; }, refreshMesh: (...a) => refreshMesh(...a), tick, key, harvestBonus, usePlace, openShop, openGalaxy, remoteDig, saveDig, loadDig, enterPlanet, fly, renderMoney, get tool() { return tool; }, get hit() { return hit; }, canDig, setTool, applyUpgrades,
     useBuilding(b) { if (b.type === 'ballon') { startBalloon(b); return true; } if (b.type !== 'verkauf') return false; openShop(); return true; }, earn, get balloon() { return balloon; }, collectOutpost, buildOutpost,
     light(sun, hemi, sc, renderer) { if (places.kind !== 'planet' || !planet) return; const b = planet.p.biome; sc.background = new THREE.Color(b.sky); sc.fog.color.set(b.fog); sc.fog.near = 30; sc.fog.far = 190;
       sun.intensity = b.glow ? 1.2 : 2.6; sun.color.set(b.glow ? '#ffd0e0' : '#fff6e0'); hemi.intensity = b.glow ? .8 : .6; hemi.color.set(b.sky); hemi.groundColor.set(b.ground[1]); renderer.toneMappingExposure = 1; },

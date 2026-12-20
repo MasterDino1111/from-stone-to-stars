@@ -369,7 +369,7 @@ export class World {
     for (const b of this.buildings) {
       const d = b.def;
       b.flooded = !d.water && d.kind !== 'belt' && b.y < (this.pools?.size?this.waterAt(b.x,b.z):this.floodLevel) - 0.02;
-      const halt = b.paused || b.broken || b.flooded || (d.elec && !this.hasElec(b)), vb = this.boost.get(b.id), bdt = dt * (vb ? vb + Math.min(3, happy) * 0.05 : 1) * (eng.get(b.id) || 1) * (b.type === 'feld' ? (this.growth??1)*(this.buildings.some(c=>(c.type==='kanal'&&!c.broken&&Math.hypot(c.x-b.x,c.z-b.z)<=6)||(c.type==='bewaesserung'&&c.wet&&!c.broken&&Math.hypot(c.x-b.x,c.z-b.z)<=5))?2:(this.drought?.25:1)) : 1);
+      const halt = b.labStop || b.paused || b.broken || b.flooded || (d.elec && !this.hasElec(b)), vb = this.boost.get(b.id), bdt = dt * (vb ? vb + Math.min(3, happy) * 0.05 : 1) * (eng.get(b.id) || 1) * (b.type === 'feld' ? (this.growth??1)*(this.buildings.some(c=>(c.type==='kanal'&&!c.broken&&Math.hypot(c.x-b.x,c.z-b.z)<=6)||(c.type==='bewaesserung'&&c.wet&&!c.broken&&Math.hypot(c.x-b.x,c.z-b.z)<=5))?2:(this.drought?.25:1)) : 1);
       if(d.special){industrialStep(this,b,dt,halt);continue;}
       if(d.reserve||d.dispatch||d.bot||d.kind==='service'){
         runLogistics(this,b,dt,halt);continue;
@@ -404,7 +404,7 @@ export class World {
     for (const b of this.buildings) {
       if (b.def.kind !== 'belt' || !b.item) continue;
       const d=b.def,dir=d.cross?(b.item.dir??b.rot):d.turn?(b.rot+1)%4:b.rot,[dx,dz]=DIRS[dir];
-      if(b.paused){b.stuck=true;continue;}
+      if(b.paused||b.labStop){b.stuck=true;continue;}
       let speed = d.speed;
       if (d.power && !this.powered(b)) speed = 0;
       if (d.elec && !this.hasElec(b)) speed = 0;
@@ -458,8 +458,12 @@ export class World {
       b.item.mesh.position.set(x,b.y+b.def.top+(b.type==='lift'?b.rise||0:u*Math.sin(b.obj.rotation.z)),z);
       b.item.mesh.rotation.y = -b.rot * Math.PI / 2;
     }
-    // animations
+    // Production and collisions keep their normal tick rate. Distant visual updates are staggered.
     for (const b of this.buildings) {
+      if(!b.def.utility&&b.type!=='lift'&&!b.gripped){
+        if(!b.obj.visible)continue;
+        if(this.pilot&&(b.x-this.pilot.x)**2+(b.z-this.pilot.z)**2>32**2&&(this.tick+b.id)%4)continue;
+      }
       if(b.def.utility)utilities(this,b,dt,time);
       if(b.def.industrial)industrialVisual(b,dt,time);
       if(b.def.automatic)animateFactory(b,dt,time,height);

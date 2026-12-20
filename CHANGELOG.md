@@ -1,5 +1,11 @@
 # Changelog
 
+- v3.2 – Die Erfinderwerkstatt
+  - LUMA-Akademie mit zwölf neuen Übungen, Materialwerten und Diagnose.
+  - Modulkran, Prozessrechner mit Robotersteuerung, Materiallabor, 3D-Drucker und Forschungsbiotop.
+  - Flugzeug- und Bootsentwürfe, Planetenmodule, Berufe, Brotpreise und Erosion.
+  - Vereinfachte Produktion auf dem Server in leeren Dauerwelten. Entfernte Animationen werden seltener berechnet.
+
 - v3.1 – Präzisionsbau und Dauerwelten
   - 116 Waren, acht neue spezialisierte Anlagen und ein vereinfachter Spaltungsreaktor.
   - Modularer Elektroauto-Aufbau mit vier Ebenen. Nutzbare Aussenregionen und Siedlungen.
