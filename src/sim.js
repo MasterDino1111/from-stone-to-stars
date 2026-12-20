@@ -18,9 +18,10 @@ export class World {
     this.floors = new Map(); // deck layer below machines
     this.tiles = new Map();          // tile key -> building
     this.buildings = [];
+    this.layoutVersion=0;this.resourceVersion=0;this.resourceCells=new Map();this.depleted=new Set();
     this.nodes = [];                 // resource nodes {type, x, z, amount, max, regrow, obj}
     this.nodeTiles = new Map();
-    this.root = new THREE.Group(); scene.add(this.root);
+    this.root = new THREE.Group();this.root.matrixAutoUpdate=false;scene.add(this.root);
     this.itemRoot = new THREE.Group(); scene.add(this.itemRoot);
     this.nextId = 1;
     this.onDeliver = () => {}; this.onDrop = () => {}; this.onPlace = () => {}; this.onRemove = () => {};
@@ -37,6 +38,9 @@ export class World {
     obj.position.set(x + 0.5, height(x + 0.5, z + 0.5) - 0.05, z + 0.5);
     obj.userData.node = true; this.root.add(obj);
     const n = { type, x, z, amount, max: amount, regrow: 0, obj, baseScale: s, model };
+    const cell=key(Math.floor((x+.5)/16),Math.floor((z+.5)/16));
+    if(!this.resourceCells.has(cell))this.resourceCells.set(cell,[]);
+    this.resourceCells.get(cell).push(n);this.resourceVersion++;
     this.nodes.push(n); this.nodeTiles.set(key(x, z), n);
     obj.traverse(o => o.userData.nodeRef = n);
     return n;
@@ -48,12 +52,18 @@ export class World {
       n.obj.scale.y=n.baseScale*(.45+.55*n.amount/n.max);
       n.obj.scale.x=n.baseScale*(.68+.32*n.amount/n.max);
     }
-    if (n.amount <= 0) { n.regrow = 50; this.onDeplete(n); }
+    if (n.amount <= 0) { n.regrow = 50; this.depleted.add(n);this.resourceVersion++;this.onDeplete(n); }
     return NODE_ITEM[n.type];
   }
-  removeNode(n) { n.removed = true; n.amount = 0; n.regrow = 1e12; n.obj.visible = false; this.nodeTiles.delete(key(n.x, n.z)); this.onDeplete(n, true); }
+  removeNode(n) { this.depleted.delete(n);this.resourceVersion++;n.removed = true; n.amount = 0; n.regrow = 1e12; n.obj.visible = false; this.nodeTiles.delete(key(n.x, n.z)); this.onDeplete(n, true); }
   nodesNear(type, cx, cz, r) {
-    return this.nodes.filter(n => n.type === type && n.amount > 0 && Math.hypot(n.x + 0.5 - cx, n.z + 0.5 - cz) <= r);
+    const found=[];
+    for(let i=Math.floor((cx-r)/16);i<=Math.floor((cx+r)/16);i++)
+      for(let j=Math.floor((cz-r)/16);j<=Math.floor((cz+r)/16);j++){
+        const list=this.resourceCells.get(key(i,j));
+        if(list)for(const n of list)if(n.type===type&&n.amount>0&&(n.x+.5-cx)**2+(n.z+.5-cz)**2<=r*r)found.push(n);
+      }
+    return found;
   }
 
   // ---------------------------------------------------------------- placement
@@ -217,7 +227,7 @@ export class World {
     obj.position.set(cx, b.y, cz);
     obj.rotation.y = -rot * Math.PI / 2;
     obj.traverse(o => o.userData.building = b);
-    this._net=null;this.root.add(obj); b.obj = obj;
+    this.layoutVersion++;this._net=null;this.root.add(obj); b.obj = obj;
     if(def.block){
       const stack=this.stackAt(x,z);stack.push(b);this.stacks.set(key(x,z),stack);
     }else for (const [tx, tz] of this.footprint(type, x, z)) this.layer(def).set(key(tx, tz), b);
@@ -228,7 +238,7 @@ export class World {
     return b;
   }
   remove(b) {
-    this._net=null;
+    this.layoutVersion++;this._net=null;
     if(b.def.block){
       const stack=this.stackAt(b.x,b.z).filter(v=>v!==b),k=key(b.x,b.z);
       if(stack.length)this.stacks.set(k,stack);else this.stacks.delete(k);
@@ -267,7 +277,7 @@ export class World {
   // Everything within reach of a source or a linked pole gets power (belts and electric machines).
   net() {
     if (this._net && this._netT === this.tick) return this._net;
-    const on = this.buildings.filter(b => !b.broken && !b.paused && ((b.type==='akku'&&this.daylight<=.2&&b.charge>0&&!b.flooded)||(b.type==='generator'&&b.timer>0&&!b.flooded)||b.type === 'wasserrad' || b.type === 'damm' || (b.type === 'solarpanel' && this.daylight > 0.2) || (b.type === 'geothermie' && b.hot)));
+    const on = this.buildings.filter(b => !b.broken && !b.paused && ((b.type==='akku'&&this.daylight<=.2&&b.charge>0&&!b.flooded)||((b.type==='generator'||b.type==='reaktor')&&b.timer>0&&!b.flooded)||b.type === 'wasserrad' || b.type === 'damm' || (b.type === 'solarpanel' && this.daylight > 0.2) || (b.type === 'geothermie' && b.hot)));
     // Reuse connected components until generation, relays or consumer states change.
     const relays=this.buildings.filter(b=>b.def.relay&&!b.broken&&!b.paused);
     const inactive=this.buildings.filter(b=>(b.def.elec||b.def.power||b.def.kind==='lamp')&&(b.broken||b.paused));
@@ -293,7 +303,7 @@ export class World {
     if (d.kind === 'belt') return !b.item;
     if (d.kind === 'storage') return true;
     if (d.kitFactory) return (b.store?.[t] || 0) < 300;
-    if (d.kind === 'crafter' || d.kind === 'engine' || d.kind==='service'||b.type==='generator') return d.input[t] !== undefined && (b.buf[t] || 0) < d.input[t] * 5;
+    if (d.kind === 'crafter' || d.kind === 'engine' || d.kind==='service'||(b.type==='generator'||b.type==='reaktor')) return d.input[t] !== undefined && (b.buf[t] || 0) < d.input[t] * 5;
     return false;
   }
   insert(b, t, fromDir = null) {
@@ -301,7 +311,7 @@ export class World {
     if (d.kind === 'belt') { b.item = { type: t, dir:fromDir??b.rot,prog: 0, mesh: this.itemMesh(t) }; return; }
     if (d.kind === 'storage') { b.store[t] = (b.store[t] || 0) + 1; this.onDeliver(b, t); return; }
     if (d.kitFactory) { b.store ||= {}; b.store[t] = (b.store[t] || 0) + 1; return; }
-    if (d.kind === 'crafter' || d.kind === 'engine' || d.kind==='service'||b.type==='generator') { b.buf[t] = (b.buf[t] || 0) + 1; }
+    if (d.kind === 'crafter' || d.kind === 'engine' || d.kind==='service'||(b.type==='generator'||b.type==='reaktor')) { b.buf[t] = (b.buf[t] || 0) + 1; }
   }
   itemMesh(t) { const m = this.models.clone(ITEMS[t].model); m.scale.setScalar(1.25); this.itemRoot.add(m); return m; }
 
@@ -351,7 +361,11 @@ export class World {
     this.tick = (this.tick || 0) + 1; this.daylight = this.daylight ?? 1;
     prepareIndustry(this,dt);
     const eng = this.engineBoost(), happy = this.buildings.filter(b => b.def.kind === 'village' && b.type !== 'schule').length;
-    for (const n of this.nodes) if (n.amount <= 0 && !n.removed) { n.regrow -= dt; if (n.regrow <= 0) { n.amount = n.max; this.onRegrow(n); } }
+    for(const n of this.depleted){
+      if(n.removed||n.amount>0){this.depleted.delete(n);continue;}
+      n.regrow-=dt;
+      if(n.regrow<=0){this.depleted.delete(n);this.resourceVersion++;n.amount=n.max;this.onRegrow(n);}
+    }
     for (const b of this.buildings) {
       const d = b.def;
       b.flooded = !d.water && d.kind !== 'belt' && b.y < (this.pools?.size?this.waterAt(b.x,b.z):this.floodLevel) - 0.02;
@@ -373,7 +387,11 @@ export class World {
         continue;
       }
       if (d.kind === 'producer') {
-        b.working = !halt && (!d.near || this.nodesNear(d.near, b.x + d.size / 2, b.z + d.size / 2, d.radius).length > 0) && b.out.length < 5;
+        if(d.near&&b.sourceVersion!==this.resourceVersion){
+          b.sourceVersion=this.resourceVersion;
+          b.hasSource=this.nodesNear(d.near,b.x+d.size/2,b.z+d.size/2,d.radius).length>0;
+        }
+        b.working=!halt&&(!d.near||b.hasSource)&&b.out.length<5;
         if (b.working) { b.timer += bdt; if (b.timer >= d.time) { b.timer = 0; b.out.push(d.makes); } }
       } else if (d.kind === 'crafter') {
         const ready = !halt && Object.entries(d.input).every(([k, v]) => (b.buf[k] || 0) >= v) && b.out.length < 5;
@@ -509,7 +527,7 @@ export class World {
     // a bigger island can put new trees where old buildings stand: clear them
     for (const b of this.buildings) for (const [tx, tz] of this.footprint(b.type, b.x, b.z)) { const n = this.nodeTiles.get(key(tx, tz)); if (n && n.obj) this.removeNode(n); }
     if (data.wv !== 3) return;   // node data from the smaller island does not match any more
-    (data.nodes || []).forEach(([a, r], i) => { if (this.nodes[i]?.removed) return; const n = this.nodes[i]; if (!n) return; const was = n.amount; n.amount = a; n.regrow = r;
+    (data.nodes || []).forEach(([a, r], i) => { if (this.nodes[i]?.removed) return; const n = this.nodes[i]; if (!n) return; const was = n.amount; n.amount = a; n.regrow = r;this.resourceVersion++;if(a<=0)this.depleted.add(n);else this.depleted.delete(n);
       if(n.type!=='baum'&&a>0){n.obj.scale.y=n.baseScale*(.45+.55*a/n.max);n.obj.scale.x=n.baseScale*(.68+.32*a/n.max);}
       if (a <= 0 && was > 0) this.onDeplete(n, true); if (a > 0 && was <= 0) this.onRegrow(n); });
   }

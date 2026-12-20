@@ -83,6 +83,16 @@ export const lines=[
  ['steuerung','Steuergerät','Elektronikmontage',{chip:1,sensor:1,platine:1},9],
  ['fahrwerk','Antriebsmodul','Fahrzeugmontage',{rahmen:1,motor:1,getriebe:1,akkupack:1},10],
  ]],
+ ['Präzisionsbau','◎','strom','#ff855c',[
+ ['zuschnitt','Blechzuschnitt','Laserschneider',{platte:1},4],
+ ['winkel','Montagewinkel','Abkantpresse',{zuschnitt:1},3],
+ ['nabe','Radnabe','CNC-Drehbank',{stahl:1,schmieroel:1},6],
+ ['achse','Radachse','Achsmontage',{nabe:2,kugellager:2,rohrteil:1},7],
+ ['leichtbau','Leichtbaurahmen','Schweissroboter',{winkel:2,aluminium:2},6],
+ ['optik','Fokuslinse','Linsenschleiferei',{glas:2,quarz:1},5],
+ ['messkopf','Lasersensor','Optikmontage',{optik:1,sensor:1},6],
+ ['kernmodul','Versiegeltes Kernmodul','Isotopenlabor',{meteorit:1,keramik:2,titan:1},18],
+ ]],
  ['Raumfahrt','🚀','rakete','#b595fa',[
  ['meteorit','+Meteorit','Meteoritenfänger',{},48],
  ['mondgestein','+Mondgestein','Mondfrachtstation',{},24],
@@ -109,8 +119,8 @@ for(const [category,icon,unlock,color,rows] of lines){
      symbols[key]=icon;
    }
    const id='werk_'+key;
-   (tech[unlock]??=[]).push(id);
-   const cost=unlock==='rakete'?{eisen:10,chip:2,glas:4}:elec?{eisen:6,kupfer:4,glas:2}:unlock==='eisen'?{stein:8,eisen:3}:{holz:8,stein:4};
-   entries[id]=[icon,inputName,cost,(source?'Gewinnt ':'Produziert ')+name+' alle '+time+' s. '+(elec?'Braucht Strom. ':'')+'Ausgabe vorne.',{kind:source?'producer':'crafter',...(source?{}:{input}),makes:key,time,elec,accent:color,automatic:true,category}];
+   (tech[key==='kernmodul'?'rakete':unlock]??=[]).push(id);
+   const cost=key==='zuschnitt'?{optik:1,steuerung:1,stahl:3}:unlock==='rakete'?{eisen:10,chip:2,glas:4}:elec?{eisen:6,kupfer:4,glas:2}:unlock==='eisen'?{stein:8,eisen:3}:{holz:8,stein:4};
+   entries[id]=[icon,inputName,cost,(source?'Gewinnt ':'Produziert ')+name+' alle '+time+' s. '+(elec?'Braucht Strom. ':'')+'Ausgabe vorne.',{kind:source?'producer':'crafter',...(source?{}:{input}),makes:key,time,elec,accent:color,automatic:true,dedicated:category==='Präzisionsbau',category}];
  }
 }

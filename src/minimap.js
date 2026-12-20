@@ -43,8 +43,18 @@ export class Minimap {
     const g = this.g, S = this.S;
     g.clearRect(0, 0, S, S); g.save();
     g.beginPath(); g.arc(S / 2, S / 2, S / 2 - 1, 0, 7); g.clip();
-    g.drawImage(this.base, 0, 0);
-    for (const n of world.nodes) { if (n.amount <= 0) continue; const [x, y] = this.toMap(n.x + .5, n.z + .5); g.fillStyle = NODE_COL[n.type] || '#fff'; g.fillRect(x - 1, y - 1, n.type === 'baum' ? 2 : 3, n.type === 'baum' ? 2 : 3); }
+    if(!this.resources||world.resourceVersion!==this.revision){
+      this.resources??=this.base.cloneNode();
+      const layer=this.resources.getContext('2d');
+      layer.drawImage(this.base,0,0);
+      for(const n of world.nodes){
+        if(n.amount<=0)continue;
+        const [x,y]=this.toMap(n.x+.5,n.z+.5),w=n.type==='baum'?2:3;
+        layer.fillStyle=NODE_COL[n.type]||'#fff';layer.fillRect(x-1,y-1,w,w);
+      }
+      this.revision=world.resourceVersion;
+    }
+    g.drawImage(this.resources,0,0);
     for (const b of world.buildings) { const [x, y] = this.toMap(b.x, b.z), s = b.def.size / this.span * S;
       g.fillStyle = b.broken ? '#ff4a3a' : b.def.kind === 'belt' ? '#d9b07a' : b.def.kind === 'house' ? '#e8d8b0' : '#f08a3c'; g.fillRect(x, y, Math.max(1.5, s), Math.max(1.5, s)); }
     for(const d of doors){const [x,y]=this.toMap(d.x,d.z);g.fillStyle='#182732';g.strokeStyle='#ffd481';g.lineWidth=1.6;g.beginPath();g.arc(x,y,4,Math.PI,2*Math.PI);g.lineTo(x+4,y+3);g.lineTo(x-4,y+3);g.closePath();g.fill();g.stroke();}

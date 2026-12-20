@@ -56,7 +56,7 @@ export function distantModels(scene,nodes){
      buckets.get(key).instances.push({n,transform:o.matrixWorld.clone()});
    });
  }
- const inst=(geo,mat,n)=>{const mesh=new THREE.InstancedMesh(geo,mat,n);mesh.frustumCulled=false;mesh.receiveShadow=true;mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);scene.add(mesh);return mesh;};
+ const inst=(geo,mat,n)=>{const mesh=new THREE.InstancedMesh(geo,mat,n);mesh.frustumCulled=false;mesh.receiveShadow=true;mesh.visible=false;mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);scene.add(mesh);return mesh;};
  for(const b of buckets.values()){
    b.mesh=inst(b.source.geometry,b.source.material,b.instances.length);
    const lod=b.source.geometry.userData.lod; if(lod)b.far=inst(lod,b.source.material,b.instances.length);
@@ -66,12 +66,13 @@ export function distantModels(scene,nodes){
      const d=n.obj.position.distanceToSquared(camera);
      n.far=!hidden&&d>17**2&&d<range**2&&n.amount>0&&!n.removed; n.lod=d>LOD**2;
      if(n.amount>0)n.obj.visible=!hidden&&d<=17**2;
+     n.obj.matrixWorldAutoUpdate=n.obj.visible;
    }
    for(const b of buckets.values()){
      let c=0,f=0;
      for(const {n,transform} of b.instances)if(n.far){ if(b.far&&n.lod)b.far.setMatrixAt(f++,transform); else b.mesh.setMatrixAt(c++,transform); }
-     b.mesh.count=c;b.mesh.visible=c>0;b.mesh.instanceMatrix.needsUpdate=true;
-     if(b.far){b.far.count=f;b.far.visible=f>0;b.far.instanceMatrix.needsUpdate=true;}
+     b.mesh.count=c;b.mesh.visible=c>0;if(c){b.mesh.instanceMatrix.clearUpdateRanges();b.mesh.instanceMatrix.addUpdateRange(0,c*16);b.mesh.instanceMatrix.needsUpdate=true;}
+     if(b.far){b.far.count=f;b.far.visible=f>0;if(f){b.far.instanceMatrix.clearUpdateRanges();b.far.instanceMatrix.addUpdateRange(0,f*16);b.far.instanceMatrix.needsUpdate=true;}}
    }
  };
 }
@@ -109,4 +110,56 @@ export class Changes{
    });
    return {b,n,removed,delta:!full};
  }
+}
+
+// Shared factory geometry is rendered once per material and model. Keep original
+// objects in the scene graph for editing, targeting and animated attachments.
+export class FactoryBatches {
+ constructor(scene){
+   this.scene=scene;this.batches=[];this.version=-1;
+   this.matrix=new THREE.Matrix4();this.hidden=[];
+ }
+ rebuild(world){
+   for(const {mesh} of this.batches){this.scene.remove(mesh);mesh.dispose();}
+   this.batches=[];this.version=world.layoutVersion;
+   const groups=new Map();
+   for(const b of world.buildings){
+     if(!b.def.automatic&&!b.def.industrial&&b.def.kind!=='belt'&&b.type!=='kiste')continue;
+     for(const part of b.obj.children){
+       if(!part.isMesh||part.isSkinnedMesh||part.children.length||part.material.transparent||Array.isArray(part.material))continue;
+       const key=part.geometry.id+':'+part.material.id+':'+part.castShadow+':'+part.receiveShadow;
+       if(!groups.has(key))groups.set(key,[]);
+       groups.get(key).push({part,root:b.obj});
+     }
+   }
+   for(const entries of groups.values()){
+     if(entries.length<4)continue;
+     const {part}=entries[0],mesh=new THREE.InstancedMesh(part.geometry,part.material,entries.length);
+     mesh.castShadow=part.castShadow;mesh.receiveShadow=part.receiveShadow;
+     mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);mesh.matrixAutoUpdate=false;
+     this.scene.add(mesh);this.batches.push({mesh,entries});
+   }
+ }
+ begin(world){
+   if(world.layoutVersion!==this.version)this.rebuild(world);
+   for(const {mesh,entries} of this.batches){
+     let count=0,changed=false;
+     for(const {part,root} of entries){
+       if(!root.visible||!part.visible||part.material!==mesh.material||root.parent!==world.root)continue;
+       root.updateMatrix();part.updateMatrix();
+       this.matrix.multiplyMatrices(root.matrix,part.matrix);
+       const src=this.matrix.elements,arr=mesh.instanceMatrix.array;
+       for(let j=0;j<16;j++){
+         if(arr[count*16+j]!==Math.fround(src[j])){mesh.setMatrixAt(count,this.matrix);changed=true;break;}
+       }
+       this.hidden.push(part);part.visible=false;count++;
+     }
+     if(changed||count!==mesh.count){
+       mesh.count=count;
+       if(count){mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();}
+     }
+     mesh.visible=count>0;
+   }
+ }
+ end(){for(const part of this.hidden)part.visible=true;this.hidden.length=0;}
 }

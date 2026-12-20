@@ -153,6 +153,15 @@ export function prepareIndustry(w,dt){
      b.charge=Math.max(0,Math.min(300,(b.charge||0)+(sun?dt*1.5:w.daylight<=.2?-dt:0)));
      b.working=sun||w.daylight<=.2&&b.charge>0;
    }
+   if(b.type==='reaktor'){
+     if(live(b)&&!w.remote){
+       if(b.timer<=0&&b.buf.kernmodul>=1&&b.buf.wasserkanne>=4){
+         b.buf.kernmodul--;b.buf.wasserkanne-=4;b.timer=120;
+       }
+       b.timer=Math.max(0,b.timer-dt);
+     }
+     b.working=live(b)&&b.timer>0;
+   }
    if(b.type==='generator'&&live(b)){
      if(b.timer<=0&&b.buf.treibstoff>0){b.timer=50;b.buf.treibstoff--;}
      b.timer=Math.max(0,b.timer-dt);b.working=b.timer>0;

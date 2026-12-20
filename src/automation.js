@@ -124,7 +124,23 @@ export function animateFactory(b,dt,time,ground){
  if(!b.obj.visible)return;
  const part=k=>b.obj.getObjectByName(k);
  b.flash=Math.max(0,(b.flash||0)-dt);
- if(b.def.category&&b.working)part('shaft').rotation.y+=dt*3;
+ if(b.type==='werk_zuschnitt'){
+   const p=b.timer/b.def.time;
+   part('gantry').position.x=.26*Math.sin(6*Math.PI*p);
+   for(const id of ['nozzle','beam','spark'])part(id).position.z=.44*(p-.5);
+   part('beam').visible=part('spark').visible=!!b.working;
+   return;
+ }
+ if(b.type==='werk_nabe'){
+   if(b.working)part('spindle').rotation.x+=dt*10;
+   part('tool').position.x=.14*Math.cos(b.timer/b.def.time*2*Math.PI);return;
+ }
+ if(b.type==='werk_leichtbau'){
+   const a=2*Math.PI*b.timer/b.def.time;
+   part('welder').rotation.y=.43*Math.cos(a);
+   part('arc').visible=!!b.working&&Math.sin(time*30)>-.64;return;
+ }
+ if(b.def.category&&b.working&&b.type!=='werk_winkel')part('shaft').rotation.y+=dt*3;
  const lit=part('working');if(lit)lit.visible=!!(b.working||b.flash||b.trip);
  if(b.def.mobile){
    const t=b.trip,v=part('carrier'),u=t?Math.max(0,1-Math.abs(1-t.progress)):0;

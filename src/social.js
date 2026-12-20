@@ -64,7 +64,7 @@ export function createSocial(ctx) {
   async function sync() {
     if (!online || !me || ctx.away()) return;
     const ort = ctx.place();
-    await supabase.from('spieler').update({ name: (settings.name || me.name).slice(0, 24), stats: myStats(), looks: { suit: settings.suit, visor: settings.visor }, karte: { b: karte() }, raum: ctx.coop.isHost ? ctx.coop.code : null, ort, gesehen: new Date().toISOString() }).eq('user_id', uid);
+    await supabase.from('spieler').update({ name: (settings.name || me.name).slice(0, 24), stats: myStats(), looks: { suit: settings.suit, visor: settings.visor }, karte: { b: karte() }, raum: ctx.coop.isHost&&ctx.coop.code?.length===5 ? ctx.coop.code : null, ort, gesehen: new Date().toISOString() }).eq('user_id', uid);
   }
   async function refresh() {
     if (!online || !uid) return;

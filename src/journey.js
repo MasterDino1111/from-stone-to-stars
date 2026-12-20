@@ -1,5 +1,6 @@
 import * as T from 'three';
 import {chassis,fleet,spin,fly} from './fleet.js';
+import {customCar} from './garage.js';
 import {box,bake} from './workshop.js';
 import {height} from './terrain.js';
 import {DIRS} from './data.js';
@@ -216,7 +217,8 @@ export function expedition(scene,world,state){
  let cart=null,active=null;const cars=new Map();
  function ride(p,b){
    if(p.vehicle){
-     if(active){active.visible=false;active=null;}
+     if(active){active.visible=false;if(p.design)scene.remove(active);active=null;}
+     p.design=null;p.factor=null;
      if(p.garage)p.garage.obj.getObjectByName('parked').visible=true;
      p.vehicle=null;p.garage=null;cart=null;p.alt=0;return;
    }
@@ -225,7 +227,11 @@ export function expedition(scene,world,state){
      p.garage=b;p.alt=0;
      b.obj.getObjectByName('parked').visible=false;
      if(!cars.has(b.type)){const model=carModel(b.type);cars.set(b.type,model);scene.add(model);}
-     active=cars.get(b.type);active.visible=true;
+     p.design=b.type==='rover'?state.journey.designs?.[b.id]:null;
+     active=p.design&&customCar(p.design);
+     if(active){scene.add(active);p.factor=active.userData.factor;}
+     else active=cars.get(b.type);
+     active.visible=true;
    }
    p.pos.set(b.x+.5,b.y+.4,b.z+.5);p.vy=0;
    if(b.type==='schiene')cart={b,progress:0};
@@ -289,6 +295,7 @@ export function expedition(scene,world,state){
    if(p.vehicle&&active){
      active.position.copy(p.pos);active.rotation.y=p.face;
      p.obj.position.y=p.pos.y+.18;spin(active,dt);
+     if(p.design)for(const wheel of active.children)if(wheel.name==='wheel')wheel.rotation.z-=dt*p.speed*p.factor*18;
    }else if(p.vehicle){
      const car=rail?train:boat;
      car.position.copy(p.pos);car.position.y=rail?p.pos.y-.22:world.waterAt(p.pos.x,p.pos.z)+.06+.045*Math.sin(time*3);

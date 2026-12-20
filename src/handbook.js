@@ -82,6 +82,7 @@ export function openBook({world,state,known,act,villagers,guest,save,initial,coo
        ${d.input?'<p>'+pills(Object.fromEntries(Object.entries(d.input).map(([k,v])=>[k,v*n])))+'</p>':'<p>'+d.desc+'</p>'}
        ${d.input?'<small>Fehlende Ausgangsstoffe</small><p>'+pills(plan.need)+'</p>':''}
        ${Object.keys(plan.steps).length?'<small>Zwischenschritte</small><p>'+pills(plan.steps)+'</p>':''}
+       ${d.dedicated?'<small>Nur an dieser Maschine · Baumenü → Präzisionsbau</small>':''}
        ${!locked&&recipes.includes(id)?'<small>Crafter · Rezept mit E wählen</small>':''}
        ${!locked&&recipes.includes(id)&&!d.elec?'<p><button data-craft="'+id+'" '+(ready?'':'disabled')+'>Von Hand herstellen × '+n+'</button></p>':''}</section>`;
    }).join('')+'<h3>Weiterverarbeitung</h3>'+[...new Set(Object.values(BUILDINGS).filter(d=>d.input?.[key]&&d.makes&&!d.program).map(d=>d.makes))].map(k=>pill(k)).join(' ')+

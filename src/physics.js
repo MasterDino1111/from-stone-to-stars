@@ -17,6 +17,10 @@ export class Physics {
   constructor(scene, models) {
     this.scene = scene; this.models = models;
     this.world = new CANNON.World({ gravity: new CANNON.Vec3(0, -9.82, 0) });
+    // The dense Cannon matrix clears N² entries per tick, even for idle trees.
+    this.world.collisionMatrix=new CANNON.ObjectCollisionMatrix();
+    this.world.collisionMatrixPrevious=new CANNON.ObjectCollisionMatrix();
+    this.cells=new Map();this.active=new Set();
     this.world.broadphase = new CANNON.SAPBroadphase(this.world); this.world.allowSleep = true;
     this.world.defaultContactMaterial.friction = 0.5; this.world.defaultContactMaterial.restitution = 0.25;
     // terrain heightfield (1 m grid)
@@ -35,9 +39,38 @@ export class Physics {
 
   addStatic(key, x, y, z, hx, hy, hz) {
     const b = new CANNON.Body({ mass: 0, shape: new CANNON.Box(new CANNON.Vec3(hx, hy, hz)) });
-    b.position.set(x, y, z); this.world.addBody(b); this.statics.set(key, b);
+    this.removeStatic(key);
+    b.position.set(x,y,z);this.statics.set(key,b);b.cells=[];
+    for(let i=Math.floor((x-hx)/5);i<=Math.floor((x+hx)/5);i++)
+      for(let j=Math.floor((z-hz)/5);j<=Math.floor((z+hz)/5);j++){
+        const cell=i+','+j;
+        if(!this.cells.has(cell))this.cells.set(cell,new Set());
+        this.cells.get(cell).add(b);b.cells.push(cell);
+      }
   }
-  removeStatic(key) { const b = this.statics.get(key); if (b) { this.world.removeBody(b); this.statics.delete(key); } }
+  removeStatic(key){
+    const b=this.statics.get(key);if(!b)return;
+    for(const k of b.cells){
+      const cell=this.cells.get(k);cell.delete(b);if(!cell.size)this.cells.delete(k);
+    }
+    if(this.active.delete(b))this.world.removeBody(b);
+    this.statics.delete(key);
+  }
+  nearbyStatics(dt){
+    const next=new Set(),visited=new Set();
+    for(const {body,magnet} of this.items){
+      if(magnet)continue;
+      const {x,z}=body.position,r=1+Math.min(10,dt*body.velocity.length());
+      for(let i=Math.floor((x-r)/5);i<=Math.floor((x+r)/5);i++)
+        for(let j=Math.floor((z-r)/5);j<=Math.floor((z+r)/5);j++){
+          const k=i+','+j;if(visited.has(k))continue;visited.add(k);
+          for(const b of this.cells.get(k)||[])next.add(b);
+        }
+    }
+    for(const b of this.active)if(!next.has(b))this.world.removeBody(b);
+    for(const b of next)if(!this.active.has(b))this.world.addBody(b);
+    this.active=next;
+  }
 
   spawn(type, pos, vel = null, spin = true) {
     const body = new CANNON.Body({ mass: type === 'holz' ? 3 : 2, shape: (SHAPES[type] || (() => new CANNON.Sphere(0.18)))(), linearDamping: 0.05, angularDamping: 0.2, sleepSpeedLimit: 0.15, sleepTimeLimit: 1 });
@@ -59,7 +92,7 @@ export class Physics {
   remove(it) { this.world.removeBody(it.body); this.scene.remove(it.mesh); this.items = this.items.filter(o => o !== it); }
 
   step(dt, playerPos, collect) {
-    if(!this.items.length)return;
+    if(!this.items.length){if(this.active.size)this.nearbyStatics(dt);return;}
     this.player.position.set(playerPos.x, playerPos.y + 0.45, playerPos.z);
     for (const it of this.items) {
       const b = it.body, p = b.position;
@@ -86,6 +119,7 @@ export class Physics {
         if (d < 0.9) { collect(it.type, p); this.remove(it); continue; }
       }
     }
+    this.nearbyStatics(dt);
     this.world.step(1 / 60, dt, 3);
     for (const it of this.items) { it.mesh.position.copy(it.body.position); it.mesh.quaternion.copy(it.body.quaternion); }
   }

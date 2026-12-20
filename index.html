@@ -384,13 +384,15 @@ body.touch.building-mode #tbtns{display:none}
 </dialog>
 <div id="start"  class="modal"><div class="box panel">
   <h1>Vom Stein<br>zu den Sternen</h1>
-  <div class="sub">Version 3.0 · Werkstoffe und Mobilität</div>
+  <div class="sub">Version 3.1 · Präzisionsbau und Dauerwelten</div>
   <div id="mMain" class="menu">
     <p>Deine Kapsel ist abgestürzt. Sammle Rohstoffe, erfinde mit LUMA neue Maschinen und entdecke die Insel – allein oder mit Freunden.</p>
     <button class="big" id="play" disabled>Lädt …</button>
     <button class="mbtn" id="mSlots" disabled>💾 Speicherstände</button>
     <button class="mbtn" id="account" disabled>Mein Konto</button>
     <button class="mbtn" id="mHost" disabled>Co-op: Spiel hosten</button>
+    <button class="mbtn" id="persistent" disabled>Dauerwelt aus Spielstand erstellen</button>
+    <button class="mbtn hidden" id="lastRoom">Letzte Dauerwelt öffnen</button>
     <button class="mbtn" id="mJoinOpen" disabled>Co-op: Beitreten</button>
     <button class="mbtn" data-open="settings">Einstellungen und Anzug</button>
     <button class="mbtn" id="mAch">Erfolge</button>
@@ -438,7 +440,7 @@ body.touch.building-mode #tbtns{display:none}
   </form>
   <div id="mJoin" class="menu hidden">
     <p>Gib den Code ein, den dir dein Freund geschickt hat.</p>
-    <input id="joinCode" maxlength="5" placeholder="ABCDE" autocomplete="off">
+    <input id="joinCode" maxlength="24" placeholder="Raumcode" autocomplete="off">
     <button class="big" id="mJoinGo">Beitreten</button>
     <div id="joinMsg"></div>
     <button class="small" id="mJoinBack">Zurück</button>

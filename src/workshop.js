@@ -31,7 +31,7 @@ for(const id of Object.keys(machines))extraBuildings[id].automatic=true;
 group('Teilefabrik',PART_MACHINES);
 for(const [category,entries] of Object.entries(plants)){
  group(category,entries);
- for(const id of Object.keys(entries))if(extraBuildings[id].input)recipes.push(id);
+ for(const id of Object.keys(entries))if(extraBuildings[id].input&&!extraBuildings[id].dedicated)recipes.push(id);
 }
 recipes.push('induktion','glaswanne','kupferofen','raffinerie');
 for(const id of Object.keys(PART_MACHINES)){extraBuildings[id].automatic=true;if(!recipes.includes(id))recipes.push(id);}
@@ -49,6 +49,9 @@ group('Industrie',{
  generator:['⚡','Treibstoffgenerator',{eisen:6,kupfer:4},'Mit E oder Band befüllen. Ein Fass Treibstoff liefert 50 Sekunden Strom für 9 Felder.',{kind:'station',input:{treibstoff:1},radius:9}]
 });
 for(const id of groups.at(-1).items)Object.assign(extraBuildings[id],{industrial:true,special:id!=='raffinerie'});
+group('Kernenergie',{
+ reaktor:['⚛','Spaltungsreaktor',{messkopf:1,leichtbau:2,beton:8},'Spielmodell der Kernspaltung. Ein Kernmodul und vier Wasser liefern 96 kW für 120 Sekunden. Mit E oder Band befüllen.',{kind:'station',input:{kernmodul:1,wasserkanne:4},radius:14,industrial:true,special:true}]
+});
 group('Haustechnik',{
  garagentor:['▤','Garagentor',{platte:2,feder:2},'Öffnet sich bei Annäherung. Mehrere nebeneinander bilden ein breites Tor.',{kind:'station',walk:true}],
  hauslift:['↕','Hauslift',{motor:1,seil:2,stahl:2},'Mit E zwischen Erdgeschoss und Obergeschoss fahren. Einen OG-Boden daneben setzen.',{kind:'station',walk:true,elec:true}],
@@ -161,6 +164,37 @@ function machineModel(g,d,id){
  const accent=d.accent|| (d.kind==='inserter'?brass:d.kind==='service'?'#ff6546':d.kind==='storage'?mint:id==='gewaechshaus'?'#80c85c':'#429aca');
  b(dark,0,.105,0,.95,.21,.95);
  for(const z of [-.415,.415])b(accent,0,.21,z,.94,.08,.07);
+ if(id==='werk_zuschnitt'){
+   for(let i=-4;i<=4;i++)b('#55697a',i*.09,.24,0,.045,.06,.72);
+   b(ivory,0,.28,0,.65,.02,.57);
+   for(const z of [-.39,.39])b(dark,0,.54,z,.94,.12,.08);
+   const head=new T.Group();head.name='gantry';g.add(head);
+   box(head,brass,0,.64,0,.13,.1,.9);
+   box(head,dark,0,.55,0,.15,.22,.16,0,'nozzle');
+   box(head,'#fd5041',0,.365,0,.024,.15,.024,0,'beam').visible=false;
+   box(head,'#ffef9b',0,.297,0,.075,.012,.075,0,'spark').visible=false;
+   return;
+ }
+ if(id==='werk_nabe'){
+   b(steel,0,.36,0,.9,.28,.68);
+   b(accent,-.32,.68,0,.24,.48,.62);
+   b(dark,.33,.63,0,.18,.35,.48);
+   b(ivory,0,.68,0,.55,.19,.19,0,'spindle');
+   b(brass,0,.58,.19,.13,.26,.18,0,'tool');
+   return;
+ }
+ if(id==='werk_leichtbau'){
+   b(steel,0,.29,0,.85,.16,.83);
+   for(const z of [-1,1])b(ivory,0,.4,z*.19,.65,.065,.05);
+   for(const x of [-1,1])b(ivory,x*.29,.4,0,.065,.065,.43);
+   b(accent,-.33,.67,0,.16,.62,.28);
+   const arm=new T.Group();arm.name='welder';arm.position.set(-.33,.94,0);g.add(arm);
+   box(arm,brass,.23,0,0,.58,.14,.15);
+   box(arm,dark,.45,-.24,0,.09,.42,.09);
+   const arc=box(arm,'#aeffff',.45,-.48,0,.075,.085,.075,0,'arc');
+   arc.material=new T.MeshBasicMaterial({color:'#d8ffff'});arc.visible=false;
+   return;
+ }
  if(d.mobile){
    const bot=d.bot,v=new T.Group();v.name='carrier';g.add(v);
    for(const z of [-1,1])b(brass,0,.23,z*.31,.8,.035,.06);
@@ -206,7 +240,7 @@ function machineModel(g,d,id){
    b(ivory,0,1.19,0,.93,.12,.93);
    const pane=b(mint,0,.68,0,.82,.87,.82,0,'pane');
    pane.material=new T.MeshStandardMaterial({color:mint,transparent:true,opacity:.2,depthWrite:false});
- }else if(id==='teilepresse'||id==='crafter'){
+ }else if(id==='teilepresse'||id==='crafter'||id==='werk_winkel'){
    if(id==='crafter'){b(mint,0,1.43,0,.56,.25,.38);b(dark,0,1.45,.2,.46,.14,.022);}
    for(const z of [-.36,.36])b(steel,0,.73,z,.31,1.04,.12);
    b(brass,0,1.27,0,.8,.22,.9);b(dark,0,1,0,.19,.55,.19);
@@ -331,7 +365,14 @@ export function workshop(tpl){
    for(const s of [-1,1])b(gold,0,.092,s*.44,.93,.03,.06);
    const mini=chassis(id,box,bake);mini.scale.setScalar(.36);mini.position.y=.12;mini.name='parked';g.add(mini);
  }
- if(d.industrial)industrialModel(g,id);
+ if(id==='reaktor'){
+   b(dark,0,.13,0,.95,.26,.95);
+   for(let i=0;i<12;i++){
+     const a=i*Math.PI/6;
+     b(i%3?steel:gold,.34*Math.cos(a),.68,.34*Math.sin(a),.18,1,.18);
+   }
+   b('#72ecff',0,1.18,0,.56,.09,.56,0,'led');
+ }else if(d.industrial)industrialModel(g,id);
  if(d.automatic)machineModel(g,d,id);
  if(d.block){
    const stone=id==='steinblock';

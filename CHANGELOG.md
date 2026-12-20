@@ -1,5 +1,11 @@
 # Changelog
 
+- v3.1 – Präzisionsbau und Dauerwelten
+  - 116 Waren, acht neue spezialisierte Anlagen und ein vereinfachter Spaltungsreaktor.
+  - Modularer Elektroauto-Aufbau mit vier Ebenen. Nutzbare Aussenregionen und Siedlungen.
+  - Dauerwelten mit privatem Code, serverseitiger Siedlungsversorgung und Hostwechsel.
+  - Lokale Physik, schrittweise Geländeberechnung und gemeinsame Zeichenaufrufe für wiederholte Maschinen.
+
 - v3.0 – Werkstoffe und Mobilität
   - 67 zusätzliche Waren und 82 neue Quellen und Verarbeitungsmaschinen. 108 Waren mit automatischen Produktionswegen und 91 Crafter-Rezepte.
   - Werkstatt mit Suche, Bedarf an Vorprodukten, Handarbeit, Netzlast, Arbeitsplätzen, Steuern und persönlichen Taschen für die laufende Runde.

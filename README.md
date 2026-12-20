@@ -1,4 +1,16 @@
-# Vom Stein zu den Sternen · v3.0
+# Vom Stein zu den Sternen · v3.1
+
+## Präzisionsbau und Dauerwelten
+
+- Nach der Stromforschung öffnet sich im Baumenü die Gruppe **Präzisionsbau**. Die acht neuen Waren sind Spezialmaschinen vorbehalten. F2 zeigt die Zutaten. Zum Bau des Lasers zuerst eine Fokuslinse schleifen.
+- Eine Metallplatte am Laserschneider mit E einlegen. Strom anschliessen und den Ausgang auf die Abkantpresse richten. Zwei Winkel und zwei Aluminium werden am Schweissroboter zum Leichtbaurahmen. Die CNC-Drehbank liefert mit Stahl und Schmieröl Radnaben für die Achsmontage.
+- **F3** neben dem geparkten Elektroauto öffnet das Bauraster mit vier Ebenen. Die Fahrzeugfront zeigt nach rechts. Wähle ein Teil und klicke die gewünschten Felder an. Hohle Quadrate markieren belegte Felder darunter. Verbinde alle Teile über gemeinsame Flächen. Montieren verbraucht neue Teile. Entfernte Teile werden nicht erstattet. E startet die Fahrt. Masse und Motorenzahl beeinflussen das Tempo. Der Stellplatz bleibt ein vereinfachtes Modell.
+- Nach der Raketenforschung produziert das Isotopenlabor fiktive Kernmodule. Ein Spaltungsreaktor liefert mit einem Modul und vier Wasser für 120 Sekunden 96 kW im Spielnetz. Die Werte und das Rezept sind Spielregeln.
+- In den sechs Aussenregionen sammelt E Wasser aus Kakteen, Tropenholz, Harz, Erz, Obsidian oder Metallplatten. Während Dürre brauchen Pflanzen länger zum Nachwachsen. Gesteinsvorkommen und Schrott erscheinen nach einer Wartezeit erneut.
+- In der Ruinenstadt gründet **Umschalt + E** an einem intakten Gebäude für vier Balken und vier Ziegel eine Siedlung. Dieselbe Tastenkombination liefert Brot und Wasser aus dem Rucksack. Alle zwei Spielminuten verbraucht die Siedlung eine Ration, birgt pro Person eine Platte und wächst bis auf acht Bewohner. Ohne Vorrat ziehen Bewohner weg. E holt bis zu 60 Platten ab.
+- **Dauerwelt aus Spielstand erstellen** legt eine getrennte Kopie an. Der private Link ist im Koop-Fenster abrufbar. Alle mit dem 24-stelligen Code dürfen die Welt ändern. Bewahre die Links auf, das Gerät merkt sich den letzten. Bis zu fünf Welten pro Konto. Zum Verlassen ins Hauptmenü zurückkehren. Der Server speichert alle zehn Sekunden. Bei Verbindungsabbruch kann der letzte Abschnitt verloren gehen und die Übernahme etwa eine halbe Minute dauern.
+- Supabase verwaltet Schreibrechte, Spielstand und die Versorgung der Aussenposten. Ohne aktive Spieler läuft die Versorgung, bis Vorräte verbraucht sind und die Bevölkerung stabil ist. Zeit und Nachwachsen werden beim Öffnen nachgeführt. Bewegung, Bänder und Maschinen laufen auf dem aktiven Host. Für eigene Installationen die Migration 20261220143000_dauerwelt.sql mit pg_cron einspielen.
+
 
 ## Version 3.0 · Werkstoffe und Mobilität
 
@@ -24,8 +36,8 @@
 - V kopiert einen Bereich. Unter Spiele lassen sich gespeicherte Pläne per Code weitergeben. Empfänger brauchen die entsprechenden Bauteile. Eigene Blockdefinitionen werden nicht mitgeschickt.
 - Unter F2 → Dorf Arbeitsplätze und Steuern einstellen. Bewohner verdienen beim Arbeiten Taler und kaufen am Markt Brot aus dem gemeinsamen Vorrat.
 - Unter F2 → Tasche können Spieler einzelne Waren zurücklegen und einander übergeben. Beim Verlassen oder erneuten Laden fallen die Waren an den gemeinsamen Bestand zurück. Die Baugrenze schützt einen Radius von zwölf Feldern vor dem Platzieren, Drehen und Entfernen durch Gäste.
-- Die Welt lädt ausserhalb der Heimatinseln weitere Regionen nach. Die alten Koordinaten bleiben gültig. Graben, detaillierte Bodenphysik und Ressourcenvorkommen konzentrieren sich auf die Heimatinseln. Die äusseren Ruinen und Bäume sind Kulissen. Die Koordinaten sind je Achse auf knapp eine Million Felder in beiden Richtungen begrenzt.
-- Koop benötigt weiterhin einen aktiven Host. Zwei lokale Browserfenster lassen sich über den URL-Parameter `?net=local` verbinden.
+- Die Welt lädt ausserhalb der Heimatinseln weitere Regionen nach. Die alten Koordinaten bleiben gültig. Graben, detaillierte Bodenphysik und Ressourcenvorkommen konzentrieren sich auf die Heimatinseln. Ab Version 3.1 lassen sich auch die Aussenregionen bewirtschaften. Die Koordinaten sind je Achse auf knapp eine Million Felder in beiden Richtungen begrenzt.
+- Der klassische Koop mit fünfstelligem Code benötigt einen aktiven Host. Zwei lokale Browserfenster lassen sich über den URL-Parameter `?net=local` verbinden.
 
 Fabrik- und Aufbauspiel: Zivilisation mit echter Wissenschaft neu aufbauen und die Förderbänder selbst erfinden.
 

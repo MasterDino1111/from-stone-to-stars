@@ -90,6 +90,36 @@ function outer(x,z,r){
  if(zone==='Ruinenstadt')h=2+.3*c;
  return Math.max(-4,Math.min((r-548)*.22,base+(h-base)*mix));
 }
+const yields={
+ 'Wüste':['Kaktus','wasserkanne',2,220],'Dschungel':['Tropenbaum','holz',5,320],
+ 'Moor':['Sumpfbaum','harz',3,420],'Vulkan':['Lavablock','obsidian',2,1800],
+ 'Schneegebirge':['Erzader','eisenerz',4,1800],'Ruinenstadt':['Ruine','platte',3,900]
+};
+export function sitesAt(x,z){
+ if(Math.hypot(x,z*1.08)<530)return [];
+ const zone=region(x,z),city=zone==='Ruinenstadt',jungle=zone==='Dschungel',swamp=zone==='Moor',list=[];
+ if(!yields[zone])return list;
+ for(let i=0;i<(city?9:jungle?32:swamp?15:6);i++){
+   const dx=city?(i%3-1)*10:hash(x+i,z)*30-15,dz=city?(Math.floor(i/3)-1)*10:hash(z-i,x+1)*30-15;
+   const y=height(x+dx,z+dz);if(y<.3)continue;
+   const [name,item,n,delay]=yields[zone];
+   list.push({i,dx,dz,y,x:x+dx,z:z+dz,id:[x,z,i].join('/'),zone,name,item,n,delay});
+ }
+ return list;
+}
+export function nearestSite(p,journey,time){
+ if(!p||!Number.isFinite(p.x+p.z+p.y)||Math.hypot(p.x,p.z*1.08)<510)return;
+ let best,d=2.65;
+ const cx=Math.floor(p.x/32)*32+16,cz=Math.floor(p.z/32)*32+16;
+ for(let x=cx-32;x<=cx+32;x+=32)for(let z=cz-32;z<=cz+32;z+=32){
+   if(Math.max(Math.abs(p.x-x),Math.abs(p.z-z))>18)continue;
+   for(const s of sitesAt(x,z)){
+     const r=Math.hypot(s.x-p.x,s.z-p.z,s.y-p.y);
+     if(r<d&&!(journey.harvests?.[s.id]>time)){best=s;d=r;}
+   }
+ }
+ return best;
+}
 function scenery(chunk){
  const {x,z}=chunk.position;
  if(Math.hypot(x,z*1.08)<530)return;
@@ -101,9 +131,8 @@ function scenery(chunk){
    o.position.set(dx,y+h/2,dz);o.scale.set(w,h,d);o.updateMatrix();
    shapes.setMatrixAt(count,o.matrix);shapes.setColorAt(count++,c.set(color));
  }
- for(let i=0;i<(city?9:jungle?32:swamp?15:6);i++){
-   const dx=city?(i%3-1)*10:hash(x+i,z)*30-15,dz=city?(Math.floor(i/3)-1)*10:hash(z-i,x+1)*30-15;
-   const y=height(x+dx,z+dz);if(y<.3)continue;
+ for(const site of sitesAt(x,z)){
+   const {i,dx,dz,y}=site,first=count;
    const h=2+hash(x+i,z-i)*6;
    if(city){
      part(dx,dz,y-.45,5,h, .38,'#857c72');
@@ -117,6 +146,8 @@ function scenery(chunk){
    }else if(zone==='Wüste'){
      part(dx,dz,y-.28,.41,h*.45,.42,'#6b964e');part(dx,dz,y+h*.2,1.45,.33,.35,'#6b964e');
    }else part(dx,dz,y-.6,h*.46,h*.48,h*.32,zone==='Vulkan'?'#513e44':'#b5c6cf');
+   site.first=first;site.end=count;
+   (chunk.userData.sites??=[]).push(site);
  }
  shapes.count=count;chunk.add(shapes);chunk.userData.scenery=shapes;
 }
@@ -162,14 +193,15 @@ export function buildTerrain() {
     bed: new THREE.Color('#6E8F7A'), deep: new THREE.Color('#C9B98C') };
   const c = new THREE.Color();
   const mesh=new THREE.Group(), live=new Map(), span=32;
-  mesh.name='terrain';
+  mesh.name='terrain';mesh.matrixAutoUpdate=false;
   const tex=grain('terrain').clone();tex.repeat.set(span/2.64,span/2.64);tex.needsUpdate=true;
   mesh.material=new THREE.MeshStandardMaterial({vertexColors:true,map:tex,flatShading:true,roughness:.95});
-  function paint(chunk){
+  function paint(chunk,from=0,to=span+1){
    const g=chunk.geometry,p=g.attributes.position,col=g.attributes.color;
-   for(let i=0;i<p.count;i++){
+   let right;
+   for(let i=from*(span+1);i<to*(span+1);i++){
     const xs=p.getX(i)+chunk.position.x,zs=p.getZ(i)+chunk.position.z;
-    const hy=height(xs,zs),slope=Math.abs(hy-height(xs+1,zs));
+    const hy=i%(span+1)===0?height(xs,zs):right;right=height(xs+1,zs);const slope=Math.abs(hy-right);
     p.setY(i,hy);
     if (cell(xs,zs)) c.set('#66594e');
     else if (hy < -0.2) c.copy(riverDist(xs, zs) < 3.5 ? C.bed : C.deep);
@@ -189,34 +221,99 @@ export function buildTerrain() {
     if(Math.abs(delta)>.08)c.set(delta>0?'#a4865e':delta>-1.5?'#795739':delta>-5?'#8a5a40':delta>-12?'#7a7670':delta>-25?'#5a5660':delta>-40?'#3e3b46':'#4a2c28');
     col.setXYZ(i,c.r,c.g,c.b);
    }
+   if(to<=span)return;
    p.needsUpdate=col.needsUpdate=true;
    g.computeVertexNormals();g.computeBoundingSphere();
   }
-  let previous='';
-  mesh.follow=(x,z)=>{
-    const ix=Math.floor(x/span),iz=Math.floor(z/span),center=ix+','+iz;
-    if(center===previous)return;
-    previous=center;
-    const needed=new Set();
-    for(let i=ix-5;i<=ix+5;i++)for(let j=iz-5;j<=iz+5;j++){
-      if(Math.hypot(i-ix,j-iz)>6)continue;
-      const key=i+','+j;needed.add(key);if(live.has(key))continue;
+  // Keep recently visited ground on the GPU. Queue only the missing edge strips.
+  let previous='',pending=[],spare=[],painting=null;
+  const cold=new Map(),capacity=28;
+  function recycle(chunk){
+    const decoration=chunk.userData.scenery;
+    if(decoration){
+      chunk.remove(decoration);decoration.geometry.dispose();decoration.material.dispose();
+      decoration.dispose();delete chunk.userData.scenery;delete chunk.userData.sites;
+    }
+    if(spare.length<12)spare.push(chunk);else chunk.geometry.dispose();
+  }
+  function begin({key,i,j}){
+    let chunk=spare.pop();
+    if(!chunk){
       const g=new THREE.PlaneGeometry(span,span,span,span).rotateX(-Math.PI/2);
       g.setAttribute('color',new THREE.BufferAttribute(new Float32Array(g.attributes.position.count*3),3));
-      const chunk=new THREE.Mesh(g,mesh.material);
-      chunk.position.set((i+.5)*span,0,(j+.5)*span);chunk.receiveShadow=true;
-      paint(chunk);scenery(chunk);mesh.add(chunk);chunk.updateMatrixWorld();live.set(key,chunk);
+      chunk=new THREE.Mesh(g,mesh.material);chunk.receiveShadow=true;
+      chunk.matrixAutoUpdate=false;
     }
-    for(const [key,chunk] of live)if(!needed.has(key)){
-      const decorations=chunk.userData.scenery;
-      if(decorations){decorations.geometry.dispose();decorations.material.dispose();decorations.dispose();}
-      mesh.remove(chunk);chunk.geometry.dispose();live.delete(key);
+    chunk.position.set((i+.5)*span,0,(j+.5)*span);
+    chunk.updateMatrix();
+    return {key,chunk,row:0};
+  }
+  function finish({key,chunk}){
+    scenery(chunk);mesh.add(chunk);chunk.updateMatrixWorld(true);live.set(key,chunk);
+  }
+  mesh.follow=(x,z)=>{
+    const ix=Math.floor(x/span),iz=Math.floor(z/span),center=ix+','+iz;
+    if(center!==previous){
+      const initial=!previous;
+      previous=center;
+      const needed=new Set();pending=[];
+      for(let i=ix-5;i<=ix+5;i++)for(let j=iz-5;j<=iz+5;j++){
+        const distance=(i-ix)**2+(j-iz)**2;
+        if(distance>36)continue;
+        const key=i+','+j;needed.add(key);
+        if(live.has(key))continue;
+        if(cold.has(key)){
+          const chunk=cold.get(key);cold.delete(key);mesh.add(chunk);live.set(key,chunk);
+        }else pending.push({i,j,key,distance});
+      }
+      if(painting){recycle(painting.chunk);painting=null;}
+      for(const [key,chunk] of live)if(!needed.has(key)){
+        mesh.remove(chunk);live.delete(key);cold.set(key,chunk);
+      }
+      while(cold.size>capacity){
+        const key=cold.keys().next().value;recycle(cold.get(key));cold.delete(key);
+      }
+      pending.sort((a,b)=>b.distance-a.distance);
+      // At spawn or after a teleport the landing area must exist before the next draw.
+      while(pending.length&&(initial||pending.at(-1).distance<=2)){
+        const task=begin(pending.pop());paint(task.chunk);finish(task);
+      }
     }
+    if(!pending.length&&!painting)return;
+    const end=performance.now()+1.35;
+    do{
+      painting??=begin(pending.pop());
+      const to=Math.min(span+1,painting.row+6);
+      paint(painting.chunk,painting.row,to);
+      painting.row=to;
+      if(to>span){finish(painting);painting=null;break;}
+    }while(performance.now()<end);
   };
   mesh.refresh=(x0,z0,x1,z1)=>{
-    for(const chunk of live.values()){
+    // Editing or restoring a save also invalidates cached ground and partial rows.
+    if(painting)painting.row=0;
+    for(const chunk of [...live.values(),...cold.values()]){
       const {x,z}=chunk.position;
       if(x+16>=x0&&x-16<=x1&&z+16>=z0&&z-16<=z1)paint(chunk);
+    }
+  };
+  mesh.seasons=(journey,time)=>{
+    const zero=new THREE.Matrix4().makeScale(0,0,0);
+    for(const chunk of live.values()){
+      const shapes=chunk.userData.scenery;
+      for(const site of chunk.userData.sites||[]){
+        const hide=journey.harvests?.[site.id]>time;
+        if(hide===!!site.hidden)continue;
+        if(hide)site.hidden=[];
+        for(let i=site.first;i<site.end;i++){
+          if(hide){
+            const original=new THREE.Matrix4();shapes.getMatrixAt(i,original);
+            site.hidden.push(original);shapes.setMatrixAt(i,zero);
+          }else shapes.setMatrixAt(i,site.hidden[i-site.first]);
+        }
+        if(!hide)site.hidden=null;
+        shapes.instanceMatrix.needsUpdate=true;shapes.boundingSphere=null;
+      }
     }
   };
   mesh.follow(0,0);

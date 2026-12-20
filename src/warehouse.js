@@ -35,7 +35,7 @@ export function machineStatus(world,b){
  if(b.paused)return 'Durch Schalter gestoppt';
  if(b.def.elec&&!world.hasElec(b))return b.overload?'Netz überlastet':'Kein Strom';
  if(b.type==='akku')return Math.round((b.charge||0)/3)+' % · '+(b.working?(world.daylight>.2?'Lädt':'Entlädt'):'Bereit');
- if(b.type==='generator'&&b.timer>0)return Math.ceil(b.timer)+' s Strom';
+ if((b.type==='generator'||b.type==='reaktor')&&b.timer>0)return Math.ceil(b.timer)+' s Strom';
  if(b.type==='bauport')return (b.jobsLeft??b.jobs?.length??0)+' offen · '+(b.problem|| (b.flight?'Baut':'Bauplan mit V'));
  if(['lieferbox','bestelllager'].includes(b.type)&&b.rule&&b.rule.op!=='off')return ITEMS[b.rule.k].name+' bis '+b.rule.n+' · '+(b.problem||(b.flight||b.ride?'Unterwegs':'Bereit'));
  if(b.type==='logik'&&(!b.rule||b.rule.op==='off'))return 'Keine Regel aktiv';
