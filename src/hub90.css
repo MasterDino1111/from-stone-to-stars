@@ -1,0 +1,25 @@
+body:not(.touch) #menuBtns>button:not(:is(#btnBuild,#all90,#bag90,#lab90)){display:none}
+body:not(.touch) #menuBtns{padding:5px;border-radius:15px;background:#08191ee8;border:1px solid #b5fce22b;gap:4px}
+body:not(.touch) #menuBtns button{border-radius:10px;padding:10px 13px}
+body:not(.touch) #menuBtns #btnBuild{background:#9af2cf;color:#082528}
+body:not(.touch) #menuBtns #all90{order:-2}
+body:not(.touch) #menuBtns #bag90{order:-1}
+body:not(.touch) #hint{bottom:14px;max-width:250px;font-size:11px;opacity:.84}
+body:not(.touch):not(.building-mode) #minimap{bottom:80px;width:clamp(110px,12vw,168px);height:auto}
+body:not(.touch) #inv{width:max-content;max-width:min(32vw,352px);display:flex;flex-wrap:nowrap;overflow:auto;scrollbar-width:thin;padding:5px}
+body:not(.touch) #inv:has(.emptyInv){display:none}
+body:not(.touch) #inv .chip{flex-shrink:0}
+body:not(.touch) #goal.mini{padding:9px 12px;width:min(26vw,260px)}
+body:not(.touch) #goal.mini .k:after{content:' ▸'}
+body:not(.touch) #goal.mini h3{display:block;font-size:14px;margin:2px 0}
+#hub90{width:min(610px,94vw);max-height:88dvh;padding:18px;background:#0d2029fa;border:1px solid #97decb50;box-shadow:0 20px 80px #0007;border-radius:22px;color:#eefbf9;font:600 15px Nunito,sans-serif}
+#hub90::backdrop{background:#020f18a8}
+#hub90 header{display:flex;align-items:center;justify-content:space-between}
+#hub90 h2{margin:0;font:600 23px Fredoka,sans-serif}
+#hub90 h3{color:#9ae5d3;font-size:13px;margin:16px 0 7px}
+#hub90 input,#pocket #search90{background:#071820;border:1px solid #85cebe66;color:white;border-radius:12px;width:100%;margin:10px 0;padding:11px;font:inherit}
+#hub90 section{display:grid;grid-template-columns:repeat(auto-fit,minmax(152px,1fr));gap:6px}
+#hub90 button{background:#1b3541;border:1px solid #93c9c62b;border-radius:11px;color:inherit;font:inherit;text-align:left;padding:10px}
+#hub90 button:is(:hover,:focus-visible){background:#25564f;border-color:#91e7ce}
+#pocket :is(#all90,#bag90,#lab90,button[hidden]){display:none!important}
+@media(max-width:1120px){body:not(.touch) #hint{display:none}body:not(.touch) #menuBtns button{font-size:12px;padding:7px}body:not(.touch) #menuBtns{bottom:62px}body:not(.touch):not(.building-mode) #minimap{bottom:115px}}

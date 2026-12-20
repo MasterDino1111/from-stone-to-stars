@@ -1,4 +1,13 @@
-# Vom Stein zu den Sternen · v8.0
+# Vom Stein zu den Sternen · v9.0
+
+## Die lebendige Welt
+
+- **Holz** wächst nach dem Fällen in 50 Sekunden als kleiner Baum nach. Die ursprüngliche Grösse erreicht er nach vier Stunden laufender Simulation. Ein Baum mit maximal sechs Holz hat anfangs ein Holz, nach einer Stunde zwei und am Ende sechs, abzüglich bereits entnommener Stücke. Der Hinweis am Baum zeigt den Restbestand ohne Werkzeug- und Rollenboni. Holzfäller bevorzugen den Baum mit dem grössten Vorrat und teilen ihn mit Spielern. Bei reiner Offline-Abrechnung pausiert der Posten, da der Abrechnung die Baumdaten fehlen.
+- **Übersicht** bündelt die Menüs auf dem Desktop. Der Rucksack hat eine Suche. Auf dem Handy öffnet das Menüsymbol die durchsuchbare Funktionsliste.
+- **F7 und F10 → Maschinen** bieten Solarlüfter, Temperaturregler und Solarpumpe. Der Lüfter kühlt Maschinen bis 6 m Entfernung. Verbinde die Pumpe mit zwei Wasseranlagen innerhalb von je 12 m. Akkus puffern Solarstrom für die Nacht.
+- **F10 → Bauen** erlaubt die Eingabe zweier Wandenden. Der Endpunkt wird nach Montage der nächste Anfangspunkt. Die Werte gelten relativ zum Bauursprung drei Meter vor der Figur. Bleib für eine zusammenhängende Wand am selben Standort. Der Parzellenpreis berücksichtigt Verkehrswege, Einrichtungen und Verschmutzung.
+- **F10 → Stadt** zeigt Familien auf Wohnungssuche. Bei einer passenden Neuvermietung haben sie Vorrang und behalten ihre Ersparnisse. Bei trockener Witterung nutzen Pendler mit Auto auf durchgehenden Velowegen das Velo. Nässe und Schnee verlängern Sicherheitsabstände. Der Rover hinterlässt im Schnee Spuren. Hasen können Nachwuchs bekommen.
+- **Orbit → Missionen → Selbst fliegen** startet mit einer gebauten AURORA am Raumhafen. Mit Anpeilen und W fliegst du zur Titanprobe. Bremse, peile erneut den Hafen an und docke innerhalb von drei Metern bei höchstens 3 m/s an. Der lokale Übungsflug bringt ein Titan und fünf Forschungspunkte mit zwei Minuten Pause zwischen Belohnungen. Die vier Fernexpeditionen sind weiterhin automatisch.
 
 ## Aufbruch ins All
 

@@ -46,3 +46,21 @@ test('Save, load and co-op packets preserve age immediately after regrowth',()=>
  assert.deepEqual(changes.packet(copy.w,true).ages,[[0,3600]]);
  w.harvest(n);assert.deepEqual(w.serialize().nodes[0],[0,50]);
 });
+test('Wood tracks size, with earlier cuts deducted across saves and maturity',()=>{
+ const {w,n}=grove();n.amount=n.max=6;
+ w.setTreeAge(n,0);assert.equal(n.amount,1);
+ w.step(3600,0);assert.equal(n.amount,2);
+ assert.equal(w.harvest(n),'holz');assert.equal(n.amount,1);
+ const b=grove();b.n.max=6;b.w.load(w.serialize());
+ assert.equal(b.n.amount,1);
+ b.w.step(10800,0);assert.equal(b.n.amount,5);
+ for(let i=0;i<5;i++)b.w.harvest(b.n);
+ assert.equal(b.w.harvest(b.n),null);
+ b.w.step(50,0);assert.equal(b.n.amount,1);
+});
+test('A logging post uses the same finite sapling as a player',()=>{
+ const {w,n}=grove();n.max=n.amount=6;w.setTreeAge(n,0);
+ const post=w.place('holzfaeller',2,2);
+ w.step(6,6);assert.equal(n.amount,0);assert.deepEqual(post.out,['holz']);
+ w.step(6,12);assert.deepEqual(post.out,['holz']);
+});

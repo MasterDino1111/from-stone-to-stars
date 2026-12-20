@@ -1,6 +1,7 @@
 import {material} from './systems.js';
 import {ITEMS,DIRS} from './data.js';
 export const parts={
+ propeller:['Propeller','platte'],akku:['Akkumodul','akkupack'],solar:['Solarzelle','silizium'],
  fuss:['Roboterfuss','platte'],kabel:['Kabel','kabel'],luft:['Druckluftzylinder','rohrteil'],
  ram:['RAM','chip'],display:['Bildschirm','ledmodul'],sensor:['Bewegungsmelder','sensor'],profil:['Freies Profil','platte'],block:['Körper','schraube'],welle:['Achse','achse'],rad:['Zahnrad','zahnrad'],lager:['Kugellager','kugellager'],
  motor:['Motor','motor'],kolben:['Kolben','rohrteil'],feder:['Feder','feder'],gelenk:['Gelenk','schraube'],
@@ -33,10 +34,13 @@ export const examples={
  {...part('gelenk',0,0,-74,82),join:'dreh',w:54,h:50,d:50},
  {...part('fuss',5,0,-110,0),h:200,w:64,d:58}],
  'Luftpresse':[part('motor'),part('pumpe',0,180,0,0),{...part('luft',1,0,172,0),axis:1,join:'hub',h:246}],
+ 'Solarlüfter':[part('motor'),{...part('welle',0,0,0,100),d:160},{...part('propeller',1,0,0,95),w:460,h:460,d:32},part('akku',0,0,-162,0),{...part('solar',0,0,160,0),w:360,h:24,d:230}],
+ 'Temperaturregler':[part('motor'),{...part('propeller',0,0,0,80),w:360,h:360,d:32},part('chip',0,-166,0,0)],
+ 'Solarpumpe':[part('motor'),part('pumpe',0,165,0,0),{...part('propeller',1,0,0,80),w:190,h:190,d:36},part('akku',0,-165,0,0),{...part('solar',0,0,130,0),w:480,h:25,d:210}],
  'Leer':[part()]
 };
 export function draft(name='Frachtarm'){
- return {name,parts:structuredClone(examples[name]),cargo:'holz',channel:0,code:name==='Schreitroboter'?'SET A 1\nOUT A':name==='Wachkamera'?'IN A BEWEGUNG\nSEND A\nOUT A':name==='Bordrechner'?'LOAD A 0\nADD A A 1\nSTORE 0 A\nMOD B A 8\nCLR\nPIX B 4 1':name==='Roboterzelle'?'IN A DEPOT\nGT B A 0\nSKIP B\nBRING 1\nNOT C B\nSKIP C\nHOLE 1':'IN A HINTEN\nGT B A 0\nOUT B\nSET C 1\nMOD D T 8\nCLR\nPIX D C B'};
+ return {name,parts:structuredClone(examples[name]),cargo:'holz',channel:0,code:name==='Temperaturregler'?'IN A TEMP\nGT B A 25\nOUT B':name==='Schreitroboter'?'SET A 1\nOUT A':name==='Wachkamera'?'IN A BEWEGUNG\nSEND A\nOUT A':name==='Bordrechner'?'LOAD A 0\nADD A A 1\nSTORE 0 A\nMOD B A 8\nCLR\nPIX B 4 1':name==='Roboterzelle'?'IN A DEPOT\nGT B A 0\nSKIP B\nBRING 1\nNOT C B\nSKIP C\nHOLE 1':'IN A HINTEN\nGT B A 0\nOUT B\nSET C 1\nMOD D T 8\nCLR\nPIX D C B'};
 }
 // Small, bounded instruction set. No JS, network or host access.
 const ops={LOAD:2,STORE:2,HOLE:1,BRING:1,SET:2,IN:2,ADD:3,SUB:3,MUL:3,MOD:3,AND:3,OR:3,XOR:3,NOT:2,GT:3,EQ:3,OUT:1,SEND:1,PIX:3,CLR:0,SKIP:1};
@@ -129,7 +133,7 @@ export function inspect(p){
  const available=force*60/rpm+(kinds.has('pumpe')?15:0);
  const need=torque+load;
  const transport=kinds.has('greifer')||kinds.has('magnet');
- const fault=transport&&!motors?'Motor fehlt':transport&&kinds.has('magnet')&&!kinds.has('greifer')&&!['Eisen','Stahl'].includes(material(p.cargo).group)?'Ladung ist nicht magnetisch':motors&&need>available?'Überlast · Untersetzung erhöhen oder Masse reduzieren':'';
+ const fault=kinds.has('propeller')&&!motors?'Propeller braucht einen Motor':transport&&!motors?'Motor fehlt':transport&&kinds.has('magnet')&&!kinds.has('greifer')&&!['Eisen','Stahl'].includes(material(p.cargo).group)?'Ladung ist nicht magnetisch':motors&&need>available?'Überlast · Untersetzung erhöhen oder Masse reduzieren':'';
  return {kg,need,available,rpm,ratios,bill,motors,joints,transport,fault,rows:compile(p.code),cpu:kinds.has('chip'),cycle:Math.max(1,180/rpm)};
 }
 export function cleanPlan(raw){

@@ -143,17 +143,29 @@ export function waterStep50(s,w,v,dt,rain,fluid){
 }
 const rigInfo=new WeakMap();
 export function machineStep50(s,v,o,dt,p,rain,w){
- let info=rigInfo.get(o);if(!info){info=inspect(o.plan);rigInfo.set(o,info);}const vm=o.vm??={},wheel=v.items.find(t=>t.kind==='wheel'&&t.power>=.25&&distance(t,o)<8);
+ let info=rigInfo.get(o);if(!info){
+   info=inspect(o.plan);
+   const count=k=>o.plan.parts.filter(t=>t.kind===k).length;
+   info.panels=count('solar');info.battery=count('akku')*60;info.fans=count('propeller');info.pump=count('pumpe');
+   rigInfo.set(o,info);
+ }const vm=o.vm??={},wheel=v.items.find(t=>t.kind==='wheel'&&t.power>=.25&&distance(t,o)<8);
  const visible=distance(p,o)<5,rot=o.rot||0,[dx,dz]=DIRS[rot],x=Math.floor(o.x),z=Math.floor(o.z);
  const src=w?.at(x-dx,z-dz),dst=w?.at(x+dx,z+dz),k=o.plan.cargo;
  const count=b=>b?.store?.[k]??b?.buf?.[k]??0;
  if(info.cpu)run(info.rows,vm,{BEWEGUNG:+visible,DEPOT:0,HINTEN:count(src),VORNE:count(dst),LICHT:Math.round((w?.daylight??1)*100),REGEN:Math.round(100*rain),TASTE:+!!o.key,TEMP:Math.round(o.temp||20),FUNK:v.signals?.[o.plan.channel]||0});
  if(vm.send&&o.active)(v.next??={})[o.plan.channel]=vm.send;o.key=false;
  const demand=dt*.35*Math.max(1,info.motors);
- if(o.active&&o.power<demand&&!wheel&&(s.creative||s.inv.kohle>0)){if(!s.creative)s.inv.kohle--;o.power+=60;}
- const source=wheel||o;
- o.running=o.active&&(!info.cpu||vm.on)&&source.power>=demand&&o.wear<100&&(o.temp||0)<104;
- if(o.running){source.power-=demand;o.wear=Math.min(100,o.wear+dt*(.009+info.need*.0002));}
+ const sunlight=Math.max(0,(w?.daylight??1)-.1)*(1-rain*.6);
+ const pv=info.panels*.56*dt*sunlight;
+ const enabled=o.active&&(!info.cpu||vm.on)&&o.wear<100&&(o.temp||0)<104;
+ const load=enabled?Math.max(0,demand-pv):0;
+ o.charge=Math.min(info.battery,(o.charge||0)+Math.max(0,pv-(enabled?demand:0)));
+ const need=Math.max(0,load-o.charge);
+ const source=wheel&&wheel.power>=need?wheel:o;
+ if(source===o&&need>o.power&&!info.panels&&(s.creative||s.inv.kohle>0)){if(!s.creative)s.inv.kohle--;o.power+=60;}
+ o.running=enabled&&source.power>=need;
+ if(o.running)o.charge=Math.max(0,o.charge-load);
+ if(o.running){source.power-=need;o.wear=Math.min(100,o.wear+dt*(.009+info.need*.0002));}
  o.temp=Math.max(18,(o.temp||20)+dt*((o.running?2.6*info.motors:0)-((o.temp||20)-18)*(.055+.04*rain)));
  if(o.plan.parts.some(q=>q.kind==='luft')){
    o.air=Math.max(0,Math.min(1,(o.air||0)+dt*(o.running?.24:-.1)));
@@ -161,6 +173,19 @@ export function machineStep50(s,v,o,dt,p,rain,w){
  const torque=o.running?(o.air??1)*Math.min(1,info.available/Math.max(1,info.need)):0;
  o.omega=((o.omega||0)+dt*torque*3)/(1+dt*(3+o.wear*.01));
  o.phase+=dt*o.omega;
+ if(info.fans){
+   o.flow=0;
+   if(o.running){
+     const speed=Math.min(2,Math.abs(o.omega)*info.fans*info.rpm/60);
+     if(info.pump){
+       const a=v.items.find(b=>b.id===o.inlet),b=v.items.find(b=>b.id===o.outlet);
+       if(a&&b&&a!==b&&a.active&&b.active&&waterTypes.includes(a.kind)&&waterTypes.includes(b.kind)&&distance(a,o)<=12&&distance(b,o)<=12){
+         const amount=Math.max(0,Math.min(a.storage,8-b.storage,dt*speed*.6*Math.max(0,1-Math.max(0,b.y-a.y)/12)));
+         a.storage-=amount;b.storage+=amount;o.flow=amount/dt;
+       }
+     }else for(const t of v.items)if(t.kind==='rig'&&distance(t,o)<=6&&t.temp>18)t.temp=Math.max(18,t.temp-dt*speed*5);
+   }
+ }
  if(o.running&&o.plan.parts.some(q=>q.kind==='fuss'))o.stride=Math.sin(o.phase*.9)*1.25;
  if(o.running&&info.transport&&src&&dst&&src!==dst&&!src.broken&&!dst.broken&&!src.flooded&&!dst.flooded&&w.accepts(dst,k)){
    o.elapsed=(o.elapsed||0)+dt;

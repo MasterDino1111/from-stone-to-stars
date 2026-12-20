@@ -1,3 +1,4 @@
+import {rehouse90} from './neighborhood90.js';
 import {applicants,contract,wishes,offer,roles,buildSite,findPlot,example} from './district.js';
 import {city,occupants,news,surname,price,rent,tenant} from './town40.js';
 import {spend} from './research36.js';
@@ -50,7 +51,7 @@ export function market42(s,d,elapsed){
    if(b.wait42<=15&&!b.visit42){b.visit42=true;changed=true;news(c,'Besichtigung · '+b.name);}
    if(b.wait42>0)continue;
    const taken=new Set(d.sites.flatMap(o=>occupants(o).map(f=>f.i)));
-   const candidates=wishes.map((_,i)=>i).filter(i=>!d.paid[i]&&!taken.has(i)&&!d.sites.some(o=>o.bid?.i===i)).sort((i,j)=>b.offer42[j]-b.offer42[i]);
+   const candidates=wishes.map((_,i)=>i).filter(i=>!d.paid[i]&&!taken.has(i)&&!c.wait90?.some(f=>f.i===i)&&!d.sites.some(o=>o.bid?.i===i)).sort((i,j)=>b.offer42[j]-b.offer42[i]);
    const i=candidates[(b.skip42||0)%candidates.length];
    b.wait42=30;b.visit42=false;changed=true;
    if(b.listing===2){
@@ -58,6 +59,8 @@ export function market42(s,d,elapsed){
      continue;
    }
    if(taken.size>=64)continue;
+   const returning=rehouse90(c,b,taken,d.months);
+   if(returning){news(c,name42(returning.i)+' hat wieder eine Wohnung · '+b.name);continue;}
    const grown=(c.graduates42||0)>0;
    if(grown)c.graduates42--;
    const id=(grown?null:i)??(c.next42=Math.max(10,(c.next42||9)+1));

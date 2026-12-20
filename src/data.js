@@ -51,7 +51,7 @@ export const BUILDINGS = {
   kiste: { name: 'Kiste', size: 1, scale: 1, kind: 'storage', cost: { holz: 4 },
     desc: 'Nimmt alles auf, was hineinläuft. Mit E öffnen und einzelne Stapel verschieben.' },
   holzfaeller: { name: 'Holzfäller-Posten', size: 2, scale: 0.95, kind: 'producer', makes: 'holz', near: 'baum', radius: 5, time: 5, cost: { holz: 8, stein: 3 },
-    desc: 'Fällt alle 5 Sekunden Holz von Bäumen in der Nähe (5 Felder).' },
+    desc: 'Erntet alle 5 Sekunden ein Holz im Umkreis von 5 Feldern. Bevorzugt volle Bäume. Wartet bei leerem Wald auf Nachwuchs.' },
   steinbruch: { name: 'Steinbruch', size: 2, scale: 0.95, kind: 'producer', makes: 'stein', near: 'fels', radius: 5, time: 6, cost: { holz: 8, stein: 4 },
     desc: 'Bricht alle 6 Sekunden Stein aus Felsen in der Nähe.' },
   erzmine: { name: 'Erzmine', size: 2, scale: 0.95, kind: 'producer', makes: 'erz', near: 'erz', radius: 5, time: 7, cost: { stein: 12, kohle: 4 },

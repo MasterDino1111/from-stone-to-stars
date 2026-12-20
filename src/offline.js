@@ -7,6 +7,8 @@ export function offlineRoutes(w){
  for(const b of w.buildings){
    if(list.length===256)break;
    const d=b.def;
+   // The batch snapshot has no per-tree balances. Only a running world can debit them.
+   if(d.near==='baum')continue;
    if(!live(b)||!['producer','crafter'].includes(d.kind)||!d.makes||!(d.time>0)||d.near&&!b.hasSource||b.out.length)continue;
    let next=w.at(...w.outTile(b)),steps=0;
    while(next?.def.kind==='belt'&&!next.item&&live(next)&&!next.def.turn&&!next.def.cross&&next.type!=='weiche'&&next.type!=='filter'&&steps++<20)next=w.at(...w.outTile(next));

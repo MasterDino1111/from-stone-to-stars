@@ -13,6 +13,11 @@ import { height, isWater, inIsland } from './terrain.js';
 
 const key = (x, z) => x + ',' + z;
 
+export function wood90(max,age){
+  const scale=.35+.65*Math.sqrt(Math.max(0,Math.min(age,14400))/14400);
+  return Math.max(1,Math.floor(max*scale*scale));
+}
+
 export class World {
   constructor(scene, models) {
     this.scene = scene; this.models = models;
@@ -50,20 +55,22 @@ export class World {
     return n;
   }
   setTreeAge(n,age=14400) {
+    const harvested=this.saplings70.has(n)?wood90(n.max,n.age70)-n.amount:n.max-n.amount;
     n.age70=Math.min(14400,Math.max(0,age));
+    n.amount=Math.max(1,wood90(n.max,n.age70)-Math.max(0,harvested));
     n.obj.scale.setScalar(n.baseScale*(.35+.65*Math.sqrt(n.age70/14400)));
     n.obj.updateMatrix();
     if(n.age70>=14400)this.saplings70.delete(n);
     else if(!this.saplings70.has(n))this.saplings70.add(n);
   }
-  harvest(n) {
+  harvest(n,automatic=false) {
     if (n.amount <= 0) return null;
     n.amount--;
     if(n.type!=='baum'&&n.amount>0){
       n.obj.scale.y=n.baseScale*(.45+.55*n.amount/n.max);
       n.obj.scale.x=n.baseScale*(.68+.32*n.amount/n.max);
     }
-    if (n.amount <= 0) { n.regrow = 50; this.depleted.add(n);this.resourceVersion++;this.onDeplete(n); }
+    if (n.amount <= 0) { this.saplings70.delete(n); n.regrow = 50; this.depleted.add(n);this.resourceVersion++;this.onDeplete(n,automatic); }
     return NODE_ITEM[n.type];
   }
   removeNode(n) { this.depleted.delete(n);this.resourceVersion++;n.removed = true; n.amount = 0; n.regrow = 1e12; n.obj.visible = false; this.nodeTiles.delete(key(n.x, n.z)); this.onDeplete(n, true); }
@@ -430,7 +437,18 @@ export class World {
           b.hasSource=this.nodesNear(d.near,b.x+d.size/2,b.z+d.size/2,d.radius).length>0;
         }
         b.working=!halt&&(!d.near||b.hasSource)&&b.out.length<5;
-        if (b.working) { b.timer += bdt; if (b.timer >= d.time) { b.timer = 0; b.out.push(d.makes);recordOutput(b,this.meterTime,d.makes); } }
+        if (b.working) {
+          b.timer+=bdt;
+          if(b.timer>=d.time){
+            b.timer=0;
+            if(d.near==='baum'&&!this.remote){
+              const trees=this.nodesNear('baum',b.x+d.size/2,b.z+d.size/2,d.radius);
+              const tree=trees.reduce((best,t)=>!best||t.amount>best.amount?t:best,null);
+              if(!tree||!this.harvest(tree,true))continue;
+            }
+            b.out.push(d.makes);recordOutput(b,this.meterTime,d.makes);
+          }
+        }
       } else if (d.kind === 'crafter') {
         const ready = !halt && Object.entries(d.input).every(([k, v]) => (b.buf[k] || 0) >= v) && b.out.length < 5;
         b.working = ready;
@@ -562,7 +580,7 @@ export class World {
   serialize() {
     return {
       buildings: this.buildings.map(b => ({ id: b.id, t: b.type, x: b.x, z: b.z, r: b.rot, kitT:b.kitT,dir:b.item?.dir,up:b.up,level:b.level,windowOpen:b.type==="schiebefenster"&&b.open,charge:b.charge,rule:b.rule,jobs:b.jobs,recipe:b.recipe, item: b.item?.type || null, prog:b.item?.prog||0,side:!!b.side, buf: b.buf, out: b.out, store: b.store, timer: b.timer, broken: !!b.broken })),
-      wv: 3, nodes: this.nodes.map(n => n.amount>0&&this.saplings70.has(n)?[n.amount,0,Math.floor(n.age70)]:[n.amount, Math.min(9999, Math.round(n.regrow))]),
+      wv: 3, nodes: this.nodes.map(n => n.amount>0&&this.saplings70.has(n)?[n.max-wood90(n.max,n.age70)+n.amount,0,n.age70]:[n.amount, Math.min(9999, Math.round(n.regrow))]),
     };
   }
   load(data) {

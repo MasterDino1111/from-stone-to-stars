@@ -1,5 +1,7 @@
 # Changelog
 
+- v9.0 – Die lebendige Welt. Grössenabhängige Holzvorräte, Menüs mit Suche, Solartechnik im Erfinderstudio, Freiflug, Wandsegmente, Grundstückspreise, Wohnungssuche, Wetter im Verkehr und Hasennachwuchs.
+
 - v8.0.1 – Nachwachsende Bäume behalten ihre Grösse in beiden Fernansichten. Das Alter wird beim Laden sofort angewendet und im Koop übertragen.
 
 - v8.0 – Aufbruch ins All. Begehbare Raumstationen mit zwölf Modultypen, Jetpack, Asteroidenbergbau, Crewversorgung, Orbitalwerft und vier Expeditionen.

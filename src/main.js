@@ -40,6 +40,8 @@ import {transport} from './traffic41.js';
 import {resumeCity} from './civic41.js';
 import {civ,tick60,catchUp} from './civil60.js';
 import {visit80} from './space80.js';
+import {tracks90} from './tracks90.js';
+import {hub90} from './hub90.js';
 import {step80} from './orbit80.js';
 import {atelier} from './atelier50.js';
 import {draw50} from './build50.js';
@@ -202,6 +204,7 @@ function sink(obj, base) { let t = 0; return dt => { t += dt; obj.scale.setScala
 function treeFall(n, axis) {
   const obj = n.obj; let ang = 0, vel = 0.15, t = 0, bounced = false; const q0 = obj.quaternion.clone();
   return dt => {
+    if(n.amount>0)return false;
     t += dt;
     if (ang < 1.5) { vel += Math.sin(ang + 0.05) * 3.2 * dt; ang = Math.min(1.5, ang + vel * dt); }
     else if (!bounced) { bounced = true; vel = -vel * 0.15; const cx = n.x + .5, cz = n.z + .5, gy = height(cx, cz);
@@ -1049,7 +1052,7 @@ function findTarget() {
   else if (best.treasure) txt = 'Hier ist etwas vergraben: graben!';
   else if (best.fire !== undefined) txt = 'Feuer löschen!';
   else if (best.capsule) txt = state.capsuleFixed ? 'Kapsel: repariert, LUMA hat volle Kraft' : 'Kapsel reparieren: ' + Object.entries(CAPSULE_NEED).map(([k, v]) => `${ITEMS[k].name} ${state.capsule[k]}/${v}`).join(', ');
-  else if (best.node) txt = { baum: 'Holz sammeln', fels: 'Stein abbauen', erz: 'Erz abbauen', sand: 'Sand schaufeln', zinn: 'Zinnerz abbauen', magnetit: 'Eisenerz abbauen' }[best.node.type];
+  else if (best.node) txt = { baum: 'Holz sammeln · '+best.node.amount+' übrig', fels: 'Stein abbauen', erz: 'Erz abbauen', sand: 'Sand schaufeln', zinn: 'Zinnerz abbauen', magnetit: 'Eisenerz abbauen' }[best.node.type];
   else if (best.building.broken) txt = best.building.fixer ? `${best.building.fixer.name} repariert ${best.building.def.name} (${Math.round((best.building.fixProg || 0) * 100)} %) · selbst reparieren: 2 Holz, 2 Stein` : `${best.building.def.name} ist kaputt: reparieren (2 Holz, 2 Stein)`;
   else if (best.building.flooded) txt = `${best.building.def.name} ist überflutet und wartet, bis das Wasser sinkt`;
   else { const b = best.building, d = b.def;
@@ -1156,7 +1159,7 @@ function interact(t = target) {
     // face the target and swing
     player.face = Math.atan2(-(cz - player.pos.z), cx - player.pos.x); player.swing = 1;
     if (n.amount <= 0) return;
-    const k = NODE_ITEM[n.type]; pfx?.use(n.type);
+    pfx?.use(n.type);
     player.handTool=n.type==='baum'?1:2;player.strike={x:cx,y:gy+(n.type==='baum'?1:.4),z:cz};
     if (coop.isGuest) coop.send('act', { a: { a: 'harvest', i: n.idx } }); else { world.harvest(n); hostEv({ a: 'harvest', i: n.idx, by: coop.id }); }
     player.coolUntil = performance.now() + 420;
@@ -1165,10 +1168,7 @@ function interact(t = target) {
     else if (n.type === 'baum') { sound.chop(cx, hitY, cz); particles.chips(cx, hitY, cz, '#C99560', 10); particles.leaves(cx, gy + 2.6, cz, 4); }
     else { sound.clink(cx, hitY, cz); particles.chips(cx, hitY, cz, n.type === 'erz' ? '#D98A4E' : '#B3AEA4', 10); particles.glow.spawn({ x: cx, y: hitY, z: cz, vx: (Math.random() - .5) * 3, vy: 2, vz: (Math.random() - .5) * 3, life: 0.4, size: 0.05, g: 6, r: 1, gg: 0.8, b: 0.4, a: 1 }); }
     if (n.amount > 0) anims.push(wobble(n.obj));
-    const toP = new THREE.Vector3(player.pos.x - cx, 0, player.pos.z - cz).normalize();
-    physics.spawn(k, { x: cx + toP.x * 0.7, y: hitY + 0.3, z: cz + toP.z * 0.7 }, { x: toP.x * 2 + (Math.random() - .5), y: 3.5, z: toP.z * 2 + (Math.random() - .5) });
-    v10?.harvestBonus(k, { x: cx + toP.x * 0.6, y: hitY, z: cz + toP.z * 0.6 });
-    if (jobOf(null) === 'sammler' && Math.random() < 0.4) physics.spawn(k, { x: cx + toP.x * 0.5, y: hitY + 0.5, z: cz + toP.z * 0.5 }, { x: toP.x * 1.5 + (Math.random() - .5), y: 4, z: toP.z * 1.5 + (Math.random() - .5) });
+    if(!coop.isGuest)dropHarvest90(n);
     return;
   }
   player.coolUntil = performance.now() + 250;
@@ -1362,6 +1362,13 @@ const SCOPE_FACTS = [
   'LUMA: „Der Mond ist 384 000 km entfernt. Licht braucht nur etwas mehr als eine Sekunde dafür.“',
 ];
 // visual + sound feedback when someone hits a resource node
+function dropHarvest90(n){
+    const k=NODE_ITEM[n.type],cx=n.x+.5,cz=n.z+.5,hitY=height(cx,cz)+(n.type==='baum'?1:.4);
+    const toP = new THREE.Vector3(player.pos.x - cx, 0, player.pos.z - cz).normalize();
+    physics.spawn(k, { x: cx + toP.x * 0.7, y: hitY + 0.3, z: cz + toP.z * 0.7 }, { x: toP.x * 2 + (Math.random() - .5), y: 3.5, z: toP.z * 2 + (Math.random() - .5) });
+    v10?.harvestBonus(k, { x: cx + toP.x * 0.6, y: hitY, z: cz + toP.z * 0.6 });
+    if (jobOf(null) === 'sammler' && Math.random() < 0.4) physics.spawn(k, { x: cx + toP.x * 0.5, y: hitY + 0.5, z: cz + toP.z * 0.5 }, { x: toP.x * 1.5 + (Math.random() - .5), y: 4, z: toP.z * 1.5 + (Math.random() - .5) });
+}
 function hitFx(n) {
   const cx = n.x + .5, cz = n.z + .5, gy = height(cx, cz), hitY = n.type === 'baum' ? gy + 1.0 : gy + 0.4;
   if (n.type === 'baum') { sound.chop(cx, hitY, cz); particles.chips(cx, hitY, cz, '#C99560', 10); } else { sound.clink(cx, hitY, cz); particles.chips(cx, hitY, cz, n.type === 'erz' ? '#D98A4E' : '#B3AEA4', 10); }
@@ -1386,7 +1393,7 @@ function countMade() {
 // ------------------------------------------------------------------ input
 const shown = id => !$(id).classList.contains('hidden');
 addEventListener('keydown', e => {
-  if(document.querySelector('#atelier50[open],.mobilePrefs[open],#projects34[open],#life36[open],#city37[open],#free37[open]')||document.getElementById('pocket')?.open||document.getElementById('academy')?.open||document.getElementById('studio')?.open)return;
+  if(document.querySelector(' #hub90[open],#atelier50[open],.mobilePrefs[open],#projects34[open],#life36[open],#city37[open],#free37[open]')||document.getElementById('pocket')?.open||document.getElementById('academy')?.open||document.getElementById('studio')?.open)return;
   if(document.getElementById('garage')?.open||$('controls21').open||$('factoryBook').open)return;
   if($('warehouse').open){
     if(e.code==='Escape'){e.preventDefault();$('warehouse').close();}
@@ -2131,7 +2138,11 @@ function applySync(p) {
   }
   const ages=new Map(p.ages||[]);
   p.n.forEach((a, i) => { if(p.delta)[i,a]=a; const n = world.nodes[i]; if (!n) return;
-    if(n.type==='baum'&&a>0&&p.ages&&(!p.delta||ages.has(i)||n.amount<=0))world.setTreeAge(n,ages.get(i));
+    if(n.type==='baum'&&a>0&&p.ages&&(!p.delta||ages.has(i)||n.amount<=0)){
+      const previous=n.amount;
+      world.setTreeAge(n,ages.get(i));
+      n.amount=previous; // packet below carries the authoritative remaining amount
+    }
     if (n.amount > 0 && a <= 0) { world.depleted.add(n);world.resourceVersion++;n.amount = a; n.regrow = 50; world.onDeplete(n, true); }
     else if (n.amount <= 0 && a > 0) { world.depleted.delete(n);world.resourceVersion++;n.amount = a; world.onRegrow(n); } else n.amount = a; });
   if (Math.abs(sky.time - p.time) > 3) sky.time = p.time;
@@ -2147,7 +2158,11 @@ function applyEv(e) {
   if(e.a==='erosion'){v10?.erosion(e.x,e.z);return;}
   if(e.a==='refresh'&&e.to===coop.id)stamina=1;
   if (e.a === 'dig') { if (e.by !== coop.id) v10?.remoteDig(e); return; }
-  if (e.a === 'harvest') { const n = world.nodes[e.i]; if (!n || n.amount <= 0) return; world.harvest(n); if (e.by !== coop.id) hitFx(n); }
+  if (e.a === 'harvest') {
+    const n=world.nodes[e.i];if(!n)return;
+    if(coop.isGuest&&e.by===coop.id)dropHarvest90(n);
+    if(n.amount>0){world.harvest(n);if(e.by!==coop.id)hitFx(n);}
+  }
   if (e.a === 'place' && !world.byId(e.id)) { if (!BUILDINGS[e.t]) { const bl = e.block; if (!bl) return; registerBlock(bl, addModel); (state.blocks ||= []).push(bl); } if (world.canPlace(e.t, e.x, e.z)) return; world.place(e.t, e.x, e.z, e.r, null, e.id); }
   if (e.a === 'rot') { const b = world.byId(e.id); if (b) world.setRot(b, e.r); }
   if (e.a === 'remove') { const b = world.byId(e.id); if (b) world.remove(b); }
@@ -2388,6 +2403,7 @@ function renderGfx() {
 }
 function initMenus() {
  for(const b of document.querySelectorAll('[data-section]'))b.onclick=()=>showSection(b.dataset.section);
+  hub90(open50,book30);
   $('goal').onclick=()=> $('goal').classList.toggle('mini');
   $('researchSearch').oninput=renderLuma; $('researchFilter').onchange=renderLuma;
   renderGfx();
@@ -2474,6 +2490,7 @@ function reportErr(e) {
 }
 const safe = fn => { try { fn(); } catch (e) { reportErr(e); } };
 let regionTick=0,systemTick=0;
+let tyreTracks;
 function frame(dt, time, draw = true) {
   if((!running||!player?.vehicle)&&!$('speed36').hidden)$('speed36').hidden=true;
   if(running&&(regionTick-=dt)<=0){
@@ -2598,6 +2615,7 @@ function frame(dt, time, draw = true) {
       systemTick=0;
     }
     visualSystems(world,state,dt);drawRigs(world,state,dt);showTunnels(world,state);drawLife(world,state,dt,particles,seasonInfo.winter);drawDistrict(world,state,player.pos,dt);streetLife(world,state,player.pos,dt,time);draw50(world,state,player.pos,time,dt);liftPanel(world,player,places?.kind||photo||mode);
+    if(draw&&!dedicated37)(tyreTracks??=tracks90(scene))(player,state.journey.world50?.snow||0,!!places.kind);
     if(!places.kind)snowSlide(world,player,dt,seasonInfo.winter,sky.rain,particles,toast);
     if (!coop.isGuest) countMade();
     });

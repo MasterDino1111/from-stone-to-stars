@@ -6,6 +6,8 @@ import './space80.css';
 
 const clamp=T.MathUtils.clamp;
 export function visit80(s,o,commit,exit){
+ const landing=new T.Vector3(),target90=new T.Vector3();
+ let inside=false,scanned=false;
  const a=station80(o),view=sky80(),{camera,scene,pilot,rocks}=view,el=document.createElement('dialog');
  const canvas=document.querySelector('body>canvas');
  el.id='orbit80';
@@ -35,7 +37,11 @@ export function visit80(s,o,commit,exit){
  function go(m){
    mode=m;until=0;drag=null;next=0;velocity.setScalar(0);
    for(const k of Object.keys(keys))delete keys[k];
-   if(m==='walk'){pos.set(0,1.63,.6);yaw=0;pitch=0;}
+   if(m==='flight'){
+     const dock=a.rooms.find(t=>t.k==='dock');
+     landing.set(dock.x*6,8,dock.z*6);pos.copy(landing);pitch=0;yaw=0;
+     scanned=false;inside=false;
+   }else if(m==='walk'){pos.set(0,1.63,.6);yaw=0;pitch=0;}
    else if(m==='eva'){pos.set(0,7,5);yaw=0;pitch=.14;}
    else {yaw=.61;pitch=.54;zoom=1;}
    if(m==='build')target=slots(a)[0];
@@ -44,15 +50,20 @@ export function visit80(s,o,commit,exit){
  function render(){
    nav.replaceChildren();tray.replaceChildren();tray.hidden=true;
    el.dataset.mode=mode;
-   const walk=mode==='walk',eva=mode==='eva',moving=walk||eva;
-   pad.hidden=!moving;fly.hidden=!eva;
+   const walk=mode==='walk',eva=mode==='eva',flying=mode==='flight',moving=walk||eva||flying;
+   pad.hidden=!moving;fly.hidden=!(eva||flying);
    if(mode!=='map')button(nav,'‹ Übersicht',()=>go('map'));
    if(mode==='map'){
      button(nav,'＋ Bauen',()=>go('build'),true);
      button(nav,'Betreten',()=>go('walk'));button(nav,'Jetpack',()=>go('eva'));
      button(nav,'Betrieb',()=>go('ops'));button(nav,'Missionen',()=>go('missions'));
    }
-   if(moving){
+   if(flying){
+     button(nav,'Anpeilen',guide);
+     button(nav,'Bremsen',()=>velocity.setScalar(0));
+     button(nav,inside?'Aussenansicht':'Cockpit',()=>{inside=!inside;render();});
+     button(nav,'Andocken',dock90,true);
+   }else if(moving){
      button(nav,walk?'Zum Ausgang':'Zur Schleuse',()=>go(walk?'eva':'walk'));
      if(eva){
        button(nav,'Anpeilen',aim);
@@ -101,11 +112,31 @@ export function visit80(s,o,commit,exit){
      head('Expeditionen · '+a.visits.length+' / 4');
      note('Die Crew sammelt Forschungspunkte im Labor. Die Sternwarte verdoppelt das Tempo. Pro Flug brauchst du 2 Treibstoff.');
      if(!a.ship){note('Werft · 3 Titan, 8 Stahl, 3 Chips, 3 Motoren');doIt('AURORA bauen','ship');}
+     if(a.ship&&!a.flight&&grid80(o).n.dock){
+       note('Freiflug · Fliege zur goldenen Titanprobe und zurück. Unter 3 m/s andocken. Übersicht ruft das Schiff automatisch zurück.');
+       button(tray,'Selbst fliegen',()=>go('flight'),true);
+     }
      routes80.forEach(([n,d,f],i)=>doIt((a.visits.includes(i)?'✓ ':'')+n+' · '+d+' s · '+f+' FP','launch',i));
      head('Planetennetz');
      const sel=tag(tray,'select','');worlds.forEach((name,i)=>tag(sel,'option',name).value=i);
      for(const [label,kind] of [['Handelsflug','cargo'],['Erstkontakt','signal'],['Terraforming','climate']])button(tray,label,()=>change(mission50(s,kind,lab(s).orbit.indexOf(o),+sel.value)));
    }
+ }
+ function guide(){
+   if(!scanned){
+     const t=rocks.find((r,i)=>i%3===0&&!(a.taken?.[i]>a.time));
+     if(t)target90.copy(t.position);
+   }
+   const d=dir.subVectors(scanned?landing:target90,pos).normalize();
+   yaw=Math.atan2(-d.x,-d.z);pitch=-Math.asin(d.y);
+   velocity.setScalar(0);
+ }
+ function dock90(){
+   if(landing.distanceTo(pos)>3||velocity.length()>3)return say('Abstand und Tempo unter 3 bringen');
+   if(scanned&&a.time>=(a.nextSample||0)){
+     a.nextSample=a.time+120;a.stock.titan=(a.stock.titan||0)+1;a.science+=5;
+     commit();go('map');say('Andocken gelungen · 1 Titan und 5 FP');
+   }else{go('map');say('Sicher angedockt');}
  }
  function aim(){
    if(!nearest)return say('Alle Proben geborgen. Später wiederkommen.');
@@ -125,7 +156,7 @@ export function visit80(s,o,commit,exit){
    if(e.code==='Escape')return;
    if(e.target.tagName==='SELECT')return;
    if(e.code==='KeyE'&&e.type==='keydown'&&!e.repeat){
-     if(mode==='walk')go('ops');else if(mode==='eva')collect();
+     if(mode==='flight')dock90();else if(mode==='walk')go('ops');else if(mode==='eva')collect();
    }
    if(e.code==='Space'||e.code.startsWith('Arrow'))e.preventDefault();
    keys[e.code]=e.type==='keydown';
@@ -148,7 +179,7 @@ export function visit80(s,o,commit,exit){
    if(drag?.id!==e.pointerId)return;
    yaw=drag.yaw-(e.clientX-drag.x)*.007;
    const d=(e.clientY-drag.y)*.006;
-   pitch=mode==='walk'||mode==='eva'?clamp(drag.pitch+d,-1.44,1.44):clamp(drag.pitch+d,-.75,1.53);
+   pitch=mode==='walk'||mode==='eva'||mode==='flight'?clamp(drag.pitch+d,-1.44,1.44):clamp(drag.pitch+d,-.75,1.53);
  };
  el.onpointercancel=()=>drag=null;
  el.onpointerup=e=>{
@@ -179,7 +210,21 @@ export function visit80(s,o,commit,exit){
    const axis=(a,b)=>Number(!!keys[a])-Number(!!keys[b]);
    yaw+=axis('ArrowLeft','ArrowRight')*dt*1.7;
    pitch=clamp(pitch+axis('ArrowDown','ArrowUp')*dt,-1.44,1.53);
-   if(walk||eva){
+   if(mode==='flight'){
+     const rock=rocks.find((r,i)=>i%3===0&&!(a.taken?.[i]>a.time));
+     if(!rock&&!scanned){go('missions');say('Keine Titanprobe verfügbar');return {scene,camera};}
+     if(rock)target90.copy(rock.position);
+     camera.rotation.set(-pitch,yaw,0,'YXZ');
+     dir.set(axis('KeyD','KeyA'),0,axis('KeyS','KeyW')).applyQuaternion(camera.quaternion);
+     dir.y+=axis('Space','ShiftLeft');
+     velocity.addScaledVector(dir.clampLength(0,1),dt*9).multiplyScalar(Math.exp(-dt*.64)).clampLength(0,13);
+     pos.addScaledVector(velocity,dt).clampLength(0,75);
+     pos.y=Math.max(7.5,pos.y);
+     if(!scanned&&target90.distanceTo(pos)<3.2){scanned=true;say('Probe gescannt · Raumhafen anpeilen');}
+     view.ship.position.copy(pos);view.ship.quaternion.copy(camera.quaternion);
+     view.ship.rotateZ(-axis('KeyD','KeyA')*.23);
+     camera.position.set(0,inside?.4:2,inside?-2.3:8).applyQuaternion(camera.quaternion).add(pos);
+   }else if(walk||eva){
      camera.rotation.set(-pitch,yaw,0,'YXZ');
      dir.set(axis('KeyD','KeyA'),0,axis('KeyS','KeyW'));
      if(eva)dir.applyQuaternion(camera.quaternion);else dir.applyAxisAngle(up,yaw);
@@ -222,13 +267,14 @@ export function visit80(s,o,commit,exit){
      if(mode==='ops')$('.stock80').textContent=cost50(a.stock)||'Noch keine Ladung. Drohnenhangar und Werft arbeiten mit Strom und Crew.';
      read.classList.toggle('warn',!g.live||a.air<25||a.rooms.some(m=>m.fault));
      let hint=mode==='build'?parts80[pick][3]+' · '+(s.creative?'Kreativ':cost50(parts80[pick][1]))+' · + wählen':walk?'WASD oder Pfeile am Bildschirm · Ziehen zum Umsehen':eva?'Jetpack · Leertaste ↑  Shift ↓'+(nearest?' · Probe '+nearest.distance.toFixed(1)+' m':''):mode==='map'?a.rooms.length+' Module · Ziehen zum Drehen':'';
+     if(mode==='flight')hint=(scanned?'Hafen':'Titan')+' · '+pos.distanceTo(scanned?landing:target90).toFixed(1)+' m · '+velocity.length().toFixed(1)+' m/s'+(a.nextSample>a.time?' · Probenpause '+Math.ceil(a.nextSample-a.time)+' s':'');
      if(mode==='map'&&a.next-a.time<45&&!(g.n.shield&&g.live))hint='Mikrometeoriten in '+Math.ceil(a.next-a.time)+' s · Schutzfeld aktivieren';
      if(mode==='map'&&a.rooms.some(m=>m.fault))hint='Modul beschädigt · Betrieb → Reparieren';
      if(mode==='map'&&!g.live)hint='Strommangel · Speicher oder Solarflügel ergänzen';
      if((mode==='map'||mode==='missions')&&a.flight)hint=routes80[a.flight.i][0]+' · Rückkehr in '+Math.ceil(a.flight.left)+' s';
      if(clock>=until)tip.textContent=hint;
    }
-   if(draw){view.animate(a,clock,mode,target);return {scene,camera};}
+   if(draw){view.animate(a,clock,mode,target);if(mode==='flight'&&inside)view.ship.visible=false;return {scene,camera};}
  }
  rebuild();render();
  return {frame,close};

@@ -1,3 +1,4 @@
+import {quote90,wall90} from './neighborhood90.js';
 import {prepare80} from './orbit80.js';
 import {height,isWater} from './terrain.js';
 import {lab,floor50,facilities,forms,skins50,waterTypes,distance,cost50,normalize50,parse50,install50,place50,pipe50,orbit50,launch50,mission50,worlds,log} from './world50.js';
@@ -67,6 +68,13 @@ export function atelier(s,w,p,fluid,commit,studio,garage,watch,cellar,visit,spac
          }
        };
      }
+     const endX=field('Wandende X (mm)',1,part.dx+part.length),endZ=field('Wandende Z (mm)',1,part.dz);
+     btn('Wand von X/Z bis Wandende',()=>{
+       const end={dx:endX.valueAsNumber,dz:endZ.valueAsNumber};
+       const result=install50(s,w,p,[wall90(part,end.dx,end.dz)]);
+       if(result.endsWith('montiert'))Object.assign(part,end);
+       return result;
+     });
      btn('Montieren',()=>install50(s,w,p,[part]));
      btn('Keller · 20 Stein + 8 Balken',cellar);
      btn('Raum mit Satteldach',()=>{
@@ -83,13 +91,15 @@ export function atelier(s,w,p,fluid,commit,studio,garage,watch,cellar,visit,spac
      btn('Leeren',()=>{code='';return 'Neuer Plan';});
      v.templates.forEach((a,i)=>btn('Plan '+(i+1)+' · '+a.length,()=>{code='BAU5-'+JSON.stringify(a);return 'Plan geladen';}));
      const id=Math.floor(p.pos.x/12)+','+Math.floor(p.pos.z/12),i=v.plots.indexOf(id);
-     card('Parzelle '+id,'12 × 12 m · Handel im Grundbuch. Bauen bleibt frei.');
-     btn(i<0?'Kaufen · 1’000':'Verkaufen · 900',()=>{
-       if(i>=0){v.plots.splice(i,1);s.money+=900;return 'Verkauft';}
-       if(s.money<1000)return 'Zu wenig Taler';s.money-=1000;v.plots.push(id);return 'Gekauft';
+     const price=quote90(id,d,w);
+     card('Parzelle '+id,'12 × 12 m · '+price.services+' Einrichtungen · '+price.roads+' Strassenfelder · Abgase senken den Wert. Bauen bleibt frei.');
+     btn(i<0?'Kaufen · '+price.value:'Verkaufen · '+price.sale,()=>{
+       if(i>=0){v.plots.splice(i,1);s.money+=price.sale;return 'Verkauft';}
+       if(s.money<price.value)return 'Zu wenig Taler';s.money-=price.value;v.plots.push(id);return 'Gekauft';
      });
    }
    if(page===2){
+     card('Solartechnik','Solarzellen ersetzen die Kohlezufuhr. Akkus speichern Überschüsse. Ein Propeller kühlt Maschinen im Umkreis von 6 m. Mit Pumpe fördert er Wasser zwischen zwei Anschlüssen.');
      card('Freie Montage','Platziere eine F7-Konstruktion. Eine Turbine im Umkreis von 8 m liefert Energie. Sonst wird Kohle verwendet. Frachtarm zwischen zwei Kisten platzieren. Transport in Blickrichtung, je ein Feld Abstand.');
      const a=field('Entwurf',plans.map(o=>o.name));btn('Aufstellen',()=>place50(s,w,p,'rig',plans[a.value]));
      btn('F7 · Entwerfen',()=>{el.close();studio();});
@@ -105,6 +115,9 @@ export function atelier(s,w,p,fluid,commit,studio,garage,watch,cellar,visit,spac
          log(v,t);return t;
        });
      }
+     const waiting=city(d).wait90||[];
+     card('Wohnungssuche · '+waiting.length,'Bei einer Neuvermietung haben wohnungssuchende Familien Vorrang. Sie behalten ihr Erspartes und bekommen monatlich 80 Taler Unterstützung.');
+     for(const f of waiting)put(box,'p',surname(f.i)+' · '+Math.floor(f.cash)+' Taler');
      facilitiesPanel(false);
    }
    if(page===4){
@@ -172,6 +185,16 @@ export function atelier(s,w,p,fluid,commit,studio,garage,watch,cellar,visit,spac
      if(page===2){
        put(box,'p',(o.running?'In Betrieb':'Ruht')+' · '+(o.moved||0)+' Waren bewegt');
        if(o.plan.parts.some(t=>t.kind==='linse'||t.kind==='sensor'))btn('Kamerabild',()=>{el.close();watch(o);});
+       if(o.plan.parts.some(t=>t.kind==='akku'))put(box,'p','Akku · '+Math.floor(o.charge||0)+' / '+60*o.plan.parts.filter(t=>t.kind==='akku').length+' kJ');
+       if(o.plan.parts.some(t=>t.kind==='propeller')&&o.plan.parts.some(t=>t.kind==='pumpe')){
+         const near=pipes.filter(t=>distance(t,o)<=12);
+         put(box,'p','Förderung · '+(o.flow||0).toFixed(2)+' m³/s · Anschlüsse bis 12 m');
+         if(near.length>1){
+           const sel=(t,id,i)=>field(t,near.map(label),near.some(t=>t.id===id)?near.findIndex(t=>t.id===id):i);
+           const a=sel('Quelle',o.inlet,0),b=sel('Ziel',o.outlet,1);
+           btn('Verbinden',()=>{if(a.value===b.value)return 'Verschiedene Anschlüsse wählen';o.inlet=near[a.value].id;o.outlet=near[b.value].id;return 'Pumpe verbunden';});
+         }
+       }
        btn('Impuls',()=>{o.key=true;return 'TASTE = 1';});
        btn('Warten',()=>{if(!o.wear)return 'Wie neu';if(!spend(s,{schraube:1}))return 'Schraube fehlt';o.wear=0;return 'Gewartet';});
      }

@@ -195,14 +195,14 @@ export function sky80(){
    }
    const dock=a.rooms.find(m=>m.k==='dock');
    ship.visible=!!dock&&!!a.ship;
-   if(ship.visible){
+   if(ship.visible&&mode!=='flight'){
      const lift=a.flight?Math.min(90,a.flight.left*3,(a.time-(a.flight.start??a.time))*3):0;
      ship.position.set(dock.x*6,5.42+lift,dock.z*6);ship.rotation.x=Math.min(1.56,lift*.29);
    }
    for(const r of rocks)r.rotation.set(t*.07,r.position.x+t*.08,0);
  }
  const ray=new T.Raycaster();
- return {scene,camera,rocks,pilot,rebuild,animate,hit(x,y){
+ return {scene,camera,rocks,pilot,ship,rebuild,animate,hit(x,y){
    ray.setFromCamera(new T.Vector2(x,y),camera);
    return ray.intersectObjects(ports,false)[0]?.object.userData.slot;
  },dispose:()=>dispose(scene)};

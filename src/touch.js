@@ -1,3 +1,4 @@
+import {filter90} from './hub90.js';
 import './touch.css';
 import {handy} from './handy.js';
 
@@ -64,6 +65,7 @@ export function setupTouch({keys,cam,press,zoom,book}){
      }
      const slot=document.createComment(id);slots.set(el,slot);el.replaceWith(slot);area.append(el);
    }
+   if(page==='menu')filter90(area);
    if(!panel.open)panel.showModal();
    area.scrollTop=0;
  }

@@ -291,7 +291,8 @@ export function vehicles60(w,s,p,dt,time){
    const site=route[clamp(Math.round(t.d),0,route.length-1)];
    const kind=w.roads41.lookup?.get(key(site.x,site.z))?.kind;
    const limit=kind===1?1.35:kind===10?.24:kind===2||kind===7?.52:1;
-   for(let j=1;j<=4;j++){
+   const wet=Math.min(1,(w.rain40||0)*.65+(s.journey.world50?.snow||0)*.85);
+   for(let j=1;j<=4+Math.round(2*wet);j++){
      const o=route[Math.round(t.d)+direction*j];
      if(!o)break;
      if(w.roads41.lookup?.get(key(o.x,o.z))?.signal&&!green42(time,Math.abs(dx)>.6?0:1)){stop=true;break;}
@@ -299,11 +300,11 @@ export function vehicles60(w,s,p,dt,time){
    for(const [k,q] of traffic){
      if(k===id||time-q.time>.5)continue;
      const x=q.x-prev.x,z=q.z-prev.z,gap=x*dx+z*dz;
-     if(gap>0&&gap<(bus||q.bus?6:4.55)+t.speed*.36&&Math.abs(x*dz-z*dx)<1.5&&Math.cos(q.yaw-prev.yaw)>.3){stop=true;break;}
+     if(gap>0&&gap<(bus||q.bus?6:4.55)+t.speed*(.36+wet*.5)&&Math.abs(x*dz-z*dx)<1.5&&Math.cos(q.yaw-prev.yaw)>.3){stop=true;break;}
    }
    const px=p.x-prev.x,pz=p.z-prev.z;
    if(Math.abs(p.y-(site.y??0))<2&&px*dx+pz*dz>0&&px*dx+pz*dz<4.5&&Math.abs(px*dz-pz*dx)<1.1)stop=true;
-   advanceTrip(t,route,Math.min(dt,.1),request,limit*(1-(c.congestion||0)/150),stop);
+   advanceTrip(t,route,Math.min(dt,.1),request,limit*(1-wet*.38)*(1-(c.congestion||0)/150),stop);
    const pose=tripPose(t,route);
    if(kind===1&&!bus&&mode!=='freight'){
      const wide=routePoint(route,t.d,t.back,3.09);
@@ -389,7 +390,15 @@ export function vehicles60(w,s,p,dt,time){
  const find=id=>d.sites.find(o=>o.id===id);
  for(const [i,l] of c.lines.entries())if(l.type===0)run('line:'+l.from+':'+l.to,find(l.from),find(l.to),true,100+i);
  for(const home of d.sites){
-   for(const f of home.families||[])if(f.car&&f.work)run('ride:'+f.i,home,find(f.work),false,f.i,'work',f.sick||f.holiday===d.months);
+   for(const f of home.families||[])if(f.car&&f.work){
+     const ride=trips['ride:'+f.i],bike=trips['bike:'+f.i];
+     if(hour<6&&!bike?.back&&(!bike||bike.stage==='park'))delete f.commute90;
+     if(hour>=7&&hour<17&&!f.commute90&&!ride?.back&&(!ride||ride.stage==='park')){
+       const path=pathFor(w,home,find(f.work),0);
+       f.commute90=w.rain40<.25&&(s.journey.world50?.snow||0)<.12&&path.length>=3&&path.every(q=>w.roads41.lookup.get(key(q.x,q.z))?.kind===9)?'bike':'car';
+     }
+     run('ride:'+f.i,home,find(f.work),false,f.i,'work',f.commute90==='bike'||f.sick||f.holiday===d.months);
+   }
    for(const f of home.families||[]){
      if(!f.car||f.work||f.friend==null||f.sick||!(f.bond>=65))continue;
      const buddy=d.sites.find(b=>b!==home&&b.families?.some(q=>q.i===f.friend));
@@ -412,7 +421,7 @@ export function vehicles60(w,s,p,dt,time){
    if(origin&&target&&!active.has('rescue:'+origin.id+':'+target.id))run('rescue:'+origin.id+':'+target.id,origin,target,false,15,'visit');
  }
  for(const home of d.sites)for(const f of home.families||[]){
-   if(f.car||!f.work||f.sick||f.holiday===d.months)continue;
+   if((f.car&&f.commute90!=='bike')||!f.work||f.sick||f.holiday===d.months)continue;
    const work=find(f.work),route=pathFor(w,home,work,0);
    if(route.length<3||!route.every(q=>w.roads41.lookup.get(key(q.x,q.z))?.kind===9))continue;
    const id='bike:'+f.i;

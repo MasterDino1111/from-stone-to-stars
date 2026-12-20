@@ -19,7 +19,19 @@ export function rig(plan,preview=false){
    if(p.axis===1)g.rotation.x=Math.PI/2;
    const box=(...args)=>shape(g,cube,...args),disc=(...args)=>shape(g,cylinder,...args);
    let glow,screen;
-   if(k==='fuss'){box(ink,w,h,d);box(gold,w*1.8,h*.22,d*1.4,w*.3,-h*.5,0);}
+   if(k==='propeller'){
+     disc(gold,w*.22,h*.22,d);
+     for(let i=0;i<4;i++){
+       const a=i*Math.PI/2;
+       const blade=box(c,w*.41,h*.105,d*.42,Math.cos(a)*w*.29,Math.sin(a)*h*.29,0);
+       blade.rotation.set(.4,0,a,'ZXY');
+     }
+   }else if(k==='solar'){
+     box(ink,w,h,d);
+     for(let i=-2;i<=2;i++)box(0x347fcd,w*.177,h*.2,d*.9,i*w*.19,h*.54,0);
+   }else if(k==='akku'){
+     box(ink,w,h,d);box(mint,w*.7,h*.25,d*.08,0,0,d*.51);
+   }else if(k==='fuss'){box(ink,w,h,d);box(gold,w*1.8,h*.22,d*1.4,w*.3,-h*.5,0);}
    else if(k==='kabel'){box(ink,w,h*.18,d*.18);for(const j of [-1,1])box(gold,w*.15,h*.28,d*.26,j*w*.46,0,0);}
    else if(k==='luft'){box(c,w*.6,h*.63,d*.6);box(ink,w*.28,h*.5,d*.28,0,h*.52,0);}
    else if(k==='profil'||k==='block'&&p.bore){
@@ -69,7 +81,7 @@ export function rig(plan,preview=false){
      const a=time*info.ratios[i]*Math.PI*2;
      joint.rotation[axis]=p.angle*Math.PI/180+(p.join==='dreh'?Math.sin(a)*.8*(p.z<0?-1:1):0);
      if(p.join==='hub')joint.position[axis]=p[axis]+Math.sin(a)*p.h*.25;
-     if(['rad','rolle','motor','welle'].includes(p.kind))g.rotation.z=a;
+     if(['rad','rolle','motor','welle','propeller'].includes(p.kind))g.rotation.z=a;
      if(p.kind==='feder')g.scale.y=.88+.12*Math.sin(a);
      if(glow)glow.visible=on;
      const display=nodes[i].screen;

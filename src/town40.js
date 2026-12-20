@@ -3,6 +3,7 @@ import {applicants,roles,wishes,offer,survey,appraisal,syncPeople} from './distr
 import {height,isWater} from './terrain.js';
 import {inspectPlan} from './garage.js';
 import {listHouse,apartments,expand42,actions42,market42,life42,month42,name42} from './living42.js';
+import {seek90} from './neighborhood90.js';
 import {cityMonth70} from './city70.js';
 import {develop} from './civic41.js';
 import {transport} from './traffic41.js';
@@ -194,6 +195,9 @@ export function cityPulse(s,w,dt,rain,sky){
 export function societyMonth(s,d){
  const c=city(d);syncHomes(d);
  const month=d.months,start=s.money;
+ for(const f of c.wait90||[]){
+   f.cash+=80;f.age+=1/12;f.joy=Math.max(0,f.joy-3);
+ }
  const ledger={rent:0,sales:0,tax:0,fares:0,expenses:0};
  const staffed=r=>d.staff.some(t=>t.active&&applicants[t.i][3]===r);
  let households=0;
@@ -222,7 +226,7 @@ export function societyMonth(s,d){
      const salary=f.outsideIncome+(job?payRate(job):0),levy=Math.floor(salary*c.tax/100);
      f.cash+=salary-levy;ledger.tax+=levy;
      if(!f.owner){
-       if(f.rent>f.cash){families.splice(families.indexOf(f),1);news(c,name+' zieht wegen der Miete aus.');continue;}
+       if(f.rent>f.cash){families.splice(families.indexOf(f),1);seek90(c,f);news(c,name+' zieht wegen der Miete aus.');continue;}
        f.cash-=f.rent;ledger.rent+=f.rent;
      }
      f.food=Math.max(0,f.food-1);
@@ -257,7 +261,7 @@ export function societyMonth(s,d){
        }
      }
      life42(s,d,b,f,job);
-     if(f.joy<20&&!f.owner){families.splice(families.indexOf(f),1);news(c,name+' sucht eine bessere Wohnung.');}
+     if(f.joy<20&&!f.owner){families.splice(families.indexOf(f),1);seek90(c,f);news(c,name+' sucht eine bessere Wohnung.');}
      c.waste+=1+f.kids;
    }
  }

@@ -186,9 +186,22 @@ export class Animals {
         }
       }
     }
+    // A recovered population is bounded to keep the cost of predator searches small.
+    this.litter90=(this.litter90||0)+dt;
+    if(this.litter90>=90&&this.rabbits.length<26){
+      this.litter90=0;
+      const adults=this.rabbits.filter(a=>a.o.visible&&!a.young90&&!a.flee);
+      const parent=adults.find(a=>adults.some(b=>a!==b&&a.o.position.distanceToSquared(b.o.position)<100));
+      if(parent){
+        const o=rabbit(),home=parent.o.position.clone();
+        o.position.copy(home);o.scale.setScalar(.48);this.scene.add(o);
+        this.rabbits.push({o,home,target:home.clone(),young90:120,hop:0,rest:2,flee:false});
+      }
+    }
     // rabbits: hop around, flee from the player
     for (const r of this.rabbits) {
       if (!this.revive(r, dt)) continue;
+      if(r.young90){r.young90=Math.max(0,r.young90-dt);r.o.scale.setScalar(1-.52*r.young90/120);}
       const close=r.o.position.distanceToSquared(player)<36**2;
       r.o.children.forEach(o=>o.visible=close);
       if(!close)continue;
