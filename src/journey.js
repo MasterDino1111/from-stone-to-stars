@@ -168,23 +168,6 @@ export function expedition(scene,world,state){
  }
  const spray=new T.InstancedMesh(new T.IcosahedronGeometry(.14),new T.MeshBasicMaterial({color:'#dcffff'}),64);falls.add(spray);
  const matrix=new T.Matrix4();
- const lava=new T.Mesh(new T.CircleGeometry(3.9,40),new T.ShaderMaterial({
-   uniforms:{seconds:{value:0}},
-   vertexShader:'varying vec2 uv0;void main(){uv0=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-   fragmentShader:`varying vec2 uv0;uniform float seconds;
-   void main(){
-     vec2 p=uv0*15.;float t=seconds*.7;
-     float a=sin(p.x*1.7+t+cos(p.y))+sin(p.y*2.-t*.7+cos(p.x));
-     float b=sin(p.y*3.+p.x+2.*a+t)+cos(p.x*2.+p.y+a);
-     float heat=1.-smoothstep(.1,1.8,abs(b+a*.7));
-     vec3 col=mix(vec3(.115,.025,.025),vec3(1.,.24,.025),heat);
-     col+=vec3(.8,.55,.06)*pow(heat,7.);
-     gl_FragColor=vec4(col,1.);
-     #include <colorspace_fragment>
-   }`
- }));
-
- lava.rotation.x=-Math.PI/2;lava.position.set(37,height(37,84)+.11,84);outside.add(lava);
  const rim=new T.Group();outside.add(rim);
  for(let i=0;i<48;i++){
    const a=i*2.4,r=4+.46*Math.sin(i),x=37+Math.cos(a)*r,z=84+Math.sin(a)*r;
@@ -306,7 +289,6 @@ export function expedition(scene,world,state){
        f.rotation.y=angle+.13*Math.sin(time*10+i);
      });
      roast.visible=!!state.inv.fleisch;roast.rotation.x=time*2;
-     lava.material.uniforms.seconds.value=time;
      if(Math.hypot(p.pos.x-98,p.pos.z+26)<55){
        streams.forEach((o,i)=>o.position.y=3.9+Math.sin(time*4+i)*.47);
        for(let i=0;i<64;i++)spray.setMatrixAt(i,matrix.makeTranslation(2.5*Math.sin(i*12),((i*1.72+time*3)%1)**2*.88,-.48*Math.cos(i)));

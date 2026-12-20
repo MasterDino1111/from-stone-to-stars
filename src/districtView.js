@@ -103,6 +103,25 @@ export function drawDistrict(w,s,p,dt){
    const lower=o.children[3];if(!lower)continue;lower.visible=n>0;
    if(n&&lower.children.length)lower.children[0].count=n*lower.userData.perLevel;
  }
+ const pupils=w.pupils50??=[];
+ let used=0;
+ if(d&&(w.clockHour40??12)>=8&&(w.clockHour40??12)<15){
+   let left=Math.min(24,d.places||0,d.sites.reduce((n,b)=>n+(b.families||[]).reduce((m,f)=>m+(f.kids||0),0),0));
+   for(const b of d.sites){
+     if(!left||b.kind!==1||!d.staff.some(a=>a.active&&a.id===b.id)||Math.hypot(b.x+5-p.x,b.z+4-p.z)>33)continue;
+     for(let i=0;i<b.code.length&&left>0;i++)if(b.code[i]==='C'){
+       let t=pupils[used];
+       if(!t){t=person(used+5,false);pupils.push(t);w.root.add(t.g);}
+       const move=b.moves?.[i]||[0,0,0];
+       t.g.visible=true;t.g.scale.setScalar(.68);t.g.rotation.y=1.57+move[2]*Math.PI/180;
+       t.g.position.set(b.x+i%11+.5+move[0],b.y+.05,b.z+Math.floor(i/11)+.5+move[1]);
+       t.armL.root.rotation.z=.85+.15*Math.sin(performance.now()*.005+used);
+       t.legL.root.rotation.z=t.legR.root.rotation.z=1.12;
+       used++;left--;
+     }
+   }
+ }
+ for(let i=used;i<pupils.length;i++)pupils[i].g.visible=false;
  for(const a of d?.people||[]){
    let t=actors.get(a.key);
    if(!t){t=person(+a.key.slice(1)+(a.key[0]==='t'?11:1),false);actors.set(a.key,t);w.root.add(t.g);t.g.position.fromArray(a.xyz);}

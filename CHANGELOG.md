@@ -1,5 +1,7 @@
 # Changelog
 
+- v5.0 – Weltlabor mit Bauplänen, Rohrnetz, F7-Maschinen, Stadtangeboten, Rover-Abstimmung und Orbit. Lava mit Wärme, Abkühlung, Dampf, Basalt und Obsidian. Verbesserte Vulkane, Egoansicht, Schulklassen und Schnee.
+
 - v4.2 – Verbundene Wasserflächen, Schwimmen und Handanimationen, automatische Wohnungsvermittlung, Nachtablauf, eigene Etagenpläne, Firmen, Verkehr und Hintergrundsimulation.
 
 - v4.1 – Begehbare Obergeschosse mit Lift, Strassen- und Schienennetze, kommunale Betriebe und serverseitige Weiterentwicklung leerer Dauerwelten.

@@ -19,7 +19,10 @@ export function rig(plan,preview=false){
    if(p.axis===1)g.rotation.x=Math.PI/2;
    const box=(...args)=>shape(g,cube,...args),disc=(...args)=>shape(g,cylinder,...args);
    let glow,screen;
-   if(k==='profil'||k==='block'&&p.bore){
+   if(k==='fuss'){box(ink,w,h,d);box(gold,w*1.8,h*.22,d*1.4,w*.3,-h*.5,0);}
+   else if(k==='kabel'){box(ink,w,h*.18,d*.18);for(const j of [-1,1])box(gold,w*.15,h*.28,d*.26,j*w*.46,0,0);}
+   else if(k==='luft'){box(c,w*.6,h*.63,d*.6);box(ink,w*.28,h*.5,d*.28,0,h*.52,0);}
+   else if(k==='profil'||k==='block'&&p.bore){
      const points=k==='profil'?contour(p):[[-.5,-.5],[.5,-.5],[.5,.5],[-.5,.5]];
      const outline=new T.Shape(points.map(pt=>new T.Vector2(...pt)));
      if(p.bore){const path=new T.Path();path.absarc(0,0,p.bore/200,0,2*Math.PI,true);outline.holes.push(path);}
@@ -64,7 +67,7 @@ export function rig(plan,preview=false){
  function animate(time,on=true,pixels){
    for(const [i,{joint,g,p,axis,glow}] of nodes.entries()){
      const a=time*info.ratios[i]*Math.PI*2;
-     joint.rotation[axis]=p.angle*Math.PI/180+(p.join==='dreh'?Math.sin(a)*.8:0);
+     joint.rotation[axis]=p.angle*Math.PI/180+(p.join==='dreh'?Math.sin(a)*.8*(p.z<0?-1:1):0);
      if(p.join==='hub')joint.position[axis]=p[axis]+Math.sin(a)*p.h*.25;
      if(['rad','rolle','motor','welle'].includes(p.kind))g.rotation.z=a;
      if(p.kind==='feder')g.scale.y=.88+.12*Math.sin(a);

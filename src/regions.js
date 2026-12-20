@@ -18,6 +18,10 @@ export function updateRegions(w,s,dt,rain,winter){
    if(b.type==='kanal')f.draw-=.21;
    if(b.working&&b.def.input?.kohle)f.ash+=.32;
  }
+ for(const o of s.journey.world50?.items||[])if(o.kind==='well'){
+   const id=key(o.x,o.z);
+   if(!flows.has(id))flows.set(id,{draw:0,ash:0,fields:[]});
+ }
  for(const [k,f] of flows){
    const c=cells[k]??=fresh();
    const forestLoss=(s.journey.district?.soc?.climate||0)*.0015;

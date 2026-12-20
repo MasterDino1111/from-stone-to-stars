@@ -1,4 +1,17 @@
-# Vom Stein zu den Sternen · v4.2
+# Vom Stein zu den Sternen · v5.0
+
+## Erfinde deine eigene Welt
+
+**F10 oder Menü → Weltlabor** öffnet sechs Bereiche auf der Heimatinsel. Die Spielleitung verwaltet die Objekte. Im Koop werden Änderungen mit den Gästen geteilt. Der erste praktische Versuch steht in der Akademie unter F6.
+
+- **Wasser & Lava** – Im Kreativmodus auf freier Fläche Lava und dann Wasser ausgiessen. Die Schmelze fliesst bergab, verliert Wärme und hinterlässt Gestein. Grössere Mengen geben bei Wasserkontakt in deiner Nähe Obsidian. Bei 37 / 84 liegt der Vulkan der Heimatinsel. Unter 55 m Grabtiefe können Quellen entstehen. Die grossen Aussenkrater haben animierte Lavaseen und einen Hitzeradius. Die Flüssigkeitssimulation läuft auf der Heimatinsel.
+- **Leitungen** – Brunnen, Pumpe, Wasserturm, Turbine und Schleuse nacheinander mit Rohren verbinden. Wasser fliesst bei positivem Druckgefälle. Pumpen brauchen Kohle. Eine Schleuse ohne Folgeanschluss leitet Wasser ins Gelände. Das Klärwerk füllt Wasserkannen.
+- **Bauen** – Mit Abmessungen und Versatz in Millimetern einen Plan zusammenstellen. Der Ursprung liegt drei Meter vor der Figur. Baucode mit BAU5- kopieren und teilen. Für höhere Etagen wird eine Stütze geprüft. E bedient Türen, Fenster, Lamellen, Leiter, Winde, Stuhl und Bett. Beim Aufstehen oder Absteigen eine Richtung drücken.
+- **Maschinen** – Eigene F7-Entwürfe aufstellen. Turbinen im Umkreis von acht Metern liefern Energie, ersatzweise verbrauchen die Maschinen Kohle. Beim Frachtarm stehen die Kisten ein Feld hinter und vor dem Arm in Blickrichtung beim Bau. Warenart im Entwurf festlegen. Die Roboterzelle mit externem Depot braucht weiterhin die F7-Montagestation.
+- **Stadt und Fahrzeuge** – Läden bevorraten und Familien ansprechen. Freizeitangebote, Polizei, Gericht und Gefängnis werden zum Monatswechsel ausgewertet. Für den Autoverkauf einen eigenen Rover in der Garage montieren und ein Autohaus bauen. Die Abstimmung gilt für alle eigenen Rover.
+- **Orbit** – Flugbahn und F7-Nutzlast wählen. Eine Station braucht für Handelsflüge Solarmodul und Dock, für Erstkontakt zusätzlich Habitat und Labor. Terraforming erfordert eine Klimastation am Ziel. Ein Flug dauert 60 Spielsekunden.
+
+Das Weltlabor wird im Spielstand gespeichert. Seine Physik und Aufträge brauchen eine laufende Spielinstanz. Die bisherige Hintergrundsimulation für Fabriken und Städte bleibt separat. Statik, Verkehr, Materialverhalten, Stadtleben und Raumfahrt sind vereinfachte Spielmodelle.
 
 ## Fluss und Stadtleben
 

@@ -32,9 +32,21 @@ export function cockpit(camera){
    }
  }
  let t=0;
- return (show,p,dt=.016)=>{
+ const legs=new T.Group();root.add(legs);
+ const suit=(mat,x,y,z,a,b,c)=>{const m=new T.Mesh(pad,mat);m.position.set(x,y,z);m.scale.set(a,b,c);legs.add(m);return m;};
+ suit(grip,0,-.74,.112,.244,.155,.143);
+ const feet=[-1,1].map(i=>[suit(shell,.13*i,-.96,0,.11,.266,.104),suit(grip,.13*i,-1.31,0,.1,.226,.098),suit(grip,.13*i,-1.50,-.065,.118,.085,.174)]);
+ return (show,p,dt=.016,pitch=0)=>{
    t+=dt;p.handFood=Math.max(0,(p.handFood||0)-dt);p.handBuild=Math.max(0,(p.handBuild||0)-dt);
    root.visible=show;if(!show)return;
+   legs.visible=pitch>.65&&!p.swimming&&!p.rest50;
+   legs.rotation.x=pitch;
+   for(const [i,[knee,calf,boot]] of feet.entries()){
+     const stride=(i?1:-1)*Math.sin(p.walk||0)*p.speed;
+     knee.rotation.x=stride*.31;knee.position.z=-.10-stride*.07;
+     calf.position.z=-.14-stride*.16;boot.position.z=-.25-stride*.21;
+     boot.position.y=-1.50+Math.max(0,stride)*.09;
+   }
    const swing=Math.sin((p.swing||0)*Math.PI);
    const eat=Math.sin(Math.PI*p.handFood/.95),build=Math.sin(Math.PI*p.handBuild/.54);
    const wind=Math.min(1,(p.windup||0)/.76),throwing=Math.sin(Math.PI*wind);
@@ -48,6 +60,7 @@ export function cockpit(camera){
        digit.rotation.x=flex;digit.position.y=.004-.013*Math.sin(flex);digit.position.z=-.062+.008*Math.sin(flex);
      }
      hand.rotation.set(.49+.1*step-.2*reach,side*.32,side*.16);
+     if(p.ladder50){const cycle=Math.sin(t*9)*side;hand.position.y+=.24+cycle*.16;hand.position.z-=.1;hand.rotation.x-=1.12;}
      const pulse=p.swimming?p.stroke:0,swim=p.float42||0;
      hand.position.y+=.006*Math.sin(t*2.7)+.025*step*(p.sprint?1:.3)+.026*Math.min(1,Math.abs(p.vy||0)/5);
      hand.position.x+=side*.067*swim*Math.cos(pulse);

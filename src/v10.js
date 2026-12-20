@@ -649,11 +649,11 @@ export function createV10(ctx) {
     if (holding && tool) { holdT -= dt; if (holdT <= 0) { holdT = .17; useTool(); } }
     scanT -= dt; if (pulseT > 0) { pulseT -= dt * .8; const r = (1 - pulseT) * (18 + 12 * lvl('scanner')); pulse.scale.setScalar(Math.max(.1, r)); pulse.position.set(player.pos.x, player.pos.y + .3, player.pos.z); pulse.material.opacity = Math.max(0, pulseT) * .8; if (pulseT <= 0) pulse.visible = false; }
     // life support on hostile planets
-    const hostile = places.kind === 'planet' && planet.p.biome.hazard;
+    const hostile = places.kind === 'planet' && planet.p.biome.hazard&&(state.journey.world50?.climate?.[planet.p.i]||0)<100;
     lifeEl.classList.toggle('hidden', places.kind !== 'planet');
     if (places.kind === 'planet') {
       if(planet&&places.kind==='planet')updateColony(dt);
-      if (hostile) state.life = Math.max(0, state.life - dt / (160 * (1 + .5 * lvl('tank')) * (1+3*(state.journey.air?.[planet?.p.i]||0))));
+      if (hostile) state.life = Math.max(0, state.life - dt / (160 * (1+(state.journey.world50?.climate?.[planet.p.i]||0)/25) * (1 + .5 * lvl('tank')) * (1+3*(state.journey.air?.[planet?.p.i]||0))));
       const s = planet.ship.getWorldPosition(new THREE.Vector3()); if (Math.hypot(player.pos.x - s.x, player.pos.z - s.z) < 4) state.life = Math.min(1, state.life + dt * .2);
       $('lifeFill').style.width = state.life * 100 + '%'; $('lifeFill').style.background = state.life < .25 ? '#ff6b5b' : '#5fd0ff';
       $('lifeTxt').textContent = hostile ? `Schutz vor ${planet.p.biome.hazard}` : 'Lebenserhaltung (atembare Luft)';

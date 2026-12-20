@@ -1,0 +1,151 @@
+import {lab,facilities,forms,skins50,waterTypes,distance,cost50,normalize50,parse50,install50,place50,pipe50,orbit50,launch50,mission50,worlds,log} from './world50.js';
+import {draft,examples,workshopState} from './invent.js';
+import {surname,manageTown,city} from './town40.js';
+import {spend} from './research36.js';
+import './atelier50.css';
+let page=0;
+export function atelier(s,w,p,fluid,commit,studio,garage){
+ const v=lab(s),d=s.journey.district,el=document.createElement('dialog');
+ el.id='atelier50';el.innerHTML='<header><strong>Weltlabor</strong><small>F10</small><button aria-label="Schliessen">×</button></header><nav></nav><section></section><footer>Du baust 3 m vor dir. Mit E bedienst du Bauteile.</footer>';
+ document.body.append(el);
+ el.querySelector('button').onclick=()=>el.close();el.onclose=()=>el.remove();
+ const body=el.querySelector('section'),msg=el.querySelector('footer'),nav=el.querySelector('nav');
+ const put=(par,tag,t)=>{const e=document.createElement(tag);e.textContent=t;par.append(e);return e;};
+ let box,code='',part={shape:0,mat:0,length:2500,high:2400,dx:0,dz:0,up:0,angle:0},sat=0,planet=0;
+ function card(name,t=''){box=put(body,'article','');put(box,'h3',name);if(t)put(box,'p',t);}
+ function btn(t,fn){
+   const b=put(box,'button',t);b.onclick=()=>{
+     try{const r=fn();if(!el.open)return;msg.textContent=r||'Gespeichert';commit();render();}
+     catch(e){msg.textContent=e.message;}
+   };return b;
+ }
+ function field(t,data,initial=0){
+   const l=put(box,'label',t),a=Array.isArray(data),e=put(l,a?'select':'input','');
+   if(a)data.forEach((n,i)=>{put(e,'option',n).value=i;});else{e.type='number';e.step=data;}
+   e.value=initial;return e;
+ }
+ const plans=[...workshopState(s).plans,...Object.keys(examples).map(n=>draft(n))];
+ const label=o=>'#'+o.id+' '+(o.plan?.name||facilities[o.kind]?.[0]||forms[o.shape]);
+ function facilitiesPanel(water){
+   for(const [k,[name,bill]] of Object.entries(facilities)){
+     if(waterTypes.includes(k)!==water)continue;
+     card(name,cost50(bill));btn('Bauen',()=>place50(s,w,p,k));
+   }
+ }
+ function render(){
+   const scroll=body.scrollTop,offset=nav.scrollLeft;body.replaceChildren();nav.replaceChildren();
+   ['Wasser & Lava','Bauen','Maschinen','Stadt','Fahrzeuge','Orbit'].forEach((n,i)=>{
+     const b=put(nav,'button',n);b.classList.toggle('on',i===page);
+     b.onclick=()=>{page=i;body.scrollTop=0;render();};
+   });
+   const pipes=v.items.filter(o=>waterTypes.includes(o.kind));
+   if(page===0){
+     card('Gestein & Schmelze','Ab 55 m Tiefe kann Lava austreten. Wasser kühlt sie zu Gestein ab. In der Nähe erhältst du Obsidian.');
+     if(s.creative)for(const [k,n] of [['lava','Lava giessen'],['water','Wasser giessen']])btn(n,()=>fluid?.pour(k)||'Welt lädt …');
+     card('Leitungsnetz','Brunnen → Pumpe → Wasserturm → Verbraucher. Maximal 36 m je Leitung. Pumpen benötigen Kohle. Eine offene Schleuse ohne Auslassrohr gibt Wasser ins Gelände ab.');
+     if(pipes.length>1){
+       const a=field('Von',pipes.map(label)),b=field('Nach',pipes.map(label),1);
+       btn('Verbinden',()=>pipe50(s,pipes[a.value].id,pipes[b.value].id));
+     }
+     facilitiesPanel(true);
+   }
+   if(page===1){
+     card('Massarbeit','Masse und Versatz in mm. Das Bauteil steht 3 m vor dir. Höhere Etagen brauchen eine Stütze.');
+     for(const [key,title,values] of [['shape','Form',forms],['mat','Material',skins50],['length','Breite'],['high','Höhe'],['angle','Drehung °'],['dx','X'],['dz','Z'],['up','Sockelhöhe']]){
+       const input=field(title,values||1,part[key]);input.oninput=()=>part[key]=input.valueAsNumber??+input.value;
+       if(values)input.oninput=()=>{
+         part[key]=+input.value;
+         if(key==='shape'){
+           [part.length,part.high]=({3:[3000,2600],4:[1050,2200],5:[1400,1400],7:[1600,750],8:[520,430],9:[660,3000],10:[2100,360],11:[2200,200],12:[1300,3200]})[part.shape]||[2500,2400];
+           render();
+         }
+       };
+     }
+     btn('Montieren',()=>install50(s,w,p,[part]));
+     btn('Zum Bauplan',()=>{const arr=code?parse50(code):[];arr.push(normalize50(part));if(arr.length>48)throw Error('Plan voll');code='BAU5-'+JSON.stringify(arr);return arr.length+' Teile vorgemerkt';});
+     card('Bauplan teilen','Code kopieren oder einfügen. Alle Teile beziehen sich auf denselben Ursprung.');
+     const area=put(box,'textarea','');area.placeholder='BAU5-…';area.value=code;area.oninput=()=>code=area.value.trim();
+     btn('Alles bauen',()=>install50(s,w,p,parse50(code)));
+     btn('Merken',()=>{v.templates.unshift(parse50(code));v.templates.length=Math.min(10,v.templates.length);return 'Bauplan gespeichert';});
+     btn('Leeren',()=>{code='';return 'Neuer Plan';});
+     v.templates.forEach((a,i)=>btn('Plan '+(i+1)+' · '+a.length,()=>{code='BAU5-'+JSON.stringify(a);return 'Plan geladen';}));
+     const id=Math.floor(p.pos.x/12)+','+Math.floor(p.pos.z/12),i=v.plots.indexOf(id);
+     card('Parzelle '+id,'12 × 12 m · Handel im Grundbuch. Bauen bleibt frei.');
+     btn(i<0?'Kaufen · 1’000':'Verkaufen · 900',()=>{
+       if(i>=0){v.plots.splice(i,1);s.money+=900;return 'Verkauft';}
+       if(s.money<1000)return 'Zu wenig Taler';s.money-=1000;v.plots.push(id);return 'Gekauft';
+     });
+   }
+   if(page===2){
+     card('Freie Montage','Platziere eine F7-Konstruktion. Eine Turbine im Umkreis von 8 m liefert Energie. Sonst wird Kohle verwendet. Frachtarm zwischen zwei Kisten platzieren. Transport in Blickrichtung, je ein Feld Abstand.');
+     const a=field('Entwurf',plans.map(o=>o.name));btn('Aufstellen',()=>place50(s,w,p,'rig',plans[a.value]));
+     btn('F7 · Entwerfen',()=>{el.close();studio();});
+   }
+   if(page===3){
+     card('Stadtblatt · '+(v.cases||0)+' offene Fälle',v.messages.slice(0,6).join(' • ')||'Restaurants und Läden brauchen Vorräte. Familien kaufen zum Monatswechsel im Umkreis von 80 m ein.');
+     const pop=d.sites.flatMap(b=>b.families||[]);
+     if(pop.length){
+       card('Nachbarschaft');const a=field('Familie',pop.map(f=>surname(f.i)));
+       btn('Gespräch',()=>{const f=pop[a.value],m=v.faces[f.i]??={n:0};
+         if(m.month!==d.months){f.relation=Math.min(100,f.relation+2);m.month=d.months;}
+         const t=surname(f.i)+(m.n++?' · Schön, dich wiederzusehen! ':' · Hallo! ')+(f.food<2?'Bei uns ist der Kühlschrank leer.':f.joy<60?'Wir wünschen uns einen Freizeitpark.':f.last50?'Wir waren zuletzt hier – '+f.last50:'Wir fühlen uns wohl.');
+         log(v,t);return t;
+       });
+     }
+     facilitiesPanel(false);
+   }
+   if(page===4){
+     card('Rover abstimmen','Diese Einstellungen gelten für deine Rover. Kurze Gänge verbessern den Antritt, lange die Höchstgeschwindigkeit.');
+     const t=v.tuning??={tyre:0,gear:0,spring:0};
+     const a=field('Reifen',['Strasse','Gelände','Winter'],t.tyre),b=field('Getriebe',['Normal','Kurz','Lang'],t.gear),c=field('Federung',['Normal','Weich','Sport'],t.spring);
+     btn('Übernehmen',()=>{Object.assign(t,{tyre:+a.value,gear:+b.value,spring:+c.value});return 'Abstimmung gespeichert';});
+     btn('Garage öffnen',()=>{el.close();garage();});
+     for(const o of w.buildings)if(o.type==='rover'){
+       const f=city(d).fleet[o.id]??={wear:0,charge:100};
+       card('Rover #'+o.id,Math.round(f.charge)+' % Akku · '+Math.round(f.wear)+' % Verschleiss');
+       btn('Reparieren',()=>{if(!f.wear)return 'Bereits intakt';if(!spend(s,{stahl:1,schraube:2}))return '1 Stahl und 2 Schrauben fehlen';f.wear=0;return 'Repariert';});
+       if(v.items.some(o=>o.kind==='dealer'&&o.active))btn('Nachbau verkaufen',()=>manageTown(s,w,{cmd:'product',k:'auto',name:'Rover '+o.id,id:o.id,i:100}));
+     }
+   }
+
+   if(page===5){
+     card('Satellit starten','Perigäum 180–36’000 km · Exzentrizität 0–0.7 · Neigung 0–180°');
+     const a=field('Höhe',1,400),b=field('Exzentrizität',.01,.05),c=field('Neigung',1,32),m=field('Nutzlast',['Standard',...plans.map(o=>o.name)]);
+     btn('Start',()=>{const n=v.orbit.length,r=launch50(s,+a.value,+b.value,+c.value,plans[m.value-1]);if(v.orbit.length>n)sat=n;return r;});
+     const names={solar:'Solarmodul',dock:'Andockmodul',lab:'Labor',habitat:'Habitat',signal:'Erstkontakt',cargo:'Handelsflug',climate:'Terraforming'};
+     const o=v.orbit[sat];
+     if(o){
+       const q=orbit50(o.alt,o.e,o.inc,(v.clock-o.start)*60);
+       card('Bodenstation',Math.round(q.alt)+' km · '+q.speed.toFixed(2)+' km/s · Umlauf '+q.minutes.toFixed(1)+' min · Zeit ×60');
+       const plot=put(box,'canvas','');plot.width=560;plot.height=238;plot.style.cssText='width:100%;background:#0a1c29;border-radius:10px';
+       const ctx=plot.getContext('2d'),a=(6371+o.alt)/(1-o.e),scale=104/a;
+       const pt=k=>[280+scale*(k.x+a*o.e),119+scale*(k.z*.75+k.y*.48)];
+       ctx.strokeStyle='#62bfcc';ctx.lineWidth=2;ctx.beginPath();
+       for(let i=0;i<=120;i++)ctx.lineTo(...pt(orbit50(o.alt,o.e,o.inc,q.minutes*i/2)));
+       ctx.stroke();
+       const dot=(x,y,r,c)=>{ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fillStyle=c;ctx.fill();};
+       dot(280+scale*a*o.e,119,6371*scale,'#20638c');
+       dot(...pt(q),8,'#ffbf57');
+       ctx.fillStyle='#aeeedb';ctx.font='20px system-ui';ctx.fillText('Erde',16,30);
+       field('Station',v.orbit.map((o,i)=>(i+1)+' · '+(o.plan?.name||'Standard')),sat).onchange=e=>{sat=+e.target.value;render();};
+       field('Ziel',worlds.map((n,i)=>n+' · '+(v.climate?.[i]||0)+' %'),planet).onchange=e=>planet=+e.target.value;
+       for(const [k,n] of Object.entries(names))btn(n,()=>mission50(s,k,sat,planet)).disabled=o.modules.includes(k);
+       if(o.trip)put(box,'p','Fracht unterwegs · '+Math.ceil(o.trip.left)+' s');
+     }
+   }
+   for(const o of v.items){
+     if(page!==(o.kind==='part'?1:o.kind==='rig'?2:waterTypes.includes(o.kind)?0:3))continue;
+     card(label(o)+' · '+distance(p.pos,o).toFixed(1)+' m',page===0?(o.storage||0).toFixed(2)+' m³ · '+(o.pressure||0).toFixed(2)+' bar · '+(o.flow||0).toFixed(2)+' m³/s'+(o.to?' → #'+o.to:''):page===2?Math.round(o.temp||20)+' °C · '+Math.round(o.wear)+' % Verschleiss':page===3?(o.visits||0)+' Besuche · '+o.storage+' Vorräte':'');
+     if(page!==1)btn(o.active?'Stoppen':'Einschalten',()=>{o.active=!o.active;return label(o);});
+     if(page===2){
+       put(box,'p',(o.running?'In Betrieb':'Ruht')+' · '+(o.moved||0)+' Waren bewegt');
+       btn('Impuls',()=>{o.key=true;return 'TASTE = 1';});
+       btn('Warten',()=>{if(!o.wear)return 'Wie neu';if(!spend(s,{schraube:1}))return 'Schraube fehlt';o.wear=0;return 'Gewartet';});
+     }
+     if(['cafe','shop'].includes(o.kind))for(const k of ['nahrung','braten'])btn('+ 5 '+(k==='braten'?'Braten':'Nahrung'),()=>{if(!spend(s,{[k]:5}))return 'Vorrat fehlt';o.storage+=5;return 'Aufgefüllt';});
+     if(distance(p.pos,o)<12)btn('Abbauen',()=>{v.items.splice(v.items.indexOf(o),1);for(const t of v.items)if(t.to===o.id)delete t.to;return 'Entfernt · kein Material zurück';});
+   }
+   body.scrollTop=scroll;nav.scrollLeft=offset;
+ }
+ render();el.showModal();
+}

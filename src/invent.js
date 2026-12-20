@@ -1,6 +1,7 @@
 import {material} from './systems.js';
 import {ITEMS,DIRS} from './data.js';
 export const parts={
+ fuss:['Roboterfuss','platte'],kabel:['Kabel','kabel'],luft:['Druckluftzylinder','rohrteil'],
  ram:['RAM','chip'],display:['Bildschirm','ledmodul'],sensor:['Bewegungsmelder','sensor'],profil:['Freies Profil','platte'],block:['Körper','schraube'],welle:['Achse','achse'],rad:['Zahnrad','zahnrad'],lager:['Kugellager','kugellager'],
  motor:['Motor','motor'],kolben:['Kolben','rohrteil'],feder:['Feder','feder'],gelenk:['Gelenk','schraube'],
  rolle:['Seilrolle','seil'],magnet:['Elektromagnet','kabel'],greifer:['Greifer','winkel'],licht:['Lampe','ledmodul'],
@@ -26,10 +27,16 @@ export const examples={
  'Roboterzelle':[part('chip'),part('licht',0,0,180,0)],
  'Kompaktantrieb':[part('motor'),{...part('welle',0,0,0,142),d:210},part('rad',1,0,0,128),{...part('rad',2,144,0,0),teeth:12,w:130,h:130}],
  'Druckgreifer':[part('motor'),part('pumpe',0,180,0,0),{...part('kolben',1,0,200,0),join:'hub',axis:1},part('greifer',2,0,120,0),part('chip',0,-160,0,0)],
+ 'Schreitroboter':[part('motor'),part('chip',0,0,140,0),part('sensor',1,68,0,0),
+ {...part('gelenk',0,0,-74,-82),join:'dreh',w:54,h:50,d:50},
+ {...part('fuss',3,0,-110,0),h:200,w:64,d:58},
+ {...part('gelenk',0,0,-74,82),join:'dreh',w:54,h:50,d:50},
+ {...part('fuss',5,0,-110,0),h:200,w:64,d:58}],
+ 'Luftpresse':[part('motor'),part('pumpe',0,180,0,0),{...part('luft',1,0,172,0),axis:1,join:'hub',h:246}],
  'Leer':[part()]
 };
 export function draft(name='Frachtarm'){
- return {name,parts:structuredClone(examples[name]),cargo:'holz',channel:0,code:name==='Wachkamera'?'IN A BEWEGUNG\nSEND A\nOUT A':name==='Bordrechner'?'LOAD A 0\nADD A A 1\nSTORE 0 A\nMOD B A 8\nCLR\nPIX B 4 1':name==='Roboterzelle'?'IN A DEPOT\nGT B A 0\nSKIP B\nBRING 1\nNOT C B\nSKIP C\nHOLE 1':'IN A HINTEN\nGT B A 0\nOUT B\nSET C 1\nMOD D T 8\nCLR\nPIX D C B'};
+ return {name,parts:structuredClone(examples[name]),cargo:'holz',channel:0,code:name==='Schreitroboter'?'SET A 1\nOUT A':name==='Wachkamera'?'IN A BEWEGUNG\nSEND A\nOUT A':name==='Bordrechner'?'LOAD A 0\nADD A A 1\nSTORE 0 A\nMOD B A 8\nCLR\nPIX B 4 1':name==='Roboterzelle'?'IN A DEPOT\nGT B A 0\nSKIP B\nBRING 1\nNOT C B\nSKIP C\nHOLE 1':'IN A HINTEN\nGT B A 0\nOUT B\nSET C 1\nMOD D T 8\nCLR\nPIX D C B'};
 }
 // Small, bounded instruction set. No JS, network or host access.
 const ops={LOAD:2,STORE:2,HOLE:1,BRING:1,SET:2,IN:2,ADD:3,SUB:3,MUL:3,MOD:3,AND:3,OR:3,XOR:3,NOT:2,GT:3,EQ:3,OUT:1,SEND:1,PIX:3,CLR:0,SKIP:1};

@@ -1,7 +1,8 @@
+import {magmaStep,magmaMaterial,crater} from './magma50.js';
 import {surfacePatch,samplePatch,validEdge,seaInflow} from './hydro42.js';
 import * as THREE from 'three';
 import { ITEMS } from './data.js';
-import { DIG, DIGW, HALF_N, N as TN, height, height0, isWater, inIsland, R } from './terrain.js';
+import { basalt50,digState, DIG, DIGW, HALF_N, N as TN, height, height0, isWater, inIsland, R } from './terrain.js';
 import { supabase } from './save.js';
 // v2.4: water and lava physics in dug pits, deep drill, pit lift, water pump, geothermal power, fossils and museum,
 // depth record with friends, new year fireworks, earthquakes, trade with neighbour islands, archaeology expedition.
@@ -33,6 +34,7 @@ export function createV24(ctx) {
 
   // ==================================================================== fluids
   // One value per terrain grid point: water depth W and lava depth L. Sea cells (water from the start) are a fixed level 0.
+  const H=new Map(),sealed=new Set();
   const W = new Map(), F = new Map(), L = new Map(), wake = new Set(), lavaSrc = new Set();
   const idx = (ix, iz) => (iz + HALF_N) * DIGW + ix + HALF_N, gx = o => o % DIGW - HALF_N, gz = o => Math.floor(o / DIGW) - HALF_N;
   const ground = o => height0(gx(o), gz(o)) + DIG[o], sea = o => height0(gx(o), gz(o)) < 0.05 && ground(o) < 0.05;
@@ -46,9 +48,14 @@ export function createV24(ctx) {
     // newly dug cells: fill from the sea if lower than sea level and touching it; deep cells start a lava spring
     for (const o of wake) { const g = ground(o), b0 = height0(gx(o), gz(o));
       if (!sea(o) && g < tide() && NB.some(d => valid(o,o+d)&&sea(o+d))) W.set(o, Math.max(W.get(o) || 0, .02));
-      if (b0 - g >= 55) { lavaSrc.add(o); L.set(o, Math.max(L.get(o) || 0, .3)); }
+      if(b0-g<55){sealed.delete(o);lavaSrc.delete(o);}
+      if (b0 - g >= 55&&!sealed.has(o)) { if(!lavaSrc.has(o))H.set(o,1);lavaSrc.add(o); L.set(o, Math.max(L.get(o) || 0, .3)); }
       if (NB.some(d => (L.get(o + d) || 0) > .05)) L.set(o, L.get(o) || 0); }
     wake.clear();
+    // The story crater has a thin, renewable lava layer until its surface is quenched.
+    for(const [o,amount] of W)if(amount>.016&&!basalt50.has(o)&&Math.hypot(gx(o)-37,gz(o)-84)<3.84&&!L.has(o)){
+      L.set(o,.032);H.set(o,.83);
+    }
     // water: virtual-pipe model. Every cell keeps an outflow per side that speeds up with the height difference and keeps its momentum,
     // so water rushes downhill, sloshes, makes waves and evens out like a real lake. Sea cells hold level 0 with endless volume.
     const DT = .08, G = 9.81, DAMP = .91, cells = new Set();
@@ -68,14 +75,25 @@ export function createV24(ctx) {
       nd.set(o, Math.max(0,v)+seaInflow(ground(o)+v,tide(),inlets)); }
     for (const [o, v] of nd) { const old = W.get(o) || 0; if (v > .004) W.set(o, v); else { W.delete(o); F.delete(o); } if (Math.abs(v - old) > .001) dirty = true; }
     for (const o of F.keys()) if (!W.has(o) && !nd.has(o)) F.delete(o);
-    const dL = new Map(), add = (m, o, v) => m.set(o, (m.get(o) || 0) + v);
-    for (const o of lavaSrc) { if (height0(gx(o), gz(o)) - ground(o) < 55) { lavaSrc.delete(o); continue; } L.set(o, Math.min(1.2, (L.get(o) || 0) + .02)); }
-    for (const [o, d] of L) { if (d < .01 && !lavaSrc.has(o)) { L.delete(o); dirty = true; continue; } const s = ground(o) + d;
-      for (const k of NB) { const n = o + k; if (!valid(o,n)) continue; const sn = ground(n) + (L.get(n) || 0), diff = s - sn; if (diff > .015) { const f = Math.min(d * .1, diff * .08); add(dL, o, -f); add(dL, n, f); } } }
-    for (const [o, v] of dL) { const nv = (L.get(o) || 0) + v; if (nv > .01) L.set(o, nv); else L.delete(o); dirty = true; }
-    // lava meets water: it cools to obsidian rock with a puff of steam
-    for (const [o] of L) if ((W.get(o) || 0) > .05 || NB.some(k => (W.get(o + k) || 0) > .2)) { const x = gx(o), z = gz(o); L.delete(o); lavaSrc.delete(o); W.set(o, Math.max(0, (W.get(o) || 0) - .3)); DIG[o] += .5;
-      ctx.refreshMesh(x - 1, z - 1, x + 1, z + 1); particles.smoke?.(x, ground(o) + .5, z, 1.2); if (Math.hypot(x - player.pos.x, z - player.pos.z) < 12 && Math.random() < .3) { give('obsidian', 1); toast('Zisch! Lava trifft Wasser und erstarrt zu Obsidian.'); } dirty = true; }
+    for(const o of lavaSrc)if(-DIG[o]<55)lavaSrc.delete(o);
+    if(L.size||lavaSrc.size){
+      let x0=Infinity,z0=Infinity,x1=-Infinity,z1=-Infinity,steam=0;
+      magmaStep(L,H,lavaSrc,W,DIGW,ground,o=>sea(o)&&ground(o)<tide(),ctx.sky.rain||0,(o,depth,wet)=>{
+        const x=gx(o),z=gz(o);
+        if(wet){if(-DIG[o]>=55)sealed.add(o);F.delete(o);}
+        if(depth>.008)basalt50.add(o);
+        digState.on=true;S.digDirty=true;DIG[o]+=depth;edits.add(o);
+        x0=Math.min(x,x0);x1=Math.max(x,x1);z0=Math.min(z,z0);z1=Math.max(z,z1);
+        if(wet&&Math.hypot(x-player.pos.x,z-player.pos.z)<25&&steam++<3){
+          particles.smoke?.(x,ground(o)+.2,z,.7);
+          if(!ctx.coop.isGuest&&depth>=.15&&Math.hypot(x-player.pos.x,z-player.pos.z)<10){
+            give('obsidian',1);toast('Wasser kühlt Lava ab · Obsidian +1');
+          }
+        }
+      });
+      dirty=true;
+      if(Number.isFinite(x0)){ctx.refreshMesh(x0-1,z0-1,x1+1,z1+1);ctx.markDirty();}
+    }
   }
   // rendering: one smooth surface. Corner heights are averaged from the wet cells around them, the colour shows depth (shallow = light, deep = dark)
   // and white foam appears where water flows fast. Small waves run over it in the shader.
@@ -87,9 +105,9 @@ export function createV24(ctx) {
   const wMat=new THREE.ShaderMaterial({uniforms:{...base.uniforms,uTile:{value:1}},
     vertexShader:base.vertexShader,fragmentShader:base.fragmentShader,side:THREE.DoubleSide,transparent:true,depthWrite:false});
   wMat.forceSinglePass=true;
-  const lMat = new THREE.MeshStandardMaterial({ vertexColors: true, emissive: '#ff4a00', emissiveIntensity: 1.4, roughness: .85 });
+  const lMat=magmaMaterial(),volcano=crater(scene,lMat);
   const wMesh = surfMesh(wMat), lMesh = surfMesh(lMat); wMesh.renderOrder = 3; scene.add(wMesh, lMesh);
-  const cA = new THREE.Color(), deepC = new THREE.Color('#0f4f78'), shallowC = new THREE.Color('#5fb8d0'), foamC = new THREE.Color('#e8f6ff'), lavaHot = new THREE.Color('#ffd040'), lavaC = new THREE.Color('#ff4a10'), crust = new THREE.Color('#5a1a08');
+  let nearPool=null;
   let drawT=0,lastFlood=-1;
   const patches=new Map(),mask=base.uniforms.uPatch.value;
   const width=DIGW-1;
@@ -150,35 +168,64 @@ export function createV24(ctx) {
     if(!patches.has(k))return undefined;
     return samplePatch(patches.get(k),x-Math.floor(x),z-Math.floor(z));
   }
-  function fill(mesh, map, colour) {
-    const P = mesh.geometry.attributes.position.array, C = mesh.geometry.attributes.color.array; let i = 0;
-    const h = o => { const d = map.get(o); return d > .02 ? ground(o) + d : null; };
-    const corner = (o, dx, dz) => { let s = 0, n = 0; for (const c of [o, o + dx, o + dz * DIGW, o + dx + dz * DIGW]) { const v = h(c); if (v !== null) { s += v; n++; } } return s / n; };
-    for (const [o, d] of map) { if (d < .02 || i >= MAXI) continue; const x = gx(o), z = gz(o), hs = [corner(o, -1, -1), corner(o, 1, -1), corner(o, -1, 1), corner(o, 1, 1)];
-      const xs = [x - .5, x + .5, x - .5, x + .5], zs = [z - .5, z - .5, z + .5, z + .5]; colour(o, d);
-      for (let k = 0; k < 4; k++) { const j = (i * 4 + k) * 3; P[j] = xs[k]; P[j + 1] = hs[k]; P[j + 2] = zs[k]; C[j] = cA.r; C[j + 1] = cA.g; C[j + 2] = cA.b; } i++; }
-    mesh.geometry.setDrawRange(0, i * 6); mesh.geometry.attributes.position.needsUpdate = mesh.geometry.attributes.color.needsUpdate = true; mesh.geometry.attributes.position.clearUpdateRanges?.();
-  }
+  // Reuse terrain vertices. Dry neighbours meet the bed below its surface.
   function draw(t) {
     rebuild();
-    fill(lMesh, L, (o, d) => { cA.copy(crust).lerp(lavaC, Math.min(1, d * 2.5)).lerp(lavaHot, lavaSrc.has(o) ? .7 : Math.max(0, Math.sin(t * 2 + o) * .25)); });
-    lMat.emissiveIntensity = 1.2 + Math.sin(t * 3) * .25; dirty = false;
+    nearPool=null;let radius=9;
+    const squares=new Set(),g=lMesh.geometry,P=g.attributes.position,C=g.attributes.color;
+    for(const [o,d] of L){
+      if(d<.006)continue;
+      const x=gx(o),z=gz(o),hot=H.get(o)??.86;
+      const dist=Math.hypot(player.pos.x-x,player.pos.z-z,player.pos.y-ground(o)-d);
+      if(dist<radius){radius=dist;nearPool={x,y:ground(o)+d,z,hot};}
+      for(const dx of [-1,0])for(const dz of [-1,0]){
+        if(x+dx>=-HALF_N&&z+dz>=-HALF_N&&x+dx<HALF_N&&z+dz<HALF_N)squares.add(o+dx+dz*DIGW);
+      }
+    }
+    let i=0;
+    for(const o of squares){
+      if(i>=MAXI*4)break;
+      for(const n of [o,o+1,o+DIGW,o+DIGW+1]){
+        const d=L.get(n)||0;
+        P.setXYZ(i,gx(n),ground(n)+(d>.005?d+.012:-.055),gz(n));
+        C.setXYZ(i++,H.get(n)??.12,Math.min(1,d),0);
+      }
+    }
+    g.setDrawRange(0,i*1.5);
+    for(const a of [P,C]){a.clearUpdateRanges();if(i){a.addUpdateRange(0,i*3);a.needsUpdate=true;}}
+    dirty=false;
   }
   // current: flowing water pushes the player along
   function current(x, z) { const f = F.get(at(x, z)); return f ? { x: (f[0] - f[1]) * .9, z: (f[2] - f[3]) * .9 } : null; }
-  const at = (x, z) => idx(Math.round(x), Math.round(z));
+  const at=(x,z)=>Math.max(Math.abs(x),Math.abs(z))>HALF_N?-1:idx(Math.round(x),Math.round(z));
 
   let safe = null, burnT = 0;
-  function lavaCheck(dt) {
+  function lavaCheck(dt,t) {
+    const contact=volcano(player.pos,ctx.sky,t,nearPool);
+    if(Math.hypot(player.pos.x-37,player.pos.z-84)<30&&Math.random()<dt*3){
+      const a=Math.random()*6.28;particles.smoke?.(37+Math.sin(a)*2,8.4,84+Math.cos(a)*2,.38);
+    }
     const o = at(player.pos.x, player.pos.z), d = L.get(o) || 0; burnT -= dt;
-    if (d > .05 && player.pos.y < ground(o) + d + .3) { if (burnT <= 0) { burnT = 1.5; toast('🔥 Aua, Lava! Zurück an den Rand.', true); particles.sparks?.(player.pos.x, player.pos.y + .5, player.pos.z, 20); }
+    if (contact||d > .025 && player.pos.y < ground(o) + d + .22) { if (burnT <= 0) { burnT = 1.5; toast('🔥 Aua, Lava! Zurück an den Rand.', true); particles.sparks?.(player.pos.x, player.pos.y + .5, player.pos.z, 20); }
+      if(!safe||Math.hypot(safe.x-player.pos.x,safe.z-player.pos.z)>38){
+        for(let r=2;r<=20;r+=2){
+          const x=player.pos.x+r,z=player.pos.z;
+          if(!L.has(at(x,z))&&!ctx.blocked(x,z)&&!isWater(x,z)&&(!contact||r>=16)){safe=new THREE.Vector3(x,height(x,z),z);break;}
+        }
+      }
       if (safe) { player.pos.x = safe.x; player.pos.z = safe.z; player.pos.y = safe.y + .5; player.vy = 3; } }
-    else if (!d && !(W.get(o) > .6) && Math.random() < .1) safe = player.pos.clone();
+    else if (!d && player.onGround&&!player.vehicle&&!player.swimming&&!(W.get(o) > .6) && Math.random() < .1) safe = player.pos.clone();
   }
-  function saveFluids() { const w = [], l = []; for (const [o, d] of W) if (d > .01 && w.length < 30000) w.push(o, Math.round(d * 100)); for (const [o, d] of L) if (d > .01 && l.length < 20000) l.push(o, Math.round(d * 100)); return { w, l }; }
-  function loadFluids(f) { W.clear(); F.clear(); L.clear(); lavaSrc.clear();wake.clear();edits.clear();dirty=true;
+  function saveFluids() { const w = [], l = []; for (const [o, d] of W) if (d >= .005 && w.length < 30000) w.push(o, Math.round(d * 100)); for (const [o, d] of L) if (d >= .005 && l.length < 20000) l.push(o, Math.round(d * 100)); return {w,l,heat:l.filter((_,i)=>i%2===0).map(o=>Math.round(1000*(H.get(o)??.86))),basalt:[...basalt50].slice(-12000),sealed:[...sealed].slice(-10000)}; }
+  function loadFluids(f) {
+    basalt50.clear();for(const o of f?.basalt||[])basalt50.add(o);
+    if(basalt50.size){
+      const x=[...basalt50].map(gx),z=[...basalt50].map(gz);
+      ctx.refreshMesh(Math.min(...x),Math.min(...z),Math.max(...x),Math.max(...z));
+    }
+    H.clear();sealed.clear();safe=null;for(const o of f?.sealed||[])sealed.add(o);W.clear(); F.clear(); L.clear(); lavaSrc.clear();wake.clear();edits.clear();dirty=true;
     for(let i=0;i<DIG.length;i++)if(DIG[i]){edits.add(i);wake.add(i);}
-    if (!f)return; for (let i = 0; i < (f.w || []).length; i += 2) W.set(f.w[i], f.w[i + 1] / 100); for (let i = 0; i < (f.l || []).length; i += 2) { L.set(f.l[i], f.l[i + 1] / 100); const o = f.l[i]; if (height0(gx(o), gz(o)) - ground(o) >= 55) lavaSrc.add(o); } dirty = true; }
+    if (!f)return; for (let i = 0; i < (f.w || []).length; i += 2) W.set(f.w[i], f.w[i + 1] / 100); for (let i = 0; i < (f.l || []).length; i += 2) { L.set(f.l[i], f.l[i + 1] / 100); const o = f.l[i]; H.set(o,(f.heat?.[i/2]??860)/1000);if(-DIG[o]>=55&&!sealed.has(o))lavaSrc.add(o); } dirty = true; }
 
   // ==================================================================== dig hook: fossils, depth record, fluids
   let recT = 0;
@@ -276,13 +323,14 @@ export function createV24(ctx) {
   // ==================================================================== per frame
   let prompt0 = null, machT = 0;
   function tick(dt, t) {
-    const w = world(); if (!w || ctx.places?.kind) { hint.classList.add('hidden'); return; }
+    const w = world();wMesh.visible=lMesh.visible=!!w&&!ctx.places?.kind;
+    if (!w || ctx.places?.kind) {volcano(null); hint.classList.add('hidden'); return; }
     if(Math.abs(tide()-lastFlood)>.015){lastFlood=tide();dirty=true;for(const o of edits)wake.add(o);}
     stepT=Math.min(.24,stepT+dt);while(stepT>=.08){stepT-=.08;if(W.size||L.size||wake.size)step();}
     drawT -= dt; if (drawT <= 0 && (dirty || L.size)) { drawT = .075; draw(t); }
     { const c = W.size ? current(player.pos.x, player.pos.z) : null; if (c && player.pos.y < ground(at(player.pos.x, player.pos.z)) + (W.get(at(player.pos.x, player.pos.z)) || 0) + .2) { const x=player.pos.x+Math.max(-2,Math.min(2,c.x))*dt,z=player.pos.z+Math.max(-2,Math.min(2,c.z))*dt;
       if(!player.vehicle&&!world().deckAt(x,z)&&!ctx.blocked(x,z)){player.pos.x=x;player.pos.z=z;} } }
-    lavaCheck(dt); updateFireworks(dt); newYear(dt); quakes(dt);
+    lavaCheck(dt,t); updateFireworks(dt); newYear(dt); quakes(dt);
     machT -= dt; if (machT <= 0) { machT = 1;
       for (const b of w.buildings) {
         if (b.type === 'tiefbohrer') { if (b.broken || !w.hasElec(b)) continue; b.dt = (b.dt || 0) + 1; if (b.dt >= 7) { b.dt = 0; const k = drillPick(); if (!w.push(b, k)) { b.buf ||= []; if (b.buf.length < 20) b.buf.push(k); } } }
@@ -306,5 +354,23 @@ export function createV24(ctx) {
   function key(e) { if (document.querySelector('.v10m')) return false; if (e.code === 'KeyE' && prompt0 && !ctx.getMode()) { prompt0.fn(); return true; } return false; }
   function afterLoad() { loadFluids(S.fluid);rebuild(); showMuseum(); SITES.forEach((_, i) => { const g = siteObjs[i].getObjectByName('mound'); if (g) g.visible = !S.arch.includes(i); }); }
   afterLoad();
-  return { tick, key, afterLoad, surface, saveFluids };
+  function pour(fluid){
+    const x=Math.round(player.pos.x+Math.cos(player.face)*3),z=Math.round(player.pos.z-Math.sin(player.face)*3),o=at(x,z);
+    if(o<0||Math.abs(x)>=HALF_N||Math.abs(z)>=HALF_N)return 'Nur auf der Heimatinsel.';
+    if(ctx.coop.isGuest||world().at(x,z)||world().cityTiles?.has(x+','+z))return 'Kein freier Platz.';
+    if(!S.creative)return 'Giessen ist im Kreativmodus verfügbar.';
+    if(fluid==='lava'){L.set(o,Math.min(3,(L.get(o)||0)+1.5));H.set(o,1);}
+    else W.set(o,Math.min(4,(W.get(o)||0)+2));
+    edits.add(o);dirty=true;ctx.markDirty();return 'Ausgegossen · drei Meter vor dir.';
+  }
+  return {tick,key,afterLoad,surface,saveFluids,pour,
+    draw(x,z,n){
+      const o=at(x,z);if(o<0||n<=0)return 0;
+      if(sea(o)&&ground(o)<tide())return n;
+      const a=W.get(o)||0,b=Math.min(n,a);if(b){W.set(o,a-b);dirty=true;}return b;
+    },
+    release(x,z,n){
+      const o=at(x,z);if(o<0||!(n>0))return false;
+      if(!sea(o)){W.set(o,(W.get(o)||0)+n);edits.add(o);dirty=true;}return true;
+    }};
 }

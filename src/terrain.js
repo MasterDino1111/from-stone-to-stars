@@ -42,6 +42,7 @@ export function legacyHeight(x, z, R=82) {
 }
 
 // v1.0 terraforming: per-metre height offsets (dig and fill), added on top of the generated terrain
+export const basalt50=new Set();
 export const DIGW = N + 1, DIG = new Float32Array(DIGW * DIGW), digState = { on: false };
 export function digAt(x, z) {
   const fx = x + HALF, fz = z + HALF, ix = Math.floor(fx), iz = Math.floor(fz);
@@ -133,6 +134,7 @@ function scenery(chunk){
  }
  for(const site of sitesAt(x,z)){
    const {i,dx,dz,y}=site,first=count;
+   if(zone==='Vulkan')o.rotation.y=i*.96;
    const h=2+hash(x+i,z-i)*6;
    if(city){
      part(dx,dz,y-.45,5,h, .38,'#857c72');
@@ -145,7 +147,13 @@ function scenery(chunk){
      part(dx,dz,y+h,1.75,1.3,1.9,swamp?'#809b49':'#448e4d');
    }else if(zone==='Wüste'){
      part(dx,dz,y-.28,.41,h*.45,.42,'#6b964e');part(dx,dz,y+h*.2,1.45,.33,.35,'#6b964e');
-   }else part(dx,dz,y-.6,h*.46,h*.48,h*.32,zone==='Vulkan'?'#513e44':'#b5c6cf');
+   }else if(zone==='Vulkan'){
+     for(let j=0;j<5;j++){
+       o.rotation.set(.08*j,i*1.89+j,.16*Math.sin(j+i));
+       const a=dx+Math.sin(j*2.4)*j*.33,b=dz+Math.cos(j*2.4)*j*.33;
+       part(a,b,height(x+a,z+b)-.49,.84,h*.22+.43-.14*j,.82,j%2?'#41343e':'#5d4341');
+     }
+   }else part(dx,dz,y-.6,h*.46,h*.48,h*.32,'#b5c6cf');
    site.first=first;site.end=count;
    (chunk.userData.sites??=[]).push(site);
  }
@@ -196,6 +204,13 @@ export function buildTerrain() {
   mesh.name='terrain';mesh.matrixAutoUpdate=false;
   const tex=grain('terrain').clone();tex.repeat.set(span/2.64,span/2.64);tex.needsUpdate=true;
   mesh.material=new THREE.MeshStandardMaterial({vertexColors:true,map:tex,flatShading:true,roughness:.95});
+  mesh.cover={value:0};
+  mesh.material.onBeforeCompile=sh=>{
+    sh.uniforms.cover50=mesh.cover;
+    sh.fragmentShader='uniform float cover50;\n'+sh.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+      float mask50=clamp((diffuseColor.g-.05)*7.,0.,1.);
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.77,.86,.95),mask50*cover50*.91);`);
+  };
   function paint(chunk,from=0,to=span+1){
    const g=chunk.geometry,p=g.attributes.position,col=g.attributes.color;
    let right;
@@ -208,7 +223,7 @@ export function buildTerrain() {
     else if (hy < 0.35) c.copy(C.sand);
     else if(Math.hypot(xs,zs*1.08)>526){
       const area=region(xs,zs);
-      c.set(({'Wüste':'#e8ba72','Dschungel':'#457d45','Moor':'#5b754d','Schneegebirge':hy>9?'#e7f6ff':'#97a7b6','Ruinenstadt':'#958c71','Vulkan':hy>22?'#d4532f':'#574649'})[area]);
+      c.set(({'Wüste':'#e8ba72','Dschungel':'#457d45','Moor':'#5b754d','Schneegebirge':hy>9?'#e7f6ff':'#97a7b6','Ruinenstadt':'#958c71','Vulkan':hy>22?'#633e3c':'#574649'})[area]);
     }
     else if(Math.hypot(xs-37,zs-84)<14)c.set(hy>7?'#42333c':'#664e4a');
     else if(hy>5.2&&zs< -42)c.set('#e0eff5');
@@ -219,6 +234,7 @@ export function buildTerrain() {
     c.multiplyScalar(.92 + vnoise(xs*.35,zs*.35)*.18);
     const delta=digState.on?digAt(xs,zs):0;
     if(Math.abs(delta)>.08)c.set(delta>0?'#a4865e':delta>-1.5?'#795739':delta>-5?'#8a5a40':delta>-12?'#7a7670':delta>-25?'#5a5660':delta>-40?'#3e3b46':'#4a2c28');
+    if(basalt50.size&&Math.abs(xs)<HALF&&Math.abs(zs)<HALF&&basalt50.has((zs+HALF)*DIGW+xs+HALF))c.set('#302939').multiplyScalar(.66+.68*hash(xs,zs));
     col.setXYZ(i,c.r,c.g,c.b);
    }
    if(to<=span)return;

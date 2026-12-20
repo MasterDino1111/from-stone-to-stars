@@ -21,7 +21,7 @@ export function cityUI(s,w,p,commit,drive){
  }
  function render(){
    const d=district(s),sites=d.sites;
-   el.querySelector('nav').innerHTML=['Plan','Wünsche','Jobs','Orte','Handy'].map((label,i)=>button('tab',label,i,i===page)).join('')+button('car','Garage');
+   el.querySelector('nav').innerHTML=['Plan','Wünsche','Jobs','Orte','Handy'].map((label,i)=>button('tab',label,i,i===page)).join('')+button('car','Garage')+button('world50','Weltlabor');
    let h='';
    const row=(title,body)=>h+='<section><b>'+esc(title)+'</b>'+body+'</section>';
    if(page===0){
@@ -93,6 +93,7 @@ export function cityUI(s,w,p,commit,drive){
    }
    if(op==='rent'||op==='inspect'){const [id,k]=n.split('-').map(Number);tell(commit({op:'phone',cmd:op,id,i:k}));if(op==='inspect'){el.close();return;}render();return;}
    if(op==='exit')return el.close();
+   if(op==='world50'){el.close();commit({op});return;}
    if(op==='car'){el.close();drive();return;}
    if(op==='tab')page=i;
    if(['tab','school','fresh','house','jobplan','improve','edit'].includes(op)){el.scrollTop=0;tell('Änderungen werden erst beim Ausführen übernommen.');}

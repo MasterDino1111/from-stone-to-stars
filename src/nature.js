@@ -2,7 +2,7 @@ import {reserved} from './mountain.js';
 import * as THREE from 'three';
 import { R as ISL, height, isWater, inIsland, riverDist } from './terrain.js';
 
-export const wind = { uTime: { value: 0 }, uStrength: { value: 1 } };
+export const wind = { uFeet:{value:new THREE.Vector2()}, uTime: { value: 0 }, uStrength: { value: 1 } };
 
 // sway any material in the wind: displacement grows with height above the object's base
 export function swayMaterial(mat, amount = 0.06, from = 0.9) {
@@ -10,7 +10,7 @@ export function swayMaterial(mat, amount = 0.06, from = 0.9) {
   mat.userData.sway = true;
   mat.onBeforeCompile = sh => {
     sh.uniforms.uTime = wind.uTime; sh.uniforms.uStrength = wind.uStrength;
-    sh.vertexShader = 'uniform float uTime; uniform float uStrength;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+    sh.vertexShader = 'uniform vec2 uFeet; uniform float uTime; uniform float uStrength;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
       {
         #ifdef USE_INSTANCING
         vec3 wp=instanceMatrix[3].xyz;
@@ -40,9 +40,12 @@ export function buildGrass(scene) {
   blade.computeVertexNormals();
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.9 });
   const windVertex = sh => {
+    sh.uniforms.uFeet=wind.uFeet;
     sh.uniforms.uTime = wind.uTime; sh.uniforms.uStrength = wind.uStrength;
-    sh.vertexShader = 'uniform float uTime; uniform float uStrength;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+    sh.vertexShader = 'uniform vec2 uFeet; uniform float uTime; uniform float uStrength;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
       { vec2 ip = instanceMatrix[3].xz; float k = transformed.y * 2.5;
+        vec2 away=ip-uFeet;float hit=1.-smoothstep(.08,.76,length(away));
+        transformed.y*=1.-.74*hit;transformed.xz+=away*hit*k*.58;
         transformed.x += (sin(uTime * 2.2 + ip.x * 0.45 + ip.y * 0.3) * 0.07 + sin(uTime * 5.0 + ip.x * 2.0) * 0.015) * k * uStrength;
         transformed.z += cos(uTime * 1.7 + ip.y * 0.4) * 0.04 * k * uStrength; }`);
   };
