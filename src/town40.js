@@ -2,6 +2,8 @@
 import {applicants,roles,wishes,offer,survey,appraisal,syncPeople} from './district.js';
 import {height,isWater} from './terrain.js';
 import {inspectPlan} from './garage.js';
+import {develop} from './civic41.js';
+import {transport} from './traffic41.js';
 import {region} from './regions.js';
 export const materials=['Fichte','Eiche','Granit','Marmor'];
 export const extras=['Strom','Wasser','Garten','Pool','Garage','Versicherung','Licht','Renovieren','Etage','Besichtigung','Makler','Bautrupp'];
@@ -84,7 +86,7 @@ export function manageTown(s,w,a){
  }
  if(a.cmd==='route'&&b&&lines[i]&&d.sites.some(o=>o.id===a.to&&o.id!==b.id)){
    if(!c.license||c.lines.length>=8||!debit([500,2000,5000][i]))return fail;
-   c.lines.push({from:b.id,to:a.to,type:i,passengers:0});return lines[i]+'linie eröffnet.';
+   c.lines.push({from:b.id,to:a.to,type:i,passengers:0});transport(w,d);return c.lines.at(-1).blocked?'Linie geplant · Strecke fehlt.':lines[i]+'linie eröffnet.';
  }
  if(a.cmd==='cancel'&&c.lines[i]){c.lines.splice(i,1);return 'Linie eingestellt.';}
  if(a.cmd==='station'&&b&&[0,1].includes(i)&&!b.station&&debit(500)){b.station=i===0?'Tankstelle':'Ladestation';return b.station+' eröffnet.';}
@@ -173,6 +175,8 @@ export function cityPulse(s,w,dt,rain,sky){
      delete b.construction;b.floors=(b.floors||0)+1;news(c,b.name+' · Etage fertig.');changed=true;
    }
  }
+ w.routeTimer=(w.routeTimer||0)-dt;
+ if(!w.roads41||w.routeTimer<=0||w.roads41.layout!==w.layoutVersion){transport(w,d);w.routeTimer=3;}
  w.townTimer=(w.townTimer||0)+dt;
  if(w.townTimer>=12||!c.forecast){
    w.townTimer=0;
@@ -208,6 +212,9 @@ export function societyMonth(s,d){
      f.job=job?roles[applicants[job.i][3]][0]:null;
      f.work=job?.id;f.age+=1/12;
      f.outsideIncome=job?234:140;
+     const enterprise=n<(c.civic?.shops||0);
+     if(enterprise&&!job)f.job='Familienbetrieb';
+     if(enterprise)f.outsideIncome+=300+(f.degree?120:0);
      const salary=f.outsideIncome+(job?payRate(job):0),levy=Math.floor(salary*c.tax/100);
      f.cash+=salary-levy;ledger.tax+=levy;
      if(!f.owner){
@@ -235,12 +242,12 @@ export function societyMonth(s,d){
        if(f.relation<30)news(c,name+' streitet mit der Nachbarschaft.');
      }
      const benefit=[b.garden,neighbor,b.power,d.places][f.taste];
-     f.joy=cap(f.joy+(benefit?6:0)+(job?4:-4)+(f.food?2:-20)+Math.min(3,f.decor||0)-Math.floor(b.damage/10)-Math.floor(c.tax/6)-(c.waste>20?6:0)-(f.relation<30?8:0),0,100);
+     f.joy=cap(f.joy+(benefit?6:0)+(f.job?4:-4)+(f.food?2:-20)+Math.min(3,f.decor||0)-Math.floor(b.damage/10)-Math.floor(c.tax/6)-(c.waste>20?6:0)-(f.relation<30?8:0),0,100);
      if(!f.partner&&f.joy>=75&&b.age>=3){f.partner=true;news(c,name+' feiert Hochzeit.');}
      if(f.partner&&!f.kids&&b.age>=5&&f.joy>=70){f.kids=1;news(c,name+' hat Nachwuchs.');}
-     if(f.kids&&d.places>=n+1){
-       f.education=Math.min(100,f.education+Math.max(5,Math.round(5*d.learning/d.places)));
-       if(f.education===100&&(staffed(7)||staffed(8))){
+     if(f.kids&&(d.places>=n+1||enterprise)){
+       f.education=Math.min(100,f.education+Math.max(5,Math.round(5*(d.learning||0)/(d.places||1))));
+       if(f.education===100&&(staffed(7)||staffed(8)||c.civic?.projects>=2)){
          c.science+=10;f.skill=2;
          if(!f.degree){f.degree=true;news(c,name+' · Hochschulabschluss.');}
        }
@@ -249,6 +256,7 @@ export function societyMonth(s,d){
      c.waste+=1+f.kids;
    }
  }
+ develop(d);
  c.products=c.products.filter(p=>p.count);
  for(const k of Object.keys(goods)){
    const supply=c.products.filter(p=>p.k===k).reduce((a,p)=>a+p.count,0);
@@ -258,13 +266,14 @@ export function societyMonth(s,d){
  c.quote=cap(Math.round(c.quote*(1+Math.sin(month*1.8)*.09)+households-c.rival),30,600);
  c.lines=c.lines.filter(l=>d.sites.some(b=>b.id===l.from)&&d.sites.some(b=>b.id===l.to));
  for(const line of c.lines){
-   line.passengers=Math.min(households+active.length,[8,20,40][line.type]);
+   line.passengers=line.blocked?0:Math.min(households+active.length,[8,20,40][line.type]);
    ledger.fares+=line.passengers*[4,8,14][line.type];
  }
  c.bank+=Math.floor(c.bank*.002);
  s.money+=ledger.tax+ledger.sales+ledger.rent+ledger.fares;
  const due=Math.min(c.loan,300,Math.floor(s.money));c.loan-=due;s.money-=due;ledger.expenses+=due;
  if(staffed(8))c.science+=5;
+ if(c.tech.length>=3)c.science=0;
  const next=['Kreislaufwirtschaft','Präzisionsfertigung','Orbitallogistik'][c.tech.length];
  if(next&&c.science>=30){
    c.science-=30;c.tech.push(next);news(c,'Forschung abgeschlossen · '+next);

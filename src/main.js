@@ -1,3 +1,4 @@
+import {atCity,rise,storey,railing,liftPanel} from './storeys.js';
 import {offlineRoutes} from './offline.js';
 import {cockpit} from './gloves.js';
 import {compass} from './siteUI.js';
@@ -35,6 +36,8 @@ import {pockets} from './team.js';
 import {faucet,protectedTile} from './home.js';
 import {fleet,fly,spin} from './fleet.js';
 import {drive40,drawRear} from './drive40.js';
+import {transport} from './traffic41.js';
+import {resumeCity} from './civic41.js';
 import {streetLife} from './urban40.js';
 import {cityPulse,manageTown} from './town40.js';
 import {cityUI} from './cityUI.js';
@@ -381,6 +384,7 @@ function blocked(x, z) {
   if(player.vehicle==='taucherboot')return !isWater(x,z)||!inIsland(x,z);
   if (!inIsland(x,z)||solid(x,z)||galleryWall(world,x,z)||journey?.blocked(x,z)) return true;
   const tx = Math.floor(x), tz = Math.floor(z);
+  if(!player.vehicle&&railing(world,player.pos,x,z))return true;
   const b = world.at(tx, tz); if(world.obstructed(x,z,player.pos.y))return true;
   if (b?.def.hollow && houseWallAt(b, x, z, player.pos.y)) return true;
   const n = world.nodeTiles.get(tx + ',' + tz);
@@ -1413,9 +1417,17 @@ $('win2X').onclick = () => $('win2').classList.add('hidden');
 // ------------------------------------------------------------------ saving
 const rooms=new Rooms(supabase,coop,()=>({...snapshot(),routes:offlineRoutes(world)}),d=>{
   applySnap(d);sky.weatherTimer=120;
+  const districtData=state.journey.district;
+  if(districtData?.soc){
+    syncPeople(districtData);transport(world,districtData);world.districtDirty=true;
+    if(d.cityAge>=300)toast('Dauerwelt · '+Math.floor(d.cityAge/60)+' Minuten im Hintergrund. Stand im Stadt-Handy.');
+  }
 },toast);
 let visiting=false, saveTimer = null;
-function snapshot() { return { v: 1, ...Object.fromEntries(['levy', 'duties', 'wallets', 'kits', 'kitQueue', 'blocks'].map(k => [k, state[k]])), fluid: v24 ? v24.saveFluids() : state.fluid, ...Object.fromEntries(['fossils', 'museum', 'deepest', 'trade', 'arch', 'nyShown', 'moonbase', 'lift', 'city', 'taxDay', 'creative', 'droughtUntil', 'liftDay', 'quests', 'maps', 'projects', 'comets', 'station', 'stationDay', 'cometTry', 'boatBest', 'blueprints', 'qdone', 'paint'].map(k => [k, state[k]])), berg: state.berg, xmas: state.xmas, morse: state.morse, stars: state.stars, pmods: state.pmods, meteors: state.meteors, dive: state.dive, recipes: state.recipes, companion: state.companion, buff: state.buff, chest: state.chest, money: state.money, week:state.week, visited:state.visited, outposts:state.outposts, up: state.up, disc: state.disc, digWidth:DIGW, dig: v10?.saveDig(), journey:state.journey,satiety, ruinRecovered: state.ruinRecovered, story: state.story, team: state.team, moon: places ? places.base : state.moon, profile: { ach: [...ach.done], local: { ...ach.local, emotes: undefined, emotesList: [...ach.local.emotes] }, looks: { suit: settings.suit, visor: settings.visor, patch: settings.patch, pet: settings.pet } }, time: sky.time, inv: bags.total(state.inv), researched: state.researched, stats: state.stats, won: state.won, goals: state.goals, capsule: state.capsule, capsuleFixed: state.capsuleFixed, launched: state.launched, player: [player.pos.x, player.pos.z], feetY:player.pos.y, cam, world: world.serialize() }; }
+function snapshot() {
+  const d=state.journey.district;
+  if(d?.soc&&d.soc.lines.length&&!coop.isGuest)transport(world,d);
+  return { v: 1,civicTime:Date.now(), ...Object.fromEntries(['levy', 'duties', 'wallets', 'kits', 'kitQueue', 'blocks'].map(k => [k, state[k]])), fluid: v24 ? v24.saveFluids() : state.fluid, ...Object.fromEntries(['fossils', 'museum', 'deepest', 'trade', 'arch', 'nyShown', 'moonbase', 'lift', 'city', 'taxDay', 'creative', 'droughtUntil', 'liftDay', 'quests', 'maps', 'projects', 'comets', 'station', 'stationDay', 'cometTry', 'boatBest', 'blueprints', 'qdone', 'paint'].map(k => [k, state[k]])), berg: state.berg, xmas: state.xmas, morse: state.morse, stars: state.stars, pmods: state.pmods, meteors: state.meteors, dive: state.dive, recipes: state.recipes, companion: state.companion, buff: state.buff, chest: state.chest, money: state.money, week:state.week, visited:state.visited, outposts:state.outposts, up: state.up, disc: state.disc, digWidth:DIGW, dig: v10?.saveDig(), journey:state.journey,satiety, ruinRecovered: state.ruinRecovered, story: state.story, team: state.team, moon: places ? places.base : state.moon, profile: { ach: [...ach.done], local: { ...ach.local, emotes: undefined, emotesList: [...ach.local.emotes] }, looks: { suit: settings.suit, visor: settings.visor, patch: settings.patch, pet: settings.pet } }, time: sky.time, inv: bags.total(state.inv), researched: state.researched, stats: state.stats, won: state.won, goals: state.goals, capsule: state.capsule, capsuleFixed: state.capsuleFixed, launched: state.launched, player: [player.pos.x, player.pos.z], feetY:player.pos.y, cam, world: world.serialize() }; }
 // save slots: list, load, rename and delete worlds in the start menu
 function updateSlotBtn() {
   $('mSlots').textContent = `💾 Speicherstand: ${slotName()}`; $('mSlots').disabled = false;
@@ -2377,7 +2389,13 @@ function frame(dt, time, draw = true) {
     safe(() => {
     world.remote=coop.isGuest;world.pilot=places?.kind||dedicated37?null:player.pos;world.step(dt, time);
     if((systemTick+=dt)>=.25){
-      if(coop.isGuest)tickDistrict(state,systemTick,true);
+      if(coop.isGuest){
+        tickDistrict(state,systemTick,true);
+        const d=state.journey.district;
+        if(d?.soc&&(!world.roads41||(world.guestRouteClock=(world.guestRouteClock||0)+systemTick)>=3)){
+          transport(world,d);world.guestRouteClock=0;
+        }
+      }
       if(!coop.isGuest){
         businessTick(state,world,villagers.list,systemTick);
         if(probeTick(state,systemTick)){toast('Sonde zurück · 3 Gold gewonnen');renderInv();dirty=true;}
@@ -2398,7 +2416,7 @@ function frame(dt, time, draw = true) {
       }
       systemTick=0;
     }
-    visualSystems(world,state,dt);drawRigs(world,state,dt);showTunnels(world,state);drawLife(world,state,dt,particles,seasonInfo.winter);drawDistrict(world,state,player.pos,dt);streetLife(world,state,player.pos,dt,time);
+    visualSystems(world,state,dt);drawRigs(world,state,dt);showTunnels(world,state);drawLife(world,state,dt,particles,seasonInfo.winter);drawDistrict(world,state,player.pos,dt);streetLife(world,state,player.pos,dt,time);liftPanel(world,player,places?.kind||photo||mode);
     if(!places.kind)snowSlide(world,player,dt,seasonInfo.winter,sky.rain,particles,toast);
     if (!coop.isGuest) countMade();
     });
@@ -2549,6 +2567,7 @@ async function boot() {
     if (save.time) sky.time = save.time;
     for (const b of state.blocks || []) { try { registerBlock(b, addModel); } catch (e) { reportErr(e); } }
     world.load(save.world || {});applyLines(world,state);indexSites(world,state.journey.district);
+    resumeCity(state,world,save);v10?.renderMoney();
     player.pos.y=Math.max(world.surface(player.pos.x,player.pos.z,save.feetY??-Infinity),waterFloor(player.pos.x,player.pos.z));
     $('play').textContent = 'Weiterspielen';
   } else $('play').textContent = 'Spielen';

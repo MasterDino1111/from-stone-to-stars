@@ -11,6 +11,8 @@ export function phoneHTML(s,w,tab,selected){
  let h='<div class="hand40"><div class="status40"><b>'+esc(c.logo+' '+c.brand)+'</b><span>Monat '+(d.months+1)+' · '+money(s.money)+' Taler</span></div><div class="apps40">'+apps.map((v,i)=>btn('app',v,0,i,i===tab)).join('')+'</div>';
  const row=(name,x)=>h+='<section><b>'+esc(name)+'</b><div class="line">'+x+'</div></section>';
  if(tab===0){
+   const fund=c.civic||{};
+   row('Gemeinde','<p>Spielmonat '+d.months+' · Familienbetriebe '+(fund.shops||0)+' · Projekte '+(fund.projects||0)+' · Gemeindekasse '+money(fund.fund||0)+' Taler</p><p>Dauerwelten laufen auf dem Server weiter. Einzelspielstände holen beim Laden bis zu sieben Tage nach.</p>');
    row('LUMA · Stadtbericht','<p>Wohnhäuser '+homes.length+' · Haushalte '+homes.reduce((n,o)=>n+occupants(o).length,0)+' · Verträge '+d.staff.length+'</p><p>Letzter Monat vor Löhnen und Betriebserlösen · '+money(c.income)+' Taler</p>'+btn('app','Immobilien',0,1)+btn('app','Konten',0,4));
    row('Nachrichten',c.news.map(t=>'<p>'+esc(t)+'</p>').join('')||'<p>Baue ein Wohnhaus und öffne „Wünsche“. Du kannst es verkaufen oder vermieten.</p>');
  }
@@ -26,7 +28,7 @@ export function phoneHTML(s,w,tab,selected){
      }).join('')+'<p>Makler erhöhen die Mietnachfrage. Ab Etage vier sind Stein und zusätzliche tragende Wände nötig.</p>');
      row('Fassade',materials.map((v,i)=>btn('finish',v+' · '+(i*400)+' + '+(i>=2?'12 Stein':'8 Holz'),b.id,i,(b.finish||0)===i)).join(''));
      const furniture=[...b.code].flatMap((k,i)=>'TCSBRLPKA'.includes(k)?[[i,tools[k][0]+' · '+(i%11)+' / '+Math.floor(i/11)]]:[]);
-     row('Innenausbau','<p>Koordinaten in Metern ab der oberen linken Ecke. Möbel lassen sich innerhalb ihres Felds um 45 cm verschieben. Trennwände dienen als Sichtschutz.</p>'+select('item',furniture)+' X '+field('dx',0)+' Z '+field('dz',0)+' Winkel ° '+field('angle',0)+btn('move','Möbel verschieben',b.id)+'<p>Freie Trennwand · Mitte X / Z und Winkel wie oben. Länge in Metern</p>'+field('len',2)+btn('wall','Wand setzen',b.id)+btn('unwall','Letzte entfernen',b.id));
+     row('Innenausbau','<p>Am Türfeld bringt dich der Lift zu jedem Stockwerk. Alle Etagen nutzen denselben Grundriss.</p><p>Koordinaten in Metern ab der oberen linken Ecke. Möbel lassen sich innerhalb ihres Felds um 45 cm verschieben. Trennwände dienen als Sichtschutz.</p>'+select('item',furniture)+' X '+field('dx',0)+' Z '+field('dz',0)+' Winkel ° '+field('angle',0)+btn('move','Möbel verschieben',b.id)+'<p>Freie Trennwand · Mitte X / Z und Winkel wie oben. Länge in Metern</p>'+field('len',2)+btn('wall','Wand setzen',b.id)+btn('unwall','Letzte entfernen',b.id));
      if(b.kind===0)row('Bewohner',occupants(b).map(f=>'<p>'+esc(surname(f.i))+' · '+(f.owner?'Eigentum':money(f.rent)+' Taler Miete')+'</p>').join('')||'<p>Wähle unter Wünsche einen Käufer oder Mieter.</p>');
    }
  }
@@ -55,8 +57,8 @@ export function phoneHTML(s,w,tab,selected){
  if(tab===6){
    row('Mobilität',btn('license',c.license?'Führerschein erhalten':'Fahrschule · 100',0,0,c.license));
    const targets=sites.map(o=>[o.id,o.name+' #'+o.id]);
-   if(sites.length>=2)row('Linienverkehr',select('origin',targets)+select('dest',targets,sites[1].id)+selectArray('line',['Bus · 500','Bahn · 2’000','Flug · 5’000'])+btn('route','Eröffnen'));
-   c.lines.forEach((l,i)=>row(lines[l.type]+' · #'+l.from+' → #'+l.to,'<p>'+l.passengers+' Passagiere im letzten Monat</p>'+btn('cancel','Stilllegen',0,i)));
+   if(sites.length>=2)row('Linienverkehr','<p>Verbinde die Türen mit Strassen oder Gleisen. Die nächste Haltestelle darf höchstens 6 m von der ersten Tür entfernt sein. Unterbrochene Linien pausieren.</p>'+select('origin',targets)+select('dest',targets,sites[1].id)+selectArray('line',['Bus · 500','Bahn · 2’000','Flug · 5’000'])+btn('route','Eröffnen'));
+   c.lines.forEach((l,i)=>row(lines[l.type]+' · #'+l.from+' → #'+l.to,'<p>'+(l.blocked?'Keine Verbindung · ':l.length?l.length+' m · ':'')+l.passengers+' Passagiere im letzten Monat</p>'+btn('cancel','Stilllegen',0,i)));
    if(b)row('Versorgung',select('site',targets,b.id)+(b.station?esc(b.station):btn('station','Tankstelle · 500',b.id,0)+btn('station','Ladestation · 500',b.id,1)));
    for(const o of w.buildings.filter(o=>o.type==='rover')){
      const v=c.fleet[o.id];row('Rover #'+o.id,'<p>Energie '+Math.floor(v?.charge??100)+' % · Verschleiss '+Math.floor(v?.wear||0)+' %</p>'+btn('service','Aufladen · 20',o.id,0)+btn('service','Reparieren · 80',o.id,1));

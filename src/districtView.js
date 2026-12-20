@@ -1,3 +1,4 @@
+import {atCity,rise,storey,railing,liftPanel} from './storeys.js';
 import {stamp,upgrade} from './urban40.js';
 import * as T from 'three';
 const cube=new T.BoxGeometry(),material=new T.MeshStandardMaterial({roughness:.81});
@@ -17,7 +18,7 @@ export function model(b){
  const root=new T.Group(),roof=new T.Group(),walls=new T.Group(),inside=new T.Group();
  const [,original,tile]=paints[b.paint]||paints[0],wood='#8d5838',oak='#c49053';
  const wall=[original,'#a87a52','#87939a','#efe7df'][b.finish||0];
- root.position.set(b.x,b.y,b.z);root.add(roof,walls,inside);root.userData.roof=roof.uuid;
+ root.position.set(b.x,b.y,b.z);root.add(roof,walls,inside);root.userData.roof=roof.uuid;root.userData.site=b;
  for(let i=0;i<b.code.length;i++){
    const k=b.code[i];if(k==='.'||k==='X')continue;
    const x=i%W+.5,z=Math.floor(i/W)+.5;
@@ -31,6 +32,11 @@ export function model(b){
    };
    put((i%2)?'#c4a27d':'#c9ab87',-.34,1,.68,1);
    put(tile,2.64,1.006,.22,1.006,0,0,roof);
+   if(k==='D'&&b.floors){
+     put('#236361',.012,.97,.022,.97);
+     put('#ffe090',.029,.68,.014,.075);
+     put('#ffe090',.029,.075,.014,.68);
+   }
    if('WGD'.includes(k)){
      const cross=i%W>0&&'WGD'.includes(b.code[i-1])||i%W<W-1&&'WGD'.includes(b.code[i+1]);
      const panel=(c,y,w,h,d,dx=0)=>cross?put(c,y,w,h,d,dx,0,walls):put(c,y,d,h,w,0,dx,walls);
@@ -54,8 +60,20 @@ export function model(b){
    if(k==='P'){put('#b46043',.2,.45,.4,.45);for(let j=0;j<3;j++)put('#49875b',.59+j*.2,.62-j*.14,.31,.62-j*.14);}
    if(k==='K'||k==='A'){put(wood,.45,.94,.9,.7);put('#dad8c6',.93,.99,.08,.8);if(k==='K')for(const j of [-1,1])put('#434353',.99,.29,.04,.29,.21*j);}
  }
- upgrade(b,inside,roof);
- for(const g of root.children)bake(g);return root;
+ const lower=new T.Group(),outside=b.floors?new T.Group():inside;
+ if(b.floors)root.add(lower,outside);
+ upgrade(b,inside,roof,outside);
+ for(let level=0;level<b.floors;level++){
+   for(let i=0;i<b.code.length;i++)if('WGD'.includes(b.code[i])){
+     const x=i%11+.5,z=Math.floor(i/11)+.5,y=level*rise;
+     box(lower,wall,x,y+rise/2,z,1,rise,1);
+     if(b.code[i]!=='W')box(lower,'#70a5b9',x,y+1.42,z,1.012,1.37,1.012);
+     box(lower,wood,x,y+rise-.105,z,1.03,.21,1.03);
+   }
+ }
+ lower.userData.perLevel=(lower.blocks?.length||0)/(b.floors||1);
+ for(const g of root.children)bake(g);
+ lower.children[0]?.computeBoundingSphere();return root;
 }
 function dispose(o){o.removeFromParent();o.traverse(m=>{if(m.isInstancedMesh)m.dispose();else if(m.isMesh)m.geometry.dispose();});}
 export function drawDistrict(w,s,p,dt){
@@ -72,7 +90,13 @@ export function drawDistrict(w,s,p,dt){
  }
  for(const o of models.values()){
    const dx=Math.abs(p.x-o.position.x-5.5),dz=Math.abs(p.z-o.position.z-4.5);
-   o.visible=dx<80&&dz<80;o.children[0].visible=dx>6||dz>5;
+   o.visible=dx<80&&dz<80;
+   const b=o.userData.site,near=dx<=6&&dz<=5&&p.y<b.y+rise*((b.floors||0)+1);
+   const n=near?storey(b,p.y):0;
+   o.children[0].visible=!near;
+   o.children[1].position.y=o.children[2].position.y=n*rise;
+   const lower=o.children[3];if(!lower)continue;lower.visible=n>0;
+   if(n&&lower.children.length)lower.children[0].count=n*lower.userData.perLevel;
  }
  for(const a of d?.people||[]){
    let t=actors.get(a.key);
@@ -81,8 +105,14 @@ export function drawDistrict(w,s,p,dt){
    const hour=w.clockHour40??12;
    const atWork=a.key.startsWith('t');
    const away=atWork?(hour<8||hour>=17):(hour>=7&&hour<18&&d.sites.some(b=>b.families?.some(f=>f.work&&f.i===Number(a.key.slice(1)))));
+   const home=atCity(w,x,z)?.site;
+   if(home?.floors){
+     const level=Math.max(0,home.families?.findIndex(f=>'h'+f.i===a.key)??0);
+     q.y=home.y+level*rise;
+     if(atCity(w,p.x,p.z)?.site===home&&level!==storey(home,p.y)){t.g.visible=false;continue;}
+   }
    t.g.visible=!away&&Math.hypot(p.x-x,p.z-z)<38;
-   if(!t.g.visible||dist>1.5)q.set(x,y,z);
+   if(!t.g.visible||dist>1.5)q.set(x,home?.floors?q.y:y,z);
    else if(dist>.01){t.g.rotation.y=Math.atan2(q.z-z,x-q.x);q.x+=(x-q.x)*Math.min(1,1.4*dt/dist);q.z+=(z-q.z)*Math.min(1,1.4*dt/dist);}
    const swing=dist>.03?Math.sin(performance.now()*.01)*.37:0;
    t.legL.root.rotation.z=swing;t.legR.root.rotation.z=-swing;

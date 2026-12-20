@@ -1,22 +1,25 @@
+import {atCity,rise,storey,railing,liftPanel} from './storeys.js';
 import * as T from 'three';
 import {height} from './terrain.js';
 import {box,bake} from './workshop.js';
+import {pathFor,travel} from './traffic41.js';
 import {customCar} from './garage.js';
 const metal='#465d64',gold='#eba736',glass='#9ddfee';
 export const stamp=b=>[b.code,b.paint,b.finish,b.floors,!!b.construction,b.garden,b.pool,b.garage,b.lit,b.power,b.water,b.station,b.damage>35,JSON.stringify(b.moves),JSON.stringify(b.partitions)].join(':');
-export function upgrade(b,inside,roof){
+export function upgrade(b,inside,roof,outside){
  const upper=b.floors||0;
  for(const part of b.partitions||[]){
    const [x,z,r,a]=part;
    (inside.blocks??=[]).push(['#c69970',new T.Matrix4().makeRotationY(a*Math.PI/180).scale(new T.Vector3(r,2.3,.1)).setPosition(x,1.15,z)]);
  }
  const put=(dest,c,x,y,z,w,h,l)=>(dest.blocks??=[]).push([c,new T.Matrix4().makeScale(w,h,l).setPosition(x,y,z)]);
- const pad=(...args)=>put(inside,...args);
+ let pad=(...args)=>put(inside,...args);
  if(b.power)pad('#dc983f',5.5,2.28,3,7,.044,.045);
  if(b.water)pad('#549cba',5.5,.12,2,7,.085,.085);
  if(b.power&&b.lit)pad('#fff2ac',5.5,2.32,3,.68,.08,.45);
+ pad=(...args)=>put(outside,...args);
  if(b.garden){
-   for(let j=1;j<10;j++){pad('#507444',j+.5,.06,8.5,.98,.16,.75);pad(j%2?'#ffc64b':'#ec957a',j+.5,.32,8.5,.32,.42,.33);}
+   for(let j=1;j<10;j++){if(b.code[77+j]==='D')continue;pad('#507444',j+.5,.06,8.5,.98,.16,.75);pad(j%2?'#ffc64b':'#ec957a',j+.5,.32,8.5,.32,.42,.33);}
  }
  if(b.pool){pad('#ded6c8',.45,.04,4.5,.94,.15,4);pad('#56cde4',.45,.13,4.5,.78,.04,3.75);}
  if(b.garage){pad(metal,9.95,2.15,4,2.1,.14,4);for(const z of [2.15,5.86])pad(metal,10.8,1,z,.13,2.1,.13);}
@@ -27,15 +30,15 @@ export function upgrade(b,inside,roof){
    for(let i=0;i<b.code.length;i++){
      if('.X'.includes(b.code[i]))continue;
      const x=i%11+.5,z=Math.floor(i/11)+.5;
-     put(roof,color,x,2.73+upper*1.23,z,1,upper*2.46,1);
+     put(roof,color,x,2.73+upper*rise/2,z,1,upper*rise,1);
      if('WG'.includes(b.code[i])){
-       for(let j=0;j<upper;j++)if(i%2===0)put(roof,glass,x,4+j*2.46,z,1.015,1.3,1.015);
+       for(let j=0;j<upper;j++)if(i%2===0)put(roof,glass,x,4+j*rise,z,1.015,1.3,1.015);
      }
-     put(roof,metal,x,2.77+upper*2.46,z,1.02,.13,1.02);
+     put(roof,metal,x,2.77+upper*rise,z,1.02,.13,1.02);
    }
  }
  if(b.construction){
-   const top=6+upper*2.46;
+   const top=6+upper*rise;
    pad(gold,1,top/2,1,.28,top,.28);pad(gold,4,top,1,10,.23,.26);pad(metal,7,top-1.3,1,.04,2.6,.04);
    pad('#926940',7,top-2.55,1,1.5,.48,.65);
    for(let i=0;i<3;i++){
@@ -81,7 +84,7 @@ function windowRain(w,d,p,time){
      for(let j=0;j<8&&n<384;j++){
        const r=((j*37+i*13)%83)/100-.4,a=j%2?.052:-.052;
        const x=b.x+i%11+.5+(cross?r:a),z=b.z+Math.floor(i/11)+.5+(cross?a:r);
-       const y=b.y+2.2-((time*(.22+.03*j)+i+j*.27)%1.2);
+       const y=b.y+storey(b,p.y)*rise+2.2-((time*(.22+.03*j)+i+j*.27)%1.2);
        pos.setXYZ(n++,x,y,z);pos.setXYZ(n++,x,y-.1,z);
      }
    }
@@ -95,17 +98,22 @@ export function streetLife(w,s,p,dt,time){
  const draw=(id,a,b,type,phase,design)=>{
    if(!a||!b)return;
    let t=phase%2,back=t>1;if(back)t=2-t;
-   const x=a.x+5.5+t*(b.x-a.x),z=a.z+8.45+t*(b.z-a.z);
+   const drive=type===2?null:travel(pathFor(w,a,b,type),phase,type,type===3?phase:null);
+   if(!drive&&type!==2)return;
+   const x=drive?.x??a.x+5.5+t*(b.x-a.x),z=drive?.z??a.z+8.45+t*(b.z-a.z);
    if(Math.hypot(p.x-x,p.z-z)>70)return;
    let o=pool.get(id);
    if(!o){o=design&&customCar(design,'rover')||vehicle(type);pool.set(id,o);w.root.add(o);}
-   used.add(id);o.visible=true;o.position.set(x,height(x,z)+(type===2?1+15*Math.sin(t*Math.PI):.16),z);o.rotation.y=Math.atan2(a.z-b.z,b.x-a.x)+(back?Math.PI:0);
+   used.add(id);o.visible=true;o.position.set(x,height(x,z)+(type===2?1+Math.max(22,((a.floors||0)+(b.floors||0))*rise+12)*Math.sin(t*Math.PI):.16),z);o.rotation.y=drive?.yaw??Math.atan2(a.z-b.z,b.x-a.x)+(back?Math.PI:0);
  };
  d.soc.lines.forEach((l,i)=>{
    const a=d.sites.find(o=>o.id===l.from),b=d.sites.find(o=>o.id===l.to);
    if(!a||!b)return;
+   const route=pathFor(w,a,b,l.type);
+   if(l.type!==2&&!route.length)return;
    for(const end of [a,b]){
-     const x=end.x+5.5,z=end.z+9.8;
+     const start=end===a,stop=route.at(start?0:-1),next=route.at(start?1:-2);
+     const x=l.type===2?end.x+5.5:stop.x+.5+(next.z-stop.z)*1.6,z=l.type===2?end.z+9.8:stop.z+.5-(next.x-stop.x)*1.6;
      if(Math.hypot(p.x-x,p.z-z)>70)continue;
      const key='stop'+end.id+':'+l.type;
      if(!pool.has(key)){
@@ -119,9 +127,11 @@ export function streetLife(w,s,p,dt,time){
        }
        const o=bake(g);o.position.set(x,height(x,z),z);pool.set(key,o);w.root.add(o);
      }
-     used.add(key);pool.get(key).visible=true;
+     used.add(key);const platform=pool.get(key);platform.visible=true;
+     platform.position.set(x,height(x,z),z);
+     if(l.type!==2)platform.rotation.y=Math.atan2(stop.z-next.z,next.x-stop.x);
    }
-   draw('line'+l.type+':'+i,a,b,l.type,time/[18,12,9][l.type]+i/5);
+   draw('line'+l.type+':'+i,a,b,l.type,l.type===2?time/9+i/5:time+i*3);
  });
  for(const b of d.sites){
    if(b.visitor)draw('tour'+b.id,{x:b.x-6,z:b.z+2},b,3,(30-b.visitor.left)/15);
@@ -130,5 +140,5 @@ export function streetLife(w,s,p,dt,time){
  for(const [id,o] of pool)if(!used.has(id))o.visible=false;
  if(!w.light40){w.light40=new T.PointLight(0xffdd97,0,9);w.root.add(w.light40);}
  const l=w.light40,home=d.sites.find(b=>b.power&&b.lit&&Math.hypot(b.x+5-p.x,b.z+4-p.z)<8);
- l.intensity=home?12:0;if(home)l.position.set(home.x+5.5,home.y+2,home.z+4.5);
+ l.intensity=home?12:0;if(home)l.position.set(home.x+5.5,home.y+storey(home,p.y)*rise+2,home.z+4.5);
 }

@@ -1,8 +1,18 @@
-# Vom Stein zu den Sternen · v4.0
+# Vom Stein zu den Sternen · v4.1
+
+## Die Stadt schläft nie
+
+**Etagen** – Geh zum grün markierten Türfeld und nutze ▲ oder ▼. EG plus elf Obergeschosse ergeben zwölf begehbare Ebenen. Auf jeder Ebene gelten derselbe Grundriss und dieselben Möbelpositionen. Die Brüstung verhindert einen Schritt ins Leere. Die gespeicherte Höhe bestimmt das Stockwerk beim Laden.
+
+**Linien** – Baue eine zusammenhängende Strecke aus Strassen für Busse und Pendler oder Gleisen für die Bahn. Von der ersten Tür jedes Gebäudes bis zum nächsten passenden Feld dürfen es maximal sechs Meter sein. Das Netz verbindet waagrecht und senkrecht benachbarte Felder mit höchstens 85 cm Höhenunterschied. Strassenschäden, Überflutungen oder eine Lücke unterbrechen die Verbindung. Im Handy unter Verkehr siehst du Länge oder Störung. Am Endpunkt bremsen die Fahrzeuge und warten. Flugzeuge folgen einem direkten Bogen.
+
+**Abwesenheit** – Die Haushalte finanzieren mit eigenen Mitteln Familienbetriebe, Instandhaltung und Forschung. Der Gemeindebericht steht im Handy unter Post. Die Gemeindekasse und dein Talerbestand sind getrennt. Löhne, Mieten und Kreditraten laufen auch in deiner Abwesenheit weiter. Mieter können ausziehen, wenn ihr Geld ausgeht.
+
+Für die laufende Simulation ohne geöffneten Browser im Koop-Menü eine Dauerwelt erstellen und später über ihren privaten Link betreten. Nach Freiwerden der Welt übernimmt der Server die Abrechnung. Er nutzt den zuletzt gespeicherten Netzstatus und vereinfachte Regeln für Zufriedenheit und Gebäudeverschleiss. Fahrzeuge und Personen werden beim Spielen gezeichnet. Lokale und persönliche Cloud-Spielstände rechnen beim Laden bis zu sieben Tage seit dem letzten Spielstand ab Version 4.1 nach.
 
 ## Die Stadt lebt
 
-Öffne **Stadtbau → Handy**. Unter **Wohnen** wählst du ein Grundstück, richtest Anschlüsse ein oder beauftragst einen Bautrupp. Eine zusätzliche Etage braucht 20 Holz, 15 Stein, 900 Taler und eine Minute Bauzeit. Der Sofortausbau kostet je nach Höhe mehr. Ab dem vierten Stockwerk brauchst du Granit oder Marmor. Etagen bieten Platz für weitere Mietparteien. Der begehbare Grundriss und die Raumprüfung gelten für das Erdgeschoss. Freie Trennwände sind Sichtschutz.
+Öffne **Stadtbau → Handy**. Unter **Wohnen** wählst du ein Grundstück, richtest Anschlüsse ein oder beauftragst einen Bautrupp. Eine zusätzliche Etage braucht 20 Holz, 15 Stein, 900 Taler und eine Minute Bauzeit. Der Sofortausbau kostet je nach Höhe mehr. Ab dem vierten Stockwerk brauchst du Granit oder Marmor. Etagen bieten Platz für weitere Mietparteien. Die Raumprüfung gilt für den gemeinsamen Grundriss. Freie Trennwände sind Sichtschutz.
 
 Unter **Wünsche** kannst du Interessenten einladen, verkaufen oder vermieten. Lage, Fassade, Ausstattung, Etagen und Schäden beeinflussen den Wert. Bei Abschluss wird die monatliche Miete auf ein Hundertfünfundzwanzigstel des Kaufangebots festgesetzt, mit Makler 10 % mehr. Bestehende Verkäufe bleiben gültig.
 
@@ -10,7 +20,7 @@ Unter **Wünsche** kannst du Interessenten einladen, verkaufen oder vermieten. L
 
 **Bank** verwaltet Sparguthaben, Kredit, Aktien und Steuersatz. **Handel** stellt Waren aus dem Lager oder einen Nachbau eines eigenen Rovers zum Verkauf. **Verkehr** verbindet Grundstücke über direkte Strecken. Eine Station in der Nähe versorgt deinen Rover. Die Werkstatt braucht einen aktiven Mechaniker. **Umwelt** zeigt Wetter, Rodung und Abfall. **Post** sammelt die letzten Ereignisse.
 
-Die Spielleitung verwaltet die neue Wirtschaft im laufenden Spiel. Gäste sehen den gemeinsamen Stand. Für die neuen Haushalts- und Bankabrechnungen gibt es keine Offline-Nachberechnung. Ein Stadtmonat dauert fünf Spielminuten.
+Die Spielleitung verwaltet die neue Wirtschaft im laufenden Spiel. Gäste sehen den gemeinsamen Stand. Ein Stadtmonat dauert fünf Spielminuten.
 
 ## Stadtbau
 
@@ -28,7 +38,7 @@ Wähle neben einem Rover, Bootshaus oder Flugzeug über F3 oder Stadtbau → Gar
 
 ## Dauerwelt und Server
 
-Die private Datenbankfunktion city37 aktualisiert unbesetzte Dauerwelten mit Stadtgebäuden im Zehnsekundentakt. Sie berechnet Wege in 3D, Löhne, Unterricht und Einnahmen. Die bestehenden Hintergrundläufe für Fabriken und Siedlungen bleiben unabhängig. Das Spiel speichert im laufenden Betrieb alle zehn Sekunden. Bei Rückkehr können seit dem letzten Serverlauf einige Sekunden fehlen.
+Die private Datenbankfunktion city37 aktualisiert unbesetzte Dauerwelten mit Stadtgebäuden im Zehnsekundentakt. Sie berechnet Löhne, Unterricht, Ausbau, Miete, Warenverkäufe, Linienerlöse, Steuern, Zinsen, Kreditraten, Bildung, Familien und Forschung. Die bestehenden Hintergrundläufe für Fabriken und Siedlungen bleiben unabhängig. Das Spiel speichert im laufenden Betrieb alle zehn Sekunden. Bei Rückkehr können seit dem letzten Serverlauf einige Sekunden fehlen.
 
 Für die volle Spielschleife ohne menschlichen Host ist zusätzlich ein laufender Rechner mit Python 3 und Chromium nötig. Installiere dort Playwright mit `python3 -m pip install playwright` und `python3 -m playwright install chromium`. Hinterlege den privaten Raumcode einer leeren Dauerwelt als Umgebungsvariable `VSZS_ROOM` und starte `python3 server/world.py` als beaufsichtigten Prozess. Der Prozess lädt das veröffentlichte Spiel, übernimmt einen freien Raum, aktualisiert die Welt ohne Bildausgabe, speichert regelmässig und gibt bei SIGTERM die Sitzung frei. Der Code bleibt privat. Im Servermodus dürfen eingeladene Spieler Stadtbau und Verträge gemeinsam verwalten, einschliesslich endgültiger Hausverkäufe. Nutze ihn nur mit vertrauten Personen. Die normalen Dauerwelten bleiben durch die jeweilige Spielleitung verwaltet.
 
@@ -44,7 +54,7 @@ Für die volle Spielschleife ohne menschlichen Host ist zusätzlich ein laufende
 
 An der Montagebank bietet **F7** Vorlagen für einen Bordrechner und eine Wachkamera. Der Rechner hat 32 Speicherplätze und einen 8×8-Bildschirm. Unter „Rechner“ lassen sich Programme laden und Befehle anhängen. Ein Bewegungsmelder erkennt Bewegungen bis fünf Meter Entfernung und kann einen Funkimpuls senden. Die montierte Kamera mit Strom liefert über das Labor für acht Sekunden ein Livebild aus bis zu 35 Metern Entfernung. Bewegung beendet die Ansicht.
 
-Die Hintergrunddienste berechnen weiterhin ausgewählte Produktions- und Siedlungsabläufe. Stadtjahre, Bäume, Tiere, Fahrzeuge und Kamera laufen in der aktiven Spielwelt.
+Die Hintergrunddienste berechnen weiterhin ausgewählte Produktions- und Siedlungsabläufe. Bäume, Tiere, Fahrzeuge und Kamera laufen in der aktiven Spielwelt.
 
 ## Bauplanung und Leitstand
 

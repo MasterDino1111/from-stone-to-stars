@@ -1,3 +1,4 @@
+import {atCity,rise,storey,railing,liftPanel} from './storeys.js';
 import {recordOutput} from './monitor.js';
 import {utilities} from './home.js';
 import {grid} from './grid.js';
@@ -74,6 +75,8 @@ export class World {
   upperAt(x,z){return this.upper.get(key(Math.floor(x),Math.floor(z)));}
   stackAt(x,z){return this.stacks.get(key(Math.floor(x),Math.floor(z)))||[];}
   surface(x,z,feet){
+    const city=atCity(this,x,z);
+    if(city)return city.site.y+rise*storey(city.site,feet);
     const slab=this.slabAt(x,z);
     if(slab&&feet>=slab.y-.36)return slab.y;
     const stack=this.stackAt(x,z);

@@ -1,5 +1,7 @@
 # Changelog
 
+- v4.1 – Begehbare Obergeschosse mit Lift, Strassen- und Schienennetze, kommunale Betriebe und serverseitige Weiterentwicklung leerer Dauerwelten.
+
 - v4.0 – Stadt-Handy, Mietverträge, Haushalte, Ausbau und Gebäudeschäden, Lohnstufen, Handel, Forschung, Linienverkehr, Rover-Zubehör und Umwelteinflüsse.
 
 - v3.7.1 – Wohnfläche, Raumaufteilung und Ausstattung bestimmen den Hauswert zwischen 1’000 und 100’000 Talern. Käufer bezahlen nach erfüllten Wünschen. Frühere Verkäufe bleiben unverändert.

@@ -38,3 +38,6 @@
 #cab40 button{color:#f3ffff;border:1px solid #729b9d66;border-radius:9px;background:#0b2031d9;padding:8px;margin:1px;font-size:12px}
 #cab40 button.on{background:#efb35c;color:#15242c}
 body.touch #cab40{bottom:calc(36px + env(safe-area-inset-bottom))}
+#floor41:not([hidden]){position:fixed;z-index:24;left:50%;top:max(8px,env(safe-area-inset-top));transform:translateX(-50%);display:flex;align-items:center;gap:7px;background:#0c2331ec;border:1px solid #669fa7;border-radius:14px;color:white;white-space:nowrap;font-size:12px;padding:3px}
+#floor41 button{background:#186962;border:0;border-radius:11px;color:white;width:44px;height:42px;cursor:pointer}
+#floor41 button:disabled{opacity:.32}
