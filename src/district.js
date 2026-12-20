@@ -1,3 +1,4 @@
+import {price,occupants,skill,payRate,societyMonth,syncHomes,neighborhood,supports} from './town40.js';
 import {height,isWater,inIsland} from './terrain.js';
 import {reserved} from './mountain.js';
 import {spend} from './research36.js';
@@ -132,7 +133,7 @@ export function offer(site,i){
  const valid=!a.errors.length;
  const percent=valid?Math.round(met*100/total):0;
  const {value}=appraisal(a);
- return {valid,percent,value,price:valid?Math.floor(value*met/total):0,missing:[...a.errors,...missing]};
+ return {valid,ratio:met/total,percent,value,price:valid?Math.floor(value*met/total):0,missing:[...a.errors,...missing]};
 }
 export const fits=(site,i)=>offer(site,i)?.percent===100;
 export function plotCheck(w,d,a){
@@ -178,6 +179,8 @@ export function buildSite(s,w,pos,a){
  const check=survey(a.code,a.kind);
  if(check.errors.length)return check.errors[0];
  if(old?.res!=null&&offer(a,old.res).percent<old.sale.percent)return 'Die Bewohner brauchen ihre Ausstattung.';
+ if(old?.floors&&(check.counts.W||0)<7+old.floors)return 'Tragende Wände erhalten.';
+ if(old?.construction)return 'Zuerst den Ausbau abschliessen.';
  if(old&&old.kind!==a.kind)return 'Gebäudetyp beibehalten.';
  if(old&&(a.x!==old.x||a.z!==old.z))return 'Beim Umbau bleibt der Standort erhalten.';
  const reason=plotCheck(w,d,a);if(reason)return reason;
@@ -185,14 +188,15 @@ export function buildSite(s,w,pos,a){
  if(local>=0&&local<W&&row>=0&&row<H&&!'.FDX'.includes(a.code[local+row*W]))return 'Du stehst im Bauweg.';
  if(!spend(s,costs(check,old)))return 'Material fehlt.';
  const site={id:old?.id??++d.serial,x:a.x,z:a.z,y:a.y,kind:a.kind,code:a.code,name:String(a.name||'').trim().slice(0,22)||kinds[a.kind],paint:a.paint|0,res:old?.res};
+ if(w.buildings)site.location=neighborhood(w,d,site);
  if(old)Object.assign(old,site);else d.sites.push(site);
  indexSites(w,d);return '';
 }
 export function contract(s,op,id,i){
  const d=district(s),b=d.sites.find(a=>a.id===id);
  if(!b)return 'Grundstück fehlt.';
- if(op==='give'&&b.res==null&&offer(b,i)?.valid&&!d.paid[i]&&!d.sites.some(o=>o.res===i)){
-   const deal=offer(b,i);b.res=i;b.sale=deal;d.paid[i]=true;s.money+=deal.price;
+ if(op==='give'&&!occupants(b).length&&!d.sites.some(o=>occupants(o).some(f=>f.i===i))&&b.res==null&&offer(b,i)?.valid&&!d.paid[i]&&!d.sites.some(o=>o.res===i)){
+   const deal=price(b,i);b.res=i;b.sale=deal;d.paid[i]=true;s.money+=deal.price;syncHomes(d);
    return wishes[i][0]+' ist eingezogen · '+deal.percent+' % · +'+deal.price+' Taler';
  }
  if(op==='hire'&&applicants[i]&&!d.staff.some(t=>t.i===i)){
@@ -209,7 +213,7 @@ export function contract(s,op,id,i){
      for(const q of d.pay||[])if(q.role===0&&d.staff.some(t=>t.i===q.i&&t.active)){d.places+=q.places;d.learning+=q.skill*q.places;}}
    return 'Vertrag beendet.';
  }
- if(op==='remove'&&b.res==null&&!d.staff.some(t=>t.id===id)){d.sites=d.sites.filter(o=>o!==b);return 'Gebäude abgebaut.';}
+ if(op==='remove'&&!occupants(b).length&&b.res==null&&!d.staff.some(t=>t.id===id)){d.sites=d.sites.filter(o=>o!==b);return 'Gebäude abgebaut.';}
  return 'Wünsche oder Vertrag prüfen.';
 }
 export function monthly(s,d){
@@ -230,6 +234,7 @@ export function monthly(s,d){
    b.education=Math.min(100,(b.education||0)+Math.min(5,learning)*2);
    learning=Math.max(0,learning-5);
  }
+ societyMonth(s,d);
 }
 export function tickDistrict(s,dt,visualOnly=false){
  const d=s.journey.district;if(!d)return false;
@@ -257,22 +262,22 @@ export function routeFor(b,start=0){
 export function syncPeople(d){
  const list=[];
  for(const b of d.sites){
-   const ids=b.res!=null?['h'+b.res]:d.staff.filter(t=>t.id===b.id).map(t=>'t'+t.i);
+   const ids=b.kind===0?(b.res!=null?['h'+b.res]:occupants(b).map(f=>'h'+f.i)):d.staff.filter(t=>t.id===b.id).map(t=>'t'+t.i);
    ids.forEach((key,i)=>{
      const route=routeFor(b,i*7),old=d.people?.find(p=>p.key===key),step=(old?.step||0)%route.length;
      list.push({key,route,step,xyz:route[step]});
    });
  }
  d.people=list;
- const demand=d.sites.filter(b=>b.res!=null).length;
+ const demand=d.sites.reduce((n,b)=>n+Math.max(occupants(b).length,b.res!=null?1:0),0);
  d.pay=d.staff.map(t=>{
-   const b=d.sites.find(s=>s.id===t.id),[,skill,wage,role]=applicants[t.i];
-   if(role!==0)return {i:t.i,wage,skill,role,places:1,income:Math.min(demand,skill)*roles[role][3]};
-   const n=d.staff.filter(x=>x.id===t.id).sort((a,b)=>applicants[b.i][1]-applicants[a.i][1]).indexOf(t);
+   const b=d.sites.find(s=>s.id===t.id),rank=skill(t),wage=payRate(t),role=applicants[t.i][3];
+   if(role!==0)return {i:t.i,wage,skill:rank,role,places:1,income:Math.min(demand,rank)*roles[role][3]};
+   const n=d.staff.filter(x=>x.id===t.id).sort((a,b)=>skill(b)-skill(a)).indexOf(t);
    const room=survey(b.code,1).classes.sort((a,b)=>b.seats-a.seats)[n];
-   return {i:t.i,wage,skill,role,places:Math.min(room?.seats||0,skill+1),income:0};
+   return {i:t.i,wage,skill:rank,role,places:Math.min(room?.seats||0,rank+1),income:0};
  });
 }
 export function expertise(d,...roles){
- return d?.staff?.reduce((n,t)=>n+(t.active&&roles.includes(applicants[t.i][3])?applicants[t.i][1]:0),0)||0;
+ return d?.staff?.reduce((n,t)=>n+(t.active&&roles.includes(applicants[t.i][3])?skill(t):0),0)||0;
 }

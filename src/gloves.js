@@ -25,6 +25,10 @@ export function cockpit(camera){
    hands.forEach((hand,i)=>{
      const side=i?1:-1,reach=i?swing:0,step=Math.sin(p.walk||0)*side*p.speed;
      hand.position.set(side*(.155-.055*reach),-.153+.014*step+.07*reach,-.39+.024*step-.16*reach);
+     for(let j=0;j<4;j++){
+       const digit=hand.children[6+j],flex=.16+reach*(1.08-j*.1)+.05*Math.sin(p.walk+j*.45);
+       digit.rotation.x=flex;digit.position.y=.004-.013*Math.sin(flex);digit.position.z=-.062+.008*Math.sin(flex);
+     }
      hand.rotation.set(.49+.1*step-.2*reach,side*.32,side*.16);
    });
  };

@@ -1,3 +1,4 @@
+import {stamp,upgrade} from './urban40.js';
 import * as T from 'three';
 const cube=new T.BoxGeometry(),material=new T.MeshStandardMaterial({roughness:.81});
 function box(g,c,x,y,z,w,h,d){
@@ -14,12 +15,20 @@ import {indexSites,W} from './district.js';
 export const paints=[['Sandstein','#ead3ab','#a14f40'],['Fjord','#8abfc7','#365879'],['Salbei','#99b69b','#254c48'],['Kreide','#eee8de','#484154']];
 export function model(b){
  const root=new T.Group(),roof=new T.Group(),walls=new T.Group(),inside=new T.Group();
- const [,wall,tile]=paints[b.paint]||paints[0],wood='#8d5838',oak='#c49053';
+ const [,original,tile]=paints[b.paint]||paints[0],wood='#8d5838',oak='#c49053';
+ const wall=[original,'#a87a52','#87939a','#efe7df'][b.finish||0];
  root.position.set(b.x,b.y,b.z);root.add(roof,walls,inside);root.userData.roof=roof.uuid;
  for(let i=0;i<b.code.length;i++){
    const k=b.code[i];if(k==='.'||k==='X')continue;
    const x=i%W+.5,z=Math.floor(i/W)+.5;
-   const put=(c,y,w,h,d,dx=0,dz=0,parent=inside)=>box(parent,c,x+dx,y,z+dz,w,h,d);
+   const move=b.moves?.[i];
+   const put=(c,y,w,h,d,dx=0,dz=0,parent=inside)=>{
+     if(!move||parent!==inside||y<0)return box(parent,c,x+dx,y,z+dz,w,h,d);
+     const [ox,oz,degrees]=move,rot=degrees*Math.PI/180;
+     const mat=new T.Matrix4().makeRotationY(rot).scale(new T.Vector3(w,h,d));
+     mat.setPosition(x+ox+dx*Math.cos(rot)+dz*Math.sin(rot),y,z+oz+dz*Math.cos(rot)-dx*Math.sin(rot));
+     (inside.blocks??=[]).push([c,mat]);
+   };
    put((i%2)?'#c4a27d':'#c9ab87',-.34,1,.68,1);
    put(tile,2.64,1.006,.22,1.006,0,0,roof);
    if('WGD'.includes(k)){
@@ -45,6 +54,7 @@ export function model(b){
    if(k==='P'){put('#b46043',.2,.45,.4,.45);for(let j=0;j<3;j++)put('#49875b',.59+j*.2,.62-j*.14,.31,.62-j*.14);}
    if(k==='K'||k==='A'){put(wood,.45,.94,.9,.7);put('#dad8c6',.93,.99,.08,.8);if(k==='K')for(const j of [-1,1])put('#434353',.99,.29,.04,.29,.21*j);}
  }
+ upgrade(b,inside,roof);
  for(const g of root.children)bake(g);return root;
 }
 function dispose(o){o.removeFromParent();o.traverse(m=>{if(m.isInstancedMesh)m.dispose();else if(m.isMesh)m.geometry.dispose();});}
@@ -54,9 +64,9 @@ export function drawDistrict(w,s,p,dt){
  if(w.currentDistrict!==d||w.districtDirty){
    w.currentDistrict=d;w.districtDirty=false;
    indexSites(w,d);
-   for(const [id,o] of models)if(!d?.sites.some(b=>b.id===id&&b.code+':'+b.paint===o.userData.key)){dispose(o);models.delete(id);}
+   for(const [id,o] of models)if(!d?.sites.some(b=>b.id===id&&stamp(b)===o.userData.key)){dispose(o);models.delete(id);}
    for(const b of d?.sites||[])if(!models.has(b.id)){
-     const o=model(b);o.userData.key=b.code+':'+b.paint;w.root.add(o);models.set(b.id,o);
+     const o=model(b);o.userData.key=stamp(b);w.root.add(o);models.set(b.id,o);
    }
    for(const [id,o] of actors)if(!d?.people?.some(t=>t.key===id)){dispose(o.g);actors.delete(id);}
  }
@@ -68,10 +78,17 @@ export function drawDistrict(w,s,p,dt){
    let t=actors.get(a.key);
    if(!t){t=person(+a.key.slice(1)+(a.key[0]==='t'?11:1),false);actors.set(a.key,t);w.root.add(t.g);t.g.position.fromArray(a.xyz);}
    const q=t.g.position,[x,y,z]=a.xyz,dist=Math.hypot(x-q.x,z-q.z);
-   t.g.visible=Math.hypot(p.x-x,p.z-z)<38;
+   const hour=w.clockHour40??12;
+   const atWork=a.key.startsWith('t');
+   const away=atWork?(hour<8||hour>=17):(hour>=7&&hour<18&&d.sites.some(b=>b.families?.some(f=>f.work&&f.i===Number(a.key.slice(1)))));
+   t.g.visible=!away&&Math.hypot(p.x-x,p.z-z)<38;
    if(!t.g.visible||dist>1.5)q.set(x,y,z);
    else if(dist>.01){t.g.rotation.y=Math.atan2(q.z-z,x-q.x);q.x+=(x-q.x)*Math.min(1,1.4*dt/dist);q.z+=(z-q.z)*Math.min(1,1.4*dt/dist);}
    const swing=dist>.03?Math.sin(performance.now()*.01)*.37:0;
    t.legL.root.rotation.z=swing;t.legR.root.rotation.z=-swing;
+   const work=a.key.startsWith('t')&&dist<.04;
+   t.armR.root.rotation.z=work?.75+Math.sin(performance.now()*.006)*.28:-swing;
+   t.armL.root.rotation.z=work?.48:swing;
+   t.head.rotation.y=Math.sin(performance.now()*.001+Number(a.key.slice(1)))*.23;
  }
 }

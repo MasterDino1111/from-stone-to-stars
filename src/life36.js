@@ -89,13 +89,13 @@ export function lifeTick(w,s,dt,winter){
    if(!w.at(o.x,o.z))o.growth=Math.min(100,o.growth+elapsed*(1+.1*expertise(j.district,11,12))/1.8*(1-winter*.88)*Math.min(1,r.water/50)*(1-r.smog*.008));
  }
  const staff=j.district;
- const industry=Math.min(20,expertise(staff,9,10,16));
+ const industry=Math.min(20,expertise(staff,9,10,16))+(staff?.soc?.tech.length>=2?8:0);
  w.civicBoost=1+((c?.bonus||0)+industry)/100;
  if(!c)return;
  c.time=(c.time||0)+elapsed;
  if(c.time<60)return;
  c.time-=60;c.turn++;
- const houses=w.buildings.filter(house).concat((j.district?.sites||[]).filter(b=>b.kind===0&&b.res!=null).map(b=>({id:'city'+b.id}))),residents=houses.filter(b=>!c.roles[b.id]&&!b.broken&&!b.flooded);
+ const houses=w.buildings.filter(house).concat((j.district?.sites||[]).filter(b=>b.kind===0&&(b.res!=null||b.families?.length)).map(b=>({id:'city'+b.id}))),residents=houses.filter(b=>!c.roles[b.id]&&!b.broken&&!b.flooded);
  for(const id in c.homes)if(!houses.some(b=>String(b.id)===id))delete c.homes[id];
  const service=i=>staff?.sites?.some(b=>b.kind===i&&staff.staff?.some(t=>t.id===b.id&&t.active))||houses.some(b=>c.roles[b.id]===i&&!b.broken&&!b.flooded);
  const clinic=service(2),school=j.district?.places||0,dining=service(3),shop=service(4);

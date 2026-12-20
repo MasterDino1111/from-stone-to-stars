@@ -34,6 +34,9 @@ import {baseHeight} from './terrain.js';
 import {pockets} from './team.js';
 import {faucet,protectedTile} from './home.js';
 import {fleet,fly,spin} from './fleet.js';
+import {drive40,drawRear} from './drive40.js';
+import {streetLife} from './urban40.js';
+import {cityPulse,manageTown} from './town40.js';
 import {cityUI} from './cityUI.js';
 import {drawDistrict} from './districtView.js';
 import {tickDistrict,buildSite,contract,district,indexSites,syncPeople} from './district.js';
@@ -427,7 +430,7 @@ function updatePlayer(dt) {
     const s = Math.sin(cam.yaw), c = Math.cos(cam.yaw);
     const dx = fx * c + fz * s, dz = -fx * s + fz * c;
     const wet = fleet[player.vehicle]?(player.factor||fleet[player.vehicle][2]):player.vehicle==='bootshaus'?(player.factor||1.55):!places?.kind && !frozen36(player.pos.x,player.pos.z) && isWater(player.pos.x, player.pos.z) && !world.deckAt(player.pos.x, player.pos.z) ? 0.5 : 1;
-    player.sprint = (keys.touchSprint || (settings.sprintToggle ? sprintOn : keys.ShiftLeft)) && stamina > 0.05 && !photo && (!settings.hunger || satiety > .18); player.snowSlow=Math.max(0,(player.snowSlow||0)-dt);const sp = (player.snowSlow?1.4:player.sprint ? 8.8 : 5.2) * (.35+.65*player.drive) * wet * dt / (1+(state.journey.trailers?.[player.garage?.id]?.n||0)/100) * (settings.hunger && satiety < .18 ? .72 : 1) * (world.at(Math.floor(player.pos.x), Math.floor(player.pos.z))?.type === 'strasse' ? 1.35 : 1);
+    player.sprint = (keys.touchSprint || (settings.sprintToggle ? sprintOn : keys.ShiftLeft)) && stamina > 0.05 && !photo && (!settings.hunger || satiety > .18); player.snowSlow=Math.max(0,(player.snowSlow||0)-dt);const sp = (player.snowSlow?1.4:player.sprint ? 8.8 : 5.2) * (.35+.65*player.drive) * wet * (player.eff40||1) * dt / (1+(state.journey.trailers?.[player.garage?.id]?.n||0)/100) * (settings.hunger && satiety < .18 ? .72 : 1) * (world.at(Math.floor(player.pos.x), Math.floor(player.pos.z))?.type === 'strasse' ? 1.35 : 1);
     // Limit the travel per stair update so sprinting cannot skip three risers.
     const ahead=world.at(Math.floor(player.pos.x+dx*sp),Math.floor(player.pos.z+dz*sp));
     const travel=!places?.kind&&ahead?.def.stairs!=null?Math.min(sp,.32):sp;
@@ -591,10 +594,12 @@ $('open37').onclick=()=>{
      navigator35.go(t);makePing(t.x,t.z,t.name,'#7cecd1');return;
    }
    if(coop.isGuest){
+     if(a.op==='phone'){const info='Stadtverwaltung durch die Spielleitung.';if(a.cmd==='inspect')toast(info);return info;}
      if(![...coop.peers.values()].some(t=>t.host&&t.name==='Stadtserver'))return 'Die Spielleitung genehmigt Bau und Verträge.';
      act({a:'district37',request:a});return 'Auftrag beim Stadtserver. Öffne den Reiter erneut.';
    }
-   const msg=a.op==='build'?buildSite(state,world,player.pos,a.site):contract(state,a.op,a.id,a.i);
+   const msg=a.op==='phone'?manageTown(state,world,a):a.op==='build'?buildSite(state,world,player.pos,a.site):contract(state,a.op,a.id,a.i);
+   if(a.cmd==='inspect')toast(msg);
    syncPeople(d);indexSites(world,d);world.districtDirty=true;v10.renderMoney();renderInv();dirty=true;queueSave();sendInv(true);return msg;
  },openGarage37);
 };
@@ -1574,7 +1579,7 @@ function updateFires(dt) {
     if (Math.random() < dt * 6) particles.smoke(n.x + .5, height(n.x + .5, n.z + .5) + 2.6, n.z + .5, 0.15);
     if (Math.random() < dt * 8) particles.sparks(n.x + .5, height(n.x + .5, n.z + .5) + 1.6, n.z + .5, 2);
     if (coop.isGuest) continue;
-    f.t -= dt * (1 + sky.rain * 0.6); f.spread -= dt;
+    f.t -= dt * (1 + sky.rain * 0.6); f.spread -= dt*(1+(state.journey.district?.soc?.climate||0)*.006);
     if (f.spread <= 0) { f.spread = 7; if (burning.size < 10) for (const m of world.nodes) if (m.type === 'baum' && m.amount > 0 && !burning.has(m.idx) && Math.hypot(m.x - n.x, m.z - n.z) < 2.6 && Math.random() < 0.35) ignite(m.idx); }
     if (f.t <= 0) burnOut(i);
   }
@@ -2333,7 +2338,10 @@ function frame(dt, time, draw = true) {
   }
   if (running) {
     safe(() => {
-    if(!dedicated37)updatePlayer(dt);journey?.update(player,places.kind,time,dt);if(!dedicated37)updateSurvival(dt); ruins?.update(time,state.ruinRecovered);
+    if(!dedicated37){
+      player.eff40=drive40(scene,state,player,dt,time,sound,coop.isGuest,photo||places.kind);
+      updatePlayer(dt);
+    }journey?.update(player,places.kind,time,dt);if(!dedicated37)updateSurvival(dt); ruins?.update(time,state.ruinRecovered);
     });
     safe(() => {
     const env = sky.update(dt, player.pos, sound);
@@ -2363,7 +2371,7 @@ function frame(dt, time, draw = true) {
     fpsN++; fpsT += draw?lastFrameSeconds:dt; if (fpsT >= 0.5) { $('fps').textContent = Math.round(fpsN / fpsT) + ' FPS'; fpsN = 0; fpsT = 0; }
     });
     safe(() => {
-    world.daylight = sky.day; world.growth = seasonInfo.growth;
+    world.clockHour40=sky.hour;world.rain40=sky.rain;world.daylight = sky.day; world.growth = seasonInfo.growth;
     world.rain=sky.rain;
     });
     safe(() => {
@@ -2377,7 +2385,8 @@ function frame(dt, time, draw = true) {
           const q=peer.pos;if(q?.vehicle&&q.garage&&q.garage!==player.garage?.id)drivePower(state.journey.drives?.[q.garage],systemTick,Math.min(1,Math.max(0,+q.speed||0)));
         }
         updateRegions(world,state,systemTick,sky.rain,seasonInfo.winter);lifeTick(world,state,systemTick,seasonInfo.winter);
-        if(tickDistrict(state,systemTick)){v10.renderMoney();dirty=true;queueSave();if(state.journey.district.staff.length)toast('Lohnlauf · '+state.journey.district.history[0].total+' Taler · '+state.journey.district.places+' Schulplätze');}
+        if(cityPulse(state,world,systemTick,sky.rain,sky)){world.districtDirty=true;dirty=true;sendInv(true);}
+        if(tickDistrict(state,systemTick)){world.districtDirty=true;renderInv();v10.renderMoney();dirty=true;queueSave();if(state.journey.district.staff.length)toast('Lohnlauf · '+state.journey.district.history[0].total+' Taler · '+state.journey.district.places+' Schulplätze');}
         operate(world,state,systemTick,{rain:sky.rain,visitors:Array.from(coop.peers.values(),peer=>peer.pos)});
         runSystems(world,state,systemTick,{time:sky.time,rain:sky.rain});
         const l=progress(state,world);
@@ -2389,7 +2398,7 @@ function frame(dt, time, draw = true) {
       }
       systemTick=0;
     }
-    visualSystems(world,state,dt);drawRigs(world,state,dt);showTunnels(world,state);drawLife(world,state,dt,particles,seasonInfo.winter);drawDistrict(world,state,player.pos,dt);
+    visualSystems(world,state,dt);drawRigs(world,state,dt);showTunnels(world,state);drawLife(world,state,dt,particles,seasonInfo.winter);drawDistrict(world,state,player.pos,dt);streetLife(world,state,player.pos,dt,time);
     if(!places.kind)snowSlide(world,player,dt,seasonInfo.winter,sky.rain,particles,toast);
     if (!coop.isGuest) countMade();
     });
@@ -2472,7 +2481,7 @@ function frame(dt, time, draw = true) {
           lens36.position.set(b.x+.5,b.y+2.5,b.z+.5);lens36.lookAt(b.x+.5+x*6,b.y+.6,b.z+.5+z*6);
         }
       }
-      renderer.render(scene,watch36?lens36:camera);
+      renderer.render(scene,watch36?lens36:camera);if(running&&!watch36)drawRear(renderer,scene,player);
     }finally{factoryBatches.end();}
   });
 }

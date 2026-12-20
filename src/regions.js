@@ -20,11 +20,16 @@ export function updateRegions(w,s,dt,rain,winter){
  }
  for(const [k,f] of flows){
    const c=cells[k]??=fresh();
-   c.water=percent(c.water+elapsed*((75-c.water)*.003+rain*.64+.02*winter-f.draw));
+   const forestLoss=(s.journey.district?.soc?.climate||0)*.0015;
+   c.water=percent(c.water+elapsed*((75-c.water)*.003+rain*.64+.02*winter-f.draw-forestLoss));
    c.smog=percent(c.smog+elapsed*(f.ash-.035-rain*.25-c.smog*.002));
    const used=f.fields.filter(b=>!b.paused&&!b.flooded&&!b.broken).length;
    c.fertility=percent((c.fertility??85)+elapsed*(used?-.012*used-.0002*c.smog:.14));
-   for(const b of f.fields)b.soil=(.65+.004*c.fertility)*(.45+.55*Math.min(1,c.water/50))*(1-c.smog*.006);
+   for(const b of f.fields){
+     const elevation=b.y||0;
+     b.soilType=elevation<.5?'Sand':elevation>4?'Stein':'Lehm';
+     b.soil=(b.soilType==='Lehm'?1:b.soilType==='Sand'?.92:.8)*(.65+.004*c.fertility)*(.45+.55*Math.min(1,c.water/50))*(1-c.smog*.006);
+   }
  }
  for(const k in cells)if(!flows.has(k)){
    const c=cells[k];c.smog=Math.max(0,c.smog-elapsed*.09);c.water+=(75-c.water)*.01*elapsed;

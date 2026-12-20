@@ -27,7 +27,7 @@ function limb(parent, x, y, z, upper, lower, w, matU, matL, end) {
 
 export function person(seed,showHunger=true) {
   const pick = (a, k) => a[(seed * k + 3) % a.length];
-  const female = seed % 2 === 0, skin = M(pick(SKIN, 5)), tunicC = pick(TUNIC, 7), tunic = M(tunicC), hair = M(pick(HAIR, 3)), pants = M(pick(PANTS, 11));
+  const female = seed % 2 === 0, skin = M(pick(SKIN, 7)), tunicC = pick(TUNIC, 5), tunic = M(tunicC), hair = M(pick(HAIR, 5)), pants = M(pick(PANTS, 11));
   const dark = M('#2a1e16'), shoe = M('#4a3220'), belt = M('#3a2a1a'), white = M('#f4f0ea');
   const g = new THREE.Group(), body = new THREE.Group(); body.position.y = 0.52; g.add(body);
   // torso: tunic with collar, belt with buckle and pouch, apron for some
@@ -54,6 +54,11 @@ export function person(seed,showHunger=true) {
   if (style === 1) { const tail = mesh(new THREE.CylinderGeometry(0.035, 0.02, 0.22, 6), hair, -0.13, 0.04, 0); tail.rotation.z = -0.4; head.add(tail); }
   if (style === 2) head.add(mesh(new THREE.SphereGeometry(0.06, 7, 5), hair, -0.1, 0.18, 0));
   if (style === 3 && !female) head.add(mesh(new THREE.SphereGeometry(0.08, 7, 5, 0, Math.PI * 2, Math.PI * 0.45, Math.PI * 0.5), hair, 0.04, 0.06, 0));
+  if(seed%7===2){
+    for(const z of [-.045,.045])head.add(mesh(new THREE.TorusGeometry(.032,.004,4,12).rotateY(Math.PI/2),dark,.13,.115,z));
+    head.add(mesh(new THREE.BoxGeometry(.008,.007,.03),dark,.13,.12,0));
+  }
+  if(seed%7===4)for(const z of [-.09,.09])for(let j=0;j<4;j++)head.add(mesh(new THREE.SphereGeometry(.042-.004*j,6,4),hair,-.072,.09-j*.052,z));
   // straw hat or headscarf for some
   if (seed % 5 === 1) { head.add(mesh(new THREE.CylinderGeometry(0.24, 0.26, 0.02, 12), M('#d9b860'), 0, 0.2, 0)); head.add(mesh(new THREE.CylinderGeometry(0.11, 0.13, 0.1, 10), M('#d9b860'), 0, 0.25, 0)); }
   if (seed % 5 === 3) head.add(mesh(new THREE.SphereGeometry(0.14, 10, 6, 0, Math.PI * 2, 0, Math.PI * 0.55), M(pick(TUNIC, 13)), -0.01, 0.1, 0));

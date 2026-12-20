@@ -1,0 +1,65 @@
+import * as T from 'three';
+import {city} from './town40.js';
+
+const rear=new T.PerspectiveCamera(43,3,.18,80),mirror=new T.Vector2();
+let carLight,noise,volume,unit,ui;
+function control(){
+ ui=document.createElement('div');ui.id='cab40';ui.hidden=true;
+ ui.innerHTML=['◀','Licht','Rückblick','▶'].map((n,i)=>'<button data-i="'+i+'">'+n+'</button>').join('');
+ ui.onclick=e=>{
+   const i=+e.target.dataset.i;
+   if(i===0||i===3)unit.signal=unit.signal===i?null:i;
+   if(i===1)unit.light=!unit.light;
+   if(i===2)unit.rear=!unit.rear;
+   for(const [k,b] of [...ui.children].entries())b.classList.toggle('on',k===unit.signal||k===1&&unit.light||k===2&&unit.rear);
+ };
+ document.body.appendChild(ui);
+}
+export function drive40(scene,s,p,dt,t,sound,guest,hidden){
+ const rover=p?.vehicle==='rover'&&!hidden;
+ if(!rover){
+   if(ui&&!ui.hidden)ui.hidden=true;
+   if(carLight)carLight.visible=false;
+   if(volume)volume.gain.setTargetAtTime(0,sound.ctx.currentTime,.12);
+   return 1;
+ }
+ if(!ui)control();ui.hidden=false;
+ if(!carLight){
+   carLight=new T.Group();scene.add(carLight);
+   const light=new T.SpotLight(0xffefcc,55,18,.55,.36,1.25);
+   light.position.set(1,.82,0);light.target.position.set(9,0,0);carLight.add(light,light.target);
+   for(const side of [-1,1])for(const sign of [-1,1]){
+     const o=new T.Mesh(new T.BoxGeometry(.12,.12,.12),new T.MeshBasicMaterial({color:'#ffa622'}));
+     o.position.set(sign*.99,.66,side*.54);carLight.add(o);
+   }
+ }
+ unit=p.driveControls??={signal:null,light:false,rear:false};
+ carLight.visible=true;carLight.position.copy(p.pos);carLight.rotation.y=p.face;
+ carLight.children[0].visible=!!unit.light;
+ for(let i=2;i<6;i++)carLight.children[i].visible=Math.floor(t*3)%2===0&&unit.signal===(i<4?0:3);
+ if(sound.ctx&&sound.master){
+   if(!noise){noise=sound.ctx.createOscillator();volume=sound.ctx.createGain();volume.gain.value=0;noise.connect(volume);volume.connect(sound.master);noise.start();}
+   noise.type=p.design?'triangle':'sine';noise.frequency.setTargetAtTime((p.design?58:42)+p.speed*73,sound.ctx.currentTime,.07);
+   volume.gain.setTargetAtTime(.015+.025*p.speed,sound.ctx.currentTime,.09);
+ }
+ if(!s.journey.district||!p.garage)return 1;
+ const fleet=city(s.journey.district).fleet;
+ const f=fleet[p.garage.id]??={charge:100,wear:0};
+ if(!guest&&p.speed>.02){
+   f.charge=Math.max(0,f.charge-dt*p.speed*.14);f.wear=Math.min(100,f.wear+dt*p.speed*.025);
+ }
+ return (f.charge<=0 ? .45 : 1)*(1-f.wear*.002);
+}
+export function drawRear(renderer,scene,p){
+ if(!unit?.rear||ui?.hidden||p?.vehicle!=='rover')return;
+ renderer.getSize(mirror);
+ const width=Math.min(245,Math.round(mirror.x*.29)),h=Math.round(width/3),x=(mirror.x-width)>>1,y=mirror.y-h-6;
+ rear.position.copy(p.pos);rear.position.y+=1.52;
+ rear.lookAt(p.pos.x-8*Math.cos(p.face),p.pos.y+1,p.pos.z+8*Math.sin(p.face));
+
+ const old=renderer.shadowMap.autoUpdate;
+ try{
+   renderer.shadowMap.autoUpdate=false;renderer.setScissorTest(true);renderer.setScissor(x,y,width,h);renderer.setViewport(x,y,width,h);
+   renderer.render(scene,rear);
+ }finally{renderer.setScissorTest(false);renderer.setViewport(0,0,mirror.x,mirror.y);renderer.shadowMap.autoUpdate=old;}
+}

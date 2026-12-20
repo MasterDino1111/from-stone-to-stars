@@ -1,4 +1,16 @@
-# Vom Stein zu den Sternen · v3.7.1
+# Vom Stein zu den Sternen · v4.0
+
+## Die Stadt lebt
+
+Öffne **Stadtbau → Handy**. Unter **Wohnen** wählst du ein Grundstück, richtest Anschlüsse ein oder beauftragst einen Bautrupp. Eine zusätzliche Etage braucht 20 Holz, 15 Stein, 900 Taler und eine Minute Bauzeit. Der Sofortausbau kostet je nach Höhe mehr. Ab dem vierten Stockwerk brauchst du Granit oder Marmor. Etagen bieten Platz für weitere Mietparteien. Der begehbare Grundriss und die Raumprüfung gelten für das Erdgeschoss. Freie Trennwände sind Sichtschutz.
+
+Unter **Wünsche** kannst du Interessenten einladen, verkaufen oder vermieten. Lage, Fassade, Ausstattung, Etagen und Schäden beeinflussen den Wert. Bei Abschluss wird die monatliche Miete auf ein Hundertfünfundzwanzigstel des Kaufangebots festgesetzt, mit Makler 10 % mehr. Bestehende Verkäufe bleiben gültig.
+
+**Menschen** zeigt die Haushalte. Neben dem Stadtlohn erhalten sie monatlich 234 Taler aus weiteren Quellen, bei Arbeitslosigkeit 140 Taler insgesamt. Haushalte zahlen Steuern und Miete, kaufen Waren und können umziehen. **Berufe** ermöglicht Lohnänderungen und Beförderungen nach drei bezahlten Monaten. Kinder lernen an besetzten Schulen. Forschung und Abschlüsse schalten Recycling, schnellere Fertigung und Chiplieferungen frei.
+
+**Bank** verwaltet Sparguthaben, Kredit, Aktien und Steuersatz. **Handel** stellt Waren aus dem Lager oder einen Nachbau eines eigenen Rovers zum Verkauf. **Verkehr** verbindet Grundstücke über direkte Strecken. Eine Station in der Nähe versorgt deinen Rover. Die Werkstatt braucht einen aktiven Mechaniker. **Umwelt** zeigt Wetter, Rodung und Abfall. **Post** sammelt die letzten Ereignisse.
+
+Die Spielleitung verwaltet die neue Wirtschaft im laufenden Spiel. Gäste sehen den gemeinsamen Stand. Für die neuen Haushalts- und Bankabrechnungen gibt es keine Offline-Nachberechnung. Ein Stadtmonat dauert fünf Spielminuten.
 
 ## Stadtbau
 
@@ -6,7 +18,7 @@ Im Menü **Stadtbau → Wünsche** siehst du zehn Haushalte, ihre Anforderungen 
 
 Ein Haus braucht einen begehbaren Innenraum, eine geschlossene Aussenwand, eine Tür und ein Bett. Der volle Hauswert reicht von 1’000 bis 100’000 Talern. Die ersten zwei Innenfelder inklusive einem Bett zählen 1’000 Taler, jedes weitere Innenfeld nochmals 1’000. Möbel zählen zur Wohnfläche, Wände und Türen nicht. Bis zu drei weitere Räume mit jeweils mindestens vier Quadratmetern bringen je 6’000 Taler, wenn auch das erste Zimmer mindestens vier Quadratmeter hat. Fenster, Möbel, Herd und Beleuchtung erhöhen den Wert. Jede Ausstattung hat eine begrenzte Anzahl anrechenbarer Stücke.
 
-Die Familie bezahlt den Anteil des Hauswerts, der ihren erfüllten Wünschen entspricht. Die Auszahlung wird auf ganze Taler abgerundet. Die Wohnhausvorlage ist 39’400 Taler wert. Ohne Regal sinkt ihr Wert auf 38’200 Taler. Mira bezahlt dafür bei vier von fünf erfüllten Wünschen 30’560 Taler. Ein Haushalt kauft nur einmal. Vor einem Verkauf unter dem Vollpreis kannst du nachbessern.
+Die Familie bezahlt den Anteil des Hauswerts, der ihren erfüllten Wünschen entspricht. Die Auszahlung wird auf ganze Taler abgerundet. Ohne Lagezuschläge, Schäden oder Ausbauten gilt folgendes Beispiel. Die Wohnhausvorlage ist 39’400 Taler wert. Ohne Regal sinkt ihr Wert auf 38’200 Taler. Mira bezahlt dafür bei vier von fünf erfüllten Wünschen 30’560 Taler. Ein Haushalt kauft nur einmal. Vor einem Verkauf unter dem Vollpreis kannst du nachbessern.
 
 **Stadtbau → Jobs** zeigt 18 Berufe und 42 Bewerbungen. Jede Einrichtung braucht passende Ausstattung. Ein Klassenzimmer benötigt eine erreichbare Tafel, Stühle mit zugehörigen Tischen und einen begehbaren Zugang. Eine Lehrkraft übernimmt ein Klassenzimmer. Ein Monat dauert 300 Simulationssekunden. Die Stadtkasse zahlt die vereinbarten Löhne in Vertragsreihenfolge. Fehlt das Geld, pausiert der Dienst. Die Beschäftigten sammeln ihre Löhne im Vertrag. Das Kassenbuch zeigt die letzten zwölf Monate. Andere Betriebe erwirtschaften je nach Anzahl bewohnter Häuser und Qualifikation Einnahmen. Personal in Kliniken, Werkstätten und Gärtnereien wirkt zusätzlich auf Gesundheit, Produktion und Baumwachstum. Die Schulbildung in der Stadtsimulation erfordert jetzt bezahlte Lehrkräfte.
 

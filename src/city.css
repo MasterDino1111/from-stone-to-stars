@@ -27,3 +27,14 @@
  #city37 button{padding:5px}
  #city37 .map37 button{padding:0}
 }
+.hand40{margin:auto;max-width:620px;padding:10px;background:linear-gradient(140deg,#173949,#081921);border:1px solid #467076;border-radius:24px}
+.status40{display:flex;justify-content:space-between;padding:8px;color:#a1f1cf;gap:6px;flex-wrap:wrap}
+.apps40{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;padding:8px 0}
+#city37 .hand40 section{background:#0a202bd6;border:1px solid #31515e;margin:6px 0}
+#city37 .hand40 .line{margin-top:6px}
+.hand40 p{width:100%}
+@media(max-width:550px){#city37 nav{gap:3px}#city37 header button{padding:5px 4px}.hand40{padding:5px}}
+#cab40{position:fixed;bottom:calc(130px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);white-space:nowrap;z-index:6}
+#cab40 button{color:#f3ffff;border:1px solid #729b9d66;border-radius:9px;background:#0b2031d9;padding:8px;margin:1px;font-size:12px}
+#cab40 button.on{background:#efb35c;color:#15242c}
+body.touch #cab40{bottom:calc(36px + env(safe-area-inset-bottom))}
