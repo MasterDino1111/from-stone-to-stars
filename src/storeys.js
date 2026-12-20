@@ -1,4 +1,4 @@
-// The same accessible plan repeats on every level. The outer doors are lift landings.
+// Custom storeys share their footprint and lift landings with the ground floor.
 export const rise=2.76;
 export function storey(b,y){
  return Math.min(b.floors||0,Math.max(0,Math.floor((y-b.y+.24)/rise)))||0;

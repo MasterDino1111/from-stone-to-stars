@@ -1,3 +1,4 @@
+import {plan42,apartments} from './living42.js';
 import {phoneHTML,phoneAction} from './phone40.js';
 import {occupants,valuation,rent,price as quote,payRate,neighborhood} from './town40.js';
 import {W,tools,kinds,wishes,roles,applicants,offer,appraisal,district,example,survey,findPlot,costs,plotCheck} from './district.js';
@@ -24,12 +25,13 @@ export function cityUI(s,w,p,commit,drive){
    let h='';
    const row=(title,body)=>h+='<section><b>'+esc(title)+'</b>'+body+'</section>';
    if(page===0){
-     const v=survey(a.code,a.kind),bill=costs(v,sites.find(b=>b.id===a.id));
+     const v=survey(a.code,a.kind),base=sites.find(b=>b.id===a.id),bill=costs(v,base&&{...base,code:plan42(base,a.level)});
      const why=plotCheck(w,d,a)||v.errors.join(' ');
      a.location=neighborhood(w,d,a);
      const deal=a.kind===0?quote(a,client):null,price=appraisal(v);
      if(a.kind===0)price.value=valuation(a);
      h='<div class="draft"><div><div class="line"><select id="ck" '+(a.id?'disabled':'')+'>'+options(kinds,a.kind)+'</select><input id="cn" maxlength="22" placeholder="Gebäudename" value="'+esc(a.name)+'"></div>'+
+     (base?.floors?'<div class="line">'+Array.from({length:base.floors+1},(_,j)=>button('level',j?j+'. OG':'EG',j,j===(a.level||0))).join('')+'</div><small>Änderungen pro Etage vor dem Wechsel ausführen.</small>':'')+
      '<div class="map37">'+[...a.code].map((k,i)=>'<button title="'+tools[k][0]+'" data-do="tile" data-n="'+i+'" style="background:'+tools[k][2]+'">'+tools[k][1]+'</button>').join('')+'</div>'+
      '<div class="line">'+button('preset','Vorlage')+button('clear','Leer')+button('undo','↶ Zurück')+button('fresh','Neuer Plan')+'</div></div><div><div class="line">'+Object.keys(tools).filter(k=>k!=='X'||a.kind===7).map(k=>button('brush',tools[k][1]+' '+tools[k][0],k,k===brush)).join('')+'</div>'+
      '<p>Fassade & Dach <select id="color37">'+options(paints.map(o=>o[0]),a.paint)+'</select></p>'+
@@ -42,7 +44,7 @@ export function cityUI(s,w,p,commit,drive){
    }
    if(page===1)wishes.forEach(([name,want,needs],i)=>{
      const home=sites.find(o=>o.res===i),lease=sites.find(o=>occupants(o).some(f=>f.i===i&&!f.owner));
-     const available=sites.filter(o=>o.kind===0&&o.res==null&&occupants(o).length<(o.floors||0)+1);
+     const available=sites.filter(o=>o.kind===0&&o.res==null&&occupants(o).length<apartments(o).length);
      row(name,'<p>'+esc(want)+'</p><p>'+Object.entries(needs).map(([k,n])=>n+' × '+tools[k][0]).join(' · ')+'</p>'+(lease?'Mietet in '+esc(lease.name):home?'✓ '+esc(home.name)+' · '+home.sale.percent+' % · '+taler(home.sale.price)+' Taler bezahlt · Bildung '+(home.education||0)+' %':button('house','Für mich planen',i)+available.map(o=>{
        const deal=quote(o,i);
        return '<p>'+esc(o.name)+' · '+deal.percent+' % · '+taler(deal.price)+' / '+taler(deal.value)+' Taler</p>'+(deal.missing.length?'<p>Fehlt · '+esc(deal.missing.join(' · '))+'</p>'+button('improve','Verbessern',o.id+'-'+i):'')+btnVisit(o,i)+(occupants(o).length?'':button('give','Für '+taler(deal.price)+' Taler verkaufen',o.id+'-'+i));
@@ -58,9 +60,9 @@ export function cityUI(s,w,p,commit,drive){
        applicants.forEach(([name,skill,pay,role],i)=>{
          if(roles[role][1]!==site.kind)return;
          const t=d.staff.find(t=>t.i===i);
-         const sales=Math.min(sites.filter(b=>b.res!=null).length,skill)*roles[role][3];
+         const sales=Math.min(sites.reduce((n,b)=>n+occupants(b).length,0),skill)*roles[role][3];
          if(t)pay=payRate(t);
-         row(roles[role][0]+' · '+name+' · '+skill+'/5','<p>'+pay+' Taler pro Monat · '+(role?'Umsatz bis '+sales+' Taler':'bis '+(skill+1)+' Kinder')+'</p>'+(t?(t.id===selected?'Erhalten '+t.balance+' Taler · '+(t.active?'im Dienst':'wartet auf Lohnlauf')+' '+button('fire','Entlassen',i):'Andere Stelle'):button('hire','Einstellen',i)));
+         row(roles[role][0]+' · '+name+' · '+skill+'/5','<p>'+pay+' Taler pro Monat · '+(role?'Umsatz bis '+sales+' Taler':'bis '+(skill+1)+' Kinder')+'</p>'+(t?(t.id===selected?'Erhalten '+t.balance+' Taler · '+(t.active?'im Dienst':'wartet auf Lohnlauf')+' '+button('fire','Entlassen',i):'Andere Stelle'):button('interview','Vorstellungsgespräch',i)));
        });
      }
      row('Berufe und Arbeitsplätze',roles.map(([title,kind],r)=>'<p>'+title+' · '+kinds[kind]+' '+button('jobplan','Planen',r)+'</p>').join(''));
@@ -103,6 +105,12 @@ export function cityUI(s,w,p,commit,drive){
      fresh(7);a.name=b.def.name;a.x=b.x-5+Math.floor(b.def.size/2);a.z=b.z-4+Math.floor(b.def.size/2);
      a.code=[...a.code].map((k,j)=>w.at(a.x+j%11,a.z+Math.floor(j/11))?'X':k).join('');
      tell('◩ markiert bestehende Anlagen. Plane Wände und Einrichtung darum herum.');el.scrollTop=0;
+   }
+   if(op==='level'){const old=d.sites.find(b=>b.id===a.id);a.level=i;a.code=plan42(old,i);undo=[];}
+   if(op==='interview'){
+     const [name,skill,wage,role]=applicants[i];
+     const accept=confirm(name+' · '+roles[role][0]+'\n„Ich habe Stufe '+skill+' von 5 und möchte '+wage+' Taler im Monat.“\nVertrag für diesen Standort abschliessen?');
+     if(accept)tell(commit({op:'hire',id:selected,i}));
    }
    if(op==='select')selected=i;
    if(op==='edit'||op==='improve'){

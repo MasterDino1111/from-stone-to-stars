@@ -91,7 +91,11 @@ export class World {
   }
   obstructed(x,z,feet){
     const city=this.cityTiles?.get(key(Math.floor(x),Math.floor(z)));
-    if(city&&!['D','F'].includes(city.k))return true;
+    if(city){
+      const code=city.site.plans?.[storey(city.site,feet)];
+      const k=code?.[Math.floor(x)-city.site.x+11*(Math.floor(z)-city.site.z)]||city.k;
+      if(!['D','F'].includes(k))return true;
+    }
     const slab=this.slabAt(x,z),above=slab&&feet>=slab.y-.36;
     if(slab&&!above&&feet>slab.y-1.97)return true;
     const b=above?this.upperAt(x,z):this.at(Math.floor(x),Math.floor(z));

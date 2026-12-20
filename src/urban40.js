@@ -2,7 +2,7 @@ import {atCity,rise,storey,railing,liftPanel} from './storeys.js';
 import * as T from 'three';
 import {height} from './terrain.js';
 import {box,bake} from './workshop.js';
-import {pathFor,travel} from './traffic41.js';
+import {pathFor,travel,roadMotion,green42} from './traffic41.js';
 import {customCar} from './garage.js';
 const metal='#465d64',gold='#eba736',glass='#9ddfee';
 export const stamp=b=>[b.code,b.paint,b.finish,b.floors,!!b.construction,b.garden,b.pool,b.garage,b.lit,b.power,b.water,b.station,b.damage>35,JSON.stringify(b.moves),JSON.stringify(b.partitions)].join(':');
@@ -95,16 +95,49 @@ export function streetLife(w,s,p,dt,time){
  const d=s.journey.district;if(!d?.soc)return;
  windowRain(w,d,p,time);
  const pool=w.transit40??=new Map(),used=new Set();
+ for(const s of w.roads41?.signs||[]){
+   if(Math.hypot(p.x-s.x,p.z-s.z)>44)continue;
+   const id='sign'+s.x+','+s.z+'-'+s.kind+'-'+s.signal;
+   let o=pool.get(id);
+   if(!o){
+     const g=new T.Group();
+     if(s.kind===2){
+       const ring=new T.Mesh(new T.TorusGeometry(.54,.06,5,24),new T.MeshStandardMaterial({color:'#fff3d8'}));
+       ring.rotation.x=Math.PI/2;ring.position.y=.07;g.add(ring);
+       box(g,'#579451',0,.06,0,.54,.13,.54);
+     }
+     if(s.kind===1)for(const k of [-1,1])box(g,'#ffeda0',0,.06,k*.44,1,.02,.05);
+     if(s.kind===3)for(const k of [-1,1]){box(g,metal,0,.45,k*.65,1,.09,.09);box(g,metal,0,.2,k*.65,.09,.6,.09);}
+     if(s.kind===4||s.kind===6){box(g,'#677780',0,2.45,0,1.1,.2,2.4);for(const k of [-1,1])box(g,metal,0,1.2,k*1.1,1,2.45,.16);}
+     if(s.kind>=5){box(g,'#2b69b0',0,1.26,.89,.53,.52,.11);box(g,metal,0,.55,.89,.08,1.1,.08);box(g,'#ffffff',-.1,1.25,.96,.065,.32,.02);box(g,'#ffffff',0,1.34,.96,.22,.14,.02);}
+     if(s.signal){box(g,metal,.73,1,.73,.08,2,.08);box(g,'#192c38',.73,1.95,.73,.32,.64,.32);}
+     o=bake(g);
+     if(s.signal){
+       o.userData.bulbs=[];
+       for(let i=0;i<4;i++){
+         const lamp=new T.Mesh(new T.SphereGeometry(.092,6,5),new T.MeshBasicMaterial());
+         lamp.position.set(.73+[.16,0,-.16,0][i],1.95,.73+[0,.16,0,-.16][i]);o.add(lamp);o.userData.bulbs.push(lamp);
+       }
+     }
+     o.position.set(s.x+.5,(w.at(s.x,s.z)?.y??height(s.x+.5,s.z+.5))+.05,s.z+.5);if(!s.signal)o.rotation.y=s.axis*Math.PI/2;pool.set(id,o);w.root.add(o);
+   }
+   if(s.signal)o.userData.bulbs.forEach((m,i)=>m.material.color.set(green42(time,i%2)?'#5aff98':'#ff3531'));
+   used.add(id);o.visible=true;
+ }
  const draw=(id,a,b,type,phase,design)=>{
    if(!a||!b)return;
    let t=phase%2,back=t>1;if(back)t=2-t;
-   const drive=type===2?null:travel(pathFor(w,a,b,type),phase,type,type===3?phase:null);
+   const path=type===2?[]:pathFor(w,a,b,type);
+   const drive=type===2?null:type===1||id==='sos'?travel(path,phase,type):roadMotion(w,d.soc,id,path,time,dt,phase,type);
    if(!drive&&type!==2)return;
    const x=drive?.x??a.x+5.5+t*(b.x-a.x),z=drive?.z??a.z+8.45+t*(b.z-a.z);
    if(Math.hypot(p.x-x,p.z-z)>70)return;
    let o=pool.get(id);
-   if(!o){o=design&&customCar(design,'rover')||vehicle(type);pool.set(id,o);w.root.add(o);}
-   used.add(id);o.visible=true;o.position.set(x,height(x,z)+(type===2?1+Math.max(22,((a.floors||0)+(b.floors||0))*rise+12)*Math.sin(t*Math.PI):.16),z);o.rotation.y=drive?.yaw??Math.atan2(a.z-b.z,b.x-a.x)+(back?Math.PI:0);
+   if(!o){o=design&&customCar(design,'rover')||vehicle(type);
+     if(id==='sos'){const beacon=new T.Mesh(new T.BoxGeometry(.42,.2,.35),new T.MeshBasicMaterial({color:0x248bff}));beacon.position.y=1.7;o.add(beacon);o.userData.beacon=beacon;}
+     pool.set(id,o);w.root.add(o);}
+   if(id==='sos')o.userData.beacon.visible=Math.floor(time*6)%2===0;
+   used.add(id);o.visible=true;o.position.set(x,(type===2?height(x,z):drive.y??height(x,z))+(type===2?1+Math.max(22,((a.floors||0)+(b.floors||0))*rise+12)*Math.sin(t*Math.PI):.16),z);o.rotation.y=drive?.yaw??Math.atan2(a.z-b.z,b.x-a.x)+(back?Math.PI:0);
  };
  d.soc.lines.forEach((l,i)=>{
    const a=d.sites.find(o=>o.id===l.from),b=d.sites.find(o=>o.id===l.to);
@@ -131,14 +164,23 @@ export function streetLife(w,s,p,dt,time){
      platform.position.set(x,height(x,z),z);
      if(l.type!==2)platform.rotation.y=Math.atan2(stop.z-next.z,next.x-stop.x);
    }
+   if(d.soc.incident&&l===d.soc.lines.find(o=>!o.blocked&&o.type===0))draw('sos',a,b,3,time*1.7);
    draw('line'+l.type+':'+i,a,b,l.type,l.type===2?time/9+i/5:time+i*3);
  });
  for(const b of d.sites){
-   if(b.visitor)draw('tour'+b.id,{x:b.x-6,z:b.z+2},b,3,(30-b.visitor.left)/15);
-   for(const f of b.families||[])if(f.car&&f.work)draw('ride'+f.i,b,d.sites.find(o=>o.id===f.work),3,commute(w.clockHour40??12),f.design);
+   if(b.visitor||b.visit42)draw('tour'+b.id,{x:b.x-6,z:b.z+2},b,3,b.visitor?(30-b.visitor.left)/15:1-b.wait42/15);
+   for(const f of b.families||[])if(f.car&&f.work&&!f.sick&&f.holiday!==d.months)draw('ride'+f.i,b,d.sites.find(o=>o.id===f.work),3,commute(w.clockHour40??12),f.design);
  }
  for(const [id,o] of pool)if(!used.has(id))o.visible=false;
  if(!w.light40){w.light40=new T.PointLight(0xffdd97,0,9);w.root.add(w.light40);}
+ const local=atCity(w,p.x,p.z)?.site;
+ if(!w.night42){w.night42=new T.PointLight(0xffbf82,0,7);w.root.add(w.night42);}
+ const lamp=w.night42;
+ lamp.intensity=0;
+ if(local&&(w.clockHour40<6||w.clockHour40>=22)){
+   const level=storey(local,p.y),bed=(local.plans?.[level]||local.code).indexOf('S');
+   if(bed>=0){lamp.position.set(local.x+bed%11+.5,local.y+level*rise+1.84,local.z+Math.floor(bed/11)+.8);lamp.intensity=3.7;}
+ }
  const l=w.light40,home=d.sites.find(b=>b.power&&b.lit&&Math.hypot(b.x+5-p.x,b.z+4-p.z)<8);
- l.intensity=home?12:0;if(home)l.position.set(home.x+5.5,home.y+storey(home,p.y)*rise+2,home.z+4.5);
+ l.intensity=home&&(home.kind!==0||w.clockHour40<22&&w.clockHour40>=6)?12:0;if(home)l.position.set(home.x+5.5,home.y+storey(home,p.y)*rise+2,home.z+4.5);
 }

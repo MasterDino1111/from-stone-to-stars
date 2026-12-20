@@ -1,3 +1,4 @@
+import {plan42,night42} from './living42.js';
 import {atCity,rise,storey,railing,liftPanel} from './storeys.js';
 import {stamp,upgrade} from './urban40.js';
 import * as T from 'three';
@@ -75,7 +76,7 @@ export function model(b){
  for(const g of root.children)bake(g);
  lower.children[0]?.computeBoundingSphere();return root;
 }
-function dispose(o){o.removeFromParent();o.traverse(m=>{if(m.isInstancedMesh)m.dispose();else if(m.isMesh)m.geometry.dispose();});}
+function dispose(o){o.removeFromParent();o.traverse(m=>{if(m.isInstancedMesh)m.dispose();else if(m.isMesh&&m.geometry!==cube)m.geometry.dispose();else if(m.isMesh)m.material.dispose();});}
 export function drawDistrict(w,s,p,dt){
  const d=s.journey.district;if(!d&&!w.districtModels)return;
  const models=w.districtModels??=new Map(),actors=w.districtActors??=new Map();
@@ -88,11 +89,15 @@ export function drawDistrict(w,s,p,dt){
    }
    for(const [id,o] of actors)if(!d?.people?.some(t=>t.key===id)){dispose(o.g);actors.delete(id);}
  }
- for(const o of models.values()){
+ for(let o of models.values()){
    const dx=Math.abs(p.x-o.position.x-5.5),dz=Math.abs(p.z-o.position.z-4.5);
    o.visible=dx<80&&dz<80;
    const b=o.userData.site,near=dx<=6&&dz<=5&&p.y<b.y+rise*((b.floors||0)+1);
    const n=near?storey(b,p.y):0;
+   const plan=plan42(b,n);
+   if(o.userData.shown!==plan&&plan!==(o.userData.shown??b.code)){
+     dispose(o);o=model({...b,code:plan});o.userData.site=b;o.userData.shown=plan;o.userData.key=stamp(b);models.set(b.id,o);w.root.add(o);
+   }
    o.children[0].visible=!near;
    o.children[1].position.y=o.children[2].position.y=n*rise;
    const lower=o.children[3];if(!lower)continue;lower.visible=n>0;
@@ -104,10 +109,33 @@ export function drawDistrict(w,s,p,dt){
    const q=t.g.position,[x,y,z]=a.xyz,dist=Math.hypot(x-q.x,z-q.z);
    const hour=w.clockHour40??12;
    const atWork=a.key.startsWith('t');
-   const away=atWork?(hour<8||hour>=17):(hour>=7&&hour<18&&d.sites.some(b=>b.families?.some(f=>f.work&&f.i===Number(a.key.slice(1)))));
+   const resident=atWork?null:atCity(w,x,z)?.site?.families?.find(f=>'h'+f.i===a.key);
+   const away=atWork?(hour<8||hour>=17):(resident?.holiday===d.months||hour>=7&&hour<18&&resident?.work);
    const home=atCity(w,x,z)?.site;
+   const level=a.level||0;
+   const resting=!atWork&&home&&a.bed>=0&&resident?.holiday!==d.months&&(night42(hour)||resident?.sick);
+   t.g.userData.asleep=!!resting; t.g.scale.setScalar(resting?.84:1);
+   for(const eye of t.eyes)eye.scale.y=resting?.08:1;
+   if(resting){
+     const j=a.bed,move=home.moves?.[j]||[0,0,0];
+     const angle=move[2]*Math.PI/180;
+     t.g.visible=Math.hypot(p.x-x,p.z-z)<38&&storey(home,p.y)===level;
+
+     t.g.rotation.set(0,angle,0);
+     t.g.rotateX(-Math.PI/2);t.g.rotateY(-Math.PI/2);
+     q.set(home.x+j%11+.5+move[0]+Math.sin(angle)*.53,home.y+level*rise+.68+Math.sin(performance.now()*.002)*.008,home.z+Math.floor(j/11)+.5+move[1]+Math.cos(angle)*.53);
+     for(const limb of [t.legL,t.legR,t.armL,t.armR])limb.root.rotation.z=0;
+     if(!t.blanket){
+       const m=new T.Mesh(cube,new T.MeshStandardMaterial({color:'#377787',emissive:'#0d2428'}));
+       m.scale.set(.29,.82,.8);m.position.set(.135,.44,0);t.g.add(m);t.blanket=m;
+     }
+     t.blanket.visible=true;t.head.rotation.y=.16;continue;
+   }
+   if(t.blanket)t.blanket.visible=false;
+   t.g.rotation.x=0;t.g.rotation.z=0;
+   q.y=y+level*rise;
    if(home?.floors){
-     const level=Math.max(0,home.families?.findIndex(f=>'h'+f.i===a.key)??0);
+
      q.y=home.y+level*rise;
      if(atCity(w,p.x,p.z)?.site===home&&level!==storey(home,p.y)){t.g.visible=false;continue;}
    }

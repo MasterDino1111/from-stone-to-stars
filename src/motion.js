@@ -58,6 +58,10 @@ export function animateRig(p,dt,ground,wet,landing,world){
  const run=p.run,v=p.speed,phase=p.walk;
  const dip=Math.sin(Math.PI*Math.max(0,landing)/.25);
  p.body.rotation.x=0;p.body.rotation.y=0;
+ if(wet&&!p.emote&&p.swimming){
+   const u=Math.sin(p.stroke),k=Math.sin(2*p.stroke);
+   kl(.32+.25*k);kr(.32-.25*k);el(.57-.34*u);er(.57+.34*u);return;
+ }
  if(p.emote||wet){for(const bend of p.joints)bend(0);return;}
  const lift=THREE.MathUtils.clamp(p.vy/6,-1,1);
  for(const [side,leg,arm,knee,elbow] of [[1,p.legL,p.armL,kl,el],[-1,p.legR,p.armR,kr,er]]){

@@ -377,11 +377,16 @@ function zoomView(first) {
 }
 // in water you swim at the surface (-0.2); in a dry pit you stand on its floor
 const frozen36=(x,z)=>ice(x,z,seasonInfo.winter);
-const waterFloor = (x, z) => isWater(x, z) ? (frozen36(x,z) ? .06 : -.2) : (v24?.swimFloor(x, z) ?? -1e9);
+function surface42(x,z){
+ const local=v24?.surface(x,z),base=world?.waterAt(x,z)||0;
+ if(local!==undefined)return local??-1e9;
+ return isWater(x,z)||base>0&&height(x,z)<base?base:-1e9;
+}
+const waterFloor=(x,z)=>surface42(x,z)+(frozen36(x,z)?.06:-.23);
 function blocked(x, z) {
   if (places?.kind==='moon'||places?.kind==='planet') return places.blocked(x,z);
   if(fly(player.vehicle)&&player.alt>3)return !inIsland(x,z);
-  if(player.vehicle==='taucherboot')return !isWater(x,z)||!inIsland(x,z);
+  if(player.vehicle==='taucherboot')return surface42(x,z)-height(x,z)<.12||!inIsland(x,z);
   if (!inIsland(x,z)||solid(x,z)||galleryWall(world,x,z)||journey?.blocked(x,z)) return true;
   const tx = Math.floor(x), tz = Math.floor(z);
   if(!player.vehicle&&railing(world,player.pos,x,z))return true;
@@ -433,7 +438,7 @@ function updatePlayer(dt) {
     const l = Math.max(driving?1:0,Math.hypot(fx, fz)); fx /= l; fz /= l;
     const s = Math.sin(cam.yaw), c = Math.cos(cam.yaw);
     const dx = fx * c + fz * s, dz = -fx * s + fz * c;
-    const wet = fleet[player.vehicle]?(player.factor||fleet[player.vehicle][2]):player.vehicle==='bootshaus'?(player.factor||1.55):!places?.kind && !frozen36(player.pos.x,player.pos.z) && isWater(player.pos.x, player.pos.z) && !world.deckAt(player.pos.x, player.pos.z) ? 0.5 : 1;
+    const wet = fleet[player.vehicle]?(player.factor||fleet[player.vehicle][2]):player.vehicle==='bootshaus'?(player.factor||1.55):!places?.kind && !frozen36(player.pos.x,player.pos.z) && surface42(player.pos.x,player.pos.z)>height(player.pos.x,player.pos.z)+.08 && !world.deckAt(player.pos.x, player.pos.z) ? 0.5 : 1;
     player.sprint = (keys.touchSprint || (settings.sprintToggle ? sprintOn : keys.ShiftLeft)) && stamina > 0.05 && !photo && (!settings.hunger || satiety > .18); player.snowSlow=Math.max(0,(player.snowSlow||0)-dt);const sp = (player.snowSlow?1.4:player.sprint ? 8.8 : 5.2) * (.35+.65*player.drive) * wet * (player.eff40||1) * dt / (1+(state.journey.trailers?.[player.garage?.id]?.n||0)/100) * (settings.hunger && satiety < .18 ? .72 : 1) * (world.at(Math.floor(player.pos.x), Math.floor(player.pos.z))?.type === 'strasse' ? 1.35 : 1);
     // Limit the travel per stair update so sprinting cannot skip three risers.
     const ahead=world.at(Math.floor(player.pos.x+dx*sp),Math.floor(player.pos.z+dz*sp));
@@ -449,9 +454,9 @@ function updatePlayer(dt) {
   }
   stamina = Math.max(0, Math.min(1, stamina + dt * (player.sprint && moving ? -0.12 : 0.18)));
   $('stamina').style.width = (stamina * 100) + '%'; $('staminaBox').classList.toggle('hidden', stamina > 0.99);
-  if(player.vehicle==='bootshaus'&&!isWater(player.pos.x,player.pos.z))journey.ride(player);
+  if(player.vehicle==='bootshaus'&&surface42(player.pos.x,player.pos.z)<=height(player.pos.x,player.pos.z))journey.ride(player);
   const trampoline = !places?.kind && world.at(Math.floor(player.pos.x), Math.floor(player.pos.z))?.type === 'trampolin';
-  const ground = fly(player.vehicle)?Math.max(0,world.ground(player.pos.x,player.pos.z))+player.alt:player.vehicle==='taucherboot'?Math.max(world.ground(player.pos.x,player.pos.z),world.waterAt(player.pos.x,player.pos.z)+player.alt-.22):player.vehicle==='bootshaus'?world.waterAt(player.pos.x,player.pos.z)+.18:player.vehicle==='schiene'?world.ground(player.pos.x,player.pos.z)+.38:places?.kind ? Math.max(-.2,places.ground(player.pos.x, player.pos.z)) : Math.max(houseAt() ? houseGround(houseAt(), player.pos.x, player.pos.z, player.pos.y) : world.surface(player.pos.x,player.pos.z,player.pos.y), trampoline ? world.at(Math.floor(player.pos.x), Math.floor(player.pos.z)).y + .4 : waterFloor(player.pos.x, player.pos.z));
+  const ground = fly(player.vehicle)?Math.max(0,world.ground(player.pos.x,player.pos.z))+player.alt:player.vehicle==='taucherboot'?Math.max(world.ground(player.pos.x,player.pos.z),surface42(player.pos.x,player.pos.z)+player.alt-.22):player.vehicle==='bootshaus'?Math.max(world.ground(player.pos.x,player.pos.z),surface42(player.pos.x,player.pos.z))+.18:player.vehicle==='schiene'?world.ground(player.pos.x,player.pos.z)+.38:places?.kind ? Math.max(-.2,places.ground(player.pos.x, player.pos.z)) : Math.max(houseAt() ? houseGround(houseAt(), player.pos.x, player.pos.z, player.pos.y) : world.surface(player.pos.x,player.pos.z,player.pos.y), trampoline ? world.at(Math.floor(player.pos.x), Math.floor(player.pos.z)).y + .4 : waterFloor(player.pos.x, player.pos.z));
   if (trampoline && player.pos.y <= ground + .12 && player.vy <= 0) { player.vy = keys.Space ? 13.2 : 8.4; player.onGround = false; player.jumped = true; if (keys.Space) ach.bump('bounce'); sound.step(player.pos.x, ground, player.pos.z, false); }
   if (!player.vehicle && keys.Space && player.onGround) { player.vy = 5.5; player.onGround = false; player.jumped = true; }
   const ceiling=!places?.kind&&world.slabAt(player.pos.x,player.pos.z);
@@ -472,13 +477,18 @@ function updatePlayer(dt) {
   if (places?.kind === 'cave' || player.visY === undefined || !grounded || Math.abs(player.visY - player.pos.y) > 1) player.visY = player.pos.y; else player.visY += (player.pos.y - player.visY) * (-Math.expm1(-dt * 12));
   player.speed += ((moving ? 1 : 0) - player.speed) * (-Math.expm1(-dt * 10));
   const deck = player.vehicle||world.deckAt(player.pos.x,player.pos.z)||['bootshaus','angel'].includes(world.at(Math.floor(player.pos.x),Math.floor(player.pos.z))?.type);
-  const wet = places?.kind!=='moon' && places?.kind!=='planet' && !deck && !frozen36(player.pos.x,player.pos.z) && isWater(player.pos.x, player.pos.z), deep = wet && height(player.pos.x, player.pos.z) < -0.25;
+  const waterY=surface42(player.pos.x,player.pos.z),depth=waterY-height(player.pos.x,player.pos.z);
+  const wet=!places?.kind&&!deck&&!frozen36(player.pos.x,player.pos.z)&&depth>.025&&player.pos.y<waterY+.1;
+  const deep=wet&&depth>.5;
+  player.swimming=deep;
+  player.stroke=(player.stroke||0)+dt*(2+3*player.speed);
+  player.float42=THREE.MathUtils.damp(player.float42||0,deep?1:0,9,dt);
   if (moving && grounded) player.walk += dt * (wet ? 5 : player.sprint ? 13 : 9.5);
   player.idle = moving || player.swing > 0 ? 0 : (player.idle || 0) + dt;
   const sw = Math.sin(player.walk) * 0.75 * player.speed, air = grounded ? 0 : 1;
   const bob = grounded ? Math.abs(Math.cos(player.walk)) * 0.05 * player.speed : 0;
   const breathe = Math.sin(performance.now() / 700) * 0.012 * (1 - player.speed);
-  player.obj.position.set(player.pos.x, player.visY + bob - (deep ? 0.45 : 0), player.pos.z);
+  player.obj.position.set(player.pos.x, player.visY + bob*(1-player.float42) - player.float42*(.76-.17*player.speed-.033*Math.sin(player.stroke*2)), player.pos.z);
   player.obj.rotation.y = player.face + (player.idle > 5 ? Math.sin(player.idle * 0.7) * 0.35 * Math.min(1, (player.idle - 5) / 2) : 0);
   if (player.legL) {
     player.legL.rotation.z = sw * (1 - air) + air * 0.5; player.legR.rotation.z = -sw * (1 - air) - air * 0.2;
@@ -487,12 +497,17 @@ function updatePlayer(dt) {
     const chop = player.swing > 0 ? Math.sin((1 - player.swing) * Math.PI) * 2.2 : 0;
     player.armR.rotation.z = sw * 0.8 + air * -0.9 + chop; player.armR.rotation.x = -air * 0.4 - breathe * 2;
     player.body.rotation.z = -player.speed * 0.08 + chop * 0.06; player.body.position.y = player.hipHeight + breathe;
-    if (deep) { const st = performance.now() / 300; player.armL.rotation.z = Math.sin(st) * 1.6 + 1.2; player.armR.rotation.z = Math.sin(st + Math.PI) * 1.6 + 1.2; player.body.rotation.z = -0.5;
-      if (Math.random() < dt * 4) particles.splash(player.pos.x, player.pos.z, 3, 0.3); }
+    if (deep) { const st=player.stroke,v=player.speed;
+      player.armL.rotation.z=.92+Math.sin(st)*(.38+v);
+      player.armR.rotation.z=.92-Math.sin(st)*(.38+v);
+      player.armL.rotation.x=.44+.32*Math.cos(st);player.armR.rotation.x=-.44+.32*Math.cos(st);
+      player.legL.rotation.z=.29*Math.sin(2*st)-.38*v;player.legR.rotation.z=-.29*Math.sin(2*st)-.38*v;
+      player.body.rotation.z=-.18-.88*v;
+      if (Math.random() < dt * 5*player.speed) particles.splash(player.pos.x, player.pos.z, 3, 0.3); }
     // idle: now and then check the wrist display
     if (!wet && player.idle > 8 && (player.idle % 12) < 2) { player.armL.rotation.z = 1.3; player.armL.rotation.x = 0.9; }
   }
-  moreAnims(dt, moving, grounded, wet);
+  moreAnims(dt, moving, grounded, deep);
   if (player.emote) player.obj.position.y += emotes.apply(player, dt, clock.elapsedTime);
   // blend every joint towards its new pose, so switching between walk, run, jump and idle never snaps
   for (const k of ['legL', 'legR', 'armL', 'armR', 'body']) { const o = player[k]; if (!o) continue; const pr = player['_' + k] || (player['_' + k] = o.rotation.clone()), f = Math.min(1, dt * 16);
@@ -515,14 +530,14 @@ function updatePlayer(dt) {
   }
   // footsteps on each half stride
   const stepIdx = Math.floor(player.walk / Math.PI);
-  if (moving && grounded && stepIdx !== player.lastStep) { player.lastStep = stepIdx; sound.step(player.pos.x, player.pos.y, player.pos.z, wet);
+  if (moving && grounded && !deep && stepIdx !== player.lastStep) { player.lastStep = stepIdx; sound.step(player.pos.x, player.pos.y, player.pos.z, wet);
     const hh = height(player.pos.x, player.pos.z); if (player.sprint) particles.dust(player.pos.x, player.pos.y, player.pos.z, 2); if (!places?.kind && (!wet && hh < 0.4 || (sky.rain>.35&&hh<2) || player.pos.z< -61 || seasonInfo.winter > 0.5)) pfx?.footprint(player.pos.x, hh, player.pos.z, player.face, stepIdx % 2);
     if (wet) particles.splash(player.pos.x, player.pos.z, 5, 0.4); }
   if (grounded && player.vy === 0 && player.wasAir) { player.wasAir = false; sound.step(player.pos.x, player.pos.y, player.pos.z, wet); particles.dust(player.pos.x, player.pos.y, player.pos.z, 5); }
   if (!grounded) player.wasAir = true;
   // headlamp at night
   const first=cam.dist===0&&!photo&&!camOverride;
-  showGloves(first&&!player.vehicle&&!player.passenger,player);
+  showGloves(first&&!player.vehicle&&!player.passenger,player,dt);
   if(first)player.face=cam.yaw+Math.PI/2;
   const fwd = new THREE.Vector3(Math.cos(player.face), 0, -Math.sin(player.face));
   headlamp.position.set(player.pos.x, player.pos.y + 1.6, player.pos.z).addScaledVector(fwd, 0.25);
@@ -547,7 +562,7 @@ function updatePlayer(dt) {
   }
   player.obj.visible=!first&&(photo||!!camOverride||camera.position.distanceToSquared(tgt)>1.15**2);
   if(!player.obj.visible){
-    camera.position.copy(tgt);camera.position.y=first?(player.visY??player.pos.y)+1.59:player.camY+1.54;
+    camera.position.copy(tgt);camera.position.y=first?(player.visY??player.pos.y)+1.59-(player.float42||0)*(.72-.03*Math.sin((player.stroke||0)*2)):player.camY+1.54;
     headlamp.target.position.copy(camera.position).addScaledVector(off,-6);
     camera.lookAt(tgt.copy(camera.position).addScaledVector(off,-1));
   }else camera.lookAt(tgt);
@@ -601,6 +616,15 @@ $('open37').onclick=()=>{
      if(a.op==='phone'){const info='Stadtverwaltung durch die Spielleitung.';if(a.cmd==='inspect')toast(info);return info;}
      if(![...coop.peers.values()].some(t=>t.host&&t.name==='Stadtserver'))return 'Die Spielleitung genehmigt Bau und Verträge.';
      act({a:'district37',request:a});return 'Auftrag beim Stadtserver. Öffne den Reiter erneut.';
+   }
+   if(a.op==='build'&&a.site.id&&a.site.floors){
+     const t=atCity(world,player.pos.x,player.pos.z);
+     if(t?.site.id===a.site.id&&storey(t.site,player.pos.y)===(a.site.level||0)&&!'FD'.includes(a.site.code[Math.floor(player.pos.x)-a.site.x+11*(Math.floor(player.pos.z)-a.site.z)]))return 'Du stehst im Bauweg.';
+   }
+   if(a.cmd==='road42'){
+     const x=Math.floor(player.pos.x),z=Math.floor(player.pos.z);
+     if(world.at(x,z)?.type==='strasse')a.road=x+','+z;
+     world.routeTimer=0;
    }
    const msg=a.op==='phone'?manageTown(state,world,a):a.op==='build'?buildSite(state,world,player.pos,a.site):contract(state,a.op,a.id,a.i);
    if(a.cmd==='inspect')toast(msg);
@@ -910,6 +934,7 @@ function tryPlace(x, z, r, quiet = false) {
   if (why) { if (!quiet) { toast(why, true); sound.error(); } return null; }
   const kit = hasKit(sel) && !coop.isGuest, myCost = kit ? {} : costFor(d.cost, 'build', jobOf(null));
   if (!canAfford(myCost)) { if (!quiet) toast(`Zu wenig Material: ${costText(myCost)}`, true); return null; }
+  player.handBuild=.54;
   if (coop.isGuest) { coop.send('act', { a: { a: 'place', t: sel, x, z, r } }); return null; }
   pay(myCost); if (kit) { state.kits[sel]--; if (!state.kits[sel]) { toast(`Letzter Bausatz „${d.name}“ verbaut.`); renderBar(); } } dirty = true; queueSave();
   const b = world.place(sel, x, z, r);
@@ -1057,7 +1082,7 @@ function interact(t = target) {
     player.face = Math.atan2(-(cz - player.pos.z), cx - player.pos.x); player.swing = 1;
     if (n.amount <= 0) return;
     const k = NODE_ITEM[n.type]; pfx?.use(n.type);
-    player.strike={x:cx,y:gy+(n.type==='baum'?1:.4),z:cz};
+    player.handTool=n.type==='baum'?1:2;player.strike={x:cx,y:gy+(n.type==='baum'?1:.4),z:cz};
     if (coop.isGuest) coop.send('act', { a: { a: 'harvest', i: n.idx } }); else { world.harvest(n); hostEv({ a: 'harvest', i: n.idx, by: coop.id }); }
     player.coolUntil = performance.now() + 420;
     const hitY = n.type === 'baum' ? gy + 1.0 : n.type === 'sand' ? gy + 0.15 : gy + 0.4;
@@ -1415,11 +1440,16 @@ $('winX').onclick = () => $('win').classList.add('hidden');
 $('win2X').onclick = () => $('win2').classList.add('hidden');
 
 // ------------------------------------------------------------------ saving
-const rooms=new Rooms(supabase,coop,()=>({...snapshot(),routes:offlineRoutes(world)}),d=>{
+const rooms=new Rooms(supabase,coop,()=>{
+  const c=state.journey.district?.soc;
+  return {...snapshot(),routes:offlineRoutes(world),baseline42:c?{money:state.money,arrivals:c.arrivals||0,months:state.journey.district.months,tech:c.tech.length,shops:c.civic?.shops||0}:null};
+},d=>{
   applySnap(d);sky.weatherTimer=120;
   const districtData=state.journey.district;
   if(districtData?.soc){
     syncPeople(districtData);transport(world,districtData);world.districtDirty=true;
+    const base=d.baseline42,c=districtData.soc;
+    if(base&&d.cityAge>=10)c.away42=(districtData.months-base.months)+' Monate · '+((c.arrivals||0)-base.arrivals)+' Einzüge · '+((c.civic?.shops||0)-base.shops)+' Betriebe · '+(c.tech.length-base.tech)+' Entdeckungen · '+(state.money-base.money)+' Taler';
     if(d.cityAge>=300)toast('Dauerwelt · '+Math.floor(d.cityAge/60)+' Minuten im Hintergrund. Stand im Stadt-Handy.');
   }
 },toast);
@@ -2403,7 +2433,7 @@ function frame(dt, time, draw = true) {
           const q=peer.pos;if(q?.vehicle&&q.garage&&q.garage!==player.garage?.id)drivePower(state.journey.drives?.[q.garage],systemTick,Math.min(1,Math.max(0,+q.speed||0)));
         }
         updateRegions(world,state,systemTick,sky.rain,seasonInfo.winter);lifeTick(world,state,systemTick,seasonInfo.winter);
-        if(cityPulse(state,world,systemTick,sky.rain,sky)){world.districtDirty=true;dirty=true;sendInv(true);}
+        if(cityPulse(state,world,systemTick,sky.rain,sky)){syncPeople(state.journey.district);world.districtDirty=true;dirty=true;sendInv(true);}
         if(tickDistrict(state,systemTick)){world.districtDirty=true;renderInv();v10.renderMoney();dirty=true;queueSave();if(state.journey.district.staff.length)toast('Lohnlauf · '+state.journey.district.history[0].total+' Taler · '+state.journey.district.places+' Schulplätze');}
         operate(world,state,systemTick,{rain:sky.rain,visitors:Array.from(coop.peers.values(),peer=>peer.pos)});
         runSystems(world,state,systemTick,{time:sky.time,rain:sky.rain});
@@ -2442,7 +2472,8 @@ function frame(dt, time, draw = true) {
     v6Tick(dt, time);
     });
     safe(() => {
-    water.position.y = world.floodLevel;
+    water.position.y = world.floodLevel;waterU.uFlood.value=world.floodLevel;
+    waterU.uWake.value.set(player.pos.x,player.pos.z,player.swimming?player.speed:player.vehicle==='bootshaus'?player.speed:0);
     });
     safe(() => {
     pfx.update(dt, time, { night: 1 - sky.day, particles });
@@ -2571,7 +2602,7 @@ async function boot() {
     player.pos.y=Math.max(world.surface(player.pos.x,player.pos.z,save.feetY??-Infinity),waterFloor(player.pos.x,player.pos.z));
     $('play').textContent = 'Weiterspielen';
   } else $('play').textContent = 'Spielen';
-  try { v12 = createV12({ scene, camera, player, state, give, toast, sound, particles, places, $, coop, sky,
+  try { v12 = createV12({surface42, scene, camera, player, state, give, toast, sound, particles, places, $, coop, sky,
     get world() { return world; }, get v10() { return v10; }, get physics() { return physics; }, markDirty: () => { dirty = true; }, getMode: () => mode,
     earn: n => v10.earn(n), addSatiety: f => { satiety = Math.min(1, satiety + f); }, blocked: (x, z) => blocked(x, z),
     ground: (x, z) => places.kind ? places.ground(x, z) : Math.max(world.ground(x, z), waterFloor(x, z)),
@@ -2595,7 +2626,7 @@ async function boot() {
   import('./v25.js').then(m => { v25 = m.createV25({ coop,player, state, toast, sound, addModel, scene, particles, give: (k, n) => give(k, n, false), renderInv: () => renderInv(), itemIcon: k => ITEM_ICONS[k] || '•', refreshBuildMenu: () => renderBar(),
     get world() { return world; }, get places() { return places; }, getMode: () => mode, markDirty: () => { dirty = true; },
     spendItem: (k, n) => { if (coop.isGuest) coop.send('act', { a: { a: 'spend', k, n } }); state.inv[k] = Math.max(0, state.inv[k] - n); renderInv(); dirty = true; } }); }).catch(reportErr);
-  import('./v24.js').then(m => { v24 = m.createV24({ scene, player, state, toast, give, sound, particles, sky, coop, v10, fade,
+  import('./v24.js').then(m => { v24 = m.createV24({ scene, water,blocked,player, state, toast, give, sound, particles, sky, coop, v10, fade,
     get world() { return world; }, get places() { return places; }, getMode: () => mode, refreshMesh: (...a) => v10.refreshMesh(...a),
     earn: n => v10.earn(n), markDirty: () => { dirty = true; }, setCamOverride: f => { camOverride = f; },
     breakBuilding: b => { b.broken = true; hostEv({ a: 'broken', id: b.id }); },
@@ -2665,7 +2696,7 @@ function eatFood(){
  const k=Object.keys(meals).find(k=>state.inv[k]>0);
  if(!k)return toast('Keine Nahrung im Inventar',true);
  satiety=Math.min(1,satiety+meals[k]);
- act({a:'eat',k});dirty=true;toast(ITEMS[k].name+' gegessen');sound.pop(player.pos.x,player.pos.y,player.pos.z);
+ player.handFood=.95;act({a:'eat',k});dirty=true;toast(ITEMS[k].name+' gegessen');sound.pop(player.pos.x,player.pos.y,player.pos.z);
 }
 function updateSurvival(dt){
  if(!shown('pause')&&!shown('luma')&&!shown('settings')&&settings.hunger&&!photo) satiety=Math.max(0,satiety-dt*(player.sprint ? .00085 : .0005));

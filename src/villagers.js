@@ -166,7 +166,10 @@ export class Villagers {
     const boost = new Map(), f = Math.min(1, dt * 10);
     for (const v of this.list) {
       v.t -= dt; v.bub.visible = this.hungry && Math.sin(t * 4) > -0.3;
-      const sleep = night > 0.75;
+      const hour=this.world.clockHour40;
+      const sleep=hour==null?night>.75:hour>=22||hour<6;
+      if(v.resting!==sleep){v.resting=sleep;v.t=0;}
+      if(sleep&&v.state==='sleep'){v.bub.visible=false;continue;}
       if (v.fix && (!v.fix.broken || !this.world.buildings.includes(v.fix))) { if (v.fix.fixer === v) { v.fix.fixer = null; v.fix.fixProg = 0; } v.fix = null; if (v.goal === 'repair') { v.state = 'idle'; v.t = 0; } }
       if (v.t <= 0 && !sleep && !v.fix && this.canRepair) { const fb = this.repairFor(v);
         if (fb) { v.fix = fb; v.job = null; v.rep = 0; const sz = fb.def.size, a = Math.random() * 6.28; v.target = new THREE.Vector3(fb.x + sz / 2 + Math.cos(a) * (sz / 2 + 0.55), 0, fb.z + sz / 2 + Math.sin(a) * (sz / 2 + 0.55)); v.state = 'walk'; v.goal = 'repair'; v.t = 40; } }

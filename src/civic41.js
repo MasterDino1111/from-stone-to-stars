@@ -27,10 +27,16 @@ export function resumeCity(s,w,save,now=Date.now()){
  if(!d?.sites?.length||!save.civicTime||save.cityAge!=null)return;
  const dt=Math.min(604800,Math.floor((now-save.civicTime)/1000));
  if(!(dt>0))return;
- const c=city(d),start=d.months,before=s.money;
+ const c=city(d),start=d.months,before=s.money,arrivals=c.arrivals||0,shops=c.civic?.shops||0,tech=c.tech.length;
  syncHomes(d);syncPeople(d);transport(w,d);
- cityPulse(s,w,dt,c.rain||0,{rainTarget:0,weatherTimer:60});
- tickDistrict(s,dt);
+ for(let left=dt;left>0;){
+   const step=Math.min(left,300-d.seconds||300);
+   if(step<=0){tickDistrict(s,0);break;}
+   if(left===dt||d.sites.some(o=>o.expand||o.listing&&o.units>occupants(o).length&&!o.bid))cityPulse(s,w,step,c.rain||0,{rainTarget:0,weatherTimer:60});
+   tickDistrict(s,step);left-=step;
+ }
+ syncPeople(d);
+ c.away42=(d.months-start)+' Monate · '+((c.arrivals||0)-arrivals)+' Einzüge · '+((c.civic?.shops||0)-shops)+' Betriebe · '+(c.tech.length-tech)+' Entdeckungen · '+(s.money-before)+' Taler';
  w.townTimer=12;
  if(d.months>start)news(c,'Während deiner Abwesenheit · '+(d.months-start)+' Monate · '+(s.money-before)+' Taler');
 }

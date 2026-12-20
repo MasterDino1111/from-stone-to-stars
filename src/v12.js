@@ -470,10 +470,10 @@ export function createV12(ctx) {
       if (island) { comp.find -= dt; if (comp.find <= 0) { comp.find = 150 + Math.random() * 60; const k = ['erz', 'kupfer', 'zinn', 'kristall', 'gold', 'stein'][Math.floor(Math.random() * 6)], n = k === 'gold' || k === 'kristall' ? 1 : 3;
         give(k, n); particles.sparks(comp.pos.x, comp.pos.y + .5, comp.pos.z, 12); toast(`${S.companion.name} hat ${n} ${ITEMS[k].name} ausgegraben!`); } } }
     // diving
-    const deep = island && height(P.x, P.z) < -1.0 && (P.y < .25 || dive.on);
+    const deep = island && ctx.surface42(P.x,P.z)-height(P.x,P.z)>1 && (P.y<ctx.surface42(P.x,P.z)+.25||dive.on);
     if (!deep && dive.on) stopDive();
     if (deep && !dive.on && !prompt) hint.innerHTML = '<kbd>Q</kbd> tauchen';
-    if (dive.on) { const g = height(P.x, P.z), ty = Math.max(g + .35, -7); dive.y += (ty - dive.y) * Math.min(1, dt * 2); dive.breath -= dt / 30;
+    if (dive.on) { const g = height(P.x, P.z), ty = Math.max(g + .35, ctx.surface42(P.x,P.z)-7); dive.y += (ty - dive.y) * Math.min(1, dt * 2); dive.breath -= dt / 30;
       player.obj.position.y = dive.y; camera.position.y += dive.y + .2 - (camera.position.y - (P.y - dive.y)) * 0 - P.y; camera.lookAt(P.x, dive.y + .8, P.z);
       ctx.scene.fog.color.set('#145a7a'); ctx.scene.fog.near = 1; ctx.scene.fog.far = 22; under.classList.add('on'); breath.classList.remove('hidden'); breath.textContent = `🫧 Luft ${Math.max(0, Math.round(dive.breath * 100))}%`;
       if (Math.random() < dt * 6) particles.glow.spawn({ x: P.x + (Math.random() - .5) * .3, y: dive.y + 1.4, z: P.z + (Math.random() - .5) * .3, vx: 0, vy: 1.2, vz: 0, life: 1.4, size: .05, g: -.5, r: .8, gg: .95, b: 1, a: .8 });
@@ -489,7 +489,7 @@ export function createV12(ctx) {
   function key(e) {
     if (document.querySelector('.v10m')) return false;
     if (e.code === 'KeyE' && prompt) { prompt.fn(); return true; }
-    if (e.code === 'KeyQ' && !places.kind && !ctx.getMode()) { if (dive.on) { stopDive(); return true; } if (height(player.pos.x, player.pos.z) < -1 && player.pos.y < .25) { startDive(); return true; } }
+    if (e.code === 'KeyQ' && !places.kind && !ctx.getMode()) { if (dive.on) { stopDive(); return true; } if (ctx.surface42(player.pos.x,player.pos.z)-height(player.pos.x,player.pos.z)>1 && player.pos.y < ctx.surface42(player.pos.x,player.pos.z)+.25) { startDive(); return true; } }
     if (e.code === 'KeyB' && places.kind === 'planet') { buildMenu(); return true; }
     return false;
   }

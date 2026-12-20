@@ -46,6 +46,7 @@ export function transport(w,d){
    maps[+(o.type==='schiene')].set(key(o.x,o.z),o);
  }
  w.roads41={maps,layout:w.layoutVersion,paths:new Map()};
+ signals42(w,d.soc.roads);
  for(const l of d.soc.lines){
    if(l.type===2){l.blocked=false;continue;}
    const path=pathFor(w,d.sites.find(o=>o.id===l.from),d.sites.find(o=>o.id===l.to),l.type);
@@ -66,5 +67,45 @@ export function travel(path,time,type,phase){
  };
  const a=sample(s-.33),b=sample(s+.33),m=sample(s);
  const yaw=Math.atan2(a[1]-b[1],b[0]-a[0])+(back?Math.PI:0),lane=type===1?0:.19;
- return {x:(a[0]+m[0]*2+b[0])/4+Math.sin(yaw)*lane,z:(a[1]+m[1]*2+b[1])/4+Math.cos(yaw)*lane,yaw};
+ const index=Math.min(n-1,Math.floor(s)),left=path[index],right=path[index+1];
+ const y=Number.isFinite(left.y)&&Number.isFinite(right.y)?left.y+(right.y-left.y)*(s-index):undefined;
+ return {y,x:(a[0]+m[0]*2+b[0])/4+Math.sin(yaw)*lane,z:(a[1]+m[1]*2+b[1])/4+Math.cos(yaw)*lane,yaw};
+}
+export function signals42(w,roads={}){
+ const map=w.roads41.maps[0],signs=[];
+ for(const [k,o] of map){
+   const links=dirs.filter(([x,z])=>map.has(key(x+o.x,z+o.z)));
+   const kind=roads[k]||0;
+   if(!kind&&links.length<3)continue;
+   signs.push({x:o.x,z:o.z,kind,axis:links.some(d=>d[0])?0:1,signal:links.length>=3&&kind!==2});
+ }
+ w.roads41.signs=signs;
+ w.roads41.lookup=new Map(signs.map(s=>[key(s.x,s.z),s]));
+}
+export function green42(t,axis){
+ const u=t%12;
+ return axis===0?u<5:u>=6&&u<11;
+}
+export function roadMotion(w,c,id,path,time,dt,phase,type){
+ const map=w.traffic42??=new Map();
+ const state=map.get(id)||{time:phase,last:time,slow:1};
+ const car=type===3;
+ const point=travel(path,car?0:state.time,type,car?state.time:null);
+ if(!point)return null;
+ const dx=Math.round(Math.cos(point.yaw)),dz=-Math.round(Math.sin(point.yaw));
+ const at=(n)=>w.roads41.lookup?.get(key(Math.floor(point.x+dx*n),Math.floor(point.z+dz*n)));
+ const here=at(0),next=at(1.2),red=next?.signal&&!here?.signal&&!green42(time,dx?0:1);
+ let target=red?0:here?.kind===1?1.45:here?.kind===2?.54:1;
+ for(const [other,v] of map)if(other!==id&&time-v.last<.25){
+   const x=v.x-point.x,z=v.z-point.z;
+   if(x*dx+z*dz>.12&&Math.hypot(x,z)<2.5&&Math.abs(x*dz-z*dx)<.34&&Math.cos(point.yaw-v.yaw)>.85)target=0;
+ }
+ state.slow+=(target-state.slow)*(1-Math.exp(-dt*(target?4:15)));
+ const speed=state.slow*(1-(c.congestion||0)/120)*(c.incident?.6:1);
+ if(car){
+   if(phase===0)state.time=0;
+   else state.time+=Math.min(Math.max(0,phase-state.time),dt*.12*speed);
+ }else state.time+=Math.min(.1,dt)*speed;
+ Object.assign(state,point,{last:time});map.set(id,state);
+ return point;
 }

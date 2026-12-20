@@ -1,5 +1,7 @@
 # Changelog
 
+- v4.2 – Verbundene Wasserflächen, Schwimmen und Handanimationen, automatische Wohnungsvermittlung, Nachtablauf, eigene Etagenpläne, Firmen, Verkehr und Hintergrundsimulation.
+
 - v4.1 – Begehbare Obergeschosse mit Lift, Strassen- und Schienennetze, kommunale Betriebe und serverseitige Weiterentwicklung leerer Dauerwelten.
 
 - v4.0 – Stadt-Handy, Mietverträge, Haushalte, Ausbau und Gebäudeschäden, Lohnstufen, Handel, Forschung, Linienverkehr, Rover-Zubehör und Umwelteinflüsse.

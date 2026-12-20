@@ -2,6 +2,7 @@
 import {applicants,roles,wishes,offer,survey,appraisal,syncPeople} from './district.js';
 import {height,isWater} from './terrain.js';
 import {inspectPlan} from './garage.js';
+import {listHouse,apartments,expand42,actions42,market42,life42,month42,name42} from './living42.js';
 import {develop} from './civic41.js';
 import {transport} from './traffic41.js';
 import {region} from './regions.js';
@@ -38,9 +39,9 @@ export function price(b,i){
 export function rent(b,i){
  const q=price(b,i);return Math.max(1,Math.floor(q.price*(b.agent?1.1:1)/125));
 }
-const tenant=(i)=>({i,cash:3500+i*400,joy:70,food:3,age:20+i*3,partner:false,kids:0,education:0,skill:1,taste:i%4,relation:50,car:null,job:null});
+export const tenant=(i)=>({i,cash:3500+i*400,joy:70,food:3,age:20+i*3,partner:false,kids:0,education:0,skill:1,taste:i%4,relation:50,car:null,job:null});
 export const personal=['naturverbunden','gesellig','technikbegeistert','wissbegierig'];
-export const surname=i=>wishes[i]?.[0]||'Haushalt';
+export const surname=i=>wishes[i]?.[0]||name42(i);
 export function occupants(b){return b.families||[];}
 export function syncHomes(d){
  for(const b of d.sites)if(b.res!=null&&!b.families)b.families=[{...tenant(b.res),owner:true}];
@@ -50,6 +51,7 @@ export const salePrice=(c,k)=>Math.max(1,Math.round(goods[k][1]*(c.prices[k]??1)
 export function manageTown(s,w,a){
  const d=s.journey.district,c=city(d),b=d.sites.find(o=>o.id===a.id),i=a.i;
  syncHomes(d);
+ if(a.cmd?.endsWith("42"))return actions42(s,d,b,a);
  const debit=n=>{if(!(n>=0&&s.money>=n))return false;s.money-=n;return true;};
  const charge=(n,bill={})=>{
    if(!s.creative&&Object.entries(bill).some(([k,v])=>!(s.inv[k]>=v)))return false;
@@ -127,7 +129,7 @@ export function manageTown(s,w,a){
  }
  if(a.cmd==='unwall'){b.partitions?.pop();return 'Letzte Trennwand entfernt.';}
  if(a.cmd==='rent'){
-   if(b.kind!==0||b.res!=null||!offer(b,i)?.valid||d.paid[i]||d.sites.some(o=>occupants(o).some(f=>f.i===i))||occupants(b).length>=(b.floors||0)+1)return 'Haushalt oder Wohnung ist schon vergeben.';
+   if(b.kind!==0||b.res!=null||!offer(b,i)?.valid||d.paid[i]||d.sites.some(o=>occupants(o).some(f=>f.i===i))||occupants(b).length>=apartments(b).length)return 'Haushalt oder Wohnung ist schon vergeben.';
    const f=tenant(i);f.rent=rent(b,i);(b.families??=[]).push(f);news(c,surname(i)+' mietet für '+f.rent+' Taler.');return c.news[0];
  }
  if(a.cmd==='inspect'&&wishes[i]&&b.kind===0){
@@ -143,7 +145,7 @@ export function manageTown(s,w,a){
      const walls=survey(b.code,b.kind).counts.W||0;
      if(b.construction||levels>=11||walls<8+levels||levels>=2&&(b.finish||0)<2)return 'Zu wenig tragende Wände, ab Etage vier ist Stein nötig. Höchstens zwölf Etagen.';
      if(!charge(cost(b,i),{holz:20,stein:15}))return fail;
-     b.floors=levels+1;return 'Zusätzliche Etage fertig.';
+     b.floors=levels+1;if(!b.kind)listHouse(b);delete b.wait42;return 'Zusätzliche Etage fertig.';
    }
    if(i===11){
      if(b.construction||!charge(900,{holz:20,stein:15}))return fail;
@@ -152,12 +154,12 @@ export function manageTown(s,w,a){
    }
    if(i===3&&!b.water)return 'Pool benötigt Wasser.';
    if([0,1,2,3,4,10].includes(i)&&!b[key]&&charge(cost(b,i),[{kabel:2},{rohrteil:2},{holz:3},{stein:10},{stahl:3}][i]||{})){
-     b[key]=true;if(i===0)b.lit=true;return extras[i]+' eingerichtet.';
+     b[key]=true;if(i===0)b.lit=true;if(b.listing)listHouse(b);return extras[i]+' eingerichtet.';
    }
  }
  if(a.cmd==='finish'&&materials[i]&&i!==(b.finish||0)){
    if((b.floors||0)+(b.construction?1:0)>=3&&i<2)return 'Hohe Gebäude brauchen Stein.';
-   if(charge(i*400,i>=2?{stein:12}:{holz:8})){b.finish=i;return 'Fassade erneuert.';}
+   if(charge(i*400,i>=2?{stein:12}:{holz:8})){b.finish=i;if(b.listing)listHouse(b);return 'Fassade erneuert.';}
  }
  return fail;
 }
@@ -168,11 +170,12 @@ export function supports(b){
 export function cityPulse(s,w,dt,rain,sky){
  const d=s.journey.district;if(!d?.sites.length)return false;
  const c=city(d);
- let changed=false;
+ let changed=market42(s,d,dt);
+ if(expand42(s,d,w))changed=true;
  for(const b of d.sites){
    if(b.visitor&&(b.visitor.left-=dt)<=0){delete b.visitor;changed=true;}
    if(b.construction&&(b.construction-=dt)<=0){
-     delete b.construction;b.floors=(b.floors||0)+1;news(c,b.name+' · Etage fertig.');changed=true;
+     delete b.construction;b.floors=(b.floors||0)+1;if(!b.kind)listHouse(b);delete b.wait42;news(c,b.name+' · Etage fertig.');changed=true;
    }
  }
  w.routeTimer=(w.routeTimer||0)-dt;
@@ -183,7 +186,7 @@ export function cityPulse(s,w,dt,rain,sky){
    const cut=w.nodes?.filter(n=>n.type==='baum'&&n.amount<=0).length||0;
    c.climate=cap(cut-(s.journey.orchard?.length||0),0,100);c.rain=rain;
    c.forecast=(sky.rainTarget>.6?'Starkregen':sky.rainTarget>.1?'Schauer':'Trocken')+' · nächste Wetteränderung in etwa '+Math.ceil(sky.weatherTimer/60)+' min';
-   for(const b of d.sites){const next=neighborhood(w,d,b);if(next!==(b.location||0)){b.location=next;changed=true;}b.pollution=region(s,b.x,b.z).smog;}
+   for(const b of d.sites){const next=neighborhood(w,d,b);if(next!==(b.location||0)){b.location=next;if(!b.kind&&b.listing)listHouse(b);changed=true;}b.pollution=region(s,b.x,b.z).smog;}
  }
  return changed;
 }
@@ -208,7 +211,7 @@ export function societyMonth(s,d){
    if(b.kind!==0)continue;
    const families=occupants(b);
    for(const f of [...families]){
-     const n=households++,name=surname(f.i),job=active[n];
+     const n=households++,name=surname(f.i),job=f.age<65?active[n]:null;
      f.job=job?roles[applicants[job.i][3]][0]:null;
      f.work=job?.id;f.age+=1/12;
      f.outsideIncome=job?234:140;
@@ -244,7 +247,7 @@ export function societyMonth(s,d){
      const benefit=[b.garden,neighbor,b.power,d.places][f.taste];
      f.joy=cap(f.joy+(benefit?6:0)+(f.job?4:-4)+(f.food?2:-20)+Math.min(3,f.decor||0)-Math.floor(b.damage/10)-Math.floor(c.tax/6)-(c.waste>20?6:0)-(f.relation<30?8:0),0,100);
      if(!f.partner&&f.joy>=75&&b.age>=3){f.partner=true;news(c,name+' feiert Hochzeit.');}
-     if(f.partner&&!f.kids&&b.age>=5&&f.joy>=70){f.kids=1;news(c,name+' hat Nachwuchs.');}
+     if(f.partner&&!f.kids&&!f.grown&&b.age>=5&&f.joy>=70){f.kids=1;news(c,name+' hat Nachwuchs.');}
      if(f.kids&&(d.places>=n+1||enterprise)){
        f.education=Math.min(100,f.education+Math.max(5,Math.round(5*(d.learning||0)/(d.places||1))));
        if(f.education===100&&(staffed(7)||staffed(8)||c.civic?.projects>=2)){
@@ -252,15 +255,16 @@ export function societyMonth(s,d){
          if(!f.degree){f.degree=true;news(c,name+' · Hochschulabschluss.');}
        }
      }
+     life42(s,d,b,f,job);
      if(f.joy<20&&!f.owner){families.splice(families.indexOf(f),1);news(c,name+' sucht eine bessere Wohnung.');}
      c.waste+=1+f.kids;
    }
  }
- develop(d);
+ develop(d);month42(s,d);
  c.products=c.products.filter(p=>p.count);
  for(const k of Object.keys(goods)){
    const supply=c.products.filter(p=>p.k===k).reduce((a,p)=>a+p.count,0);
-   c.prices[k]=cap(1+households*.08-supply*.035-c.rival*.05+Math.sin(month+k.length)*.06,.5,2.5);
+   c.prices[k]=cap(1+(c.inflation||0)/100+households*.08-supply*.035-c.rival*.05+Math.sin(month+k.length)*.06,.5,2.5);
  }
  if(households>=2&&month%3===0&&c.rival<4){c.rival++;news(c,'Konkurrenz · Werk '+c.rival+' eröffnet.');}
  c.quote=cap(Math.round(c.quote*(1+Math.sin(month*1.8)*.09)+households-c.rival),30,600);

@@ -1,3 +1,4 @@
+import {surfacePatch,samplePatch,validEdge,seaInflow} from './hydro42.js';
 import * as THREE from 'three';
 import { ITEMS } from './data.js';
 import { DIG, DIGW, HALF_N, N as TN, height, height0, isWater, inIsland, R } from './terrain.js';
@@ -36,38 +37,41 @@ export function createV24(ctx) {
   const idx = (ix, iz) => (iz + HALF_N) * DIGW + ix + HALF_N, gx = o => o % DIGW - HALF_N, gz = o => Math.floor(o / DIGW) - HALF_N;
   const ground = o => height0(gx(o), gz(o)) + DIG[o], sea = o => height0(gx(o), gz(o)) < 0.05 && ground(o) < 0.05;
   const NB = [1, -1, DIGW, -DIGW];
-  function wakeArea(x, z, r) { for (let iz = Math.floor(z - r - 2); iz <= Math.ceil(z + r + 2); iz++) for (let ix = Math.floor(x - r - 2); ix <= Math.ceil(x + r + 2); ix++) { const o = idx(ix, iz); if (o >= 0 && o < DIG.length) wake.add(o); } }
+  const valid=(o,n)=>validEdge(o,n,DIGW);
+  const tide=()=>world()?.floodLevel||0;
+  const edits=new Set();
+  function wakeArea(x, z, r) { for (let iz = Math.floor(z - r - 2); iz <= Math.ceil(z + r + 2); iz++) for (let ix = Math.floor(x - r - 2); ix <= Math.ceil(x + r + 2); ix++) { const o = idx(ix, iz); if (Math.abs(ix)<=HALF_N&&Math.abs(iz)<=HALF_N){wake.add(o);edits.add(o);dirty=true;} } }
   let stepT = 0, dirty = true;
   function step() {
     // newly dug cells: fill from the sea if lower than sea level and touching it; deep cells start a lava spring
     for (const o of wake) { const g = ground(o), b0 = height0(gx(o), gz(o));
-      if (!sea(o) && g < -0.02 && NB.some(d => sea(o + d) || (W.get(o + d) || 0) + ground(o + d) > g + .02)) W.set(o, Math.max(W.get(o) || 0, .02));
+      if (!sea(o) && g < tide() && NB.some(d => valid(o,o+d)&&sea(o+d))) W.set(o, Math.max(W.get(o) || 0, .02));
       if (b0 - g >= 55) { lavaSrc.add(o); L.set(o, Math.max(L.get(o) || 0, .3)); }
       if (NB.some(d => (L.get(o + d) || 0) > .05)) L.set(o, L.get(o) || 0); }
     wake.clear();
     // water: virtual-pipe model. Every cell keeps an outflow per side that speeds up with the height difference and keeps its momentum,
     // so water rushes downhill, sloshes, makes waves and evens out like a real lake. Sea cells hold level 0 with endless volume.
-    const DT = .08, G = 9.81, DAMP = .985, cells = new Set();
-    for (const o of W.keys()) { cells.add(o); for (const k of NB) { const n = o + k; if (n >= 0 && n < DIG.length && !sea(n)) cells.add(n); } }
-    const surf = o => sea(o) ? Math.max(0, ground(o)) : ground(o) + (W.get(o) || 0);
+    const DT = .08, G = 9.81, DAMP = .91, cells = new Set();
+    for (const o of W.keys()) { cells.add(o); for (const k of NB) { const n = o + k; if (valid(o,n) && !sea(n)) cells.add(n); } }
+    const surf = o => sea(o) ? Math.max(tide(), ground(o)) : ground(o) + (W.get(o) || 0);
     for (const o of cells) { if (sea(o)) continue; const d = W.get(o) || 0, h = ground(o) + d; let f = F.get(o), tot = 0;
-      for (let i = 0; i < 4; i++) { const n = o + NB[i]; if (n < 0 || n >= DIG.length) { if (f) f[i] = 0; continue; } const dh = h - surf(n);
+      for (let i = 0; i < 4; i++) { const n = o + NB[i]; if (!valid(o,n)) { if (f) f[i] = 0; continue; } const dh = h - surf(n);
         if (dh <= 0 && !f) continue; f ||= new Float32Array(4); f[i] = Math.max(0, f[i] * DAMP + DT * G * dh * .25); tot += f[i]; }
       if (!f) continue; if (tot * DT > d) { const kk = d / (tot * DT + 1e-9); for (let i = 0; i < 4; i++) f[i] *= kk; if (d <= 0) f.fill(0); }
       if (tot === 0 && f.every(v => v === 0)) F.delete(o); else F.set(o, f); }
     const nd = new Map();
-    for (const o of cells) { if (sea(o)) continue; let v = W.get(o) || 0; const f = F.get(o);
+    for (const o of cells) { if (sea(o)) continue; let v = W.get(o) || 0,inlets=0; const f = F.get(o);
       if (f) for (let i = 0; i < 4; i++) v -= f[i] * DT;
-      for (let i = 0; i < 4; i++) { const n = o + NB[i]; if (n < 0 || n >= DIG.length) continue;
-        if (sea(n)) { const h = ground(o) + (W.get(o) || 0); if (h < 0) v += Math.min(-h, .4) * .35; continue; } // the sea pushes in
+      for (let i = 0; i < 4; i++) { const n = o + NB[i]; if (!valid(o,n)) continue;
+        if (sea(n)) { inlets++; continue; } // the sea pushes in
         const fn = F.get(n); if (fn) v += fn[i ^ 1] * DT; }
-      nd.set(o, v); }
+      nd.set(o, Math.max(0,v)+seaInflow(ground(o)+v,tide(),inlets)); }
     for (const [o, v] of nd) { const old = W.get(o) || 0; if (v > .004) W.set(o, v); else { W.delete(o); F.delete(o); } if (Math.abs(v - old) > .001) dirty = true; }
     for (const o of F.keys()) if (!W.has(o) && !nd.has(o)) F.delete(o);
     const dL = new Map(), add = (m, o, v) => m.set(o, (m.get(o) || 0) + v);
     for (const o of lavaSrc) { if (height0(gx(o), gz(o)) - ground(o) < 55) { lavaSrc.delete(o); continue; } L.set(o, Math.min(1.2, (L.get(o) || 0) + .02)); }
     for (const [o, d] of L) { if (d < .01 && !lavaSrc.has(o)) { L.delete(o); dirty = true; continue; } const s = ground(o) + d;
-      for (const k of NB) { const n = o + k; if (n < 0 || n >= DIG.length) continue; const sn = ground(n) + (L.get(n) || 0), diff = s - sn; if (diff > .015) { const f = Math.min(d * .1, diff * .08); add(dL, o, -f); add(dL, n, f); } } }
+      for (const k of NB) { const n = o + k; if (!valid(o,n)) continue; const sn = ground(n) + (L.get(n) || 0), diff = s - sn; if (diff > .015) { const f = Math.min(d * .1, diff * .08); add(dL, o, -f); add(dL, n, f); } } }
     for (const [o, v] of dL) { const nv = (L.get(o) || 0) + v; if (nv > .01) L.set(o, nv); else L.delete(o); dirty = true; }
     // lava meets water: it cools to obsidian rock with a puff of steam
     for (const [o] of L) if ((W.get(o) || 0) > .05 || NB.some(k => (W.get(o + k) || 0) > .2)) { const x = gx(o), z = gz(o); L.delete(o); lavaSrc.delete(o); W.set(o, Math.max(0, (W.get(o) || 0) - .3)); DIG[o] += .5;
@@ -79,16 +83,73 @@ export function createV24(ctx) {
   function surfMesh(mat) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(MAXI * 12), 3).setUsage(THREE.DynamicDrawUsage));
     g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(MAXI * 12), 3).setUsage(THREE.DynamicDrawUsage)); const ix = new Uint32Array(MAXI * 6); for (let i = 0; i < MAXI; i++) ix.set([i * 4, i * 4 + 2, i * 4 + 1, i * 4 + 1, i * 4 + 2, i * 4 + 3], i * 6);
     g.setIndex(new THREE.BufferAttribute(ix, 1)); g.setDrawRange(0, 0); const m = new THREE.Mesh(g, mat); m.frustumCulled = false; return m; }
-  const wMat = new THREE.MeshStandardMaterial({ vertexColors: true, transparent: true, opacity: .8, roughness: .08, metalness: .15, depthWrite: false });
-  const waveT = { value: 0 };
-  wMat.onBeforeCompile = sh => { sh.uniforms.uT = waveT; sh.vertexShader = 'uniform float uT;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
-      vec4 wp = modelMatrix * vec4(position, 1.0); transformed.y += sin(wp.x * 1.7 + uT * 1.6) * .025 + cos(wp.z * 2.1 + uT * 1.3) * .02;`)
-      .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>
-      vec4 wq = modelMatrix * vec4(position, 1.0); objectNormal = normalize(vec3(-cos(wq.x * 1.7 + uT * 1.6) * .045, 1.0, sin(wq.z * 2.1 + uT * 1.3) * .042));`); };
+  const base=ctx.water.material;
+  const wMat=new THREE.ShaderMaterial({uniforms:{...base.uniforms,uTile:{value:1}},
+    vertexShader:base.vertexShader,fragmentShader:base.fragmentShader,side:THREE.DoubleSide,transparent:true,depthWrite:false});
+  wMat.forceSinglePass=true;
   const lMat = new THREE.MeshStandardMaterial({ vertexColors: true, emissive: '#ff4a00', emissiveIntensity: 1.4, roughness: .85 });
   const wMesh = surfMesh(wMat), lMesh = surfMesh(lMat); wMesh.renderOrder = 3; scene.add(wMesh, lMesh);
   const cA = new THREE.Color(), deepC = new THREE.Color('#0f4f78'), shallowC = new THREE.Color('#5fb8d0'), foamC = new THREE.Color('#e8f6ff'), lavaHot = new THREE.Color('#ffd040'), lavaC = new THREE.Color('#ff4a10'), crust = new THREE.Color('#5a1a08');
-  const tmp = null; let drawT = 0;
+  let drawT=0,lastFlood=-1;
+  const patches=new Map(),mask=base.uniforms.uPatch.value;
+  const width=DIGW-1;
+  wMesh.geometry.setAttribute('hydro',wMesh.geometry.attributes.color);
+  function rebuild(){
+    const squares=new Set();
+    for(const list of [W.keys(),edits])for(const o of list){
+      if(!W.has(o)&&ground(o)>.45+tide()&&height0(gx(o),gz(o))>.45+tide())continue;
+      for(const dx of [0,-1])for(const dz of [0,-1]){
+        const x=gx(o)+dx+HALF_N,z=gz(o)+dz+HALF_N;
+        if(x>=0&&z>=0&&x<width&&z<width)squares.add(z*width+x);
+      }
+    }
+    let changed=false;
+    for(const k of patches.keys())if(!squares.has(k)){mask.image.data[k]=0;changed=true;}
+    patches.clear();
+    const geo=wMesh.geometry,P=geo.attributes.position,C=geo.attributes.hydro;
+    let count=0;
+    const levels=new Map(),bank=new Map();
+    const value=n=>{
+      if(!levels.has(n))levels.set(n,sea(n)?tide():W.get(n)>.008?ground(n)+W.get(n):null);
+      return levels.get(n);
+    };
+    function edge(n){
+      if(!bank.has(n)){
+        let sum=0,count=0;
+        for(const dx of [-1,0,1])for(const dz of [-1,0,1]){
+          const j=n+dx+dz*DIGW;
+          if(j<0||j>=DIG.length||Math.abs(gx(n)-gx(j))>1)continue;
+          const level=value(j);if(level!=null){sum+=level;count++;}
+        }
+        bank.set(n,count?sum/count:null);
+      }
+      return bank.get(n);
+    }
+    for(const k of squares){
+      const x=k%width,z=Math.floor(k/width),o=z*DIGW+x;
+      const nodes=[o,o+1,o+DIGW,o+DIGW+1];
+      const patch=nodes.some(n=>value(n)!=null)&&surfacePatch(nodes,n=>value(n)??edge(n),
+         ground,n=>Math.min(1,(F.get(n)?.reduce((a,b)=>a+b,0)||0)*.75));
+      if(patch&&count>=MAXI){if(mask.image.data[k]){mask.image.data[k]=0;changed=true;}continue;}
+      if(!mask.image.data[k]){mask.image.data[k]=255;changed=true;}
+      patches.set(k,patch||null);
+      if(!patch)continue;
+      for(let j=0;j<4;j++){
+        const [y,d,speed]=patch[j],i=count*4+j;
+        P.setXYZ(i,x-HALF_N+j%2,y,z-HALF_N+(j>>1));C.setXYZ(i,d,speed,speed);
+      }
+      count++;
+    }
+    if(changed)mask.needsUpdate=true;
+    geo.setDrawRange(0,count*6);
+    for(const attr of [P,C]){attr.clearUpdateRanges();if(count)attr.addUpdateRange(0,count*12);attr.needsUpdate=true;}
+  }
+  function surface(x,z){
+    if(x< -HALF_N||z< -HALF_N||x>=HALF_N||z>=HALF_N)return undefined;
+    const k=(Math.floor(z)+HALF_N)*width+Math.floor(x)+HALF_N;
+    if(!patches.has(k))return undefined;
+    return samplePatch(patches.get(k),x-Math.floor(x),z-Math.floor(z));
+  }
   function fill(mesh, map, colour) {
     const P = mesh.geometry.attributes.position.array, C = mesh.geometry.attributes.color.array; let i = 0;
     const h = o => { const d = map.get(o); return d > .02 ? ground(o) + d : null; };
@@ -99,15 +160,14 @@ export function createV24(ctx) {
     mesh.geometry.setDrawRange(0, i * 6); mesh.geometry.attributes.position.needsUpdate = mesh.geometry.attributes.color.needsUpdate = true; mesh.geometry.attributes.position.clearUpdateRanges?.();
   }
   function draw(t) {
-    fill(wMesh, W, (o, d) => { const f = F.get(o), sp = f ? f[0] + f[1] + f[2] + f[3] : 0; cA.copy(shallowC).lerp(deepC, Math.min(1, d / 2.5)).lerp(foamC, Math.min(.85, sp * 1.8)); });
+    rebuild();
     fill(lMesh, L, (o, d) => { cA.copy(crust).lerp(lavaC, Math.min(1, d * 2.5)).lerp(lavaHot, lavaSrc.has(o) ? .7 : Math.max(0, Math.sin(t * 2 + o) * .25)); });
     lMat.emissiveIntensity = 1.2 + Math.sin(t * 3) * .25; dirty = false;
   }
   // current: flowing water pushes the player along
   function current(x, z) { const f = F.get(at(x, z)); return f ? { x: (f[0] - f[1]) * .9, z: (f[2] - f[3]) * .9 } : null; }
   const at = (x, z) => idx(Math.round(x), Math.round(z));
-  // floor for the player: swim on deep water, null otherwise
-  function swimFloor(x, z) { const o = at(x, z), d = W.get(o) || 0; return d > .6 ? ground(o) + d - .45 : null; }
+
   let safe = null, burnT = 0;
   function lavaCheck(dt) {
     const o = at(player.pos.x, player.pos.z), d = L.get(o) || 0; burnT -= dt;
@@ -116,12 +176,14 @@ export function createV24(ctx) {
     else if (!d && !(W.get(o) > .6) && Math.random() < .1) safe = player.pos.clone();
   }
   function saveFluids() { const w = [], l = []; for (const [o, d] of W) if (d > .01 && w.length < 30000) w.push(o, Math.round(d * 100)); for (const [o, d] of L) if (d > .01 && l.length < 20000) l.push(o, Math.round(d * 100)); return { w, l }; }
-  function loadFluids(f) { W.clear(); F.clear(); L.clear(); lavaSrc.clear(); if (!f) return; for (let i = 0; i < (f.w || []).length; i += 2) W.set(f.w[i], f.w[i + 1] / 100); for (let i = 0; i < (f.l || []).length; i += 2) { L.set(f.l[i], f.l[i + 1] / 100); const o = f.l[i]; if (height0(gx(o), gz(o)) - ground(o) >= 55) lavaSrc.add(o); } dirty = true; }
+  function loadFluids(f) { W.clear(); F.clear(); L.clear(); lavaSrc.clear();wake.clear();edits.clear();dirty=true;
+    for(let i=0;i<DIG.length;i++)if(DIG[i]){edits.add(i);wake.add(i);}
+    if (!f)return; for (let i = 0; i < (f.w || []).length; i += 2) W.set(f.w[i], f.w[i + 1] / 100); for (let i = 0; i < (f.l || []).length; i += 2) { L.set(f.l[i], f.l[i + 1] / 100); const o = f.l[i]; if (height0(gx(o), gz(o)) - ground(o) >= 55) lavaSrc.add(o); } dirty = true; }
 
   // ==================================================================== dig hook: fossils, depth record, fluids
   let recT = 0;
   ctx.v10.setDigHook((kind, x, z, v) => {
-    if (kind === 'apply') { wakeArea(x, z, v); return; }
+    if (kind === 'apply') { wakeArea(x, z, v);drawT=0;return; }
     const depth = v;
     if (depth > 6 && Math.random() < .025) { const missing = FOSSILS.map((_, i) => i).filter(i => !S.fossils[i] && !S.museum.includes(i)), i = missing.length && Math.random() < .7 ? missing[Math.floor(Math.random() * missing.length)] : Math.floor(Math.random() * FOSSILS.length);
       S.fossils[i] = (S.fossils[i] || 0) + 1; toast(`🦴 Fossil gefunden: ${FOSSILS[i]}! Bring es ins Museum.`); particles.sparks?.(x, height(x, z) + .3, z, 10); ctx.markDirty(); }
@@ -215,9 +277,11 @@ export function createV24(ctx) {
   let prompt0 = null, machT = 0;
   function tick(dt, t) {
     const w = world(); if (!w || ctx.places?.kind) { hint.classList.add('hidden'); return; }
-    stepT -= dt; if (stepT <= 0 && (W.size || L.size || wake.size)) { stepT = .08; step(); }
-    waveT.value = t; drawT -= dt; if (drawT <= 0 && (dirty || L.size)) { drawT = .1; draw(t); }
-    { const c = W.size ? current(player.pos.x, player.pos.z) : null; if (c && player.pos.y < ground(at(player.pos.x, player.pos.z)) + (W.get(at(player.pos.x, player.pos.z)) || 0) + .2) { player.pos.x += c.x * dt; player.pos.z += c.z * dt; } }
+    if(Math.abs(tide()-lastFlood)>.015){lastFlood=tide();dirty=true;for(const o of edits)wake.add(o);}
+    stepT=Math.min(.24,stepT+dt);while(stepT>=.08){stepT-=.08;if(W.size||L.size||wake.size)step();}
+    drawT -= dt; if (drawT <= 0 && (dirty || L.size)) { drawT = .075; draw(t); }
+    { const c = W.size ? current(player.pos.x, player.pos.z) : null; if (c && player.pos.y < ground(at(player.pos.x, player.pos.z)) + (W.get(at(player.pos.x, player.pos.z)) || 0) + .2) { const x=player.pos.x+Math.max(-2,Math.min(2,c.x))*dt,z=player.pos.z+Math.max(-2,Math.min(2,c.z))*dt;
+      if(!player.vehicle&&!world().deckAt(x,z)&&!ctx.blocked(x,z)){player.pos.x=x;player.pos.z=z;} } }
     lavaCheck(dt); updateFireworks(dt); newYear(dt); quakes(dt);
     machT -= dt; if (machT <= 0) { machT = 1;
       for (const b of w.buildings) {
@@ -240,7 +304,7 @@ export function createV24(ctx) {
     if (prompt0 && !ctx.getMode()) { hint.textContent = prompt0.t; hint.classList.remove('hidden'); } else hint.classList.add('hidden');
   }
   function key(e) { if (document.querySelector('.v10m')) return false; if (e.code === 'KeyE' && prompt0 && !ctx.getMode()) { prompt0.fn(); return true; } return false; }
-  function afterLoad() { loadFluids(S.fluid); showMuseum(); SITES.forEach((_, i) => { const g = siteObjs[i].getObjectByName('mound'); if (g) g.visible = !S.arch.includes(i); }); }
+  function afterLoad() { loadFluids(S.fluid);rebuild(); showMuseum(); SITES.forEach((_, i) => { const g = siteObjs[i].getObjectByName('mound'); if (g) g.visible = !S.arch.includes(i); }); }
   afterLoad();
-  return { tick, key, afterLoad, swimFloor, saveFluids };
+  return { tick, key, afterLoad, surface, saveFluids };
 }

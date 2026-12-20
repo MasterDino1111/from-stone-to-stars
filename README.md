@@ -1,8 +1,22 @@
-# Vom Stein zu den Sternen · v4.1
+# Vom Stein zu den Sternen · v4.2
+
+## Fluss und Stadtleben
+
+**Graben und Schwimmen** – Wasser strömt durch geöffnete Ufer in tiefer gelegene Becken. Abgetrennte Gruben bleiben trocken, wenn weder Pumpen noch vorhandenes Wasser sie speisen. Die Simulation berechnet die örtliche Strömung in Schritten von 80 Millisekunden. Schwimmen und Tauchen verwenden im bearbeiteten Gelände dieselben Dreiecke wie die sichtbare Wasserfläche. Wind, Spiegelung und kleine Wellen sind optische Effekte. Zoome ganz hinein, um die Hände beim Schwimmen, Werfen, Essen, Bauen und Abbauen zu sehen.
+
+**Einziehen** – Neue Wohnhäuser werden automatisch vermietet. Nach 15 Spielsekunden beginnt die Besichtigung und nach 30 Sekunden kann der erste Haushalt einziehen. Pro Runde zieht höchstens ein Haushalt je Haus ein. Ein eigener abgeschlossener Raum mit Bett zählt als Wohnung. In einer Stadt können maximal 64 automatisch vermittelte Haushalte leben. Öffne Stadtbau → Handy → Wohnen, um auch für ältere Häuser die Automiete einzuschalten, eine Anzeige zu pausieren oder den Verkauf auszuschreiben. Du kannst ein Angebot zweimal nachverhandeln, annehmen oder ablehnen. Die direkte Vergabe unter Wünsche bleibt möglich.
+
+**Tagesablauf** – Von 22 bis 6 Uhr schlafen die Stadtbewohner in ihren Betten. Eine Figur steht für einen Haushalt. Die Lebensläufe unter Menschen zeigen Generationen, Krankheiten und Berufe. Dort kannst du eine Krankenversicherung abschliessen und Möbelaufträge erfüllen. Unter Post stehen der Abwesenheitsbericht und die Wahl des Bürgermeisters.
+
+**Stadtentwicklung** – Aktiviere im Architekturbüro ein Viertel, um bei Bedarf automatisch mit eigenen Materialien Häuser bauen zu lassen. Der Bauplatz wird beim aktiven Spielen oder beim lokalen Nachholen geprüft. Auf dem Server laufen in leeren Dauerwelten unter anderem Vermietung, Angebote, Löhne, Warenbestand, Firmen, Wahlen und regionale Handelspartner weiter. Die Hintergrundregeln sind vereinfacht. Verhandlungen bleiben dir überlassen.
+
+**Verkehr** – Kreuzungen erhalten Ampeln. Im Handy unter Verkehr baust du das Strassenfeld unter deinen Füssen um. Für eine Brücke zuerst Stege und dann Strasse verlegen. Tunnel und Tiefgaragen sind überdachte Strassenfelder. Einsätze und Stau werden über die Buslinien simuliert. Es gibt keine eigenständige Unfallphysik.
+
+**Unternehmen** – Unter Jobs kannst du Vorstellungsgespräche führen. Unter Handel gründest du Firmen in Nutzgebäuden und aktivierst die Nachlieferung. Eine Lieferung reserviert fünf Produkte aus dem Inventar. Für eine Werkstatt sind es Balken, sonst Nahrung. Betriebe ohne Einnahmen verbrauchen ihr Startkapital. Regionale Siedlungen erscheinen als Handelspartner im Handy.
 
 ## Die Stadt schläft nie
 
-**Etagen** – Geh zum grün markierten Türfeld und nutze ▲ oder ▼. EG plus elf Obergeschosse ergeben zwölf begehbare Ebenen. Auf jeder Ebene gelten derselbe Grundriss und dieselben Möbelpositionen. Die Brüstung verhindert einen Schritt ins Leere. Die gespeicherte Höhe bestimmt das Stockwerk beim Laden.
+**Etagen** – Geh zum grün markierten Türfeld und nutze ▲ oder ▼. EG plus elf Obergeschosse ergeben zwölf begehbare Ebenen. Unter Stadtbau → Orte → Umbauen wählst du die Etage und änderst Innenwände und Einrichtung. Speichere mit Umbau ausführen vor jedem Wechsel. Grundfläche und Lifttüren bleiben gleich. Die Brüstung verhindert einen Schritt ins Leere. Die gespeicherte Höhe bestimmt das Stockwerk beim Laden.
 
 **Linien** – Baue eine zusammenhängende Strecke aus Strassen für Busse und Pendler oder Gleisen für die Bahn. Von der ersten Tür jedes Gebäudes bis zum nächsten passenden Feld dürfen es maximal sechs Meter sein. Das Netz verbindet waagrecht und senkrecht benachbarte Felder mit höchstens 85 cm Höhenunterschied. Strassenschäden, Überflutungen oder eine Lücke unterbrechen die Verbindung. Im Handy unter Verkehr siehst du Länge oder Störung. Am Endpunkt bremsen die Fahrzeuge und warten. Flugzeuge folgen einem direkten Bogen.
 
@@ -14,7 +28,7 @@ Für die laufende Simulation ohne geöffneten Browser im Koop-Menü eine Dauerwe
 
 Öffne **Stadtbau → Handy**. Unter **Wohnen** wählst du ein Grundstück, richtest Anschlüsse ein oder beauftragst einen Bautrupp. Eine zusätzliche Etage braucht 20 Holz, 15 Stein, 900 Taler und eine Minute Bauzeit. Der Sofortausbau kostet je nach Höhe mehr. Ab dem vierten Stockwerk brauchst du Granit oder Marmor. Etagen bieten Platz für weitere Mietparteien. Die Raumprüfung gilt für den gemeinsamen Grundriss. Freie Trennwände sind Sichtschutz.
 
-Unter **Wünsche** kannst du Interessenten einladen, verkaufen oder vermieten. Lage, Fassade, Ausstattung, Etagen und Schäden beeinflussen den Wert. Bei Abschluss wird die monatliche Miete auf ein Hundertfünfundzwanzigstel des Kaufangebots festgesetzt, mit Makler 10 % mehr. Bestehende Verkäufe bleiben gültig.
+Unter **Wünsche** kannst du Interessenten einladen, verkaufen oder vermieten. Lage, Fassade, Ausstattung, Etagen und Schäden beeinflussen den Wert. Die direkte Miete entspricht einem Hundertfünfundzwanzigstel des Kaufangebots, mit Makler 10 % mehr. Bei der automatischen Vermietung wird die Miete zusätzlich auf die Wohnungen verteilt. Bestehende Verkäufe bleiben gültig.
 
 **Menschen** zeigt die Haushalte. Neben dem Stadtlohn erhalten sie monatlich 234 Taler aus weiteren Quellen, bei Arbeitslosigkeit 140 Taler insgesamt. Haushalte zahlen Steuern und Miete, kaufen Waren und können umziehen. **Berufe** ermöglicht Lohnänderungen und Beförderungen nach drei bezahlten Monaten. Kinder lernen an besetzten Schulen. Forschung und Abschlüsse schalten Recycling, schnellere Fertigung und Chiplieferungen frei.
 

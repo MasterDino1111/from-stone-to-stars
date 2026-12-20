@@ -19,9 +19,27 @@ export function cockpit(camera){
    add(pad,grip,-side*.031,.01,-.048,.019,.021,.034);
    for(let i=0;i<4;i++)add(pad,grip,(i-1.5)*.017,.004,-.062,.011,.025,.025);
  }
- return (show,p)=>{
+ const gear=[];
+ for(const [id,color] of [0xb8632c,0x99b6bc,0x87939d,0xffb739,0xb78952].entries()){
+   const g=new T.Group();hands[1].add(g);gear.push(g);
+   const part=(geo,material,y,z)=>{const m=new T.Mesh(geo,material);m.position.set(0,y,z);g.add(m);};
+   const paint=new T.MeshStandardMaterial({color,roughness:.59});
+   if(!id)part(new T.IcosahedronGeometry(.052,1),paint,.046,-.089);
+   else{
+     part(new T.CylinderGeometry(.009,.012,id===4?.68:.29,9),band,.067,-.075);
+     if(id===4)part(new T.ConeGeometry(.026,.12,6),paint,.46,-.075);
+     else part(new T.BoxGeometry(.048,id===1?.1:.052,id===2?.21:.115),paint,.19,-.075);
+   }
+ }
+ let t=0;
+ return (show,p,dt=.016)=>{
+   t+=dt;p.handFood=Math.max(0,(p.handFood||0)-dt);p.handBuild=Math.max(0,(p.handBuild||0)-dt);
    root.visible=show;if(!show)return;
    const swing=Math.sin((p.swing||0)*Math.PI);
+   const eat=Math.sin(Math.PI*p.handFood/.95),build=Math.sin(Math.PI*p.handBuild/.54);
+   const wind=Math.min(1,(p.windup||0)/.76),throwing=Math.sin(Math.PI*wind);
+   const tool=p.handFood?0:p.handBuild?3:wind>.54?4:p.swing?p.handTool:-1;
+   gear.forEach((o,j)=>{o.visible=j===tool;});
    hands.forEach((hand,i)=>{
      const side=i?1:-1,reach=i?swing:0,step=Math.sin(p.walk||0)*side*p.speed;
      hand.position.set(side*(.155-.055*reach),-.153+.014*step+.07*reach,-.39+.024*step-.16*reach);
@@ -30,6 +48,20 @@ export function cockpit(camera){
        digit.rotation.x=flex;digit.position.y=.004-.013*Math.sin(flex);digit.position.z=-.062+.008*Math.sin(flex);
      }
      hand.rotation.set(.49+.1*step-.2*reach,side*.32,side*.16);
+     const pulse=p.swimming?p.stroke:0,swim=p.float42||0;
+     hand.position.y+=.006*Math.sin(t*2.7)+.025*step*(p.sprint?1:.3)+.026*Math.min(1,Math.abs(p.vy||0)/5);
+     hand.position.x+=side*.067*swim*Math.cos(pulse);
+     hand.position.z-=swim*(.08+side*.095*Math.sin(pulse));
+     hand.rotation.z+=side*(.54*swim*Math.cos(pulse)+.14*step);
+     if(i){
+       hand.position.x-=.135*eat+.05*build;
+       hand.position.y+=.12*eat+.075*build+.09*throwing;
+       hand.position.z+=.15*eat-.075*build-.22*throwing*(1-wind);
+       hand.rotation.x+=.6*eat-1.08*build-1.13*reach+1.3*(wind-.56)*throwing;
+       hand.rotation.z+=.36*reach+.48*throwing;
+     }else if(p.idle>8&&(p.idle%12)<2){
+       const check=Math.sin(Math.PI*(p.idle%12)/2);hand.position.x+=check*.13;hand.position.y+=check*.115;hand.rotation.z-=check*1.02;
+     }
    });
  };
 }

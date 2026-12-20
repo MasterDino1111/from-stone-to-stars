@@ -1,3 +1,4 @@
+import {plan42,apartments,address,listHouse} from './living42.js';
 import {price,occupants,skill,payRate,societyMonth,syncHomes,neighborhood,supports} from './town40.js';
 import {height,isWater,inIsland} from './terrain.js';
 import {reserved} from './mountain.js';
@@ -177,8 +178,16 @@ export function buildSite(s,w,pos,a){
  if(!Number.isInteger(a.x)||!Number.isInteger(a.z)||Math.hypot(a.x+5-pos.x,a.z+4-pos.z)>32)return 'Baustelle zu weit entfernt.';
  if(!old&&d.sites.length>=64)return '64 Grundstücke belegt.';
  const check=survey(a.code,a.kind);
+ const level=a.level||0;
+ if(level&&(!old||!Number.isInteger(level)||level<1||level>(old.floors||0)))return 'Stockwerk fehlt.';
+ if(old&&old.kind===0&&occupants(old).length>apartments({...old,...(level?{plans:{...old.plans,[level]:a.code}}:{code:a.code})}).length)return 'Für jede Familie ein Schlafzimmer erhalten.';
+ if(old&&old.floors){
+   const same=[...a.code].every((k,i)=>'X.'.includes(k)||'X.'.includes(old.code[i])?k===old.code[i]:old.code[i]==='D'?k==='D':true);
+   if(!same)return 'Aussenmass, Bestand und Lifttüren erhalten.';
+
+ }
  if(check.errors.length)return check.errors[0];
- if(old?.res!=null&&offer(a,old.res).percent<old.sale.percent)return 'Die Bewohner brauchen ihre Ausstattung.';
+ if(!level&&old?.res!=null&&offer(a,old.res).percent<old.sale.percent)return 'Die Bewohner brauchen ihre Ausstattung.';
  if(old?.floors&&(check.counts.W||0)<7+old.floors)return 'Tragende Wände erhalten.';
  if(old?.construction)return 'Zuerst den Ausbau abschliessen.';
  if(old&&old.kind!==a.kind)return 'Gebäudetyp beibehalten.';
@@ -186,17 +195,25 @@ export function buildSite(s,w,pos,a){
  const reason=plotCheck(w,d,a);if(reason)return reason;
  const local=Math.floor(pos.x)-a.x,row=Math.floor(pos.z)-a.z;
  if(local>=0&&local<W&&row>=0&&row<H&&!'.FDX'.includes(a.code[local+row*W]))return 'Du stehst im Bauweg.';
+ if(level){
+   if(!spend(s,costs(check,{...old,code:plan42(old,level)})))return 'Material fehlt.';
+   (old.plans??={})[level]=a.code;if(old.kind===0)listHouse(old);return '';
+ }
  if(!spend(s,costs(check,old)))return 'Material fehlt.';
  const site={id:old?.id??++d.serial,x:a.x,z:a.z,y:a.y,kind:a.kind,code:a.code,name:String(a.name||'').trim().slice(0,22)||kinds[a.kind],paint:a.paint|0,res:old?.res};
  if(w.buildings)site.location=neighborhood(w,d,site);
  if(old)Object.assign(old,site);else d.sites.push(site);
+ if(site.kind===0){
+   if(!old){site.listing=1;site.wait42=30;}
+   listHouse(old||site);
+ }
  indexSites(w,d);return '';
 }
 export function contract(s,op,id,i){
  const d=district(s),b=d.sites.find(a=>a.id===id);
  if(!b)return 'Grundstück fehlt.';
  if(op==='give'&&!occupants(b).length&&!d.sites.some(o=>occupants(o).some(f=>f.i===i))&&b.res==null&&offer(b,i)?.valid&&!d.paid[i]&&!d.sites.some(o=>o.res===i)){
-   const deal=price(b,i);b.res=i;b.sale=deal;d.paid[i]=true;s.money+=deal.price;syncHomes(d);
+   const deal=price(b,i);if(!b.families?.length)delete b.families;b.res=i;b.sale=deal;b.listing=0;delete b.bid;d.paid[i]=true;s.money+=deal.price;syncHomes(d);
    return wishes[i][0]+' ist eingezogen · '+deal.percent+' % · +'+deal.price+' Taler';
  }
  if(op==='hire'&&applicants[i]&&!d.staff.some(t=>t.i===i)){
@@ -264,8 +281,9 @@ export function syncPeople(d){
  for(const b of d.sites){
    const ids=b.kind===0?(b.res!=null?['h'+b.res]:occupants(b).map(f=>'h'+f.i)):d.staff.filter(t=>t.id===b.id).map(t=>'t'+t.i);
    ids.forEach((key,i)=>{
-     const route=routeFor(b,i*7),old=d.people?.find(p=>p.key===key),step=(old?.step||0)%route.length;
-     list.push({key,route,step,xyz:route[step]});
+     const room=b.kind===0?address(b,i):{level:0};
+     const route=routeFor({...b,code:plan42(b,room.level)},i*7),old=d.people?.find(p=>p.key===key),step=(old?.step||0)%route.length;
+     list.push({key,route,step,xyz:route[step],site:b.id,...room});
    });
  }
  d.people=list;
