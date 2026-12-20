@@ -1,0 +1,145 @@
+import { height, region, inIsland, islandCover } from './terrain.js';
+import { doors } from './mountain.js';
+import './atlas100.css';
+
+const palette={Wüste:[224,179,109],Dschungel:[44,123,87],Moor:[110,133,79],Schneegebirge:[156,171,180],Vulkan:[115,77,72],Ruinenstadt:[157,143,123]};
+function colour(x,z,h){
+ if(h<.05){
+   const depth=Math.min(1,(.05-h)/2.5);
+   return [46-28*depth,156-88*depth,167-67*depth];
+ }
+ if(h<.36)return [236,211,151];
+ const area=region(x,z);
+ if(area!=='Heimat')return area==='Schneegebirge'&&h>9?[226,240,243]:palette[area];
+ if((x-37)**2+(z-84)**2<196)return [121,82,72];
+ if(h>5.2&&z< -42)return [224,238,244];
+ const cover=islandCover(x,z);
+ if(cover==='sand')return [218,178,111];
+ if(cover==='forest')return [53,128,86];
+ return h>4?[145,149,132]:[114,163,98];
+}
+export function atlas100(world,player,items,capsule,nav,current){
+ const dialog=document.createElement('dialog');dialog.id='atlas100';
+ dialog.innerHTML=`<header><strong>Weltkarte</strong><select aria-label="Kartenebene"><option value="">Orte</option><option value="stadt">Siedlung</option><option value="baum">Holz</option><option value="fels">Stein</option><option value="erz">Kupfererz</option><option value="zinn">Zinn</option><option value="magnetit">Magnetit</option><option value="sand">Sand</option></select><button data-k="home">Heimat</button><button data-k="me">Mein Standort</button><button data-k="exit" aria-label="Schliessen">×</button></header>
+ <section><canvas></canvas><aside><b>↑ N</b><button data-k="plus" aria-label="Vergrössern">+</button><button data-k="minus" aria-label="Verkleinern">−</button></aside><small></small></section>
+ <footer><output></output><button data-k="clear">Ziel löschen</button><button data-k="go">Hinführen</button></footer>`;
+ document.body.append(dialog);
+ const q=s=>dialog.querySelector(s),canvas=q('canvas'),g=canvas.getContext('2d'),select=q('select'),pos=player.pos;
+ const pins=[{...capsule,name:'Kapsel'},{x:-89,z:-24,name:'Bergdorf'},{x:37,z:84,name:'Vulkan'},{x:-48,z:80,name:'Felspass'},{x:0,z:-64,name:'Nordgipfel'},{x:-50,z:44,name:'Waldsee'},...doors.map((p,i)=>({...p,name:'Stollen '+(i+1)}))];
+ let x=pos.x,z=pos.z,span=270,target=current,frame,drag,labels=[];
+ const dist=p=>Math.hypot(p.x-pos.x,p.z-pos.z);
+ const scale=()=>Math.min(canvas.clientWidth,canvas.clientHeight)/span;
+ function info(){
+   q('output').textContent=target?target.name+' · '+Math.round(dist(target))+' m · Höhe '+Math.round(height(target.x,target.z))+' m':'Auf die Karte tippen, um ein Ziel zu wählen';
+   q('[data-k=go]').disabled=!target;
+ }
+ function render(){
+   cancelAnimationFrame(frame);
+   const w=canvas.clientWidth,h=canvas.clientHeight,s=scale(),ratio=Math.min(2,devicePixelRatio);
+   if(!w||!h)return;
+   canvas.width=w*ratio;canvas.height=h*ratio;g.scale(ratio,ratio);
+   const u=a=>w/2+(a-x)*s,v=b=>h/2+(b-z)*s;
+   const bg=document.createElement('canvas'),k=Math.min(1,460/w,360/h);
+   const W=bg.width=Math.ceil(w*k),H=bg.height=Math.ceil(h*k),ctx=bg.getContext('2d'),img=ctx.createImageData(W,H),prev=new Float32Array(W);
+   let j=0;
+   function paint(){
+     const until=performance.now()+6;
+     for(;j<H;j++){
+       const b=z+((j+.5)/H-.5)*h/s;
+       let last;
+       for(let i=0;i<W;i++){
+         const a=x+((i+.5)/W-.5)*w/s,t=height(a,b),rgb=colour(a,b,t);
+         const shade=Math.min(1.4,Math.max(.55,1+((i?t-last:0)+(j?t-prev[i]:0))*Math.min(1,s*k)*.57));
+         const n=(j*W+i)*4;
+         for(let c=0;c<3;c++)img.data[n+c]=rgb[c]*shade;
+         img.data[n+3]=255;prev[i]=last=t;
+       }
+       if(performance.now()>until){j++;break;}
+     }
+     if(j<H){frame=requestAnimationFrame(paint);return;}
+     ctx.putImageData(img,0,0);g.drawImage(bg,0,0,w,h);overlay();
+   }
+   function dot(p,r,c){
+     g.beginPath();g.arc(u(p.x),v(p.z),r,0,Math.PI*2);g.fillStyle=c;g.fill();g.strokeStyle='#122c38';g.lineWidth=2;g.stroke();
+   }
+   function overlay(){
+     const mode=select.value;
+     labels=[];
+     g.lineWidth=1;g.strokeStyle='#ffffff29';
+     const unit=10**Math.floor(Math.log10(150/s));
+     const step=unit*(150/s/unit>=5?5:150/s/unit>=2?2:1);
+     g.fillStyle='#ffffff24';
+     for(let a=u(Math.floor(x/step)*step)%(s*step);a<w;a+=step*s)g.fillRect(a,0,1,h);
+     for(let b=v(Math.floor(z/step)*step)%(s*step);b<h;b+=step*s)g.fillRect(0,b,w,1);
+     q('small').textContent=step+' m';q('small').style.width=step*s+'px';
+     const square=(a,b,size,c)=>{g.fillStyle=c;g.fillRect(u(a)-size/2,v(b)-size/2,size,size);};
+     if(!mode||mode==='stadt'){
+       for(const o of items)square(o.x,o.z,Math.max(2,s),'#e4d7bf');
+       for(const b of world.buildings){
+         const r=b.def.size||1,road=b.type==='strasse';
+         square(b.x+r/2,b.z+r/2,Math.max(2,s*(road?3:r)),road?'#495360':b.broken?'#ff5642':'#f9bb60');
+       }
+     }else for(const n of world.nodes)if(n.type===mode&&n.amount>0)square(n.x+.5,n.z+.5,Math.max(3,s*.8),mode==='baum'?'#104334':'#ffda68');
+     if(target){
+       g.setLineDash([6,6]);g.strokeStyle='white';g.lineWidth=2;g.beginPath();g.moveTo(u(pos.x),v(pos.z));g.lineTo(u(target.x),v(target.z));g.stroke();g.setLineDash([]);
+     }
+     g.font='bold 14px system-ui';g.textAlign='center';g.lineWidth=4;g.lineJoin='round';
+     function label(p){
+       const a=u(p.x),b=v(p.z)-13;
+       if(a<0||b<12||a>w||b>h||labels.some(l=>Math.abs(l.a-a)<85&&Math.abs(l.b-b)<20))return;
+       labels.push({a,b,p});g.strokeStyle='#123039';g.strokeText(p.name,a,b);g.fillStyle='white';g.fillText(p.name,a,b);
+     }
+     if(!mode){
+       for(const p of pins){label(p);dot(p,5,'#ffcc6c');}
+       for(let i=Math.floor((x-w/s/2)/192);i<=(x+w/s/2)/192;i++)for(let j=Math.floor((z-h/s/2)/192);j<=(z+h/s/2)/192;j++){
+         const a=i*192+96,b=j*192+96,name=region(a,b);
+         if(name!=='Heimat'&&height(a,b)>.05)label({x:a,z:b,name});
+       }
+     }
+     dot(pos,7,'#53fff0');if(target)dot(target,6,'#ff714c');
+   }
+   // Low resolution preview while the detailed relief is drawn in short batches.
+   for(let b=0;b<h;b+=12)for(let a=0;a<w;a+=12){
+     const X=x+(a-w/2)/s,Z=z+(b-h/2)/s;
+     g.fillStyle='rgb('+colour(X,Z,height(X,Z)).join(',')+')';g.fillRect(a,b,12,12);
+   }
+   overlay();frame=requestAnimationFrame(paint);
+ }
+ function zoom(f,a=0,b=0){
+   const old=scale();span=Math.min(1800,Math.max(35,span*f));
+   x+=a*(1/old-1/scale());z+=b*(1/old-1/scale());render();
+ }
+ canvas.onwheel=e=>{e.preventDefault();zoom(e.deltaY>0?1.35:1/1.35,e.offsetX-canvas.clientWidth/2,e.offsetY-canvas.clientHeight/2);};
+ canvas.onpointerdown=e=>{if(e.isPrimary){canvas.setPointerCapture(e.pointerId);drag={x,z,a:e.clientX,b:e.clientY};}};
+ canvas.onpointermove=e=>{
+   if(!drag||!e.isPrimary)return;
+   const dx=e.clientX-drag.a,dy=e.clientY-drag.b;
+   if(Math.hypot(dx,dy)>5||drag.moved){drag.moved=true;x=drag.x-dx/scale();z=drag.z-dy/scale();render();}
+ };
+ canvas.onpointercancel=()=>drag=null;
+ canvas.onpointerup=e=>{
+   if(!drag||!e.isPrimary)return;
+   const click=!drag.moved;drag=null;if(!click)return;
+   const a=e.offsetX,b=e.offsetY,s=scale(),X=x+(a-canvas.clientWidth/2)/s,Z=z+(b-canvas.clientHeight/2)/s;
+   if(!inIsland(X,Z))return;
+   target=(!select.value&&(labels.find(l=>Math.abs(l.a-a)<34&&Math.abs(l.b-5-b)<10)?.p||pins.find(p=>Math.hypot(p.x-X,p.z-Z)*s<10)))||{x:X,z:Z,name:region(X,Z)+' · Ziel'};
+   info();render();
+ };
+ select.onchange=render;
+ dialog.onclick=e=>{
+   switch(e.target.dataset.k){
+     case 'exit':return dialog.close();
+     case 'go':if(target)nav.go(target);return dialog.close();
+     case 'clear':target=null;nav.clear();info();break;
+     case 'home':x=z=0;span=1100;break;
+     case 'me':x=pos.x;z=pos.z;span=180;break;
+     case 'plus':return zoom(.5);
+     case 'minus':return zoom(2);
+     default:return;
+   }
+   render();
+ };
+ const resize=new ResizeObserver(render);
+ dialog.onclose=()=>{resize.disconnect();cancelAnimationFrame(frame);dialog.remove();};
+ dialog.showModal();resize.observe(canvas);info();render();
+}

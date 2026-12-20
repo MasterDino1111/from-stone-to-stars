@@ -3,6 +3,7 @@ import {applicants,roles,wishes,offer,survey,appraisal,syncPeople} from './distr
 import {height,isWater} from './terrain.js';
 import {inspectPlan} from './garage.js';
 import {listHouse,apartments,expand42,actions42,market42,life42,month42,name42} from './living42.js';
+import {poll100} from './lab100.js';
 import {seek90} from './neighborhood90.js';
 import {cityMonth70} from './city70.js';
 import {develop} from './civic41.js';
@@ -265,7 +266,7 @@ export function societyMonth(s,d){
      c.waste+=1+f.kids;
    }
  }
- develop(d);month42(s,d);cityMonth70(d);
+ develop(d);month42(s,d);cityMonth70(d);poll100(d);
  c.products=c.products.filter(p=>p.count);
  for(const k of Object.keys(goods)){
    const supply=c.products.filter(p=>p.k===k).reduce((a,p)=>a+p.count,0);

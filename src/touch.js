@@ -20,7 +20,7 @@ export function setupTouch({keys,cam,press,zoom,book}){
  const ui=document.createElement('div');ui.id='touchui';
  ui.innerHTML=`<div id="pocketNav">
   <button data-pageid="menu" aria-label="Spielmenü">${icon('menu')}</button>
-  <button data-pageid="bag" aria-label="Inventar und Ziel">${icon('bag')}</button>
+  <button data-pageid="bag" aria-label="Rucksack">${icon('bag')}</button>
   <button data-pageid="map" aria-label="Karte und Dorf">${icon('map')}</button></div>
   <button id="fastBuild" aria-label="Bauen">${icon('build')}</button>
   <div id="joy"><div id="knob"></div></div>
@@ -48,13 +48,14 @@ export function setupTouch({keys,cam,press,zoom,book}){
  const area=panel.querySelector('section'),slots=new Map();
  const actions=document.createElement('div');actions.id='pocketActions';
  actions.innerHTML='<button data-key="F10">Weltlabor</button><button data-key="F9">▥ Leitstand</button><button data-key="KeyQ">↓ Senken</button><button data-key="F3">Fahrzeug</button><button data-key="KeyV">Bauplan</button><button data-key="KeyF">🏹 Speer</button><button data-key="KeyH">🍖 Essen</button><button data-key="F4">◉ Ansicht</button><button data-key="KeyT">☺ Emotes</button>';
- const pages={menu:['menuBtns'],bag:['goal','inv'],map:['minimap','clock','v22drought','v22city','money','coop']};
+ const pages={menu:['menuBtns'],bag:[],map:['goal','minimap','clock','v22drought','v22city','money','coop']};
  function restore(){
    for(const [el,slot] of slots)slot.replaceWith(el);
    slots.clear();area.replaceChildren();
  }
  function close(){restore();panel.close();}
  function show(page){
+   if(page==='bag'){close();get('bag90').click();return;}
    restore();area.dataset.page=page;
    panel.querySelectorAll('[data-pageid]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.pageid===page));
    if(page==='menu')area.append(actions);
@@ -64,6 +65,10 @@ export function setupTouch({keys,cam,press,zoom,book}){
        const note=document.createElement('p');note.textContent=el.classList.contains('hidden')?'Die Karte ist in den Einstellungen ausgeschaltet.':'Hier ist keine Karte verfügbar.';area.append(note);continue;
      }
      const slot=document.createComment(id);slots.set(el,slot);el.replaceWith(slot);area.append(el);
+   }
+   if(page==='map'&&slots.has(get('minimap'))){
+     const open=document.createElement('button');open.textContent='Weltkarte öffnen';
+     open.onclick=()=>{close();get('minimap').click();};area.prepend(open);
    }
    if(page==='menu')filter90(area);
    if(!panel.open)panel.showModal();
@@ -75,6 +80,7 @@ export function setupTouch({keys,cam,press,zoom,book}){
  panel.onclick=e=>{if(e.target===panel)close();};
  // Restore original controls before they open another dialog.
  area.addEventListener('click',e=>{
+   if(e.target.id==='minimap')close();
    const b=e.target.closest('[data-key]');
    if(b){close();press(b.dataset.key);}
    else if(e.target.closest('#menuBtns button,#money,#v22city'))close();

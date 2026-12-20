@@ -78,6 +78,7 @@ export function cockpit(camera){
        const a=wheel.rotation.z;
        hand.position.set(side*.159*Math.cos(a),-.2+side*.159*Math.sin(a),-.438);hand.rotation.set(.15,side*.33,a);return;
      }
+     if(p.grab100){hand.position.set(side*.11,-.09,-.56);hand.rotation.set(.2,side*.57,side*.22);return;}
      if(p.ladder50){const cycle=Math.sin(t*9)*side;hand.position.y+=.24+cycle*.16;hand.position.z-=.1;hand.rotation.x-=1.12;}
      const pulse=p.swimming?p.stroke:0,swim=p.float42||0;
      hand.position.y+=.006*Math.sin(t*2.7)+.025*step*(p.sprint?1:.3)+.026*Math.min(1,Math.abs(p.vy||0)/5);

@@ -34,6 +34,10 @@ export function slots(a){
 }
 export function station80(o){
  const a=o.base80??={rooms:[{k:'core',x:0,z:0}],power:100,air:100,food:10,crew:0,science:0,time:0,next:360,stock:{},visits:[],log:[],rescued:0};
+ if(o.launch100?.load&&!o.launch100.unloaded){
+   a.stock.eisenerz=(a.stock.eisenerz||0)+o.launch100.load;
+   o.launch100.unloaded=true;
+ }
  // Ground control may have added a module since the last visit.
  for(const k of o.modules){
    if(!Object.hasOwn(parts80,k)||a.rooms.some(m=>m.k===k))continue;

@@ -58,6 +58,20 @@ export function drive40(scene,s,p,dt,t,sound,guest,hidden){
  if(f.temp>98)p.dash50+=' · Überhitzt';
  p.grime60=f.dirt;p.steer60=Math.atan2(p.rollX||0,-(p.rollZ||0)||.001);
  const hit=p.crash50;p.crash50=false;
+ const town=city(s.journey.district),exam=town.exam100;
+ if(exam&&!guest&&!town.license){
+   if(hit){exam.distance=0;exam.failed=true;}
+   else if(exam.last&&exam.id===p.garage.id){
+     const delta=Math.hypot(exam.last.x-p.pos.x,exam.last.z-p.pos.z);
+     if(delta<2)exam.distance+=delta;
+   }
+   exam.last={x:p.pos.x,z:p.pos.z};exam.id=p.garage.id;
+   p.dash50+=' · Prüfung '+Math.floor(exam.distance)+' m / 50';
+   if(exam.distance>=50){
+     p.dash50+=' · Anhalten';
+     if(p.speed<.04){town.license=true;delete town.exam100;town.news.unshift('Praktische Fahrprüfung bestanden.');}
+   }
+ }
  if(!guest&&p.speed>.02){
    if(hit&&!(p.cool50>t)){
      const r=s.journey.district.soc.seven;

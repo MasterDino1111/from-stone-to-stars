@@ -49,9 +49,32 @@ export function cancel70(s){
  if(o.paid)for(const [k,n] of Object.entries(o.goods))s.inv[k]=(s.inv[k]||0)+n;
  delete r.order;r.auto=false;return 'Auftrag storniert, Material zurück im Inventar.';
 }
+export function fuelOrder100(s,w,station){
+ const v=lab(s),r=bureau(s.journey.district);
+ if(r.tanker100||!outlet(v,'fuel70').includes(station))return 'Tankstelle oder Fahrzeug nicht verfügbar.';
+ transport(w,s.journey.district);
+ const depot=outlet(v,'depot70').find(a=>chain(w,[a,station]));
+ if(!depot)return 'Warenlager über eine durchgehende Strasse verbinden.';
+ if(!spend(s,{treibstoff:8}))return '8 Treibstoff fehlen.';
+ r.tanker100={from:stop(depot),to:stop(station),id:station.id,refund:!s.creative};
+ return 'Lieferwagen vom Warenlager unterwegs.';
+}
+export function fuelTick100(s,c,v){
+ const r=c.seven,t=r?.tanker100;if(!t)return;
+ const target=v.items.find(x=>x.kind==='fuel70'&&x.id===t.id);
+ if(!target){
+   if(t.refund&&!t.delivered)s.inv.treibstoff=(s.inv.treibstoff||0)+8;
+ }else{
+   const n=c.trips60?.tanker100?.arrivals||0;
+   if(n>=1&&!t.delivered){target.fuel100=(target.fuel100||0)+8;t.delivered=true;}
+   if(n<2)return;
+ }
+ delete r.tanker100;if(c.trips60)delete c.trips60.tanker100;
+}
 export function tick70(s,w,dt){
  const d=s.journey.district;if(!d)return;
  const v=lab(s),c=city(d),r=bureau(d);
+ fuelTick100(s,c,v);
  if(r.payMonth!==d.months){
    if(r.payMonth!=null)for(const shop of outlet(v,'shop'))if(shop.clerk70){
      if(s.money>=120)s.money-=120;else {shop.clerk70=false;news(c,'Supermarkt · Lohn fehlt. Regalservice gestoppt.');}
@@ -114,6 +137,14 @@ export function panel70({s,w,p,v,card,btn,field}){
    const [title,bill]=facilities[k];
    btn(title+' · '+outlet(v,k).length,()=>place50(s,w,p,k)).title=cost50(bill);
  }
+ for(const a of outlet(v,'fuel70')){
+   card('Tankstelle #'+a.id,(a.fuel100||0)+' Treibstoff · Pendler kaufen vor der Fahrt automatisch für 12 Taler pro Einheit.');
+   if(!r.tanker100)btn('8 Treibstoff liefern',()=>fuelOrder100(s,w,a));
+   else if(r.tanker100.id===a.id)btn(r.tanker100.delivered?'Rückfahrt beenden':'Lieferung abbrechen',()=>{
+     const t=r.tanker100;if(!t.delivered&&t.refund)s.inv.treibstoff=(s.inv.treibstoff||0)+8;
+     delete r.tanker100;if(c.trips60)delete c.trips60.tanker100;
+   });
+ }
  card('Auftragsbuch',o?'#'+o.id+' · '+stages[o.phase]+(o.blocked?' · Halt oder Personal fehlt':'')+(o.left?' · '+Math.ceil(o.left)+' s':'')+' · '+cost50(o.goods):r.message||'Autopreis '+salePrice(c,'auto')+' Taler · '+cost50(bill70));
  if(o)btn('Stornieren',()=>cancel70(s));
  else {btn('Auto bestellen',()=>dispatch(s,w));btn('8 Lebensmittel liefern',()=>dispatch(s,w,true));}
@@ -133,13 +164,14 @@ export function mobility70({s,w,p,v,card,btn,el}){
  if(!c.license)btn('Führerschein · 100',()=>{if(s.money<100)return 'Zu wenig Taler';s.money-=100;c.license=true;});
  else for(const [id,g] of w.vehicles60||[]){
    const car=g.userData.car;
-   if(!car||!g.visible||id.startsWith('cargo:')||id==='tow70'||id.startsWith('bike:')||c.trips60?.[id]?.stage!=='park'||distance(p.pos,car.position)>5)continue;
+   if(!car||!g.visible||id.startsWith('cargo:')||id==='tow70'||id==='tanker100'||id.startsWith('bike:')||c.trips60?.[id]?.stage!=='park'||distance(p.pos,car.position)>5)continue;
    btn('Probefahrt · '+(id.startsWith('line:')?'Bus':id.startsWith('taxi:')?'Taxi':'Auto'),()=>{
      if(c.trips60[id]?.stage!=='park')return 'Schon abgefahren';
      w.loan70={driver:p,car,id};p.loan70=id;p.dash50='';p.vehicle='rover';p.pos.copy(car.position);p.face=car.rotation.y;p.vy=0;
      el.close();
    });
  }
+ if(!c.license)btn('Prüfungsfahrt mit eigenem Rover',()=>{c.exam100={distance:0};return '50 m ohne Unfall fahren, dann anhalten. Bei Erfolg ist der Führerschein kostenlos.';});
  card('Navigation','Blaue Markierungen führen ab der nächsten Strasse zum Ziel. Bei einer Sperrung wird neu gerechnet.');
  if(r.destination)btn('Navigation beenden',()=>{delete r.destination;});
  for(const b of [...d.sites,...v.items.filter(t=>facilities[t.kind]&&t.active)]){
@@ -167,6 +199,10 @@ export function mobility70({s,w,p,v,card,btn,el}){
  const at=outlet(v,'fuel70').find(o=>distance(p.pos,o)<8);
  if(at){
    const price=Math.ceil(12+12*(c.prices.stahl||1));
+   for(const b of w.buildings)if(b.type==='rover'&&distance(at,b)<18)btn('Rover #'+b.id+' waschen · 1 Wasser',()=>{
+     const car=c.fleet[b.id];if(!car?.dirt)return 'Fahrzeug ist sauber';
+     if(!spend(s,{wasserkanne:1}))return 'Eine Wasserkanne fehlt';car.dirt=0;return 'Gewaschen';
+   });
    card('Energie am Standort','Tagespreis '+price+' Taler pro Ladung');
    for(const b of w.buildings)if(b.type==='rover'&&distance(at,b)<18)btn('Rover #'+b.id+' laden',()=>{
      if(s.money<price)return 'Zu wenig Taler';

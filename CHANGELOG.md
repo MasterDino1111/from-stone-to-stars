@@ -1,5 +1,7 @@
 # Changelog
 
+- v10.0 – Eine Welt ohne Grenzen. Zoombare Weltkarte mit Relief, Rohstoffebenen und Kompasszielen, detailliertere Landschaften, grosser Rucksack mit Favoriten, Laptop, Schnellauswahl, Haushaltsgeräte, Waldwachstum, Treibstofftransporte, Wahlen und Orbit-Erweiterungen.
+
 - v9.0 – Die lebendige Welt. Grössenabhängige Holzvorräte, Menüs mit Suche, Solartechnik im Erfinderstudio, Freiflug, Wandsegmente, Grundstückspreise, Wohnungssuche, Wetter im Verkehr und Hasennachwuchs.
 
 - v8.0.1 – Nachwachsende Bäume behalten ihre Grösse in beiden Fernansichten. Das Alter wird beim Laden sofort angewendet und im Koop übertragen.

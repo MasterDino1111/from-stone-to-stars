@@ -1,4 +1,15 @@
-# Vom Stein zu den Sternen · v9.0
+# Vom Stein zu den Sternen · v10.0
+
+## Eine Welt ohne Grenzen
+
+- **Umschalt + N** oder die Minikarte öffnet die Weltkarte auf der Erdoberfläche. Auf Touchgeräten im Kartenmenü auf „Weltkarte öffnen“ tippen. Ziehen verschiebt den Ausschnitt. Mausrad und Plus/Minus zoomen. Wähle einen Ort und drücke **Hinführen**. Die Linie zeigt die Luftlinie. Der Kompass führt zum Ziel. Die Rohstoffebenen zeigen die verfügbaren Vorkommen der Heimatinsel beim Öffnen.
+- **Umschalt + B** öffnet den grossen Rucksack. Unter **Aa** kannst du M, L oder XL wählen. Der Stern setzt Materialien in der Spielanzeige nach vorne. Grösse und Favoriten bleiben lokal gespeichert. Ein Klick auf eine Kachel öffnet die Rezepte.
+- **Umschalt + L** öffnet den Laptop. Dort kannst du unter anderem Baupläne bearbeiten, Maschinen separat testen, Programme ausführen und Raketenstufen berechnen.
+- **Umschalt + Q** öffnet die Schnellauswahl. **Umschalt + H** blendet Anzeigen ein oder aus. Mit Alt und linker Maustaste lassen sich lose Gegenstände greifen und mit dem Mausrad drehen.
+- In den Aussenregionen gibt es neue Baumkronen, Kakteen, Ruinen und verschneite Felsen. Die Terrainhöhen und Speicherkoordinaten bleiben erhalten.
+- Weitere Neuerungen umfassen Haushaltsgeräte, Treibstofflieferungen, eine praktische Fahrprüfung, Stadtwahlen und Schweben im Orbit mit Sauerstoffvorrat.
+
+Raketenstarts im Laptop sind Berechnungen. Die Programme unterstützen einen begrenzten Befehlssatz. Gemeinsame Raumschiffsteuerung, Roboterlernen durch Vormachen und eine vollständige Generationensimulation sind noch offen.
 
 ## Die lebendige Welt
 

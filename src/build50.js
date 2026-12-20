@@ -83,6 +83,20 @@ function build(o){
    }else if(i>=6&&i<=7){
      disc(g,i===6?ice:amber,0,.71,0,.49,1.36);for(const y of [.08,1.35])disc(g,metal,0,y,0,.52,.12);
      disc(rot,i===6?0x298fba:cream,0,.6,0,.46,1.17);
+   }else if(i===9){
+     box(g,cream,0,.95,0,.95,1.9,.77);
+     for(const y of [.36,1.32])box(g,metal,.38,y,.416,.05,.46,.06);
+     box(g,metal,0,.74,.39,.94,.03,.02);
+   }else if(i===10){
+     box(g,cream,0,1.65,0,1.2,.44,.4);
+     for(const y of [1.56,1.61,1.66])box(g,metal,0,y,.2,1.03,.025,.05);
+     box(g,ice,.43,1.78,.21,.18,.05,.03);
+   }else if(i===11){
+     box(g,cream,0,.56,-.32,.52,.85,.24);disc(g,cream,0,.24,.03,.28,.48);
+     disc(g,metal,0,.49,.03,.225,.04);disc(g,ice,0,.512,.03,.17,.01);
+   }else if(i===12){
+     box(g,metal,0,1,0,.58,.74,.2);
+     for(let j=0;j<4;j++)box(g,amber,j*.12-.18,1,.12,.08,.14,.08);
    }else if(i===3){
      box(g,cream,0,.06,0,1,.12,1);box(g,ice,.5,1,0,.04,2,1);
      box(g,metal,0,1,-.44,.06,2,.06);disc(g,metal,0,1.99,-.2,.22,.065);

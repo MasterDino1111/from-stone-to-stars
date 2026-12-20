@@ -66,7 +66,8 @@ export function panels({s,p,w,v,page,plans,card,btn,field,label}){
    for(const o of v.items.filter(t=>t.kind==='device')){
      card('#'+o.id+' '+utilityNames[o.unit],(o.powered?'Strom an':'Ohne Strom')+' · '+distance(o,p.pos).toFixed(1)+' m · '+(o.unit===0?Math.ceil(o.store)+' s':o.unit===6?o.store+' / 8 Wasser':o.unit===7?o.store.toFixed(1)+' bar':o.active?'Aktiv':'Aus'));
      if(o.unit===5)for(let i=0;i<=4;i++)btn('Etage '+i,()=>useUnit(s,p,o,i));
-     else btn(['Akku einsetzen','Schalten','Fleisch braten','Duschen','Schalten','','Wasser einfüllen','Verdichter umschalten','Start / Stopp'][o.unit],()=>useUnit(s,p,o));
+     else btn(['Akku einsetzen','Schalten','Fleisch braten','Duschen','Schalten','','Wasser einfüllen','Verdichter umschalten','Start / Stopp','Nahrung einlagern','Schalten','Spülen','Sicherung schalten'][o.unit],()=>useUnit(s,p,o));
+     if(o.unit===9)btn('Entnehmen · '+o.store+' / 24',()=>useUnit(s,p,o,'take'));
      if(o.unit===8){
        if(o.powered&&o.active)card('WerkOS · Rechner #'+o.id,'Temperatur '+(c.temp??19)+' °C · '+c.partners.length+' Handelspartner · '+v.items.filter(t=>t.running).length+' laufende Maschinen · Signal an '+(o.output?'#'+o.output:'kein Gerät'));
        const list=v.items.filter(t=>t.kind==='rig'||[1,4,7].includes(t.unit));

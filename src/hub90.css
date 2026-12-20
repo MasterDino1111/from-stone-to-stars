@@ -1,4 +1,4 @@
-body:not(.touch) #menuBtns>button:not(:is(#btnBuild,#all90,#bag90,#lab90)){display:none}
+body:not(.touch) #menuBtns>button:not(:is(#btnBuild,#all90,#bag90,#laptop100open)){display:none}
 body:not(.touch) #menuBtns{padding:5px;border-radius:15px;background:#08191ee8;border:1px solid #b5fce22b;gap:4px}
 body:not(.touch) #menuBtns button{border-radius:10px;padding:10px 13px}
 body:not(.touch) #menuBtns #btnBuild{background:#9af2cf;color:#082528}
@@ -6,7 +6,7 @@ body:not(.touch) #menuBtns #all90{order:-2}
 body:not(.touch) #menuBtns #bag90{order:-1}
 body:not(.touch) #hint{bottom:14px;max-width:250px;font-size:11px;opacity:.84}
 body:not(.touch):not(.building-mode) #minimap{bottom:80px;width:clamp(110px,12vw,168px);height:auto}
-body:not(.touch) #inv{width:max-content;max-width:min(32vw,352px);display:flex;flex-wrap:nowrap;overflow:auto;scrollbar-width:thin;padding:5px}
+body:not(.touch) #inv{scrollbar-width:thin}
 body:not(.touch) #inv:has(.emptyInv){display:none}
 body:not(.touch) #inv .chip{flex-shrink:0}
 body:not(.touch) #goal.mini{padding:9px 12px;width:min(26vw,260px)}
@@ -21,5 +21,13 @@ body:not(.touch) #goal.mini h3{display:block;font-size:14px;margin:2px 0}
 #hub90 section{display:grid;grid-template-columns:repeat(auto-fit,minmax(152px,1fr));gap:6px}
 #hub90 button{background:#1b3541;border:1px solid #93c9c62b;border-radius:11px;color:inherit;font:inherit;text-align:left;padding:10px}
 #hub90 button:is(:hover,:focus-visible){background:#25564f;border-color:#91e7ce}
-#pocket :is(#all90,#bag90,#lab90,button[hidden]){display:none!important}
+#pocket :is(#all90,#bag90,#laptop100open,button[hidden]){display:none!important}
 @media(max-width:1120px){body:not(.touch) #hint{display:none}body:not(.touch) #menuBtns button{font-size:12px;padding:7px}body:not(.touch) #menuBtns{bottom:62px}body:not(.touch):not(.building-mode) #minimap{bottom:115px}}
+#wheel100{width:min(90vw,88dvh,410px);height:min(90vw,88dvh,410px);padding:0;background:radial-gradient(circle,#163842e8,#06212ae8);border-radius:50%;border:1px solid #8adaca88;overflow:visible}
+#wheel100::backdrop{background:#06101870}
+#wheel100 button{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:clamp(76px,23%,100px);height:48px;color:#e8fbff;background:#163844;border:1px solid #9ce2dc80;border-radius:15px;font:700 clamp(12px,2vw,15px) Nunito,sans-serif}
+#wheel100 button:hover,#wheel100 button:focus-visible{background:#93f5d3;color:#0b2530}
+#wheel100 button:last-child{width:46px;border-radius:50%}
+body.quiet100:not(.building-mode)>:is(#inv,#hint,#goal,#money,#minimap,#clock,#v22city,#v22drought,#menuBtns,#vitals,#coop,#radio){display:none!important}
+#restore100{display:none}
+body.quiet100:not(.building-mode):not(.photo):not(.touch) #restore100{display:block;position:fixed;right:12px;bottom:14px;border-radius:50%;width:42px;height:42px;color:white;background:#102731aa;border:1px solid #8bded0}

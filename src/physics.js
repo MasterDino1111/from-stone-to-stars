@@ -96,6 +96,13 @@ export class Physics {
     this.player.position.set(playerPos.x, playerPos.y + 0.45, playerPos.z);
     for (const it of this.items) {
       const b = it.body, p = b.position;
+      if(it.grip){
+        b.wakeUp();
+        const pull=new CANNON.Vec3(it.grip.x-p.x,it.grip.y-p.y,it.grip.z-p.z);
+        pull.scale(14,pull);if(pull.length()>8)pull.scale(8/pull.length(),pull);
+        b.velocity.copy(pull);b.angularVelocity.scale(Math.exp(-dt*2.8),b.angularVelocity);
+        continue;
+      }
       it.age += dt;
       if(Math.max(Math.abs(p.x),Math.abs(p.z))>R+3){
         const floor=height(p.x,p.z)+.17;

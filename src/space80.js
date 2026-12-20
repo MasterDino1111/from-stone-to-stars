@@ -7,7 +7,7 @@ import './space80.css';
 const clamp=T.MathUtils.clamp;
 export function visit80(s,o,commit,exit){
  const landing=new T.Vector3(),target90=new T.Vector3();
- let inside=false,scanned=false;
+ let inside=false,scanned=false,oxygen=120,floating=false;
  const a=station80(o),view=sky80(),{camera,scene,pilot,rocks}=view,el=document.createElement('dialog');
  const canvas=document.querySelector('body>canvas');
  el.id='orbit80';
@@ -51,7 +51,7 @@ export function visit80(s,o,commit,exit){
    nav.replaceChildren();tray.replaceChildren();tray.hidden=true;
    el.dataset.mode=mode;
    const walk=mode==='walk',eva=mode==='eva',flying=mode==='flight',moving=walk||eva||flying;
-   pad.hidden=!moving;fly.hidden=!(eva||flying);
+   pad.hidden=!moving;fly.hidden=!(eva||flying||walk&&floating);
    if(mode!=='map')button(nav,'‹ Übersicht',()=>go('map'));
    if(mode==='map'){
      button(nav,'＋ Bauen',()=>go('build'),true);
@@ -69,7 +69,10 @@ export function visit80(s,o,commit,exit){
        button(nav,'Anpeilen',aim);
        button(nav,'Bergen · E',collect,true);
      }
-     else button(nav,'Konsole · E',()=>go('ops'));
+     else {
+       button(nav,floating?'Magnetstiefel an':'Schweben',()=>{floating=!floating;pos.y=1.63;velocity.setScalar(0);render();});
+       button(nav,'Konsole · E',()=>go('ops'));
+     }
    }
    if(mode==='build'){
      const select=tag(nav,'select','');select.setAttribute('aria-label','Modul');
@@ -206,6 +209,10 @@ export function visit80(s,o,commit,exit){
    if(oldFault!==a.rooms.map(m=>+!!m.fault).join('')+'/'+a.crew)rebuild();
    if(camera.aspect!==innerWidth/innerHeight){camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();}
    const walk=mode==='walk',eva=mode==='eva';
+   if(eva){
+     oxygen-=dt*(1+velocity.length()*.07);
+     if(oxygen<=0){go('walk');say('Notrückkehr · Sauerstoffflasche leer');return {scene,camera};}
+   }else oxygen=Math.min(120,oxygen+dt*6);
    pilot.visible=eva;
    const axis=(a,b)=>Number(!!keys[a])-Number(!!keys[b]);
    yaw+=axis('ArrowLeft','ArrowRight')*dt*1.7;
@@ -227,15 +234,20 @@ export function visit80(s,o,commit,exit){
    }else if(walk||eva){
      camera.rotation.set(-pitch,yaw,0,'YXZ');
      dir.set(axis('KeyD','KeyA'),0,axis('KeyS','KeyW'));
-     if(eva)dir.applyQuaternion(camera.quaternion);else dir.applyAxisAngle(up,yaw);
-     if(eva)dir.y+=axis('Space','ShiftLeft');
+     if(eva||floating)dir.applyQuaternion(camera.quaternion);else dir.applyAxisAngle(up,yaw);
+     if(eva||floating)dir.y+=axis('Space','ShiftLeft');
      dir.clampLength(0,1).multiplyScalar(eva?7:3.55);
-     velocity.lerp(dir,1-Math.exp(-dt*(eva?3:16)));
+     if(walk&&floating)velocity.addScaledVector(dir,dt).multiplyScalar(Math.exp(-dt*.32)).clampLength(0,3);
+     else velocity.lerp(dir,1-Math.exp(-dt*(eva?3:16)));
      const x=pos.x+velocity.x*dt,z=pos.z+velocity.z*dt;
      if(walk){
        if(allowed(x,pos.z))pos.x=x;
        if(allowed(pos.x,z))pos.z=z;
-       camera.position.copy(pos);camera.position.y+=Math.sin(clock*9)*velocity.length()*.009;
+       if(floating){
+         pos.y+=velocity.y*dt;
+         if(pos.y<.4||pos.y>2.32){pos.y=clamp(pos.y,.4,2.32);velocity.y*=-.28;}
+       }
+       camera.position.copy(pos);if(!floating)camera.position.y+=Math.sin(clock*9)*velocity.length()*.009;
      }else{
        const top=(x,z)=>tile(a,Math.round(x/6),Math.round(z/6))?6.95:-40;
        if(pos.y>=top(x,z)){pos.x=x;pos.z=z;}
@@ -265,8 +277,8 @@ export function visit80(s,o,commit,exit){
      out.textContent=(g.eclipse?'◐':'☀')+'  '+Math.round(g.q.alt)+' km   ·   '+(g.gen-g.load>0?'+':'')+(g.gen-g.load)+' kW   ·   '+Math.ceil(100*a.power/g.cap)+' % Akku';
      read.textContent=(walk&&m?parts80[m.k][0]+'   ·   ':'')+'O₂ '+Math.ceil(a.air)+' %   ·   Crew '+a.crew+'   ·   Nahrung '+Math.ceil(a.food)+'   ·   '+Math.floor(a.science)+' FP';
      if(mode==='ops')$('.stock80').textContent=cost50(a.stock)||'Noch keine Ladung. Drohnenhangar und Werft arbeiten mit Strom und Crew.';
-     read.classList.toggle('warn',!g.live||a.air<25||a.rooms.some(m=>m.fault));
-     let hint=mode==='build'?parts80[pick][3]+' · '+(s.creative?'Kreativ':cost50(parts80[pick][1]))+' · + wählen':walk?'WASD oder Pfeile am Bildschirm · Ziehen zum Umsehen':eva?'Jetpack · Leertaste ↑  Shift ↓'+(nearest?' · Probe '+nearest.distance.toFixed(1)+' m':''):mode==='map'?a.rooms.length+' Module · Ziehen zum Drehen':'';
+     read.classList.toggle('warn',!g.live||a.air<25||eva&&oxygen<25||a.rooms.some(m=>m.fault));
+     let hint=mode==='build'?parts80[pick][3]+' · '+(s.creative?'Kreativ':cost50(parts80[pick][1]))+' · + wählen':walk?'WASD oder Pfeile am Bildschirm · Ziehen zum Umsehen':eva?'Flasche '+Math.ceil(oxygen/1.2)+' % · Leertaste ↑  Shift ↓'+(nearest?' · Probe '+nearest.distance.toFixed(1)+' m':''):mode==='map'?a.rooms.length+' Module · Ziehen zum Drehen':'';
      if(mode==='flight')hint=(scanned?'Hafen':'Titan')+' · '+pos.distanceTo(scanned?landing:target90).toFixed(1)+' m · '+velocity.length().toFixed(1)+' m/s'+(a.nextSample>a.time?' · Probenpause '+Math.ceil(a.nextSample-a.time)+' s':'');
      if(mode==='map'&&a.next-a.time<45&&!(g.n.shield&&g.live))hint='Mikrometeoriten in '+Math.ceil(a.next-a.time)+' s · Schutzfeld aktivieren';
      if(mode==='map'&&a.rooms.some(m=>m.fault))hint='Modul beschädigt · Betrieb → Reparieren';

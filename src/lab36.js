@@ -37,7 +37,7 @@ export function openLab(s,w,p,coop,commit,market,trade){
      const r=region(s,pos.x,pos.z),trees=j.orchard||[];
      panel('Boden und Luft','Wasser '+Math.round(r.water)+' %<meter max="100" value="'+r.water+'"></meter> Belastung '+Math.round(r.smog)+' %<meter max="100" value="'+r.smog+'"></meter><p>Kohleöfen belasten die Luft. Regen und Kanäle helfen dem Boden. Der See im Südwesten friert im Winter zu.</p>');
      panel('Fruchtbarkeit · '+Math.round(r.fertility??85)+' %',btn('compost','Kompost · 2 Nahrung')+'<p>Intensiver Anbau zehrt den Boden aus. Pausiere die Felder deiner Region zur Erholung.</p>');
-     panel('Forst · '+trees.length+' / 64',btn('plant','Pflanzen · 1 Nahrung')+btn('cut','Ernten · 6 Holz')+'<p>Gepflanzt wird 2 m vor dir. Saubere Luft und feuchter Boden beschleunigen das Wachstum.</p>'+trees.map(o=>'<span>'+o.x+' / '+o.z+' · '+Math.floor(o.growth)+' %</span>').join(''));
+     panel('Forst · '+trees.length+' / 64',btn('plant','Kiefer · 1 Nahrung')+btn('oak','Eiche · 1 Nahrung')+btn('cut','Ernten')+'<p>Gepflanzt wird 2 m vor dir. Kiefern liefern 6 Holz, langsamere Eichen 8. Sonne, fruchtbarer Boden und Wasser fördern das Wachstum. Reife Bäume können sich aussäen.</p>'+trees.map(o=>'<span>'+(o.species?'Eiche ':'Kiefer ')+o.x+' / '+o.z+' · '+Math.floor(o.growth)+' %</span>').join(''));
    }
    if(page===2){
      if(!c)panel('Stadt gründen','Name '+input('Name','Morgenau')+' Währung '+input('Währung','Sonnen')+btn('town','Gründen')+'<p>Baue zuerst ein Wohnhaus. Reserviere freie Gebäude für öffentliche Dienste, bevor du Essen einlagerst.</p>');

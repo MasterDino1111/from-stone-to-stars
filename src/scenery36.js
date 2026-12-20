@@ -1,11 +1,11 @@
 import * as T from 'three';
 import {box,bake} from './workshop.js';
 
-function tree(){
+function tree(oak=false){
  const g=new T.Group();
  box(g,'#775033',0,1,0,.28,2,.28);
  for(let i=0;i<3;i++){
-   const o=new T.Mesh(new T.ConeGeometry(1.25-.24*i,1.75,7),new T.MeshStandardMaterial({color:['#225943','#338261','#67a661'][i],flatShading:true}));
+   const o=new T.Mesh(oak?new T.DodecahedronGeometry(1.29-.21*i):new T.ConeGeometry(1.25-.24*i,1.75,7),new T.MeshStandardMaterial({color:(oak?['#57782e','#779d3f','#a0b755']:['#225943','#338261','#67a661'])[i],flatShading:true}));
    o.position.y=1.5+.68*i;g.add(o);
  }
  return bake(g);
@@ -26,15 +26,16 @@ export function drawLife(w,s,dt,particles,winter){
    if(!list[i]){const o=list.length?list[0].clone():make();w.root.add(o);list.push(o);}
    const o=list[i];o.visible=true;o.position.set(x,w.ground(x,z),z);return o;
  }
- let n=0,l=0;
+ let n=0,l=0,oak=0;pool.oaks??=[];
  for(const t of j.orchard||[]){
    if(w.at(t.x,t.z))continue;
-   const o=get(pool.trees,n++,tree,t.x+.5,t.z+.5);o.scale.setScalar(.14+.0086*t.growth);
+   const o=t.species?get(pool.oaks,oak++,()=>tree(true),t.x+.5,t.z+.5):get(pool.trees,n++,tree,t.x+.5,t.z+.5);o.scale.setScalar(.14+.0086*t.growth);
    if(!o.getObjectByName('snow')){
      const cap=new T.Mesh(new T.ConeGeometry(.73,1,7),new T.MeshStandardMaterial({color:'#eff8ff'}));cap.name='snow';o.add(cap);cap.position.y=3.32;
    }
    o.getObjectByName('snow').visible=winter>.3;
  }
+ for(let i=oak;i<pool.oaks.length;i++)pool.oaks[i].visible=false;
  let smoke=0;
  for(const b of w.buildings){
    if(b.working&&b.def.input?.kohle&&smoke++<24)particles.dust(b.x+.5,b.y+2,b.z+.5,2,'#686561');

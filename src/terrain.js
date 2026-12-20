@@ -15,6 +15,16 @@ function vnoise(x, z) {
   return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
 }
 
+// Shared irregular edges for the island's dry hills and forest.
+export function islandCover(x,z){
+ if(x>14&&x<103&&z< -32&&z> -121){
+   if(((x-56)/32)**2+((z+73)/29)**2<.62+.84*vnoise(x/13,z/12))return 'sand';
+ }
+ if(x< -39&&x> -122&&z> -10&&z<78){
+   if(((x+81)/30)**2+((z-31)/33)**2<.53+vnoise(x/10,z/15))return 'forest';
+ }
+ return '';
+}
 export function riverDist(x, z) {
   const cx = -13 + 5 * Math.sin(z / 9) + 2 * Math.sin(z / 4.3);
   return Math.abs(x - cx);
@@ -134,26 +144,46 @@ function scenery(chunk){
  }
  for(const site of sitesAt(x,z)){
    const {i,dx,dz,y}=site,first=count;
-   if(zone==='Vulkan')o.rotation.y=i*.96;
+   const seed=hash(x+i*19,z-i*5);
+   o.rotation.set(0,city?0:seed*Math.PI,0);
    const h=2+hash(x+i,z-i)*6;
    if(city){
      part(dx,dz,y-.45,5,h, .38,'#857c72');
      part(dx-2.3,dz+2,y-.45,.38,h*.66,4,'#6e736b');
      for(let k=1;k<h-1;k+=2)part(dx,dz+.21,y+k,3.2,.94,.14,'#354851');
      part(dx,dz+2,y-.3,5,.38,4,'#78746e');
+     // Broken floor slabs and moss outline the remaining storeys.
+     part(dx,dz+.9,y+h*.65,4.9,.22,2.25,'#aea389');
+     part(dx-2,dz+.3,y+h*.65,.22,h*.31,.28,'#526643');
+     part(dx+1.85,dz+.4,y+.28,1.25,.52,.82,'#706b60');
    }else if(jungle||swamp){
      part(dx,dz,y-.45,.36,h,.36,'#5c483a');
      part(dx,dz,y+h-1,3,1.4,3,swamp?'#647b42':'#206148');
      part(dx,dz,y+h,1.75,1.3,1.9,swamp?'#809b49':'#448e4d');
+     part(dx+.72,dz+.45,y+h-.7,1.65,.87,1.7,swamp?'#869655':seed<.5?'#539347':'#2d8155');
+     if(swamp){
+       for(const sign of [-1,1]){
+         o.rotation.set(0,0,sign*.52);part(dx+sign*.33,dz,y-.32,.16,1.43,.24,'#594936');
+       }
+     }
    }else if(zone==='Wüste'){
-     part(dx,dz,y-.28,.41,h*.45,.42,'#6b964e');part(dx,dz,y+h*.2,1.45,.33,.35,'#6b964e');
+     o.rotation.set(0,0,0);part(dx,dz,y-.28,.41,h*.45,.42,'#6b964e');part(dx,dz,y+h*.2,1.45,.33,.35,'#6b964e');
+     o.rotation.set(0,0,0);
+     part(dx+.55,dz,y+h*.2,.3,h*.17,.32,'#749641');
+     part(dx-.54,dz,y+h*.2,.3,h*.09,.32,'#62823c');
+     if(seed>.52)part(dx,dz,y+h*.45-.28,.27,.19,.27,'#fc8052');
    }else if(zone==='Vulkan'){
      for(let j=0;j<5;j++){
        o.rotation.set(.08*j,i*1.89+j,.16*Math.sin(j+i));
        const a=dx+Math.sin(j*2.4)*j*.33,b=dz+Math.cos(j*2.4)*j*.33;
        part(a,b,height(x+a,z+b)-.49,.84,h*.22+.43-.14*j,.82,j%2?'#41343e':'#5d4341');
      }
-   }else part(dx,dz,y-.6,h*.46,h*.48,h*.32,'#b5c6cf');
+   }else {
+     o.rotation.set(.09,seed*3,.13);
+     part(dx,dz,y-.6,h*.46,h*.48,h*.32,'#758493');
+     part(dx,dz,y-.6+h*.46,h*.47,.22,h*.34,'#eef8ff');
+     part(dx+.54,dz+.55,y-.3,h*.32,h*.31,h*.27,'#a8c6d5');
+   }
    site.first=first;site.end=count;
    (chunk.userData.sites??=[]).push(site);
  }
@@ -218,6 +248,7 @@ export function buildTerrain() {
     const xs=p.getX(i)+chunk.position.x,zs=p.getZ(i)+chunk.position.z;
     const hy=i%(span+1)===0?height(xs,zs):right;right=height(xs+1,zs);const slope=Math.abs(hy-right);
     p.setY(i,hy);
+    const cover=islandCover(xs,zs);
     if (cell(xs,zs)) c.set('#66594e');
     else if (hy < -0.2) c.copy(riverDist(xs, zs) < 3.5 ? C.bed : C.deep);
     else if (hy < 0.35) c.copy(C.sand);
@@ -227,10 +258,16 @@ export function buildTerrain() {
     }
     else if(Math.hypot(xs-37,zs-84)<14)c.set(hy>7?'#42333c':'#664e4a');
     else if(hy>5.2&&zs< -42)c.set('#e0eff5');
-    else if(zs< -46&&xs>26&&xs<86)c.set(hash(xs,zs)>.45?'#dab171':'#dfbb7a');
-    else if(xs< -53&&zs>4&&zs<59)c.set('#387d50');
+    else if(cover==='sand')c.set(hash(xs,zs)>.45?'#dab171':'#dfbb7a');
+    else if(cover==='forest')c.set('#387d50');
     else if (slope > 0.55 || hy > 3.4) c.copy(C.rock);
     else c.copy(hash(Math.floor(xs / 2), Math.floor(zs / 2)) > 0.5 ? C.grass : C.grass2);
+    // Keep colour variation continuous across chunk boundaries.
+    if(hy>.35&&xs*xs+zs*zs>130*130){
+      const patch=vnoise(xs/21,zs/21);
+      c.multiplyScalar(.77+.41*patch);
+      if(hy<1.25)c.lerp(C.sand,.36*(1.25-hy));
+    }
     c.multiplyScalar(.92 + vnoise(xs*.35,zs*.35)*.18);
     const delta=digState.on?digAt(xs,zs):0;
     if(Math.abs(delta)>.08)c.set(delta>0?'#a4865e':delta>-1.5?'#795739':delta>-5?'#8a5a40':delta>-12?'#7a7670':delta>-25?'#5a5660':delta>-40?'#3e3b46':'#4a2c28');

@@ -95,7 +95,7 @@ export function place50(s,w,p,k,raw){
  if(!bill||v.items.length>=160||v.items.some(o=>distance(o,pos)<1.35)||w.at(Math.floor(pos.x),Math.floor(pos.z))||w.cityTiles?.has(Math.floor(pos.x)+','+Math.floor(pos.z)))return 'Hier ist kein Platz.';
  if(!waterTypes.includes(k)&&isWater(pos.x,pos.z))return 'An Land bauen.';
  if(!spend(s,bill))return 'Material fehlt · '+cost50(bill);
- const o={...pos,rot:(Math.round(-p.face*2/Math.PI)%4+4)%4,kind:k,id:++v.serial,y:height(pos.x,pos.z),plan,active:true,storage:0,power:0,wear:0,phase:0};
+ const o={...pos,rot:(Math.round(-p.face*2/Math.PI)%4+4)%4,kind:k,id:++v.serial,y:height(pos.x,pos.z),plan,paid100:s.creative?null:{...bill},active:true,storage:0,power:0,wear:0,phase:0};
  v.items.push(o);return 'Gebaut · '+(plan?.name||facilities[k][0]);
 }
 // Pressure head in metres of water. Each directed pipe has one inlet and one outlet.
@@ -143,11 +143,11 @@ export function waterStep50(s,w,v,dt,rain,fluid){
 }
 const rigInfo=new WeakMap();
 export function machineStep50(s,v,o,dt,p,rain,w){
- let info=rigInfo.get(o);if(!info){
+ let info=rigInfo.get(o);if(!info||info.plan!==o.plan){
    info=inspect(o.plan);
    const count=k=>o.plan.parts.filter(t=>t.kind===k).length;
    info.panels=count('solar');info.battery=count('akku')*60;info.fans=count('propeller');info.pump=count('pumpe');
-   rigInfo.set(o,info);
+   info.plan=o.plan;rigInfo.set(o,info);
  }const vm=o.vm??={},wheel=v.items.find(t=>t.kind==='wheel'&&t.power>=.25&&distance(t,o)<8);
  const visible=distance(p,o)<5,rot=o.rot||0,[dx,dz]=DIRS[rot],x=Math.floor(o.x),z=Math.floor(o.z);
  const src=w?.at(x-dx,z-dz),dst=w?.at(x+dx,z+dz),k=o.plan.cargo;

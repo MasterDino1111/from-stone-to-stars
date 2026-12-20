@@ -23,16 +23,18 @@ export function manage(s,w,p,a){
    if(!spend(s,{nahrung:2}))return 'Zwei Nahrung fehlen.';
    r.fertility=Math.min(100,(r.fertility??85)+25);return 'Kompost ausgebracht.';
  }
- if(a.op==='plant'){
+ if(a.op==='plant'||a.op==='oak'){
    const trees=j.orchard??=[],x=Math.floor(pos.x+2*Math.cos(p.face)),z=Math.floor(pos.z-2*Math.sin(p.face));
    if(trees.length>=64||isWater(x+.5,z+.5)||w.at(x,z)||w.nodeTiles?.has(x+','+z)||trees.some(o=>dist(o,{x,z})<2))return 'Wähle freien Boden zwei Meter vor dir. Maximal 64 Bäume.';
    if(!spend(s,{nahrung:1}))return 'Du brauchst eine Nahrung als Saatgut.';
-   trees.push({x,z,growth:0});return 'Setzling gepflanzt.';
+   trees.push({x,z,growth:0,species:a.op==='oak'?1:0});return 'Setzling gepflanzt.';
  }
  if(a.op==='cut'){
    const i=j.orchard?.findIndex(o=>o.growth>=100&&dist(pos,o)<5);
    if(!(i>=0))return 'Kein ausgewachsener Baum im Umkreis von 5 m.';
-   j.orchard.splice(i,1);s.inv.holz+=6;return 'Sechs Holz geerntet.';
+   const [tree]=j.orchard.splice(i,1);
+   s.inv.holz+=tree.species?8:6;
+   return tree.species?'Acht Holz geerntet.':'Sechs Holz geerntet.';
  }
  if(a.op==='town'&&!c){
    if(!a.name?.trim()||!a.unit?.trim()||(!w.buildings.some(house)&&!j.district?.sites.some(o=>o.kind===0)))return 'Gib Stadt und Währung einen Namen und baue ein Wohnhaus.';
@@ -84,9 +86,23 @@ export function lifeTick(w,s,dt,winter){
  w.bioTime=(w.bioTime||0)+dt;
  if(w.bioTime<3)return;
  const elapsed=w.bioTime;w.bioTime=0;
- for(const o of j.orchard||[]){
+ for(const o of j.orchard?.slice()||[]){
    const r=region(s,o.x,o.z);
-   if(!w.at(o.x,o.z))o.growth=Math.min(100,o.growth+elapsed*(1+.1*expertise(j.district,11,12))/1.8*(1-winter*.88)*Math.min(1,r.water/50)*(1-r.smog*.008));
+   if(w.at(o.x,o.z))continue;
+   const mature=o.growth>=100;
+   const light=.15+.85*Math.max(0,Math.min(1,w.daylight??1));
+   o.growth=Math.min(100,o.growth+elapsed*light*(.5+(r.fertility??85)/170)*(1+.1*expertise(j.district,11,12))/(o.species?2.7:1.8)*(1-winter*.88)*Math.min(1,r.water/50)*(1-r.smog*.008));
+   if(mature&&j.orchard.length<64&&!o.seeded&&r.water>=30&&winter<.6){
+     o.bloom=(o.bloom||0)+elapsed;
+     if(o.bloom>=90){
+       o.bloom=0;
+       for(let i=0;i<8;i++){
+         const a=i*Math.PI/4+o.x*.3,x=o.x+Math.round(Math.cos(a)*4),z=o.z+Math.round(Math.sin(a)*4);
+         if(w.at(x,z)||w.nodeTiles?.has(x+','+z)||w.cityTiles?.has(x+','+z)||isWater(x+.5,z+.5)||j.orchard.some(t=>dist(t,{x,z})<2))continue;
+         o.seeded=true;j.orchard.push({x,z,growth:0,species:o.species||0});break;
+       }
+     }
+   }
  }
  const staff=j.district;
  const industry=Math.min(20,expertise(staff,9,10,16))+(staff?.soc?.tech.length>=2?8:0);

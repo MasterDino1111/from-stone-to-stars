@@ -210,7 +210,15 @@ function body(bus,paint,freight){
    lens.position.set(half,.68,.59*side);lamps.add(lens);
  }
  g.add(lamps);
- g.userData={door,wheels,brake,half,wide,lamps};return g;
+ const turnSignals=[-1,1].map(side=>{
+   const lights=new T.Group();
+   for(const end of [-1,1]){
+     const lens=new T.Mesh(new T.BoxGeometry(.09,.13,.15),new T.MeshBasicMaterial({color:0xffaf32}));
+     lens.position.set(end*half,.72,side*(wide-.1));lights.add(lens);
+   }
+   lights.visible=false;g.add(lights);return lights;
+ });
+ g.userData={door,wheels,brake,half,wide,lamps,turnSignals};return g;
 }
 function rider(seed){
  const g=new T.Group(),skin=[0xc08a68,0xe8ae82,0x88523e][seed%3];
@@ -344,13 +352,16 @@ export function vehicles60(w,s,p,dt,time){
      car.userData.load.visible=t.back;
    }
    const steer=routePoint(route,clamp(t.d+direction*1.5,0,route.length-1),t.back).yaw-yaw;
+   car.userData.turnSignals?.forEach((lamp,i)=>{
+     lamp.visible=t.stage==='drive'&&Math.floor(time*3)%2===0&&Math.sin(steer)*(i?-1:1)>.2;
+   });
    for(const wheel of wheels){
      if(wheel.position.x>0)wheel.rotation.y=T.MathUtils.damp(wheel.rotation.y,clamp(Math.sin(steer),-.54,.54),9,dt);
      const q=wheel.position.x,r=wheel.position.z;
      const delta=streetY(w,x+dx*q-dz*r,z+dz*q+dx*r)-streetY(w,x,z);
      wheel.position.y=T.MathUtils.damp(wheel.position.y,(bus?.406:.339)+clamp(delta-q*Math.sin(car.rotation.z),-.13,.13),11,dt);
    }
-   lamps.visible=(hour<6||hour>=18)&&(pose.inside||pose.walking);
+   lamps.visible=(hour<6||hour>=18||wet>.3)&&(pose.inside||pose.walking);
    const distance=Math.hypot(p.x-x,p.z-z);
    if(lamps.visible&&distance<closest){
      closest=distance;
@@ -397,7 +408,20 @@ export function vehicles60(w,s,p,dt,time){
        const path=pathFor(w,home,find(f.work),0);
        f.commute90=w.rain40<.25&&(s.journey.world50?.snow||0)<.12&&path.length>=3&&path.every(q=>w.roads41.lookup.get(key(q.x,q.z))?.kind===9)?'bike':'car';
      }
-     run('ride:'+f.i,home,find(f.work),false,f.i,'work',f.commute90==='bike'||f.sick||f.holiday===d.months);
+     const work=find(f.work);
+     if(f.commute90==='car'&&hour>=7&&hour<17&&!ride?.back&&(!ride||ride.stage==='park')&&!f.sick&&f.holiday!==d.months){
+       const km=pathFor(w,home,work,0).length;
+       if(km>=3&&!f.tripPaid100){
+         f.fuel100??=8;
+         if(f.fuel100<1&&f.cash>=12){
+           const station=s.journey.world50?.items.find(o=>o.kind==='fuel70'&&o.active&&o.fuel100>0);
+           if(station){station.fuel100--;f.fuel100++;f.cash-=12;s.money+=12;}
+         }
+         if(f.fuel100>=1){f.fuel100--;f.tripPaid100=true;}
+       }
+     }
+     if(ride?.back)f.tripPaid100=false;
+     run('ride:'+f.i,home,work,false,f.i,'work',!f.tripPaid100||f.commute90==='bike'||f.sick||f.holiday===d.months);
    }
    for(const f of home.families||[]){
      if(!f.car||f.work||f.friend==null||f.sick||!(f.bond>=65))continue;
@@ -456,6 +480,7 @@ export function vehicles60(w,s,p,dt,time){
      arm.rotation.z=pose.seat*1.1;leg.rotation.z=pose.seat*.55+Math.sin(t.timer*8)*s*.43;
    }
  }
+ if(c.seven?.tanker100)run('tanker100',c.seven.tanker100.from,c.seven.tanker100.to,false,5,'freight');
  if(c.seven?.tow)run('tow70',c.seven.tow.from,c.seven.tow,false,3,'visit');
  const order=c.seven?.order;
  if(order){

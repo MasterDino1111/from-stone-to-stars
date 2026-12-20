@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {Group} from 'three';
-import {dispatch,cityMonth70,tick70,bill70,cancel70} from '../src/city70.js';
+import {fuelOrder100,dispatch,cityMonth70,tick70,bill70,cancel70} from '../src/city70.js';
 import {vehicles60,roadFootprint} from '../src/streets60.js';
 import {transport} from '../src/traffic41.js';
 import {tenant,city} from '../src/town40.js';
@@ -90,4 +90,11 @@ test('A connected cycle lane lets a worker commute without a car',()=>{
  assert.equal(c.trips60['bike:3'].stage,'drive');
  assert(w.vehicles60.get('bike:3').userData.person.visible);
  assert(!f.car);
+});
+test('Fuel cargo stays on the road until arrival and credits only once',()=>{
+ const {w,s,c,v,run}=scene(),station={id:99,x:32,z:4,active:true,kind:'fuel70'};
+ v.items.push(station);s.inv.treibstoff=8;
+ fuelOrder100(s,w,station);assert.equal(s.inv.treibstoff,0);
+ run(4);assert(!station.fuel100);
+ run(55);assert.equal(station.fuel100,8);assert(!c.seven.tanker100);
 });

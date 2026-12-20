@@ -41,7 +41,10 @@ import {resumeCity} from './civic41.js';
 import {civ,tick60,catchUp} from './civil60.js';
 import {visit80} from './space80.js';
 import {tracks90} from './tracks90.js';
-import {hub90} from './hub90.js';
+import {laptop100} from './laptop100.js';
+import {backpack100,order100} from './bag100.js';
+import {grab100} from './grab100.js';
+import {hub90,wheel100} from './hub90.js';
 import {step80} from './orbit80.js';
 import {atelier} from './atelier50.js';
 import {draw50} from './build50.js';
@@ -77,6 +80,7 @@ import { RepairSigns } from './repair.js';
 import { houseWallAt, insideHouse, setWindowGlow, houseGround } from './houses.js';
 const houseAt = () => { const b = !places?.kind && world.at(Math.floor(player.pos.x), Math.floor(player.pos.z)); return b?.def.hollow ? b : null; };
 import { WALLS, ROOFS, fitRoof, H as WALL_H } from './modular.js';
+import { atlas100 } from './atlas100.js';
 import { Minimap } from './minimap.js';
 import { PlayerFx } from './playerfx.js';
 import { Ports, addChute } from './ports.js';
@@ -635,6 +639,14 @@ function projectAction(a){
  dirty=true;renderInv();queueSave();sendInv(true);return msg;
 }
 const navigator35=compass();
+function openAtlas100(){
+ if(!running||photo||mode||document.querySelector('dialog[open]'))return;
+ if(places.kind)return toast('Die Weltkarte ist auf der Erdoberfläche verfügbar.');
+ for(const k in keys)keys[k]=false;
+ atlas100(world,player,state.journey.world50?.items||[],CAPSULE,navigator35,minimap?.destination);
+}
+$('minimap').onclick=openAtlas100;
+$('minimap').title='Weltkarte öffnen (Umschalt + N)';
 function openProjects(initial=0){
  if(!running||document.getElementById('projects34'))return;
  for(const k in keys)keys[k]=false;
@@ -708,6 +720,14 @@ function enterOrbit(o){
  for(const k in keys)keys[k]=false;
  orbitalView=visit80(state,o,()=>{dirty=true;queueSave();renderInv();sendInv(true);},()=>{orbitalView=null;for(const k in keys)keys[k]=false;});
 }
+function openLaptop100(){
+ if(!running||places?.kind||player.vehicle)return toast('Zu Fuss auf der Heimatinsel öffnen.');
+ if(coop.isGuest)return toast('Die Spielleitung verwaltet den Laptop.');
+ for(const k in keys)keys[k]=false;
+ district(state);
+ laptop100(state,world,player,()=>{dirty=true;renderInv();v10.renderMoney();queueSave();sendInv(true);},
+   page=>open50(page),b=>{watch36={b,rig:true,until:performance.now()+10000};toast('Kamera · Bewegen zum Beenden');});
+}
 function open50(space=false){
  if(!running||places?.kind||player.vehicle)return toast('Zu Fuss auf der Heimatinsel öffnen.');
  if(coop.isGuest)return toast('Die Spielleitung verwaltet das Weltlabor.');
@@ -718,7 +738,7 @@ function open50(space=false){
    if(result.error)return result.error;
    terraform(result.pts,v10,nature);world.rebuildReservoirs();state.digDirty=true;
    hostEv({a:'land34',pts:result.pts});return 'Keller gebaut · E an der Leiter zum Hochsteigen.';
- },enterOrbit,space===true);
+ },enterOrbit,space);
 }
 function openStudio(b){
  if(!running)return;
@@ -742,9 +762,11 @@ function lessons(station){
 $('academyOpen').onclick=()=>lessons();
 $('book30').onclick=()=>book30();
 $('inv').onclick=e=>{const k=e.target.closest('[data-ware]')?.dataset.ware;if(k)book30(k);};
+let pack100,quick100;
 function renderInv(bumpKey) {
   $('inv').innerHTML = Object.entries(ITEMS).filter(([k]) => state.inv[k] > 0).map(([k,it]) => `<div class="chip${k === bumpKey ? ' bump' : ''}" data-ware="${k}" title="${it.name} · Rezept"><span class="ic">${ITEM_ICONS[k] || '◆'}</span><div><small>${it.name}</small>${state.inv[k]}</div></div>`).join('') || '<span class="emptyInv">Inventar leer</span>';
   if (mode) renderBar();
+  order100();pack100?.update();
   $('coop').style.top = ($('inv').offsetHeight + 24) + 'px';
 }
 // co-op roles: Baumeister builds 20 % cheaper, Forscher researches 25 % cheaper, Sammler finds extra items
@@ -1393,7 +1415,7 @@ function countMade() {
 // ------------------------------------------------------------------ input
 const shown = id => !$(id).classList.contains('hidden');
 addEventListener('keydown', e => {
-  if(document.querySelector(' #hub90[open],#atelier50[open],.mobilePrefs[open],#projects34[open],#life36[open],#city37[open],#free37[open]')||document.getElementById('pocket')?.open||document.getElementById('academy')?.open||document.getElementById('studio')?.open)return;
+  if(document.querySelector('#atlas100[open],#wheel100[open],#laptop100[open],#bag100[open],#hub90[open],#atelier50[open],.mobilePrefs[open],#projects34[open],#life36[open],#city37[open],#free37[open]')||document.getElementById('pocket')?.open||document.getElementById('academy')?.open||document.getElementById('studio')?.open)return;
   if(document.getElementById('garage')?.open||$('controls21').open||$('factoryBook').open)return;
   if($('warehouse').open){
     if(e.code==='Escape'){e.preventDefault();$('warehouse').close();}
@@ -1411,6 +1433,12 @@ addEventListener('keydown', e => {
   if (shown('start')) return;
   if((e.ctrlKey||e.metaKey)&&['KeyZ','KeyY'].includes(e.code)){e.preventDefault();buildHistory(e.shiftKey||e.code==='KeyY');return;}
   if(e.code==='KeyJ'&&e.shiftKey&&!e.repeat&&running&&!photo&&!mode){e.preventDefault();open50(true);return;}
+  if(e.shiftKey&&e.code==='KeyN'&&!e.repeat){e.preventDefault();openAtlas100();return;}
+  if(e.shiftKey&&e.code==='KeyQ'&&!e.repeat&&running&&!photo&&!mode){e.preventDefault();quick100();return;}
+  if(e.shiftKey&&e.code==='KeyH'&&!e.repeat&&running&&!photo&&!mode){e.preventDefault();document.body.classList.toggle('quiet100');return;}
+  if(e.shiftKey&&['KeyL','KeyB'].includes(e.code)&&!e.ctrlKey&&!e.metaKey&&running&&!photo){
+    e.preventDefault();if(!e.repeat)e.code==='KeyB'?pack100.show():openLaptop100();return;
+  }
   if(e.code==='F10'&&!e.repeat){e.preventDefault();open50();return;}
   if(e.code==='F9'&&!e.repeat){e.preventDefault();openProjects(5);return;}
   if(e.code==='F8'&&!e.repeat){e.preventDefault();openProjects();return;}
@@ -1722,7 +1750,17 @@ function updateFires(dt) {
     if (Math.random() < dt * 8) particles.sparks(n.x + .5, height(n.x + .5, n.z + .5) + 1.6, n.z + .5, 2);
     if (coop.isGuest) continue;
     f.t -= dt * (1 + sky.rain * 0.6); f.spread -= dt*(1+(state.journey.district?.soc?.climate||0)*.006);
-    if (f.spread <= 0) { f.spread = 7; if (burning.size < 10) for (const m of world.nodes) if (m.type === 'baum' && m.amount > 0 && !burning.has(m.idx) && Math.hypot(m.x - n.x, m.z - n.z) < 2.6 && Math.random() < 0.35) ignite(m.idx); }
+    if(f.spread<=0){
+      f.spread=7;
+      const angle=wind.uTime.value*.026,strength=wind.uStrength.value;
+      for(const m of world.nodesNear('baum',n.x+.5,n.z+.5,4.8)){
+        if(burning.size>=10)break;
+        if(burning.has(m.idx))continue;
+        const dx=m.x-n.x,dz=m.z-n.z,dist=Math.hypot(dx,dz);
+        const alignment=(dx*Math.cos(angle)+dz*Math.sin(angle))/Math.max(.1,dist);
+        if(dist<2.6+strength*alignment&&Math.random()<(.32+.2*alignment)*(1-sky.rain*.87))ignite(m.idx);
+      }
+    }
     if (f.t <= 0) burnOut(i);
   }
 }
@@ -2403,7 +2441,10 @@ function renderGfx() {
 }
 function initMenus() {
  for(const b of document.querySelectorAll('[data-section]'))b.onclick=()=>showSection(b.dataset.section);
-  hub90(open50,book30);
+  pack100=backpack100(state,ITEMS,ITEM_ICONS,book30,()=>{for(const k in keys)keys[k]=false;});
+  const ring=wheel100();quick100=()=>{for(const k in keys)keys[k]=false;ring();};
+  hub90(open50,pack100.show,openLaptop100,quick100);
+  grab100(cv,camera,player,physics,()=>running&&!photo&&!mode&&!bp&&!places.kind&&!player.vehicle);
   $('goal').onclick=()=> $('goal').classList.toggle('mini');
   $('researchSearch').oninput=renderLuma; $('researchFilter').onchange=renderLuma;
   renderGfx();

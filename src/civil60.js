@@ -143,8 +143,8 @@ export function structures(v,dt){
    for(const t of under)t.load+=(o.load+mass)/under.length;
  }
 }
-export const utilityNames=['Steckdose','Lichtschalter','Küche','Dusche','Heizung','Aufzug','Wassertank','Drucklufttank','Industrie-PC'];
-export const utilities=[{kabel:2,kupfer:1},{kabel:1,ledmodul:1},{stahl:3,holz:3},{glas:2,rohrteil:2},{rohrteil:2,kohle:2},{motor:2,kabel:4,stahl:6},{glas:2,rohrteil:1},{stahl:3,rohrteil:2},{chip:2,ledmodul:1,kabel:2}];
+export const utilityNames=['Steckdose','Lichtschalter','Küche','Dusche','Heizung','Aufzug','Wassertank','Drucklufttank','Industrie-PC','Kühlschrank','Klimaanlage','Toilette','Sicherungskasten'];
+export const utilities=[{kabel:2,kupfer:1},{kabel:1,ledmodul:1},{stahl:3,holz:3},{glas:2,rohrteil:2},{rohrteil:2,kohle:2},{motor:2,kabel:4,stahl:6},{glas:2,rohrteil:1},{stahl:3,rohrteil:2},{chip:2,ledmodul:1,kabel:2},{stahl:3,kabel:1,motor:1},{motor:1,rohrteil:2,kabel:2},{stein:2,rohrteil:1},{kabel:2,kupfer:2}];
 export function device(s,p,id){
  const v=lab(s),q={x:p.pos.x+2*Math.cos(p.face),z:p.pos.z-2*Math.sin(p.face),y:p.pos.y};
  if(!utilities[id]||v.items.length>=160||v.items.some(o=>o.kind==='device'&&distance(o,q)<.8&&Math.abs(o.y-q.y)<1.8))return 'Mehr Platz nötig.';
@@ -160,7 +160,21 @@ export function useUnit(s,p,o,target){
  }
  if(o.unit===6){if(o.store>=8||!spend(s,{wasserkanne:1}))return 'Tank voll oder Wasser fehlt.';o.store++;return 'Wasser eingefüllt.';}
  if(o.unit===0){if(o.store>=360||!spend(s,{akkupack:1}))return 'Akku fehlt oder Speicher voll.';o.store+=180;return 'Strom für 180 Sekunden.';}
+ if(o.unit===12){o.active=!o.active;return o.active?'Sicherung ein':'Stromkreis getrennt';}
+ if(o.unit===11){
+   const tank=v.items.find(t=>t.unit===6&&t.store>=1&&(distance(t,o)<8||linked70(v,t,o,17)));
+   if(!tank)return 'Wassertank fehlt oder ist leer';
+   tank.store--;const drain=v.items.find(t=>t.kind==='filter'&&t.active&&linked70(v,o,t,18));
+   if(drain)drain.storage=Math.min(6,drain.storage+.8);
+   else if(s.journey.district?.soc)s.journey.district.soc.waste++;
+   return 'Gespült';
+ }
  if(!o.powered)return 'Geladene Steckdose im Umkreis von 8 m nötig.';
+ if(o.unit===9){
+   if(target==='take'){if(o.store<1)return 'Leer';o.store--;s.inv.nahrung=(s.inv.nahrung||0)+1;return 'Eine Nahrung entnommen';}
+   if(o.store>=24||!spend(s,{nahrung:1}))return 'Voll oder Nahrung fehlt';
+   o.store++;return 'Eingelagert';
+ }
  if(o.unit===2){
    if(!spend(s,{fleisch:1}))return 'Rohes Fleisch fehlt.';
    s.inv.braten=(s.inv.braten||0)+1;return 'Braten zubereitet.';
@@ -186,8 +200,15 @@ export function tick60(s,w,p,dt,sky,winter,fluid,fx){
  c.elapsed=(c.elapsed||0)+dt;
  const units=v.items.filter(o=>o.kind==='device');
  for(const o of units){
-   if(o.unit===0)o.store=Math.max(0,o.store-dt);
+   if(o.unit===0){
+     const load=units.filter(t=>t.powered&&t.active&&[4,9,10].includes(t.unit)&&distance(o,t)<8).length;
+     o.store=Math.max(0,o.store-dt*(1+load*.35));
+   }
    o.powered=o.unit===0?o.store>0:units.some(t=>t.unit===0&&t.store>0&&(distance(o,t)<8&&Math.abs(t.y-o.y)<5||linked70(v,t,o,19)));
+   if(o.unit!==12&&o.unit!==0&&units.some(t=>t.unit===12&&!t.active&&distance(t,o)<6))o.powered=false;
+   if(o.unit===9&&o.store>0&&!o.powered){
+     o.warm=(o.warm||0)+dt;if(o.warm>=120){o.warm=0;o.store--;}
+   }
    if(o.unit===5&&o.powered)o.lift+=Math.sign(o.level*3-o.lift)*Math.min(dt,Math.abs(o.level*3-o.lift));
    if(o.unit===7&&o.powered&&o.active)o.store=Math.min(10,o.store+dt*.35);
    if(o.unit===8&&o.active&&o.powered){
@@ -199,8 +220,9 @@ export function tick60(s,w,p,dt,sky,winter,fluid,fx){
  if(c.elapsed<1)return;
  c.elapsed-=1;
  structures(v,1);
+ const cooler=units.some(t=>t.unit===10&&t.active&&t.powered&&distance(t,p)<5);
  const heater=units.some(t=>t.unit===4&&t.active&&t.powered&&distance(t,p)<5);
- c.temp=Math.round(19-26*winter-.12*p.y-6*sky.rain+6*Math.cos((sky.hour-14)*Math.PI/12)+(heater?15:0)+60*(fluid?.heatAt(p.x,p.z)||0));
+ c.temp=Math.round(19-26*winter-.12*p.y-6*sky.rain+6*Math.cos((sky.hour-14)*Math.PI/12)+(heater?15:0)-(cooler?9:0)+60*(fluid?.heatAt(p.x,p.z)||0));
  c.wet=Math.max(0,Math.min(1,(c.wet||0)+(sky.rain>.2?.1:heater?-.18:-.025)));
  if(!c.left&&c.hazards&&v.clock>0&&Math.floor(v.clock)%420===0){c.left=18;c.event=['Ausbruch','Seebeben','Erdrutsch'][Math.floor(v.clock/420)%3];}
  if(c.left>0){

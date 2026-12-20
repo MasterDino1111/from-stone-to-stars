@@ -11,7 +11,8 @@ import {panels} from './panel60.js';
 import {utilityNames} from './civil60.js';
 let page=0;
 export function atelier(s,w,p,fluid,commit,studio,garage,watch,cellar,visit,space=false){
- if(space)page=5;
+ if(space===true)page=5;
+ else if(Number.isInteger(space)&&space>=0&&space<=8)page=space;
  const v=lab(s),d=s.journey.district,el=document.createElement('dialog');
  el.id='atelier50';el.innerHTML='<header><strong>Weltlabor</strong><small>F10</small><button aria-label="Schliessen">×</button></header><nav></nav><section></section><footer>Du baust 3 m vor dir. Mit E bedienst du Bauteile.</footer>';
  document.body.append(el);
@@ -199,7 +200,18 @@ export function atelier(s,w,p,fluid,commit,studio,garage,watch,cellar,visit,spac
        btn('Warten',()=>{if(!o.wear)return 'Wie neu';if(!spend(s,{schraube:1}))return 'Schraube fehlt';o.wear=0;return 'Gewartet';});
      }
      if(['cafe','shop'].includes(o.kind))for(const k of ['nahrung','braten'])btn('+ 5 '+(k==='braten'?'Braten':'Nahrung'),()=>{if(!spend(s,{[k]:5}))return 'Vorrat fehlt';o.storage+=5;return 'Aufgefüllt';});
-     if(distance(p.pos,o)<12)btn('Abbauen',()=>{v.items.splice(v.items.indexOf(o),1);for(const t of v.items)if(t.to===o.id)delete t.to;return 'Entfernt · kein Material zurück';});
+     if(o.paid100&&o.kind==='rig'&&distance(p.pos,o)<12){
+       btn('Zerlegen',()=>{
+         if(o.running||o.active)return 'Zuerst stoppen';
+         const ratio=1-Math.min(100,o.wear||0)/200,refund={};
+         for(const [k,n] of Object.entries(o.paid100)){
+           const count=Math.floor(n*ratio+.5);if(!count)continue;
+           refund[k]=count;s.inv[k]=(s.inv[k]||0)+count;
+         }
+         delete o.paid100;v.items.splice(v.items.indexOf(o),1);
+         return 'Zurückgewonnen · '+cost50(refund);
+       });
+     }else if(distance(p.pos,o)<12)btn('Abbauen',()=>{v.items.splice(v.items.indexOf(o),1);for(const t of v.items)if(t.to===o.id)delete t.to;return 'Entfernt · kein Material zurück';});
    }
    if(page===8)panel70({s,p,w,v,card,btn,field});
    if(page===4)mobility70({s,p,w,v,card,btn,field,el});
