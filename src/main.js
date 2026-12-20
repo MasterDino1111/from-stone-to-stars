@@ -38,6 +38,7 @@ import {fleet,fly,spin} from './fleet.js';
 import {drive40,drawRear} from './drive40.js';
 import {transport} from './traffic41.js';
 import {resumeCity} from './civic41.js';
+import {civ,tick60,catchUp} from './civil60.js';
 import {atelier} from './atelier50.js';
 import {draw50} from './build50.js';
 import {solid50,floor50,distance,step50} from './world50.js';
@@ -319,6 +320,7 @@ function genWorld() {
     if(body){body.position.y=b.y+(b.def.slab?-.07:b.def.block?WALL_H/8:b.def.kind==='floor'?.06:.7);body.aabbNeedsUpdate=true;}
   };
   world.onPlace = (b, loading) => {
+    if(b.type==='strasse')for(let i=-2;i<=2;i++)for(let j=-2;j<=2;j++)nature.clearTile(b.x+i,b.z+j);
     const s = b.def.size;
     if (b.type === 'meiler') meilerFx.set(b.id, new MeilerFx(scene, b, particles, sound));
     addChute(b, world);
@@ -339,6 +341,10 @@ function genWorld() {
     const cx = n.x + .5, cz = n.z + .5, cy = height(cx, cz);
     if (n.type === 'baum') {
       const away = new THREE.Vector3(cx - player.pos.x, 0, cz - player.pos.z).normalize();
+      if(!coop.isGuest&&state.journey.world50?.six?.hazards)for(let i=1;i<5;i++){
+        const hit=world.at(Math.floor(cx+i*away.x),Math.floor(cz+i*away.z));
+        if(hit&&!hit.def.walk){hit.broken=true;hostEv({a:'broken',id:hit.id});break;}
+      }
       const axis = new THREE.Vector3(away.z, 0, -away.x);  // fall away from the player
       anims.push(treeFall(n, axis)); setTimeout(() => sound.treefall(cx, cy, cz), 0);
       particles.leaves(cx, cy + 2.5, cz, 18, n.model === 'kiefer' ? '#4F8F55' : '#86B957');
@@ -448,7 +454,7 @@ function updatePlayer(dt) {
     const s = Math.sin(cam.yaw), c = Math.cos(cam.yaw);
     const dx = fx * c + fz * s, dz = -fx * s + fz * c;
     const wet = fleet[player.vehicle]?(player.factor||fleet[player.vehicle][2]):player.vehicle==='bootshaus'?(player.factor||1.55):!places?.kind && !frozen36(player.pos.x,player.pos.z) && surface42(player.pos.x,player.pos.z)>height(player.pos.x,player.pos.z)+.08 && !world.deckAt(player.pos.x, player.pos.z) ? 0.5 : 1;
-    player.sprint = (keys.touchSprint || (settings.sprintToggle ? sprintOn : keys.ShiftLeft)) && stamina > 0.05 && !photo && (!settings.hunger || satiety > .18); player.snowSlow=Math.max(0,(player.snowSlow||0)-dt);const sp = (player.snowSlow?1.4:player.sprint ? 8.8 : 5.2) * (.35+.65*player.drive) * wet * (player.eff40||1) * dt / (1+(state.journey.trailers?.[player.garage?.id]?.n||0)/100) * (settings.hunger && satiety < .18 ? .72 : 1) * (world.at(Math.floor(player.pos.x), Math.floor(player.pos.z))?.type === 'strasse' ? 1.35 : 1);
+    player.sprint = (keys.touchSprint || (settings.sprintToggle ? sprintOn : keys.ShiftLeft)) && stamina > 0.05 && !photo && (!settings.hunger || satiety > .18); player.snowSlow=Math.max(0,(player.snowSlow||0)-dt);const sp = (player.snowSlow?1.4:player.sprint ? 8.8 : 5.2) * (.35+.65*player.drive) * wet * (player.eff40||1) * dt / (1+(state.journey.trailers?.[player.garage?.id]?.n||0)/100) * (settings.hunger && satiety < .18 ? .72 : 1) * (world.street60?.cells.has(Math.floor(player.pos.x)+','+Math.floor(player.pos.z)) ? 1.35 : 1);
     // Limit the travel per stair update so sprinting cannot skip three risers.
     const ahead=world.at(Math.floor(player.pos.x+dx*sp),Math.floor(player.pos.z+dz*sp));
     const travel=!places?.kind&&ahead?.def.stairs!=null?Math.min(sp,.32):sp;
@@ -545,15 +551,25 @@ function updatePlayer(dt) {
     player.body.rotation.z=.12;
   }
   // footsteps on each half stride
+  if(grounded&&!wet&&!player.vehicle&&!places.kind&&!player.emote&&!player.rest50){
+    const p=player.pos,dx=Math.cos(player.face)*.21,dz=-Math.sin(player.face)*.21;
+    const foot=(leg,sign)=>{
+      const x=p.x+dx*sign,z=p.z+dz*sign;
+      const y=Math.max(world.surface(x,z,p.y),floor50(state.journey.world50,x,z,p.y));
+      leg.scale.y=THREE.MathUtils.damp(leg.scale.y,1-THREE.MathUtils.clamp((y-p.y)*.84,-.13,.28),14,dt);
+    };
+    foot(player.legL,1);foot(player.legR,-1);
+  }else if(player.legL)player.legL.scale.y=player.legR.scale.y=1;
   const stepIdx = Math.floor(player.walk / Math.PI);
-  if (moving && grounded && !deep && stepIdx !== player.lastStep) { player.lastStep = stepIdx; sound.step(player.pos.x, player.pos.y, player.pos.z, wet);
+  if (moving && grounded && !deep && stepIdx !== player.lastStep) {
+    if(!coop.isGuest&&state.journey.world50?.six){const c=civ(state);c.dirt=Math.min(1,(c.dirt||0)+(sky.rain>.2?.015:.002));} player.lastStep = stepIdx; sound.step(player.pos.x, player.pos.y, player.pos.z, wet);
     const hh = height(player.pos.x, player.pos.z); if (player.sprint) particles.dust(player.pos.x, player.pos.y, player.pos.z, 2); if (!places?.kind && (!wet && hh < 0.4 || (sky.rain>.35&&hh<2) || player.pos.z< -61 || seasonInfo.winter > 0.5)) pfx?.footprint(player.pos.x, hh, player.pos.z, player.face, stepIdx % 2);
     if (wet) particles.splash(player.pos.x, player.pos.z, 5, 0.4); }
   if (grounded && player.vy === 0 && player.wasAir) { player.wasAir = false; sound.step(player.pos.x, player.pos.y, player.pos.z, wet); particles.dust(player.pos.x, player.pos.y, player.pos.z, 5); }
   if (!grounded) player.wasAir = true;
   // headlamp at night
   const first=cam.dist===0&&!photo&&!camOverride;
-  showGloves(first&&!player.vehicle&&!player.passenger,player,dt,cam.pitch);
+  showGloves(first&&!player.passenger&&(!player.vehicle||player.vehicle==='rover'),player,dt,cam.pitch,state.journey.world50?.six);
   if(first)player.face=cam.yaw+Math.PI/2;
   const fwd = new THREE.Vector3(Math.cos(player.face), 0, -Math.sin(player.face));
   headlamp.position.set(player.pos.x, player.pos.y + 1.6, player.pos.z).addScaledVector(fwd, 0.25);
@@ -651,7 +667,7 @@ $('open37').onclick=()=>{
 function openGarage37(){
  const dist=b=>Math.hypot(b.x+.5-player.pos.x,b.z+.5-player.pos.z);
  const b=world.buildings.filter(b=>supported.includes(b.type)&&dist(b)<4).sort((a,b)=>dist(a)-dist(b))[0];
- if(!b||player.vehicle||places?.kind)return toast('Stell dich neben ein Elektroauto, Flugzeug oder Bootshaus.');
+ if(!b||player.vehicle||places?.kind)return toast('Neben Rover, Schiene, Helikopter, Flugzeug oder Bootshaus stellen.');
  for(const k in keys)keys[k]=false;
  garage(b,state,act);
 }
@@ -680,7 +696,7 @@ function open50(){
  if(coop.isGuest)return toast('Die Spielleitung verwaltet das Weltlabor.');
  for(const k in keys)keys[k]=false;
  district(state);
- atelier(state,world,player,v24,()=>{dirty=true;renderInv();v10.renderMoney();queueSave();sendInv(true);},openStudio,openGarage37);
+ atelier(state,world,player,v24,()=>{dirty=true;renderInv();v10.renderMoney();queueSave();sendInv(true);},openStudio,openGarage37,b=>{watch36={b,rig:true,until:performance.now()+8000};toast('Roboterkamera · Bewegen zum Beenden');});
 }
 function openStudio(b){
  if(!running)return;
@@ -1049,7 +1065,7 @@ function findTarget() {
 function interact(t = target) {
   if(!places?.kind&&!player.vehicle&&!mode&&state.journey.world50){
     if(player.rest50){player.rest50=null;player.emote=null;return;}
-    const o=state.journey.world50.items.filter(a=>[4,5,6,8,9,10,12].includes(a.shape)&&distance(player.pos,a)<2.15&&Math.abs(player.pos.y-a.y)<2).sort((a,b)=>distance(player.pos,a)-distance(player.pos,b))[0];
+    const o=state.journey.world50.items.filter(a=>a.kind==='part'&&!a.ruin&&[4,5,6,8,9,10,12].includes(a.shape)&&distance(player.pos,a)<2.15&&Math.abs(player.pos.y-a.y)<2).sort((a,b)=>distance(player.pos,a)-distance(player.pos,b))[0];
     if(o){
       if(o.shape===9){player.ladder50=o;return;}
       if(o.shape===8||o.shape===10){player.rest50=o;player.pos.set(o.x,o.y,o.z);player.face=o.a; if(o.shape===8)doEmote('sit');return;}
@@ -1669,6 +1685,30 @@ function lightningStrike() {
   particles.sparks(n.x + .5, height(n.x + .5, n.z + .5) + 3, n.z + .5, 40);
   toast('Ein Blitz hat einen Baum getroffen! Lauf hin und drück E zum Löschen.', true);
 }
+const events60={
+  warn:t=>toast('⚠ '+t+' · höheres Gelände aufsuchen',true),
+  steam:o=>particles.smoke(o.x,o.y+1.5,o.z,.38),
+  ash:()=>{
+    const y=height(37,84)+3;
+    particles.emit('glow',12,{x:37,y,z:84},()=>({vx:Math.random()*7-3.5,vz:Math.random()*7-3.5,vy:9+Math.random()*8,g:10,life:3,size:.29,r:1,gg:.25,b:.025,ground:true}));
+    particles.smoke(37,y,84,.8,12);
+    particles.emit('soft',38,{},()=>({x:37+Math.random()*18-9,y:y+9+Math.random()*4,z:84+Math.random()*18-9,vx:1.5,vy:-2.4,vz:.4,g:.6,life:6,size:.072,r:.28,gg:.23,b:.2,a:.8}));
+  },
+  slide:()=>{
+    const {x,z}=player.pos;
+    let best=.25,point;
+    for(let a=Math.round(x)-9;a<x+9;a++)for(let b=Math.round(z)-9;b<z+9;b++){
+      const drop=height(a,b)-height(a+1,b);
+      if(drop>best&&Math.abs(a)<507&&Math.abs(b)<507&&!world.at(a,b)&&!world.at(a+1,b)){point=[a,b];best=drop;}
+    }
+    if(point){
+      const [x,z]=point;
+      for(const [a,s] of [[x,-1],[x+1,1]]){
+        const q={x:a,z,s,p:2};v10?.remoteDig(q);hostEv({a:'dig',...q});particles.dust(a,height(a,z),z,22);
+      }
+    }
+  }
+};
 let erosionTime=0;
 function hostHazards(dt) {
   // Heavy rain erodes unbuilt banks, leaving foundations and existing excavations intact.
@@ -1682,7 +1722,8 @@ function hostHazards(dt) {
   }
   // flood: long heavy rain lets the river rise
   if (sky.rain > 0.8) floodHold += dt; else floodHold = Math.max(0, floodHold - dt * 2);
-  const target = floodHold > 35 ? 0.42 : 0;
+  const disaster=state.journey.world50?.six;
+  const target = disaster?.event==='Seebeben'&&disaster.left>0?2.5*Math.sin(Math.PI*disaster.left/18):floodHold > 35 ? 0.42 : 0;
   world.floodLevel += (target - world.floodLevel) * Math.min(1, dt * 0.05);
   if (world.floodLevel > 0.15 && !floodWarned) { floodWarned = true; toast('Hochwasser! Gebäude am Fluss stehen still, bis das Wasser sinkt.', true); }
   if (world.floodLevel < 0.05) floodWarned = false;
@@ -2057,6 +2098,8 @@ function applyEv(e) {
   if(e.a==='land34'&&Array.isArray(e.pts)&&e.pts.length>0&&e.pts.length<=72&&e.pts.every(t=>Array.isArray(t)&&t.length===3&&t.every(Number.isFinite)&&t.slice(0,2).every(n=>Number.isInteger(n)&&Math.abs(n)<=490)&&Math.abs(t[2])<100)){
     terraform(e.pts,v10,nature);world.rebuildReservoirs();return;
   }
+  if(e.a==='pour60'&&coop.isGuest){v24?.remotePour(e.x,e.z,e.fluid);return;}
+  if(e.a==='eruption60'&&coop.isGuest){v24?.erupt();return;}
   if(e.a==='erosion'){v10?.erosion(e.x,e.z);return;}
   if(e.a==='refresh'&&e.to===coop.id)stamina=1;
   if (e.a === 'dig') { if (e.by !== coop.id) v10?.remoteDig(e); return; }
@@ -2436,6 +2479,17 @@ function frame(dt, time, draw = true) {
     if (goalView !== null && (goalViewT -= dt) <= 0) { goalView = null; renderGoal(); }
     safe(() => { winterT -= dt; if (winterT <= 0 && world) { winterT = 1;
       if(seasonInfo.winter>.6&&!places?.kind&&!player.swimming&&Math.random()<.5)particles.smoke?.(player.pos.x+.36*Math.cos(player.face),player.pos.y+1.53,player.pos.z-.36*Math.sin(player.face),.17);
+      const weather60=state.journey.world50?.six;
+      if(weather60&&player.obj){
+        player.obj.traverse(part=>{
+          if(part.userData.cbase?.ch!=='main'||!part.material?.color)return;
+          const mat=part.material,old=part.userData.weather60;
+          const base=old&&old.tinted.equals(mat.color)?old.base:mat.color.clone();
+          mat.color.copy(base).multiplyScalar(1-.16*(weather60.wet||0)).lerp(new THREE.Color(0x745138),.45*(weather60.dirt||0));
+          mat.roughness=Math.max(.12,part.userData.cbase.r-.4*(weather60.wet||0));
+          part.userData.weather60={base,tinted:mat.color.clone()};
+        });
+      }
       const snowy = (state.journey.world50?.snow??seasonInfo.winter) > 0.45; if (snowy !== snowOn) { snowOn = snowy; for (const b of world.buildings) b.obj.traverse(o => { if (o.name === 'snow') o.visible = snowy; }); }
       if (!coop.isGuest && !places?.kind && seasonInfo.winter > 0.4 && sky.rain > 0.6 && Math.random() < 0.012) { const roofs = world.buildings.filter(b => !b.broken && (b.def.hollow || b.def.roof&&b.unsupported));
         const b = roofs[Math.floor(Math.random() * roofs.length)]; if (b) { b.broken = true; hostEv({ a: 'broken', id: b.id }); toast(`❄️ Der Wintersturm hat das Dach von ${b.def.name} beschädigt! Deine Dorfbewohner kommen zum Reparieren.`, true); } } } });
@@ -2468,6 +2522,17 @@ function frame(dt, time, draw = true) {
       if(!coop.isGuest){
         businessTick(state,world,villagers.list,systemTick);
         step50(state,world,player.pos,systemTick,sky,seasonInfo.winter,v24);
+        if(!places.kind){
+          const changed=state.journey.world50?.six?.months;
+          tick60(state,world,player.pos,systemTick,sky,seasonInfo.winter,v24,events60);
+          world.conveyor60=state.journey.world50.six;
+          if(changed!==world.conveyor60.months){dirty=true;v10?.renderMoney();}
+          if(world.conveyor60.hazards&&world.conveyor60.left>0){
+            for(const tree of world.nodesNear('baum',37,84,24)){
+              if(tree.amount>0&&v24?.heatAt(tree.x,tree.z)>.3)ignite(tree.idx);
+            }
+          }
+        }
         if(probeTick(state,systemTick)){toast('Sonde zurück · 3 Gold gewonnen');renderInv();dirty=true;}
         if(coop.isHost)for(const peer of coop.peers.values()){
           const q=peer.pos;if(q?.vehicle&&q.garage&&q.garage!==player.garage?.id)drivePower(state.journey.drives?.[q.garage],systemTick,Math.min(1,Math.max(0,+q.speed||0)));
@@ -2564,10 +2629,14 @@ function frame(dt, time, draw = true) {
       if(running&&world)factoryBatches.begin(world);
       if(watch36){
         const {b,until}=watch36;
-        if(!running||performance.now()>until||player.speed>.08||places.kind||world.byId(b.id)!==b||b.broken||b.paused||!world.hasElec(b))watch36=null;
+        if(!running||performance.now()>until||player.speed>.08||places.kind||(watch36.rig?!state.journey.world50?.items.includes(b)||!b.active:world.byId(b.id)!==b||b.broken||b.paused||!world.hasElec(b)))watch36=null;
         else {
           const [x,z]=DIRS[b.rot];lens36.aspect=camera.aspect;lens36.updateProjectionMatrix();
-          lens36.position.set(b.x+.5,b.y+2.5,b.z+.5);lens36.lookAt(b.x+.5+x*6,b.y+.6,b.z+.5+z*6);
+          if(watch36.rig){
+            const offset=b.stride||0;
+            lens36.position.set(b.x+x*(offset+.35),b.y+1.64,b.z+z*(offset+.35));
+            lens36.lookAt(b.x+x*6,b.y+.8,b.z+z*6);
+          }else {lens36.position.set(b.x+.5,b.y+2.5,b.z+.5);lens36.lookAt(b.x+.5+x*6,b.y+.6,b.z+.5+z*6);}
         }
       }
       renderer.render(scene,watch36?lens36:camera);if(running&&!watch36)drawRear(renderer,scene,player);
@@ -2585,7 +2654,8 @@ function loop() {
   requestAnimationFrame(loop);
   const elapsed=clock.getDelta(),dt = Math.min(elapsed, 0.05), time = clock.elapsedTime;
   if(running&&settings.adaptive&&!document.hidden){
-    const ratio=renderer.getPixelRatio(),next=qualityMonitor.sample(elapsed,ratio,Math.min(devicePixelRatio,settings.res,navigator.maxTouchPoints?1.5:2));
+    const cap=coop.peers.size>2?1.25:navigator.maxTouchPoints?1.5:2;
+    const ratio=renderer.getPixelRatio(),next=qualityMonitor.sample(elapsed,ratio,Math.min(devicePixelRatio,settings.res,cap));
     if(Math.abs(next-ratio)>.001)renderer.setPixelRatio(next);
   }
   lastFrameSeconds=elapsed;frame(dt, time);
@@ -2638,7 +2708,7 @@ async function boot() {
     if (save.time) sky.time = save.time;
     for (const b of state.blocks || []) { try { registerBlock(b, addModel); } catch (e) { reportErr(e); } }
     world.load(save.world || {});applyLines(world,state);indexSites(world,state.journey.district);
-    resumeCity(state,world,save);v10?.renderMoney();
+    resumeCity(state,world,save);catchUp(state,save.civicTime);v10?.renderMoney();
     player.pos.y=Math.max(world.surface(player.pos.x,player.pos.z,save.feetY??-Infinity),waterFloor(player.pos.x,player.pos.z));
     $('play').textContent = 'Weiterspielen';
   } else $('play').textContent = 'Spielen';
@@ -2666,7 +2736,7 @@ async function boot() {
   import('./v25.js').then(m => { v25 = m.createV25({ coop,player, state, toast, sound, addModel, scene, particles, give: (k, n) => give(k, n, false), renderInv: () => renderInv(), itemIcon: k => ITEM_ICONS[k] || '•', refreshBuildMenu: () => renderBar(),
     get world() { return world; }, get places() { return places; }, getMode: () => mode, markDirty: () => { dirty = true; },
     spendItem: (k, n) => { if (coop.isGuest) coop.send('act', { a: { a: 'spend', k, n } }); state.inv[k] = Math.max(0, state.inv[k] - n); renderInv(); dirty = true; } }); }).catch(reportErr);
-  import('./v24.js').then(m => { v24 = m.createV24({ scene, water,blocked,player, state, toast, give, sound, particles, sky, coop, v10, fade,
+  import('./v24.js').then(m => { v24 = m.createV24({ scene, water,blocked,hostEv,player, state, toast, give, sound, particles, sky, coop, v10, fade,
     get world() { return world; }, get places() { return places; }, getMode: () => mode, refreshMesh: (...a) => v10.refreshMesh(...a),
     earn: n => v10.earn(n), markDirty: () => { dirty = true; }, setCamOverride: f => { camOverride = f; },
     breakBuilding: b => { b.broken = true; hostEv({ a: 'broken', id: b.id }); },

@@ -1,9 +1,9 @@
 import * as T from 'three';
-import {height,region,basalt50,DIGW,HALF_N} from './terrain.js';
+import {height,height0,region} from './terrain.js';
 import {validEdge} from './hydro42.js';
 
 // Each flow transfers both volume and heat. No cell can spend incoming melt twice.
-export function magmaStep(L,H,vents,W,width,bed,sea,rain,solid){
+export function magmaStep(L,H,vents,W,width,bed,sea,rain,solid,heated=()=>false){
  const dv=new Map(),energy=new Map(),dirs=[1,-1,width,-width];
  const add=(o,v,t)=>{dv.set(o,(dv.get(o)||0)+v);energy.set(o,(energy.get(o)||0)+v*t);};
  for(const o of vents){
@@ -29,7 +29,7 @@ export function magmaStep(L,H,vents,W,width,bed,sea,rain,solid){
    const quench=seaWet?v:Math.min(v,water*2);
    let temp=(d*(H.get(o)??.86)+(energy.get(o)||0))/v;
    temp=Math.min(1,temp-(.0012+.003*rain)/(.25+Math.min(1,v)));
-   if(vents.has(o))temp=1;
+   if(vents.has(o)||heated(o)&&v>.045)temp=1;
    const crust=temp<=.18||v<.002?v:quench;
    if(crust>0){
      if(quench>0){
@@ -49,14 +49,20 @@ export function magmaMaterial(){
    vertexShader:`varying vec3 world;varying vec3 data;uniform float clock;
    void main(){
      vec4 p=modelMatrix*vec4(position,1.);data=color;
-     p.y+=.023*color.r*sin(p.x*3.1+clock*1.8)*cos(p.z*2.+clock*.94);
+     p.y+=min(.065,color.g*.18)*color.r*sin(p.x*3.1+clock*1.8)*cos(p.z*2.+clock*.94);
      world=p.xyz;gl_Position=projectionMatrix*viewMatrix*p;
    }`,
    fragmentShader:`varying vec3 world;varying vec3 data;uniform float clock;
    vec2 rand(vec2 p){vec3 q=fract(p.xyx*vec3(.1031,.1030,.0973));q+=dot(q,q.yzx+33.33);return fract((q.xx+q.yz)*q.zy);}
    void main(){
-     if(data.b>.5&&distance(world.xz,vec2(37.,84.))>3.87)discard;
-     float t=clock*.32;vec2 p=world.xz*1.43;
+
+     float t=clock*.43;vec2 p=world.xz*1.16;
+     vec3 normal=normalize(cross(dFdx(world),dFdy(world)));
+     vec2 downhill=normal.xz*sign(normal.y);
+     p+=.37*downhill*sin(1.2*t-world.y*1.4);
+     p.y+=.68*world.y-.37*t;
+     p+=.29*vec2(sin(2.4*p.y+t+sin(p.x)),cos(2.7*p.x-t+sin(p.y)));
+
      float swirl=sin(p.x*2.3+cos(p.y*1.7+t))+sin(p.y*2.75-t)+.41*sin(dot(p,vec2(5.6,-6.1))+t);
      p+=.073*vec2(swirl,sin(3.*p.x+t+swirl));
      p+=.24*vec2(sin(p.y*1.8+t),cos(p.x*2.2-t))+.19*vec2(t,-t);
@@ -69,55 +75,77 @@ export function magmaMaterial(){
      float gap=sqrt(b)-sqrt(a);
      float cracks=1.-smoothstep(.005,.029+heat*.21,gap);
      float sparks=sin(world.x*7.+world.z*9.+t*5.)*.5+.5;
-     float mixHeat=clamp(cracks*.71+heat*.5+data.g*.1-.18+sparks*.065,0.,1.)*smoothstep(.15,.66,heat);
+     float mixHeat=clamp(cracks*.57+heat*.57+data.g*.23-.19+sparks*.11,0.,1.)*smoothstep(.15,.66,heat);
      vec3 rock=mix(vec3(.022,.014,.023),vec3(.12,.039,.035),a+sparks*.14);
      vec3 melt=mix(vec3(.55,.018,.001),vec3(1.,.28,.008),smoothstep(.24,.86,mixHeat));
      melt=mix(melt,vec3(1.,.69,.18),smoothstep(.81,1.,mixHeat));
-     gl_FragColor=vec4(mix(rock,melt,smoothstep(.14,.55,mixHeat)),1.);
+     gl_FragColor=vec4(mix(rock,melt,smoothstep(.19,.69,mixHeat)),1.);
    }`
  });
 }
-// The volcanic rim is terrain. A single pool follows the nearest active crater.
+// A saved excavation changes the bed, never the amount of melt seeded on migration.
+export const hotBasin=(x,z)=>Math.hypot(x-37,z-84)<3.84;
+export function seedBasin(l,h,index,rock){
+ for(let z=80;z<=88;z++)for(let x=33;x<=41;x++){
+   const o=index(x,z),d=7.76-height0(x,z);
+   if(hotBasin(x,z)&&d>.01&&!rock.has(o)){l.set(o,d);h.set(o,1);}
+ }
+}
+// The outer volcanoes are outside the editable island. Simulate the nearest basin
+// on its own metre grid. The mesh uses the same split triangles as the terrain.
 export function crater(scene,mat){
- const g=new T.CircleGeometry(12,72).rotateX(-Math.PI/2);
- const colors=new Float32Array(g.attributes.position.count*3);
- for(let i=0;i<colors.length;i+=3)colors.set(i?[.62,.18,0]:[1,1,0],i);
- g.setAttribute('color',new T.BufferAttribute(colors,3));
+ const N=35,R=17,count=N*N;
+ const g=new T.PlaneGeometry(2*R,2*R,N-1,N-1).rotateX(-Math.PI/2);
+ const col=new T.BufferAttribute(new Float32Array(count*3),3);g.setAttribute('color',col);
  const pool=new T.Mesh(g,mat),light=new T.PointLight(0xff5212,0,17);
- const floor=new T.PlaneGeometry(8,8,32,32).rotateX(-Math.PI/2),home=new T.Mesh(floor,mat);
- home.position.set(37,8.28,84);
- const paint=new T.BufferAttribute(new Float32Array(floor.attributes.position.count*3),3);
- floor.setAttribute('color',paint);let last=-1;
- home.visible=pool.visible=false;scene.add(home,pool,light);
- return (p,sky,time,near)=>{
-   if(!p){home.visible=pool.visible=false;light.intensity=0;return;}
-   mat.uniforms.clock.value=time;
+ const rim=new T.InstancedMesh(new T.DodecahedronGeometry(.5),new T.MeshStandardMaterial({color:0x503937,roughness:.91,flatShading:true}),48);
+ const o=new T.Object3D();rim.castShadow=true;rim.frustumCulled=false;
+ pool.visible=rim.visible=false;pool.frustumCulled=false;scene.add(pool,rim,light);
+ const bed=new Float32Array(count),l=new Map(),h=new Map(),empty=new Set(),dry=new Map();
+ let cx,cz,elapsed=0,next=0;
+ return (p,sky,time,near,dt)=>{
+   if(!p){rim.visible=pool.visible=false;light.intensity=0;return false;}
+   mat.uniforms.clock.value=time;light.intensity=0;
+   rim.visible=Math.hypot(p.x-37,p.z-84)<75;
+   if(rim.visible){
+     for(let i=0;i<48;i++){
+       const a=i*2.4,r=4.33+.32*Math.sin(i),x=37+Math.cos(a)*r,z=84+Math.sin(a)*r;
+       const y=height(x,z),s=.65+.2*Math.sin(i*7);
+       o.position.set(x,y+.05,z);o.rotation.set(i,.4*i,i*.28);
+       o.scale.set(s,s*.94,s);o.updateMatrix();rim.setMatrixAt(i,o.matrix);
+     }
+     rim.instanceMatrix.needsUpdate=true;
+   }
    const x=(Math.floor(p.x/192)+.5)*192,z=(Math.floor(p.z/192)+.5)*192;
    const r=Math.hypot(x-p.x,z-p.z);
-   pool.visible=r<93&&region(x,z)==='Vulkan'&&region(p.x,p.z)==='Vulkan';
-   light.intensity=0;
-   const range=Math.hypot(p.x-37,p.z-84);
-   home.visible=range<108;
-   if(home.visible){
-     if(last!==basalt50.size){
-       last=basalt50.size;
-       for(let i=0;i<paint.count;i++){
-         const a=floor.attributes.position.getX(i),b=floor.attributes.position.getZ(i);
-         const cold=basalt50.has((Math.round(b)+84+HALF_N)*DIGW+Math.round(a)+37+HALF_N);
-         paint.setXYZ(i,cold?.025:1-.075*Math.hypot(a,b),.75,1);
-       }
-       paint.needsUpdate=true;
-     }
-     if(range<14){light.position.set(37,9,84);light.intensity=34+6*Math.sin(time*4);}
-     if(range<3.79&&p.y<8.42&&p.y>7.79&&!basalt50.has((Math.round(p.z)+HALF_N)*DIGW+Math.round(p.x)+HALF_N))return true;
-   }
+   pool.visible=r<95&&region(x,z)==='Vulkan'&&region(p.x,p.z)==='Vulkan';
    if(pool.visible){
-     const erupt=sky.time%90<11,y=height(x,z)+5.2+(erupt?1.2:0)+.11*Math.sin(time);
-     pool.position.set(x,y,z);
-     if(r<19){light.position.set(x,y+2,z);light.intensity=75+9*Math.sin(7*time);}
-     if(r<12&&height(p.x,p.z)<y&&p.y<y+.16)return true;
+     if(cx!==x||cz!==z){
+       cx=x;cz=z;pool.position.set(x,0,z);l.clear();h.clear();elapsed=.1;
+       const level=height(x,z)+4.9;
+       for(let i=0;i<count;i++){
+         const u=i%N-R,v=Math.floor(i/N)-R;
+         bed[i]=height(x+u,z+v);
+         if(Math.hypot(u,v)<10&&bed[i]<level){l.set(i,level-bed[i]);h.set(i,1);}
+       }
+     }
+     elapsed+=dt;
+     if(elapsed>=.1){
+       elapsed%=.1;
+       const mid=R*N+R;
+       if(sky.time%90<11&&time>=next&&(l.get(mid)||0)<7){l.set(mid,(l.get(mid)||0)+.55);next=time+.55;}
+       magmaStep(l,h,empty,dry,N,i=>bed[i],()=>false,sky.rain||0,()=>{},()=>true);
+       for(let i=0;i<count;i++){
+         const d=l.get(i)||0;
+         g.attributes.position.setY(i,bed[i]+(d>.005?d:-.15));col.setXYZ(i,h.get(i)||0,Math.min(1,d),0);
+       }
+       col.needsUpdate=g.attributes.position.needsUpdate=true;
+     }
+     if(r<19){light.position.set(x,height(x,z)+6,z);light.intensity=70+10*Math.sin(time*7);}
+     const j=(Math.round(p.z-z)+R)*N+Math.round(p.x-x)+R;
+     if(r<R&&l.get(j)>.02&&p.y<bed[j]+l.get(j)+.15)return true;
    }
-   if(near){light.position.set(near.x,near.y+.55,near.z);light.intensity=near.hot*(10+1.4*Math.sin(5*time));}
+   if(near){light.position.set(near.x,near.y+.55,near.z);light.intensity=near.hot*(14+2*Math.sin(5*time));}
    return false;
  };
 }

@@ -51,6 +51,13 @@ export function chassis(id,box,bake){
      }
    }
  }
+ if(id==='rover'){
+   g.scale.set(1.58,1.19,1.44);
+   for(const s of [-1,1]){
+     b(ink,-.04,.84,s*.28,.48,.16,.34);
+     b(ink,-.28,1,s*.28,.13,.45,.34);
+   }
+ }
  return bake(g);
 }
 export function spin(g,dt){

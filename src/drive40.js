@@ -48,14 +48,23 @@ export function drive40(scene,s,p,dt,t,sound,guest,hidden){
  const tuning=s.journey.world50?.tuning,ratio=[1,.83,1.18][tuning?.gear||0],damping=[1,.6,1.2][tuning?.spring||0];
  const gear=Math.min(5,1+Math.floor(p.speed*4/ratio));
  p.dash50=' · G'+gear+' · '+Math.round(f.charge)+'% ⚡ · '+Math.round(100-f.wear)+'% 🛠';
+ if(!guest){
+   f.temp=Math.max(18,(f.temp||20)+dt*(p.speed*(p.sprint?5:2.6)*ratio-((f.temp||20)-18)*.045));
+   f.tyre=Math.min(100,(f.tyre||0)+dt*p.speed*.041);
+   f.dirt=Math.min(100,(f.dirt||0)+dt*p.speed*.3);
+   if(f.tyre>=100)f.flat=true;
+ }
+ if(f.flat)p.dash50+=' · Platten';
+ if(f.temp>98)p.dash50+=' · Überhitzt';
+ p.grime60=f.dirt;p.steer60=Math.atan2(p.rollX||0,-(p.rollZ||0)||.001);
  const hit=p.crash50;p.crash50=false;
  if(!guest&&p.speed>.02){
-   if(hit&&!(p.cool50>t)){p.cool50=t+1.6;f.wear=Math.min(100,f.wear+6*damping);p.rollX=p.rollZ=0;}
+   if(hit&&!(p.cool50>t)){p.cool50=t+1.6;f.tyre=Math.min(100,f.tyre+18);f.wear=Math.min(100,f.wear+6*damping);p.rollX=p.rollZ=0;}
    f.wear=Math.min(100,f.wear+Math.abs(p.pos.y-(p.lastY50??p.pos.y))*.04*damping);
    p.lastY50=p.pos.y;
    f.charge=Math.max(0,f.charge-dt*p.speed*.14);f.wear=Math.min(100,f.wear+dt*p.speed*.025);
  }
- return (f.charge<=0 ? .45 : 1)*(1-f.wear*.003)*(p.speed<.6?1/ratio:ratio)*(tuning?.tyre===1?.94:1);
+ return (f.flat?.32:1)*(f.temp>98?.52:1)*(f.charge<=0 ? .45 : 1)*(1-f.wear*.003)*(p.speed<.6?1/ratio:ratio)*(tuning?.tyre===1?.94:1);
 }
 export function drawRear(renderer,scene,p){
  if(!unit?.rear||ui?.hidden||p?.vehicle!=='rover')return;

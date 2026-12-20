@@ -168,13 +168,6 @@ export function expedition(scene,world,state){
  }
  const spray=new T.InstancedMesh(new T.IcosahedronGeometry(.14),new T.MeshBasicMaterial({color:'#dcffff'}),64);falls.add(spray);
  const matrix=new T.Matrix4();
- const rim=new T.Group();outside.add(rim);
- for(let i=0;i<48;i++){
-   const a=i*2.4,r=4+.46*Math.sin(i),x=37+Math.cos(a)*r,z=84+Math.sin(a)*r;
-   const rock=box(rim,i%3?'#412e31':'#523731',x,height(x,z)+.11,z,.64,.35+.33*Math.abs(Math.cos(i)),.57,a);
-   rock.rotation.y=i;
- }
- bake(rim);
  const school=Array.from({length:15},(_,i)=>{
    const f=fish();outside.add(f);f.scale.setScalar(1.4);return f;
  });
@@ -211,14 +204,14 @@ export function expedition(scene,world,state){
      p.vehicle=null;p.garage=null;cart=null;p.alt=0;return;
    }
    p.vehicle=b.type;
-   if(b.type==='bootshaus'&&state.journey.designs?.[b.id]){
+   if(['schiene','bootshaus'].includes(b.type)&&state.journey.designs?.[b.id]){
      p.garage=b;p.design=state.journey.designs[b.id];active=customCar(p.design,b.type);
      if(active){scene.add(active);p.factor=active.userData.factor;}
    }else if(fleet[b.type]){
      p.garage=b;p.alt=0;
      b.obj.getObjectByName('parked').visible=false;
      if(!cars.has(b.type)){const model=carModel(b.type);cars.set(b.type,model);scene.add(model);}
-     p.design=['rover','flieger'].includes(b.type)?state.journey.designs?.[b.id]:null;
+     p.design=['rover','flieger','helikopter'].includes(b.type)?state.journey.designs?.[b.id]:null;
      active=p.design&&customCar(p.design,b.type);
      if(active){scene.add(active);p.factor=active.userData.factor;}
      else active=cars.get(b.type);
@@ -245,8 +238,8 @@ export function expedition(scene,world,state){
    }
    if(!cart)return;
    const {b}=cart,[dx,dz]=DIRS[b.rot],next=world.at(b.x+dx,b.z+dz);
-   if(next?.type!=='schiene'||world.at(b.x,b.z)!==b){p.vehicle=null;cart=null;return;}
-   cart.progress+=dt*6;
+   if(next?.type!=='schiene'||world.at(b.x,b.z)!==b){ride(p);return;}
+   cart.progress+=dt*(p.factor?Math.min(10,3*p.factor):6);
    const t=Math.min(1,cart.progress);
    p.pos.x=b.x+.5+dx*t;p.pos.z=b.z+.5+dz*t;p.face=Math.atan2(-dz,dx);
    if(t>=1)cart={b:next,progress:cart.progress-1};
@@ -296,12 +289,23 @@ export function expedition(scene,world,state){
      }
    }
    const rail=p.vehicle==='schiene';
-   train.visible=rail;boat.visible=p.vehicle==='bootshaus'&&!active;
+   train.visible=rail&&!active;boat.visible=p.vehicle==='bootshaus'&&!active;
    if(p.vehicle&&active){
      active.position.copy(p.pos);active.rotation.y=p.face;
      if(wagon){const x=p.pos.x-2.1*Math.cos(p.face),z=p.pos.z+2.1*Math.sin(p.face);
        wagon.rotation.z=T.MathUtils.damp(wagon.rotation.z,T.MathUtils.clamp((p.pos.y-world.ground(x,z))/2.1,-.32,.32),9,dt);}
      p.obj.position.y=p.pos.y+.18;spin(active,dt);
+     if(p.vehicle==='rover'){
+       if(!active.userData.mud){
+         const mud=new T.Group();active.add(mud);active.userData.mud=mud;
+         const geo=new T.BoxGeometry(.12,.035,.025),mat=new T.MeshStandardMaterial({color:0x684d32});
+         for(let i=0;i<26;i++){
+           const m=new T.Mesh(geo,mat);m.position.set(.85*Math.sin(i*5),.31+.125*Math.cos(i*7),i%2?.57:-.57);
+           m.rotation.z=Math.cos(i)*.56;mud.add(m);
+         }
+       }
+       active.userData.mud.children.forEach((m,i)=>m.visible=i<(p.grime60||0)*.26);
+     }
      if(p.design)for(const wheel of active.children)if(wheel.name==='wheel')wheel.rotation.z-=dt*p.speed*p.factor*18;
    }else if(p.vehicle){
      const car=rail?train:boat;

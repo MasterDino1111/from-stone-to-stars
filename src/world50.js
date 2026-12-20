@@ -13,7 +13,7 @@ export const facilities={
 };
 export const waterTypes=Object.keys(facilities).slice(0,8);
 export const skins50=['Fichte','Granit','Messing','Glas'];
-export const forms=['Wand','Rundwand','Dach','Wendeltreppe','Tür','Fenster','Lamellen','Tisch','Stuhl','Leiter','Bett','Podest','Seilwinde'];
+export const forms=['Wand','Rundwand','Dach','Wendeltreppe','Tür','Fenster','Lamellen','Tisch','Stuhl','Leiter','Bett','Podest','Seilwinde','Betonfundament'];
 export const log=(v,t)=>{v.messages.unshift(t);v.messages.length=Math.min(v.messages.length,18);};
 export function normalize50(raw){
  if(!raw||!Number.isInteger(raw.shape)||!forms[raw.shape]||!Number.isInteger(raw.mat)||!skins50[raw.mat])throw Error('Bauteil ungültig');
@@ -40,14 +40,14 @@ export function local50(o,x,z){
 export function floor50(v,x,z,feet){
  let y=-Infinity;if(!v)return y;
  for(const o of v.items){
-   if(o.kind!=='part'||Math.abs(x-o.x)>6||Math.abs(z-o.z)>6)continue;
+   if(o.ruin||o.kind!=='part'&&o.unit!==5||Math.abs(x-o.x)>6||Math.abs(z-o.z)>6)continue;
    const [a,b]=local50(o,x,z);
    if(o.shape===3&&Math.hypot(a,b)<o.l*.5){
      const u=((Math.atan2(b,a)+Math.PI)/(2*Math.PI));
      const top=o.y+o.h*Math.ceil(u*24)/24;
      if(top<feet+.34)y=Math.max(y,top);
    }
-   if(o.shape===11&&Math.max(Math.abs(a),Math.abs(b))<=o.l/2&&o.y+o.h<=feet+.34)y=Math.max(y,o.y+o.h);
+   if((o.shape===11||o.shape===13)&&Math.max(Math.abs(a),Math.abs(b))<=o.l/2&&o.y+o.h<=feet+.34)y=Math.max(y,o.y+o.h);
    if(o.shape===12&&Math.abs(a)<.65&&Math.abs(b)<.65&&o.y+(o.lift||0)<feet+.35)y=Math.max(y,o.y+(o.lift||0));
  }
  return y;
@@ -55,7 +55,7 @@ export function floor50(v,x,z,feet){
 export function solid50(v,x,z,feet){
  if(!v)return false;
  for(const o of v.items){
-   if(o.kind!=='part'||feet>o.y+o.h-.04||feet+1.45<o.y||Math.abs(x-o.x)>6||Math.abs(z-o.z)>6)continue;
+   if(o.ruin||o.kind!=='part'||feet>o.y+o.h-.04||feet+1.45<o.y||Math.abs(x-o.x)>6||Math.abs(z-o.z)>6)continue;
    const [a,b]=local50(o,x,z);
    if(o.shape===1&&Math.abs(Math.hypot(a,b)-o.l/2)<.18&&b<0)return true;
    if([0,4,5,6].includes(o.shape)&&(!o.open||o.shape===5)&&Math.abs(a)<o.l*.5+.1&&Math.abs(b)<.19)return true;
@@ -70,9 +70,13 @@ export function install50(s,w,p,list){
    const o=geometry50(normalize50(raw),pos.x,pos.z),k=['holz','stein','kupfer','glas'][o.mat];
    o.y=height(o.x,o.z)+o.up/1000;o.kind='part';
    if(!Number.isFinite(o.y)||isWater(o.x,o.z)&&!w.deckAt?.(o.x,o.z)||w.cityTiles?.has(Math.floor(o.x)+','+Math.floor(o.z)))return 'Standort belegt oder unter Wasser.';
-   if(o.up>200&&![...v.items,...pending].some(t=>t.kind==='part'&&Math.abs(t.y+t.h-o.y)<.35&&Math.hypot(t.x-o.x,t.z-o.z)<(t.l+o.l)/2+.1))return 'Tragendes Bauteil fehlt.';
+   if(o.up>200&&![...v.items,...pending].some(t=>t.kind==='part'&&!t.ruin&&(t.shape!==13||t.cure>=60)&&Math.abs(t.y+t.h-o.y)<.35&&Math.hypot(t.x-o.x,t.z-o.z)<(t.l+o.l)/2+.1))return 'Tragendes Bauteil fehlt.';
    if(solid50({items:[o]},p.pos.x,p.pos.z,p.pos.y))return 'Du stehst im Bauweg.';
-   bill[k]=(bill[k]||0)+Math.ceil(o.l*o.h);pending.push(o);
+   if(o.shape===13){
+     o.mat=1;o.cure=0;
+     for(const mat of ['zement','sand','wasserkanne'])bill[mat]=(bill[mat]||0)+Math.ceil(o.l*o.l*o.h);
+   }else bill[k]=(bill[k]||0)+Math.ceil(o.l*o.h);
+   pending.push(o);
  }
  if(!spend(s,bill))return 'Material fehlt · '+cost50(bill);
  for(const o of pending)v.items.push({...o,id:++v.serial});
@@ -235,7 +239,7 @@ export function step50(s,w,p,dt,sky,winter,fluid){
  waterStep50(s,w,v,dt,sky.rain,fluid);
  for(const o of v.items){
    if(o.kind==='rig')machineStep50(s,v,o,dt,p,sky.rain,w);
-   if(o.shape===12)o.lift=Math.max(0,Math.min(o.h,(o.lift||0)+(o.open?1:-1)*dt*.82));
+   if(o.kind==='part'&&o.shape===12)o.lift=Math.max(0,Math.min(o.h,(o.lift||0)+(o.open?1:-1)*dt*.82));
  }
  v.signals=v.next||{};delete v.next;
  for(const o of v.orbit){

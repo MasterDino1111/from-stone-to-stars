@@ -47,11 +47,36 @@ function build(o){
      if(n===10){box(g,green,0,h+.14,0,l,.2,d);box(g,cream,-l*.35,h+.26,0,l*.22,.12,.86);}
    }
    if(n===9){for(const j of [-1,1])box(g,c,l*j/2,h/2,0,.08,h,.08);for(let i=.16;i<h;i+=.26)box(g,c,0,i,0,l,.05,.06);}
-   if(n===11)box(g,c,0,h/2,0,l,h,l);
+   if(n===11||n===13)box(g,c,0,h/2,0,l,h,l);
    if(n===12){
      box(rot,c,0,0,0,1.3,.12,1.3);
      for(const j of [-1,1]){box(g,metal,j*.73,h/2,0,.08,h,.08);box(g,amber,j*.6,h/2,0,.023,h,.023);}
      box(g,metal,0,h,0,1.65,.2,.26);disc(g,amber,0,h+.15,0,.19,.3);
+   }
+ }else if(k==='device'){
+   const i=o.unit;
+   if(i===5){
+     box(rot,metal,0,0,0,1.4,.13,1.4);
+     for(const j of [-1,1]){box(g,metal,j*.77,6,0,.09,12,.12);box(rot,amber,j*.63,.76,0,.055,.08,1.3);}
+     for(let y=0;y<=12;y+=3)box(g,amber,.77,y,.08,.13,.14,.06);
+   }else if(i>=6&&i<=7){
+     disc(g,i===6?ice:amber,0,.71,0,.49,1.36);for(const y of [.08,1.35])disc(g,metal,0,y,0,.52,.12);
+     disc(rot,i===6?0x298fba:cream,0,.6,0,.46,1.17);
+   }else if(i===3){
+     box(g,cream,0,.06,0,1,.12,1);box(g,ice,.5,1,0,.04,2,1);
+     box(g,metal,0,1,-.44,.06,2,.06);disc(g,metal,0,1.99,-.2,.22,.065);
+   }else if(i===2){
+     box(g,cream,0,.48,0,1.45,.96,.72);box(g,metal,0,.96,0,1.5,.07,.77);
+     for(const x of [-.38,.38])disc(g,red,x,1,0,.21,.025);
+     box(g,metal,0,.45,.37,.85,.5,.03);
+   }else if(i===4){
+     for(let j=-4;j<=4;j++)box(g,cream,j*.115,.48,0,.085,.84,.26);
+     box(g,metal,0,.38,0,1,.12,.13);
+   }else{
+     box(g,metal,0,.55,0,.16,1.1,.17);box(g,cream,0,1,0,i===8?.95:.4,.51,.23);
+     box(rot,0x193749,0,1,.124,i===8?.88:.32,.39,.02);
+     if(i===0)for(const x of [-.08,.08])disc(g,metal,x,1,.155,.044,.047).rotation.x=1.57;
+     if(i===8)for(let j=0;j<4;j++)box(g,green,-.14,1.135-j*.077,.15,.44-.06*j,.023,.014);
    }
  }else if(k==='rig'){
    g.rotation.y=-(o.rot||0)*Math.PI/2;machine=rig(o.plan);machine.group.scale.setScalar(1.8);g.add(machine.group);disc(g,metal,0,0,0,.81,.08);
@@ -110,6 +135,16 @@ export function draw50(w,s,p,time,dt){
    if(distance(o,p)>105)continue;
    const {g,rot,machine}=add(key,()=>build(o));
    g.visible=true;
+   if(o.kind==='part'){
+     g.scale.y=o.ruin?.075:1;
+     if(o.shape===13)g.scale.x=g.scale.z=.983+.017*(o.cure||0)/60;
+   }
+   if(o.unit===5)rot.position.y=o.lift||0;
+   if(o.unit===6||o.unit===7)rot.scale.y=Math.max(.01,o.store/(o.unit===6?8:10));
+   if(o.unit===1||o.unit===8)rot.children[0].material.emissive.setHex(o.active&&o.powered?0x36b393:0);
+   if(o.unit===1&&o.active&&o.powered&&distance(o,p)<10){
+     const light=add('light60',()=>({g:new T.PointLight(0xffdb89,10,8)}));light.g.position.set(o.x,o.y+1.8,o.z);
+   }
    if(machine){
      g.userData.phase=T.MathUtils.damp(g.userData.phase??o.phase,o.phase,9,dt);
      machine.animate(g.userData.phase,o.running,o.vm?.pixels);

@@ -57,7 +57,7 @@ export function height0(x,z){
  // Keep the resource seed independent of the newer terrain features.
  if(z>64&&z<104&&x>17&&x<57){
    const r=Math.hypot(x-37,z-84);
-   if(r<19)h=h*Math.min(1,Math.max(0,(r-7)/12))+Math.max(0,Math.min(8.2,9.1-(r-3)*.606));
+   if(r<19)h=h*Math.min(1,Math.max(0,(r-7)/12))+Math.max(0,Math.min(8.2,9.1-(r-3)*.606))-2.55*Math.max(0,1-(r/4.05)**2);
  }
  if(z>57&&z<104&&x< -28&&x> -69){
    // A fault splits the ridge. A natural saddle crosses it at z=80.

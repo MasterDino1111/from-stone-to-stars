@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { ITEMS, BUILDINGS, RESEARCH, RESEARCH_NAMES } from './data.js';
 import { icons } from './workshop.js';
 import { isWater } from './terrain.js';
-// v2.2: handbook, research tree, production statistics, city needs and levels, roads with carts, drought and sprinklers,
+// v2.2: handbook, research tree, production statistics, city needs and levels, drought and sprinklers,
 // moon base with freight, space elevator, time-lapse, gamepad and creative mode.
 
 const LEVELS = [['Weiler', 0, 0], ['Dorf', 4, .5], ['Kleinstadt', 10, .65], ['Stadt', 20, .75], ['Grossstadt', 35, .82]];
@@ -113,30 +113,6 @@ export function createV22(ctx) {
       ${row('🛣️ Strassen', needs.road, 'Häuser mit einer Strasse bis 2 Felder vor der Tür.')}
       <p>${next ? `Nächste Stufe: <b>${next[0]}</b> ab ${next[1]} Bewohnern und ${Math.round(next[2] * 100)} % Zufriedenheit.` : 'Höchste Stufe erreicht!'}</p>`); wire(m);
   }
-  // ------------------------------------------------------------------ roads and carts
-  const carts = []; let cartT = 0;
-  const cartModel = () => { const g = new THREE.Group(), M = c => new THREE.MeshStandardMaterial({ color: c, flatShading: true });
-    const box = new THREE.Mesh(new THREE.BoxGeometry(.6, .3, .4), M('#9a6a3a')); box.position.y = .45; g.add(box);
-    const cargo = new THREE.Mesh(new THREE.BoxGeometry(.45, .2, .32), M(['#c08040', '#8d877d', '#e0c060'][Math.floor(Math.random() * 3)])); cargo.position.y = .7; g.add(cargo);
-    for (const s of [-1, 1]) { const wh = new THREE.Mesh(new THREE.CylinderGeometry(.17, .17, .06, 10), M('#4a3020')); wh.rotation.x = Math.PI / 2; wh.position.set(0, .2, s * .23); g.add(wh); }
-    const goat = new THREE.Mesh(new THREE.BoxGeometry(.5, .32, .22), M('#e8e0d0')); goat.position.set(.65, .4, 0); g.add(goat); return g; };
-  function roadPath(w, from) {
-    const key = (x, z) => x + ',' + z, prev = new Map([[key(from.x, from.z), null]]), q = [from], ends = [];
-    while (q.length && prev.size < 400) { const c = q.shift(); ends.push(c); for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const n = { x: c.x + dx, z: c.z + dz }, k = key(n.x, n.z); if (prev.has(k) || w.at(n.x, n.z)?.type !== 'strasse') continue; prev.set(k, c); q.push(n); } }
-    if (ends.length < 4) return null; let t = ends[Math.floor(ends.length / 2 + Math.random() * ends.length / 2)]; const path = [];
-    while (t) { path.unshift(t); t = prev.get(key(t.x, t.z)); } return path;
-  }
-  function updateCarts(dt) {
-    const w = world(); if (!w || ctx.places?.kind) return;
-    cartT -= dt; if (cartT <= 0) { cartT = 3; const roads = w.buildings.filter(b => b.type === 'strasse'), want = Math.min(8, Math.floor(roads.length / 10));
-      if (carts.length < want && roads.length) { const r = roads[Math.floor(Math.random() * roads.length)], p = roadPath(w, { x: r.x, z: r.z }); if (p) { const o = cartModel(); scene.add(o); carts.push({ o, p, i: 0, f: 0 }); } }
-      while (carts.length > want) { const c = carts.pop(); scene.remove(c.o); } }
-    for (const c of [...carts]) { const a = c.p[c.i], b = c.p[c.i + 1]; if (!b) { c.p.reverse(); c.i = 0; c.f = 0; continue; }
-      if (w.at(b.x, b.z)?.type !== 'strasse') { scene.remove(c.o); carts.splice(carts.indexOf(c), 1); continue; }
-      c.f += dt * 1.4; if (c.f >= 1) { c.f = 0; c.i++; continue; }
-      const x = a.x + .5 + (b.x - a.x) * c.f, z = a.z + .5 + (b.z - a.z) * c.f, ra = w.at(a.x, a.z) || w.at(b.x, b.z);
-      c.o.position.set(x + (b.z - a.z) * .22, (ra?.y ?? 0) + .06, z - (b.x - a.x) * .22); c.o.rotation.y = Math.atan2(-(b.z - a.z), b.x - a.x); }
-  }
   // ------------------------------------------------------------------ drought and sprinklers
   let dryT = 0;
   function updateDrought(dt) {
@@ -240,7 +216,7 @@ export function createV22(ctx) {
     cityT -= dt; if (cityT <= 0) { cityT = 4; computeCity(); moonPay(); liftPay(); }
     histT -= dt; if (histT <= 0) { histT = 10; sample(); }
     tlT -= dt; if (tlT <= 0) { tlT = 120; capture().catch(() => {}); }
-    updateCarts(dt); updateDrought(dt);
+    updateDrought(dt);
     prompt0 = null;
     for (const b of w.buildings) if (b.type === 'weltraumlift' && Math.hypot(b.x + 1.5 - player.pos.x, b.z + 1.5 - player.pos.z) < 3.2) prompt0 = { t: 'E: Weltraumlift – Material spenden', fn: () => liftUI(b) };
     for (const b of w.buildings) if (b.type === 'weltraumlift' && (S.lift[lkey(b)]?.stage || 0) >= 5) { const c = b.obj.getObjectByName('climber'); if (c) c.position.y = 40 + (performance.now() / 60 % 120); }

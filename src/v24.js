@@ -1,4 +1,4 @@
-import {magmaStep,magmaMaterial,crater} from './magma50.js';
+import {magmaStep,magmaMaterial,crater,seedBasin,hotBasin} from './magma50.js';
 import {surfacePatch,samplePatch,validEdge,seaInflow} from './hydro42.js';
 import * as THREE from 'three';
 import { ITEMS } from './data.js';
@@ -42,20 +42,16 @@ export function createV24(ctx) {
   const valid=(o,n)=>validEdge(o,n,DIGW);
   const tide=()=>world()?.floodLevel||0;
   const edits=new Set();
-  function wakeArea(x, z, r) { for (let iz = Math.floor(z - r - 2); iz <= Math.ceil(z + r + 2); iz++) for (let ix = Math.floor(x - r - 2); ix <= Math.ceil(x + r + 2); ix++) { const o = idx(ix, iz); if (Math.abs(ix)<=HALF_N&&Math.abs(iz)<=HALF_N){wake.add(o);edits.add(o);dirty=true;} } }
-  let stepT = 0, dirty = true;
+  function wakeArea(x, z, r) {waterDirty=true; for (let iz = Math.floor(z - r - 2); iz <= Math.ceil(z + r + 2); iz++) for (let ix = Math.floor(x - r - 2); ix <= Math.ceil(x + r + 2); ix++) { const o = idx(ix, iz); if (Math.abs(ix)<=HALF_N&&Math.abs(iz)<=HALF_N){wake.add(o);edits.add(o);dirty=true;} } }
+  let stepT = 0, dirty = true,waterDirty=true;
   function step() {
     // newly dug cells: fill from the sea if lower than sea level and touching it; deep cells start a lava spring
     for (const o of wake) { const g = ground(o), b0 = height0(gx(o), gz(o));
       if (!sea(o) && g < tide() && NB.some(d => valid(o,o+d)&&sea(o+d))) W.set(o, Math.max(W.get(o) || 0, .02));
-      if(b0-g<55){sealed.delete(o);lavaSrc.delete(o);}
+      if(b0-g<55){if(!hotBasin(gx(o),gz(o)))sealed.delete(o);lavaSrc.delete(o);}
       if (b0 - g >= 55&&!sealed.has(o)) { if(!lavaSrc.has(o))H.set(o,1);lavaSrc.add(o); L.set(o, Math.max(L.get(o) || 0, .3)); }
       if (NB.some(d => (L.get(o + d) || 0) > .05)) L.set(o, L.get(o) || 0); }
     wake.clear();
-    // The story crater has a thin, renewable lava layer until its surface is quenched.
-    for(const [o,amount] of W)if(amount>.016&&!basalt50.has(o)&&Math.hypot(gx(o)-37,gz(o)-84)<3.84&&!L.has(o)){
-      L.set(o,.032);H.set(o,.83);
-    }
     // water: virtual-pipe model. Every cell keeps an outflow per side that speeds up with the height difference and keeps its momentum,
     // so water rushes downhill, sloshes, makes waves and evens out like a real lake. Sea cells hold level 0 with endless volume.
     const DT = .08, G = 9.81, DAMP = .91, cells = new Set();
@@ -80,7 +76,7 @@ export function createV24(ctx) {
       let x0=Infinity,z0=Infinity,x1=-Infinity,z1=-Infinity,steam=0;
       magmaStep(L,H,lavaSrc,W,DIGW,ground,o=>sea(o)&&ground(o)<tide(),ctx.sky.rain||0,(o,depth,wet)=>{
         const x=gx(o),z=gz(o);
-        if(wet){if(-DIG[o]>=55)sealed.add(o);F.delete(o);}
+        if(wet){if(-DIG[o]>=55||hotBasin(x,z))sealed.add(o);F.delete(o);}
         if(depth>.008)basalt50.add(o);
         digState.on=true;S.digDirty=true;DIG[o]+=depth;edits.add(o);
         x0=Math.min(x,x0);x1=Math.max(x,x1);z0=Math.min(z,z0);z1=Math.max(z,z1);
@@ -90,9 +86,9 @@ export function createV24(ctx) {
             give('obsidian',1);toast('Wasser kühlt Lava ab · Obsidian +1');
           }
         }
-      });
+      },o=>hotBasin(gx(o),gz(o))&&!sealed.has(o));
       dirty=true;
-      if(Number.isFinite(x0)){ctx.refreshMesh(x0-1,z0-1,x1+1,z1+1);ctx.markDirty();}
+      if(Number.isFinite(x0)){waterDirty=true;ctx.refreshMesh(x0-1,z0-1,x1+1,z1+1);ctx.markDirty();}
     }
   }
   // rendering: one smooth surface. Corner heights are averaged from the wet cells around them, the colour shows depth (shallow = light, deep = dark)
@@ -170,7 +166,7 @@ export function createV24(ctx) {
   }
   // Reuse terrain vertices. Dry neighbours meet the bed below its surface.
   function draw(t) {
-    rebuild();
+    if(W.size||patches.size||waterDirty)rebuild();waterDirty=false;
     nearPool=null;let radius=9;
     const squares=new Set(),g=lMesh.geometry,P=g.attributes.position,C=g.attributes.color;
     for(const [o,d] of L){
@@ -187,7 +183,13 @@ export function createV24(ctx) {
       if(i>=MAXI*4)break;
       for(const n of [o,o+1,o+DIGW,o+DIGW+1]){
         const d=L.get(n)||0;
-        P.setXYZ(i,gx(n),ground(n)+(d>.005?d+.012:-.055),gz(n));
+        let y=ground(n)+(d>.005?d+.012:-.055);
+        if(d<=.005){
+          let low=Infinity;
+          for(const delta of NB)if(valid(n,n+delta)&&L.get(n+delta)>.005)low=Math.min(low,ground(n+delta)+L.get(n+delta));
+          y=Math.min(y,low);
+        }
+        P.setXYZ(i,gx(n),y,gz(n));
         C.setXYZ(i++,H.get(n)??.12,Math.min(1,d),0);
       }
     }
@@ -201,30 +203,32 @@ export function createV24(ctx) {
 
   let safe = null, burnT = 0;
   function lavaCheck(dt,t) {
-    const contact=volcano(player.pos,ctx.sky,t,nearPool);
+    const contact=volcano(player.pos,ctx.sky,t,nearPool,dt);
     if(Math.hypot(player.pos.x-37,player.pos.z-84)<30&&Math.random()<dt*3){
-      const a=Math.random()*6.28;particles.smoke?.(37+Math.sin(a)*2,8.4,84+Math.cos(a)*2,.38);
+      const o=idx(36+Math.floor(Math.random()*3),83+Math.floor(Math.random()*3));
+      if(L.get(o)>.05)particles.smoke?.(gx(o),ground(o)+L.get(o)+.1,gz(o),.38);
     }
     const o = at(player.pos.x, player.pos.z), d = L.get(o) || 0; burnT -= dt;
     if (contact||d > .025 && player.pos.y < ground(o) + d + .22) { if (burnT <= 0) { burnT = 1.5; toast('🔥 Aua, Lava! Zurück an den Rand.', true); particles.sparks?.(player.pos.x, player.pos.y + .5, player.pos.z, 20); }
-      if(!safe||Math.hypot(safe.x-player.pos.x,safe.z-player.pos.z)>38){
+      if(!safe||L.has(at(safe.x,safe.z))||Math.hypot(safe.x-player.pos.x,safe.z-player.pos.z)>38){
         for(let r=2;r<=20;r+=2){
-          const x=player.pos.x+r,z=player.pos.z;
+          const x=player.pos.x+(player.pos.x<37?-r:r),z=player.pos.z;
           if(!L.has(at(x,z))&&!ctx.blocked(x,z)&&!isWater(x,z)&&(!contact||r>=16)){safe=new THREE.Vector3(x,height(x,z),z);break;}
         }
       }
       if (safe) { player.pos.x = safe.x; player.pos.z = safe.z; player.pos.y = safe.y + .5; player.vy = 3; } }
     else if (!d && player.onGround&&!player.vehicle&&!player.swimming&&!(W.get(o) > .6) && Math.random() < .1) safe = player.pos.clone();
   }
-  function saveFluids() { const w = [], l = []; for (const [o, d] of W) if (d >= .005 && w.length < 30000) w.push(o, Math.round(d * 100)); for (const [o, d] of L) if (d >= .005 && l.length < 20000) l.push(o, Math.round(d * 100)); return {w,l,heat:l.filter((_,i)=>i%2===0).map(o=>Math.round(1000*(H.get(o)??.86))),basalt:[...basalt50].slice(-12000),sealed:[...sealed].slice(-10000)}; }
+  function saveFluids() { const w = [], l = []; for (const [o, d] of W) if (d >= .005 && w.length < 30000) w.push(o, Math.round(d * 100)); for (const [o, d] of L) if (d >= .005 && l.length < 20000) l.push(o, Math.round(d * 100)); return {basin:1,w,l,heat:l.filter((_,i)=>i%2===0).map(o=>Math.round(1000*(H.get(o)??.86))),basalt:[...basalt50].slice(-12000),sealed:[...sealed].slice(-10000)}; }
   function loadFluids(f) {
     basalt50.clear();for(const o of f?.basalt||[])basalt50.add(o);
     if(basalt50.size){
       const x=[...basalt50].map(gx),z=[...basalt50].map(gz);
       ctx.refreshMesh(Math.min(...x),Math.min(...z),Math.max(...x),Math.max(...z));
     }
-    H.clear();sealed.clear();safe=null;for(const o of f?.sealed||[])sealed.add(o);W.clear(); F.clear(); L.clear(); lavaSrc.clear();wake.clear();edits.clear();dirty=true;
+    H.clear();sealed.clear();safe=null;for(const o of f?.sealed||[])sealed.add(o);W.clear(); F.clear(); L.clear(); lavaSrc.clear();wake.clear();edits.clear();dirty=waterDirty=true;
     for(let i=0;i<DIG.length;i++)if(DIG[i]){edits.add(i);wake.add(i);}
+    if(!f?.basin)seedBasin(L,H,idx,basalt50);
     if (!f)return; for (let i = 0; i < (f.w || []).length; i += 2) W.set(f.w[i], f.w[i + 1] / 100); for (let i = 0; i < (f.l || []).length; i += 2) { L.set(f.l[i], f.l[i + 1] / 100); const o = f.l[i]; H.set(o,(f.heat?.[i/2]??860)/1000);if(-DIG[o]>=55&&!sealed.has(o))lavaSrc.add(o); } dirty = true; }
 
   // ==================================================================== dig hook: fossils, depth record, fluids
@@ -312,7 +316,7 @@ export function createV24(ctx) {
   let quakeT = 0, quakeDay = -1;
   function quakes(dt) {
     if (quakeT > 0) { quakeT -= dt; if (quakeT <= 0) ctx.setCamOverride(null); return; }
-    const d = day(), w = world(); if (ctx.coop.isGuest || quakeDay === d || w.buildings.length < 10) return; quakeDay = d; if (Math.random() > .05) return;
+    const d = day(), w = world(); if (!S.journey?.world50?.six?.hazards||ctx.coop.isGuest || quakeDay === d || w.buildings.length < 10) return; quakeDay = d; if (Math.random() > .05) return;
     quakeT = 3.5; ctx.setCamOverride(cam => { const k = Math.min(1, quakeT) * .25; cam.position.x += (Math.random() - .5) * k; cam.position.y += (Math.random() - .5) * k; });
     const list = w.buildings.filter(b => !b.broken && !b.def.walk); for (let k = 0; k < 2 && list.length; k++) ctx.breakBuilding(list.splice(Math.floor(Math.random() * list.length), 1)[0]);
     let made = 0; for (let k = 0; k < 200 && made < 4; k++) { const x = Math.floor(player.pos.x + (Math.random() - .5) * 50), z = Math.floor(player.pos.z + (Math.random() - .5) * 50);
@@ -325,7 +329,7 @@ export function createV24(ctx) {
   function tick(dt, t) {
     const w = world();wMesh.visible=lMesh.visible=!!w&&!ctx.places?.kind;
     if (!w || ctx.places?.kind) {volcano(null); hint.classList.add('hidden'); return; }
-    if(Math.abs(tide()-lastFlood)>.015){lastFlood=tide();dirty=true;for(const o of edits)wake.add(o);}
+    if(Math.abs(tide()-lastFlood)>.015){lastFlood=tide();dirty=waterDirty=true;for(const o of edits)wake.add(o);}
     stepT=Math.min(.24,stepT+dt);while(stepT>=.08){stepT-=.08;if(W.size||L.size||wake.size)step();}
     drawT -= dt; if (drawT <= 0 && (dirty || L.size)) { drawT = .075; draw(t); }
     { const c = W.size ? current(player.pos.x, player.pos.z) : null; if (c && player.pos.y < ground(at(player.pos.x, player.pos.z)) + (W.get(at(player.pos.x, player.pos.z)) || 0) + .2) { const x=player.pos.x+Math.max(-2,Math.min(2,c.x))*dt,z=player.pos.z+Math.max(-2,Math.min(2,c.z))*dt;
@@ -359,11 +363,21 @@ export function createV24(ctx) {
     if(o<0||Math.abs(x)>=HALF_N||Math.abs(z)>=HALF_N)return 'Nur auf der Heimatinsel.';
     if(ctx.coop.isGuest||world().at(x,z)||world().cityTiles?.has(x+','+z))return 'Kein freier Platz.';
     if(!S.creative)return 'Giessen ist im Kreativmodus verfügbar.';
+    remotePour(x,z,fluid);ctx.hostEv({a:'pour60',x,z,fluid});ctx.markDirty();return 'Ausgegossen · drei Meter vor dir.';
+  }
+  function remotePour(x,z,fluid){
+    if(!Number.isInteger(x)||!Number.isInteger(z)||Math.abs(x)>=HALF_N||Math.abs(z)>=HALF_N||!['lava','water'].includes(fluid))return;
+    const o=at(x,z);
     if(fluid==='lava'){L.set(o,Math.min(3,(L.get(o)||0)+1.5));H.set(o,1);}
     else W.set(o,Math.min(4,(W.get(o)||0)+2));
-    edits.add(o);dirty=true;ctx.markDirty();return 'Ausgegossen · drei Meter vor dir.';
+    edits.add(o);waterDirty=dirty=true;
   }
-  return {tick,key,afterLoad,surface,saveFluids,pour,
+  return {tick,key,afterLoad,surface,saveFluids,pour,remotePour,
+    heatAt(x,z,y){const o=at(x,z);return (L.get(o)||0)>.008&&(y==null||y<ground(o)+L.get(o)+.35)?(H.get(o)||0):0;},
+    erupt(){ctx.hostEv({a:'eruption60'});ctx.markDirty();for(let z=83;z<=85;z++)for(let x=36;x<=38;x++){
+      const o=idx(x,z);L.set(o,(L.get(o)||0)+.25);H.set(o,1);sealed.delete(o);
+    }dirty=true;},
+
     draw(x,z,n){
       const o=at(x,z);if(o<0||n<=0)return 0;
       if(sea(o)&&ground(o)<tide())return n;

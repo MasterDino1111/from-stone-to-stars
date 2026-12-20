@@ -402,6 +402,7 @@ export function createV10(ctx) {
   let hit = null, holding = false, holdT = 0, flatY = null;
   const mouse = new THREE.Vector2(); cv.addEventListener('pointermove', e => { mouse.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); });
   function refreshMesh(x0,z0,x1,z1){
+    if(ctx.world?.street60)ctx.world.dig60=(ctx.world.dig60||0)+1;
     terrain.refresh(x0,z0,x1,z1);
     // physics heightfield
     const hf = physics.hf, HH = physics.hfH;

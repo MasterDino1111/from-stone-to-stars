@@ -3,7 +3,7 @@ import * as T from 'three';
 import {height} from './terrain.js';
 import {box,bake} from './workshop.js';
 import {pathFor,travel,roadMotion,green42} from './traffic41.js';
-import {customCar} from './garage.js';
+import {vehicles60} from './streets60.js';
 const metal='#465d64',gold='#eba736',glass='#9ddfee';
 export const stamp=b=>[b.code,b.paint,b.finish,b.floors,!!b.construction,b.garden,b.pool,b.garage,b.lit,b.power,b.water,b.station,b.damage>35,JSON.stringify(b.moves),JSON.stringify(b.partitions)].join(':');
 export function upgrade(b,inside,roof,outside){
@@ -64,9 +64,6 @@ function vehicle(type){
  }
  return bake(g);
 }
-function commute(h){
- return h<7?0:h<8?h-7:h<17?1:h<18?h-16:0;
-}
 function windowRain(w,d,p,time){
  if(!(w.rain40>.12)){if(w.drops40)w.drops40.visible=false;return;}
  if(!w.drops40){
@@ -92,6 +89,7 @@ function windowRain(w,d,p,time){
  o.geometry.setDrawRange(0,n);pos.needsUpdate=true;o.visible=n>0;
 }
 export function streetLife(w,s,p,dt,time){
+ vehicles60(w,s,p,dt,time);
  const d=s.journey.district;if(!d?.soc)return;
  windowRain(w,d,p,time);
  const pool=w.transit40??=new Map(),used=new Set();
@@ -106,17 +104,17 @@ export function streetLife(w,s,p,dt,time){
        ring.rotation.x=Math.PI/2;ring.position.y=.07;g.add(ring);
        box(g,'#579451',0,.06,0,.54,.13,.54);
      }
-     if(s.kind===1)for(const k of [-1,1])box(g,'#ffeda0',0,.06,k*.44,1,.02,.05);
-     if(s.kind===3)for(const k of [-1,1]){box(g,metal,0,.45,k*.65,1,.09,.09);box(g,metal,0,.2,k*.65,.09,.6,.09);}
-     if(s.kind===4||s.kind===6){box(g,'#677780',0,2.45,0,1.1,.2,2.4);for(const k of [-1,1])box(g,metal,0,1.2,k*1.1,1,2.45,.16);}
+     if(s.kind===1)for(const k of [-1,1])box(g,'#ffeda0',0,.06,k*2.2,1,.02,.05);
+     if(s.kind===3)for(const k of [-1,1]){box(g,metal,0,.45,k*2.4,1,.09,.09);box(g,metal,0,.2,k*2.4,.09,.6,.09);}
+     if(s.kind===4||s.kind===6){box(g,'#677780',0,2.45,0,1.1,.2,5.2);for(const k of [-1,1])box(g,metal,0,1.2,k*2.54,1,2.45,.16);}
      if(s.kind>=5){box(g,'#2b69b0',0,1.26,.89,.53,.52,.11);box(g,metal,0,.55,.89,.08,1.1,.08);box(g,'#ffffff',-.1,1.25,.96,.065,.32,.02);box(g,'#ffffff',0,1.34,.96,.22,.14,.02);}
-     if(s.signal){box(g,metal,.73,1,.73,.08,2,.08);box(g,'#192c38',.73,1.95,.73,.32,.64,.32);}
+     if(s.signal){box(g,metal,2.55,1,2.55,.08,2,.08);box(g,'#192c38',2.55,1.95,2.55,.32,.64,.32);}
      o=bake(g);
      if(s.signal){
        o.userData.bulbs=[];
        for(let i=0;i<4;i++){
          const lamp=new T.Mesh(new T.SphereGeometry(.092,6,5),new T.MeshBasicMaterial());
-         lamp.position.set(.73+[.16,0,-.16,0][i],1.95,.73+[0,.16,0,-.16][i]);o.add(lamp);o.userData.bulbs.push(lamp);
+         lamp.position.set(2.55+[.16,0,-.16,0][i],1.95,2.55+[0,.16,0,-.16][i]);o.add(lamp);o.userData.bulbs.push(lamp);
        }
      }
      o.position.set(s.x+.5,(w.at(s.x,s.z)?.y??height(s.x+.5,s.z+.5))+.05,s.z+.5);if(!s.signal)o.rotation.y=s.axis*Math.PI/2;pool.set(id,o);w.root.add(o);
@@ -133,7 +131,7 @@ export function streetLife(w,s,p,dt,time){
    const x=drive?.x??a.x+5.5+t*(b.x-a.x),z=drive?.z??a.z+8.45+t*(b.z-a.z);
    if(Math.hypot(p.x-x,p.z-z)>70)return;
    let o=pool.get(id);
-   if(!o){o=design&&customCar(design,'rover')||vehicle(type);
+   if(!o){o=vehicle(type);
      if(id==='sos'){const beacon=new T.Mesh(new T.BoxGeometry(.42,.2,.35),new T.MeshBasicMaterial({color:0x248bff}));beacon.position.y=1.7;o.add(beacon);o.userData.beacon=beacon;}
      pool.set(id,o);w.root.add(o);}
    if(id==='sos')o.userData.beacon.visible=Math.floor(time*6)%2===0;
@@ -146,7 +144,7 @@ export function streetLife(w,s,p,dt,time){
    if(l.type!==2&&!route.length)return;
    for(const end of [a,b]){
      const start=end===a,stop=route.at(start?0:-1),next=route.at(start?1:-2);
-     const x=l.type===2?end.x+5.5:stop.x+.5+(next.z-stop.z)*1.6,z=l.type===2?end.z+9.8:stop.z+.5-(next.x-stop.x)*1.6;
+     const x=l.type===2?end.x+5.5:stop.x+.5+(next.z-stop.z)*3.15,z=l.type===2?end.z+9.8:stop.z+.5-(next.x-stop.x)*3.15;
      if(Math.hypot(p.x-x,p.z-z)>70)continue;
      const key='stop'+end.id+':'+l.type;
      if(!pool.has(key)){
@@ -164,13 +162,8 @@ export function streetLife(w,s,p,dt,time){
      platform.position.set(x,height(x,z),z);
      if(l.type!==2)platform.rotation.y=Math.atan2(stop.z-next.z,next.x-stop.x);
    }
-   if(d.soc.incident&&l===d.soc.lines.find(o=>!o.blocked&&o.type===0))draw('sos',a,b,3,time*1.7);
-   draw('line'+l.type+':'+i,a,b,l.type,l.type===2?time/9+i/5:time+i*3);
+   if(l.type!==0)draw('line'+l.type+':'+i,a,b,l.type,l.type===2?time/9+i/5:time+i*3);
  });
- for(const b of d.sites){
-   if(b.visitor||b.visit42)draw('tour'+b.id,{x:b.x-6,z:b.z+2},b,3,b.visitor?(30-b.visitor.left)/15:1-b.wait42/15);
-   for(const f of b.families||[])if(f.car&&f.work&&!f.sick&&f.holiday!==d.months)draw('ride'+f.i,b,d.sites.find(o=>o.id===f.work),3,commute(w.clockHour40??12),f.design);
- }
  for(const [id,o] of pool)if(!used.has(id))o.visible=false;
  if(!w.light40){w.light40=new T.PointLight(0xffdd97,0,9);w.root.add(w.light40);}
  const local=atCity(w,p.x,p.z)?.site;

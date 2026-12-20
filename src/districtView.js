@@ -125,6 +125,7 @@ export function drawDistrict(w,s,p,dt){
  for(const a of d?.people||[]){
    let t=actors.get(a.key);
    if(!t){t=person(+a.key.slice(1)+(a.key[0]==='t'?11:1),false);actors.set(a.key,t);w.root.add(t.g);t.g.position.fromArray(a.xyz);}
+   if(w.riding60?.has(a.key)){t.g.visible=false;continue;}
    const q=t.g.position,[x,y,z]=a.xyz,dist=Math.hypot(x-q.x,z-q.z);
    const hour=w.clockHour40??12;
    const atWork=a.key.startsWith('t');

@@ -24,7 +24,7 @@ export const POWER_DEFS = {
   holzmast: ['🪵', 'Holzmast', { holz: 3, kupfer: 1 }, 'Leitet den Strom von Wasserrädern mit einem Kabel weiter: bis 9 Felder zum nächsten Mast oder Wasserrad. Bänder und Maschinen bis 5 Felder um den Mast laufen.', { relay: true, radius: 9, reach: 5 }],
 };
 export const CITY_DEFS = {
-  strasse: ['🛣️', 'Strasse', { stein: 1 }, 'Gepflasterte Strasse: Du und die Bewohner laufen schneller, Karren fahren darauf, und Häuser an der Strasse machen die Bewohner zufriedener.', { walk: true }],
+  strasse: ['🛣️', 'Strasse', { stein: 1 }, 'Zweispurige Strasse · 5 m breit. Baue die Mittellinie und halte je zwei Felder daneben frei. F10 → Fahrzeuge für Fahrten.', { walk: true }],
   bewaesserung: ['💦', 'Bewässerung', { holz: 2, kupfer: 1 }, 'Sprinkler für Felder bis 5 Felder weit. Muss höchstens 6 Felder vom Wasser entfernt stehen. Schützt vor Dürre und verdoppelt die Ernte.'],
   weltraumlift: ['🗼', 'Weltraumlift (Megaprojekt)', { stein: 40, eisen: 20 }, 'Das grösste Bauwerk: in 5 Abschnitten bis ins All. Mit E Material spenden.', { size: 3 }],
 };
@@ -176,8 +176,8 @@ export function buildModular(id, g) {
     cyl(g, '#2e2e2e', 1.15, 1.1, -1.15, .04, 2.2, 6); add(g, '#ffd27a', 1.15, 2.25, -1.15, .18, .24, .18, { name: 'lamp' });
   }
   else if (id === 'strasse') {
-    add(g, '#5c5852', 0, .03, 0, 1.0, .06, 1.0);
-    for (let i = 0; i < 9; i++) add(g, i % 2 ? '#6e6a62' : '#66625b', -.33 + (i % 3) * .33, .065, -.33 + Math.floor(i / 3) * .33, .3, .02, .3);
+    // Low picking surface under the continuous asphalt mesh.
+    add(g, '#434950', 0, -.025, 0, 1, .055, 1);
   } else if (id === 'bewaesserung') {
     cyl(g, '#7a7a80', 0, .35, 0, .05, .7, 6); add(g, '#5a5a60', 0, .03, 0, .35, .06, .35);
     const head = new T.Group(); head.name = 'spin'; head.position.y = .72; g.add(head);

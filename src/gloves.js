@@ -36,9 +36,23 @@ export function cockpit(camera){
  const suit=(mat,x,y,z,a,b,c)=>{const m=new T.Mesh(pad,mat);m.position.set(x,y,z);m.scale.set(a,b,c);legs.add(m);return m;};
  suit(grip,0,-.74,.112,.244,.155,.143);
  const feet=[-1,1].map(i=>[suit(shell,.13*i,-.96,0,.11,.266,.104),suit(grip,.13*i,-1.31,0,.1,.226,.098),suit(grip,.13*i,-1.50,-.065,.118,.085,.174)]);
- return (show,p,dt=.016,pitch=0)=>{
+ const wheel=new T.Group();root.add(wheel);
+ wheel.position.set(0,-.2,-.49);
+ const ring=new T.Mesh(new T.TorusGeometry(.159,.014,8,36),grip);wheel.add(ring);
+ for(let i=0;i<3;i++){
+   const a=i*Math.PI*2/3,m=new T.Mesh(new T.BoxGeometry(.016,.16,.015),shell);
+   m.position.set(.077*Math.sin(a),-.077*Math.cos(a),0);m.rotation.z=a;wheel.add(m);
+ }
+ const pedals=[-1,1].map(i=>suit(grip,i*.145,-1.21,-.69,.083,.12,.045));
+ return (show,p,dt=.016,pitch=0,c)=>{
    t+=dt;p.handFood=Math.max(0,(p.handFood||0)-dt);p.handBuild=Math.max(0,(p.handBuild||0)-dt);
    root.visible=show;if(!show)return;
+   const driving=p.vehicle==='rover';
+   wheel.visible=driving;
+   wheel.rotation.z=T.MathUtils.damp(wheel.rotation.z,driving?Math.max(-1,Math.min(1,p.steer60||0)):0,8,dt);
+   shell.roughness=.65-.47*(c?.wet||0);
+   shell.color.setHex(0xc5d5db).lerp(band.color,(c?.dirt||0)*.42);
+   for(const [i,m] of pedals.entries()){m.visible=driving;m.position.z=-.69-.055*(i?p.speed:1-p.speed);}
    legs.visible=pitch>.65&&!p.swimming&&!p.rest50;
    legs.rotation.x=pitch;
    for(const [i,[knee,calf,boot]] of feet.entries()){
@@ -56,10 +70,14 @@ export function cockpit(camera){
      const side=i?1:-1,reach=i?swing:0,step=Math.sin(p.walk||0)*side*p.speed;
      hand.position.set(side*(.155-.055*reach),-.153+.014*step+.07*reach,-.39+.024*step-.16*reach);
      for(let j=0;j<4;j++){
-       const digit=hand.children[6+j],flex=.16+reach*(1.08-j*.1)+.05*Math.sin(p.walk+j*.45);
+       const digit=hand.children[6+j],flex=(driving||tool>=0?.94:.16)+reach*(1.08-j*.1)+.05*Math.sin(p.walk+j*.45);
        digit.rotation.x=flex;digit.position.y=.004-.013*Math.sin(flex);digit.position.z=-.062+.008*Math.sin(flex);
      }
      hand.rotation.set(.49+.1*step-.2*reach,side*.32,side*.16);
+     if(driving){
+       const a=wheel.rotation.z;
+       hand.position.set(side*.159*Math.cos(a),-.2+side*.159*Math.sin(a),-.438);hand.rotation.set(.15,side*.33,a);return;
+     }
      if(p.ladder50){const cycle=Math.sin(t*9)*side;hand.position.y+=.24+cycle*.16;hand.position.z-=.1;hand.rotation.x-=1.12;}
      const pulse=p.swimming?p.stroke:0,swim=p.float42||0;
      hand.position.y+=.006*Math.sin(t*2.7)+.025*step*(p.sprint?1:.3)+.026*Math.min(1,Math.abs(p.vy||0)/5);

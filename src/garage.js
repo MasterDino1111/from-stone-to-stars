@@ -10,13 +10,16 @@ const parts=[
  ['▰','polster','#d67855',2]
 ];
 const center=31;
-export const supported=['rover','flieger','bootshaus'];
+export const supported=['rover','flieger','bootshaus','helikopter','schiene'];
+const frame=t=>t==='helikopter'?'flieger':t==='schiene'?'rover':t;
 function component(type,i){
+ if(type==='schiene'&&i===2)return 'zahnrad';type=frame(type);
  if(i===2&&type==='flieger')return 'rotorblatt';
  if(i===2&&type==='bootshaus')return 'balken';
  return parts[i][1];
 }
 export const initialPlan=(type='rover')=>{
+ type=frame(type);
  const a=Array(252).fill('0');
  for(let i=-2;i<=2;i++)a[center+i]='1';
  for(const i of [-2,2]){
@@ -30,6 +33,7 @@ export const initialPlan=(type='rover')=>{
  a[center-1]='3';a[center+1]='4';return a.join('');
 };
 export function inspectPlan(code,type='rover'){
+ const rail=type==='schiene';type=frame(type);
  if(typeof code==='string'&&code.startsWith('V37'))return freeStats(code,type);
  if(typeof code!=='string'||code.length!==252||/[^0-9]/.test(code)||code[center]!=='1')return null;
  const seen=new Set([center]),bill={},wheels=new Set();
@@ -40,7 +44,7 @@ export function inspectPlan(code,type='rover'){
  }
  for(let i=0;i<code.length;i++){
    const k=+code[i];if(!k)continue;
-   const item=component(type,k),kg=parts[k][3];mass+=kg;count++;mx+=kg*(i%9-4);mz+=kg*(Math.floor(i%63/9)-3);my+=kg*Math.floor(i/63);bill[item]=(bill[item]||0)+1;
+   const item=component(rail?'schiene':type,k),kg=parts[k][3];mass+=kg;count++;mx+=kg*(i%9-4);mz+=kg*(Math.floor(i%63/9)-3);my+=kg*Math.floor(i/63);bill[item]=(bill[item]||0)+1;
    if(k===2&&i<63)wheels.add(Math.sign(Math.floor(i/9)-3));
  }
  const error=count!==seen.size?'Alle Teile mit dem Rahmen verbinden.':!bill.motor||!bill.akkupack?'Motor und Akku fehlen oder sind unvollständig.':
@@ -79,7 +83,8 @@ const cube=new T.BoxGeometry(.34,.32,.34),tyre=new T.CylinderGeometry(.255,.255,
 const mats=parts.map((p,i)=>i&&new T.MeshStandardMaterial({color:p[2],emissive:i===8?'#ffe892':'#000000',metalness:.3,roughness:.55}));
 export function customCar(code,type='rover'){
  const stats=inspectPlan(code,type);if(!stats||stats.error)return null;
- if(stats.data)return freeModel(stats);
+ const rotor=type==='helikopter';type=frame(type);
+ if(stats.data)return decorate(freeModel(stats),rotor);
  const g=new T.Group();g.userData.factor=stats.speed;
  for(let i=0;i<252;i++){
    const k=+code[i];if(!k)continue;
@@ -92,6 +97,15 @@ export function customCar(code,type='rover'){
      const hub=new T.Mesh(cube,mats[7]);hub.scale.set(.98,.18,.74);o.add(hub);
    }
    o.castShadow=true;g.add(o);
+ }
+ return decorate(g,rotor);
+}
+function decorate(g,rotor){
+ if(rotor){
+   const box=new T.Box3().setFromObject(g);
+   const mast=new T.Mesh(cube,mats[7]);mast.position.y=box.max.y+.16;mast.scale.set(.3,1,.3);g.add(mast);
+   const blade=new T.Group();blade.name='blade';blade.position.y=box.max.y+.34;g.add(blade);
+   for(let i=0;i<2;i++){const a=new T.Mesh(cube,mats[6]);a.scale.set(12,.11,.36);a.rotation.y=i*1.57;blade.add(a);}
  }
  return g;
 }
@@ -110,7 +124,7 @@ export function garage(b,state,act){
    });
    const btn=(t,k,n,on)=>'<button style="padding:6px;margin:1px;'+(on?'background:#5fe2bb;color:#132939':'')+'" data-'+k+'="'+n+'">'+t+'</button>';
    el.innerHTML='<button id="flex37">Freier 3D-Entwurf</button><h2>Fahrzeugbau · '+mass+' kg</h2><p>Schwerpunkt X/Y/Z · '+gravity.map(n=>n.toFixed(1)).join(' / ')+' Raster · Stabilität '+Math.round(balance*100)+' %. Verteile schwere Teile tief und mittig.</p><p>Die Front zeigt nach rechts. Die Mitte trägt den Fahrersitz. Entfernte Teile gehen verloren. Im Team werden Änderungen an verschiedenen Zellen zusammengeführt.</p>'+
-   parts.map(([icon,key],i)=>btn(icon+' '+(i?(i===2&&b.type!=='rover'?(b.type==='flieger'?'Flügel · Rotorblatt':'Schwimmer · Balken'):ITEMS[key].name):key),'part',i,chosen===i)).join('')+'<p>'+
+   parts.map(([icon,key],i)=>btn(icon+' '+(i?(i===2&&b.type==='schiene'?'Rad · Zahnrad':i===2&&frame(b.type)!=='rover'?(frame(b.type)==='flieger'?'Flügel · Rotorblatt':'Schwimmer · Balken'):ITEMS[key].name):key),'part',i,chosen===i)).join('')+'<p>'+
    ['Boden','Aufbau','Kabine','Dach'].map((t,i)=>btn(t,'layer',i,layer===i)).join('')+'</p><div style="display:grid;grid-template-columns:repeat(9,1fr)">'+
    cells.slice(layer*63,layer*63+63).map((k,i)=>'<button data-cell="'+i+'" style="padding:4px;margin:1px;background:'+(parts[k][2]||'#213a4c')+';color:white;text-shadow:0 1px 3px black">'+(k==='0'&&layer&&cells[(layer-1)*63+i]!=='0'?'⬚':parts[k][0])+'</button>').join('')+'</div><p>'+ (error||'Antriebsfaktor × '+speed.toFixed(2))+'</p><p>'+(state.creative?'Kreativmodus':cost.join(' · ')||'Keine neuen Teile')+'</p><button id="fit" '+(error?'disabled':'')+'>Montieren</button> <button id="cancelFit">Zurück</button>';
  }

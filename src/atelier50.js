@@ -3,8 +3,10 @@ import {draft,examples,workshopState} from './invent.js';
 import {surname,manageTown,city} from './town40.js';
 import {spend} from './research36.js';
 import './atelier50.css';
+import {panels} from './panel60.js';
+import {utilityNames} from './civil60.js';
 let page=0;
-export function atelier(s,w,p,fluid,commit,studio,garage){
+export function atelier(s,w,p,fluid,commit,studio,garage,watch){
  const v=lab(s),d=s.journey.district,el=document.createElement('dialog');
  el.id='atelier50';el.innerHTML='<header><strong>Weltlabor</strong><small>F10</small><button aria-label="Schliessen">×</button></header><nav></nav><section></section><footer>Du baust 3 m vor dir. Mit E bedienst du Bauteile.</footer>';
  document.body.append(el);
@@ -25,7 +27,7 @@ export function atelier(s,w,p,fluid,commit,studio,garage){
    e.value=initial;return e;
  }
  const plans=[...workshopState(s).plans,...Object.keys(examples).map(n=>draft(n))];
- const label=o=>'#'+o.id+' '+(o.plan?.name||facilities[o.kind]?.[0]||forms[o.shape]);
+ const label=o=>'#'+o.id+' '+(o.plan?.name||utilityNames[o.unit]||facilities[o.kind]?.[0]||forms[o.shape]);
  function facilitiesPanel(water){
    for(const [k,[name,bill]] of Object.entries(facilities)){
      if(waterTypes.includes(k)!==water)continue;
@@ -34,7 +36,7 @@ export function atelier(s,w,p,fluid,commit,studio,garage){
  }
  function render(){
    const scroll=body.scrollTop,offset=nav.scrollLeft;body.replaceChildren();nav.replaceChildren();
-   ['Wasser & Lava','Bauen','Maschinen','Stadt','Fahrzeuge','Orbit'].forEach((n,i)=>{
+   ['Wasser & Lava','Bauen','Maschinen','Stadt','Fahrzeuge','Orbit','Haustechnik','Patente & Handel'].forEach((n,i)=>{
      const b=put(nav,'button',n);b.classList.toggle('on',i===page);
      b.onclick=()=>{page=i;body.scrollTop=0;render();};
    });
@@ -56,7 +58,7 @@ export function atelier(s,w,p,fluid,commit,studio,garage){
        if(values)input.oninput=()=>{
          part[key]=+input.value;
          if(key==='shape'){
-           [part.length,part.high]=({3:[3000,2600],4:[1050,2200],5:[1400,1400],7:[1600,750],8:[520,430],9:[660,3000],10:[2100,360],11:[2200,200],12:[1300,3200]})[part.shape]||[2500,2400];
+           [part.length,part.high]=({3:[3000,2600],4:[1050,2200],5:[1400,1400],7:[1600,750],8:[520,430],9:[660,3000],10:[2100,360],11:[2200,200],12:[1300,3200],13:[3000,200]})[part.shape]||[2500,2400];
            render();
          }
        };
@@ -102,7 +104,11 @@ export function atelier(s,w,p,fluid,commit,studio,garage){
      btn('Garage öffnen',()=>{el.close();garage();});
      for(const o of w.buildings)if(o.type==='rover'){
        const f=city(d).fleet[o.id]??={wear:0,charge:100};
-       card('Rover #'+o.id,Math.round(f.charge)+' % Akku · '+Math.round(f.wear)+' % Verschleiss');
+       card('Rover #'+o.id,Math.round(f.charge)+' % Akku · '+Math.round(f.wear)+' % Verschleiss · '+Math.round(f.temp||20)+' °C · '+Math.round(f.dirt||0)+' % Schmutz'+(f.flat?' · Platten':''));
+       btn('Reifen wechseln',()=>{if(!spend(s,{reifen:1}))return 'Ein Reifen fehlt';f.flat=false;f.tyre=0;return 'Reifen neu';});
+       btn('Waschen',()=>{if(!spend(s,{wasserkanne:1}))return 'Wasser fehlt';f.dirt=0;return 'Sauber';});
+       btn('Laden',()=>{if(!spend(s,{akkupack:1}))return 'Akku fehlt';f.charge=100;return 'Akku voll';});
+       btn('Kraftstoffgenerator',()=>{if(!spend(s,{treibstoff:1}))return 'Treibstoff fehlt';f.charge=Math.min(100,f.charge+40);return 'Strom erzeugt';});
        btn('Reparieren',()=>{if(!f.wear)return 'Bereits intakt';if(!spend(s,{stahl:1,schraube:2}))return '1 Stahl und 2 Schrauben fehlen';f.wear=0;return 'Repariert';});
        if(v.items.some(o=>o.kind==='dealer'&&o.active))btn('Nachbau verkaufen',()=>manageTown(s,w,{cmd:'product',k:'auto',name:'Rover '+o.id,id:o.id,i:100}));
      }
@@ -134,18 +140,23 @@ export function atelier(s,w,p,fluid,commit,studio,garage){
      }
    }
    for(const o of v.items){
+     if(o.kind==='device')continue;
      if(page!==(o.kind==='part'?1:o.kind==='rig'?2:waterTypes.includes(o.kind)?0:3))continue;
      card(label(o)+' · '+distance(p.pos,o).toFixed(1)+' m',page===0?(o.storage||0).toFixed(2)+' m³ · '+(o.pressure||0).toFixed(2)+' bar · '+(o.flow||0).toFixed(2)+' m³/s'+(o.to?' → #'+o.to:''):page===2?Math.round(o.temp||20)+' °C · '+Math.round(o.wear)+' % Verschleiss':page===3?(o.visits||0)+' Besuche · '+o.storage+' Vorräte':'');
      if(page!==1)btn(o.active?'Stoppen':'Einschalten',()=>{o.active=!o.active;return label(o);});
      if(page===2){
        put(box,'p',(o.running?'In Betrieb':'Ruht')+' · '+(o.moved||0)+' Waren bewegt');
+       if(o.plan.parts.some(t=>t.kind==='linse'||t.kind==='sensor'))btn('Kamerabild',()=>{el.close();watch(o);});
        btn('Impuls',()=>{o.key=true;return 'TASTE = 1';});
        btn('Warten',()=>{if(!o.wear)return 'Wie neu';if(!spend(s,{schraube:1}))return 'Schraube fehlt';o.wear=0;return 'Gewartet';});
      }
      if(['cafe','shop'].includes(o.kind))for(const k of ['nahrung','braten'])btn('+ 5 '+(k==='braten'?'Braten':'Nahrung'),()=>{if(!spend(s,{[k]:5}))return 'Vorrat fehlt';o.storage+=5;return 'Aufgefüllt';});
      if(distance(p.pos,o)<12)btn('Abbauen',()=>{v.items.splice(v.items.indexOf(o),1);for(const t of v.items)if(t.to===o.id)delete t.to;return 'Entfernt · kein Material zurück';});
    }
+   panels({s,p,w,v,page,plans,card,btn,field,label});
    body.scrollTop=scroll;nav.scrollLeft=offset;
+   const chosen=nav.querySelector('.on');
+   if(chosen.offsetLeft+chosen.offsetWidth>nav.scrollLeft+nav.clientWidth||chosen.offsetLeft<nav.scrollLeft)nav.scrollLeft=chosen.offsetLeft-14;
  }
- render();el.showModal();
+ el.showModal();render();
 }

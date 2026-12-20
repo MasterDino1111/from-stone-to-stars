@@ -1,4 +1,20 @@
-# Vom Stein zu den Sternen · v5.0
+# Vom Stein zu den Sternen · v6.0
+
+## Eine lebendige Welt
+
+**Strassen und Verkehr** – Baue die Mittellinie. Auf freiem Gelände entsteht eine fünf Meter breite Fahrbahn mit Gegenverkehr. Lass links und rechts je zwei Felder frei. Familien mit Auto pendeln zwischen Wohnung und Arbeitsplatz. Für ein Taxi stellst du dich auf die Strasse und wählst im Weltlabor unter Fahrzeuge „Start merken“. Gehe zum zweiten Halt und wähle „Ziel festlegen“. Verbinde die Halte mit mindestens sieben Strassenfeldern.
+
+**Vulkan bei 37 / 84** – Die Lava ist Teil des Flüssigkeitsrasters. An jeder Stelle ergibt sich die Oberkante aus Geländehöhe und Flüssigkeitstiefe. Senke den Kraterboden oder grabe eine Kerbe in den Rand. Das Gefälle bestimmt, wohin die Schmelze abfliesst. Wasser lässt die Lava am Kontaktpunkt erstarren. Ältere Spielstände erhalten beim ersten Laden die Kraterfüllung. Die Aussenkrater simulieren jeweils den nahen Lavasee lokal beim Besuch.
+
+**F10 oder Handy-Menü → Weltlabor**
+
+- Unter Wasser & Lava schaltest du zusätzliche Naturgefahren ein. Im Kreativmodus kannst du einen Ausbruch, ein Seebeben oder einen Erdrutsch auslösen. Die Flut ist eine zeitlich veränderliche Pegelwelle. Lava kann Holz und Metallteile im Weltlabor beschädigen.
+- Unter Bauen hältst du Zement, Sand und Wasser bereit. Ein Betonfundament trägt weitere Bauteile nach 60 Sekunden. Das Weltlabor zeigt Last und Tragfähigkeit an. Der Bautrupp arbeitet am ursprünglichen Ort des Auftrags.
+- Unter Haustechnik setzt du eine Steckdose, lädst sie mit einem Akkupack und baust in bis zu acht Metern Entfernung Verbraucher. Der Aufzug fährt fünf Haltepunkte im Abstand von drei Metern an. Die Dusche braucht einen gefüllten Wassertank. Der Industrie-PC schaltet Geräte über Sensorregeln.
+- Maschinen zeigt Bandlast und Tempo sowie die Recyclingfunktion. Ein Entwurf mit Sensor oder Linse bietet eine Kameraansicht. Der Rechner verwendet die vorhandene F7-Steuerung und die Haustechnik verwendet einfache Schaltregeln.
+- F3 öffnet den Fahrzeugeditor auch an Helikoptern und Schienen. Die Modelle verwenden Tragflächen- bzw. Fahrgestellregeln. Im Rover zeigt die Egoansicht ein Lenkrad und Pedale. Unter Fahrzeuge kannst du Reifen ersetzen, laden, mit Treibstoff nachladen, waschen oder reparieren.
+- Unter Patente & Handel meldest du einen F7-Entwurf an, baust Verkaufsware und vergibst Lizenzen. Partnerstädte entwickeln sich in Fünf-Minuten-Schritten. Drei gemeinsame Projekte schalten die Finanzierung von Siedlern frei. Bei genügend Umsatz lässt sich eine Orbitalkolonie aufbauen. Ihre Einwohner werden als Statistik geführt.
+- Beim nächsten Laden holt das Spiel bis zu sieben Tage dieser Wirtschaft nach. Für fortlaufende 3D-Physik ist weiterhin eine laufende Spielinstanz nötig. Die Erweiterung installiert keinen Server.
 
 ## Erfinde deine eigene Welt
 

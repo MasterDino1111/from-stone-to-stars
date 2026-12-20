@@ -1,3 +1,4 @@
+import {material} from './systems.js';
 import {atCity,rise,storey,railing,liftPanel} from './storeys.js';
 import {recordOutput} from './monitor.js';
 import {utilities} from './home.js';
@@ -77,6 +78,8 @@ export class World {
   surface(x,z,feet){
     const city=atCity(this,x,z);
     if(city)return city.site.y+rise*storey(city.site,feet);
+    const road=this.street60?.cells.get(key(Math.floor(x),Math.floor(z)));
+    if(road)return road.ground(x-road.x,z-road.z);
     const slab=this.slabAt(x,z);
     if(slab&&feet>=slab.y-.36)return slab.y;
     const stack=this.stackAt(x,z);
@@ -427,6 +430,11 @@ export class World {
       const d=b.def,dir=d.cross?(b.item.dir??b.rot):d.turn?(b.rot+1)%4:b.rot,[dx,dz]=DIRS[dir];
       if(b.paused||b.labStop){b.stuck=true;continue;}
       let speed = d.speed*(b.rate??1);
+      if(this.conveyor60){
+        const c=this.conveyor60;
+        b.load60=material(b.item.type).density*2.5;
+        speed*=b.load60>c.limit?0:c.pace/(1+b.load60/110);
+      }
       if (d.power && !this.powered(b)) speed = 0;
       if (d.elec && !this.hasElec(b)) speed = 0;
       if (b.type === 'rutsche') {
