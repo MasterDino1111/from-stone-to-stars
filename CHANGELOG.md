@@ -1,5 +1,7 @@
 # Changelog
 
+- v11.0 – Neue Horizonte. Mond und sechs Planeten mit Kugelkoordinaten, frei wählbaren Landeplätzen, regionalem Gelände, lokalen Tageszeiten, neuen Kolonien und Handel.
+
 - v10.0 – Eine Welt ohne Grenzen. Zoombare Weltkarte mit Relief, Rohstoffebenen und Kompasszielen, detailliertere Landschaften, grosser Rucksack mit Favoriten, Laptop, Schnellauswahl, Haushaltsgeräte, Waldwachstum, Treibstofftransporte, Wahlen und Orbit-Erweiterungen.
 
 - v9.0 – Die lebendige Welt. Grössenabhängige Holzvorräte, Menüs mit Suche, Solartechnik im Erfinderstudio, Freiflug, Wandsegmente, Grundstückspreise, Wohnungssuche, Wetter im Verkehr und Hasennachwuchs.

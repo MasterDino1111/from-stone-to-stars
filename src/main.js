@@ -80,6 +80,7 @@ import { RepairSigns } from './repair.js';
 import { houseWallAt, insideHouse, setWindowGlow, houseGround } from './houses.js';
 const houseAt = () => { const b = !places?.kind && world.at(Math.floor(player.pos.x), Math.floor(player.pos.z)); return b?.def.hollow ? b : null; };
 import { WALLS, ROOFS, fitRoof, H as WALL_H } from './modular.js';
+import './space110.css';
 import { atlas100 } from './atlas100.js';
 import { Minimap } from './minimap.js';
 import { PlayerFx } from './playerfx.js';
@@ -509,7 +510,7 @@ function updatePlayer(dt) {
   const deck = player.vehicle||world.deckAt(player.pos.x,player.pos.z)||['bootshaus','angel'].includes(world.at(Math.floor(player.pos.x),Math.floor(player.pos.z))?.type);
   const waterY=surface42(player.pos.x,player.pos.z),depth=waterY-height(player.pos.x,player.pos.z);
   const wet=!places?.kind&&!deck&&!frozen36(player.pos.x,player.pos.z)&&depth>.025&&player.pos.y<waterY+.1;
-  const deep=wet&&depth>.5;
+  const deep=(wet&&depth>.5)||!!places?.surface?.water();
   player.swimming=deep;
   player.stroke=(player.stroke||0)+dt*(2+3*player.speed);
   player.float42=THREE.MathUtils.damp(player.float42||0,deep?1:0,9,dt);
@@ -595,8 +596,9 @@ function updatePlayer(dt) {
   const off = new THREE.Vector3(Math.sin(cam.yaw) * Math.cos(cam.pitch), Math.sin(cam.pitch), Math.cos(cam.yaw) * Math.cos(cam.pitch)).multiplyScalar(first?1:places?.kind === 'cave' ? Math.min(cam.dist||4, 4) : cam.dist||6);
   const want = tgt.clone().add(off);
   want.y = places?.kind ? Math.max(want.y, places.ground(want.x, want.z) + 0.6) : Math.max(want.y, height(want.x, want.z) + 0.6, 0.6);
-  camera.position.lerp(want, (-Math.expm1(-dt * 10)));
-  if(!photo && tgt.x>45 && Math.abs(tgt.z)<62){
+  if((places?.surface?.descending||camera.position.distanceToSquared(want)>35*35)&&!photo)camera.position.copy(want);
+  else camera.position.lerp(want, (-Math.expm1(-dt * 10)));
+  if(!photo && !places?.surface && tgt.x>45 && Math.abs(tgt.z)<62){
     // Clip the whole sight line, also when walking out around a bend.
     const delta=camera.position.clone().sub(tgt), steps=Math.ceil(delta.length()/.16);
     for(let i=1;i<=steps;i++){
@@ -612,7 +614,7 @@ function updatePlayer(dt) {
     headlamp.target.position.copy(camera.position).addScaledVector(off,-6);
     camera.lookAt(tgt.copy(camera.position).addScaledVector(off,-1));
   }else camera.lookAt(tgt);
-  if (camOverride) camOverride(camera);
+  if (camOverride) camOverride(camera); else places?.surface?.camera(camera);
   if (world) updateCameraFade();
   sound.listener = { x: camera.position.x, y: camera.position.y, z: camera.position.z, rx: Math.cos(cam.yaw), rz: -Math.sin(cam.yaw) };
 }
@@ -641,6 +643,7 @@ function projectAction(a){
 const navigator35=compass();
 function openAtlas100(){
  if(!running||photo||mode||document.querySelector('dialog[open]'))return;
+ if(places.surface)return places.surface.panel();
  if(places.kind)return toast('Die Weltkarte ist auf der Erdoberfläche verfügbar.');
  for(const k in keys)keys[k]=false;
  atlas100(world,player,state.journey.world50?.items||[],CAPSULE,navigator35,minimap?.destination);
@@ -1415,7 +1418,7 @@ function countMade() {
 // ------------------------------------------------------------------ input
 const shown = id => !$(id).classList.contains('hidden');
 addEventListener('keydown', e => {
-  if(document.querySelector('#atlas100[open],#wheel100[open],#laptop100[open],#bag100[open],#hub90[open],#atelier50[open],.mobilePrefs[open],#projects34[open],#life36[open],#city37[open],#free37[open]')||document.getElementById('pocket')?.open||document.getElementById('academy')?.open||document.getElementById('studio')?.open)return;
+  if(document.querySelector('#base110[open],#atlas100[open],#wheel100[open],#laptop100[open],#bag100[open],#hub90[open],#atelier50[open],.mobilePrefs[open],#projects34[open],#life36[open],#city37[open],#free37[open]')||document.getElementById('pocket')?.open||document.getElementById('academy')?.open||document.getElementById('studio')?.open)return;
   if(document.getElementById('garage')?.open||$('controls21').open||$('factoryBook').open)return;
   if($('warehouse').open){
     if(e.code==='Escape'){e.preventDefault();$('warehouse').close();}
@@ -1920,6 +1923,12 @@ function placesLight() {
   if (k === 'cave') { const depth=THREE.MathUtils.smoothstep(24-Math.abs(player.pos.z),0,8);sun.intensity *= 1-.98*depth; hemi.intensity = .85-.45*depth; hemi.color.set('#ffd8b0'); hemi.groundColor.set('#3a2a20'); scene.fog.color.set('#0a0806'); scene.fog.near = 6; scene.fog.far = 38; }
   if (k === 'planet') v10?.light(sun, hemi, scene, renderer);
   if (k === 'moon') { sun.intensity = 3; sun.color.set('#ffffff'); hemi.intensity = 0.25; scene.fog.near = 900; scene.fog.far = 2000; renderer.toneMappingExposure = 1; }
+  if(places.surface){
+    const daylight=.19+.81*places.surface.day;
+    scene.fog.near=36;scene.fog.far=103;
+    if(k==='moon')scene.fog.color.set(0x02040b);
+    scene.fog.color.multiplyScalar(daylight);sun.intensity*=daylight;hemi.intensity*=.5+.5*daylight;
+  }
 }
 // extra animations: sprint, jump tuck, landing squash, idle variants, shiver in winter, wipe the visor in rain, look at the stars
 function moreAnims(dt, moving, grounded, wet) {
@@ -2797,7 +2806,7 @@ async function boot() {
   pet.pos.copy(player.pos); applySuit();
   places = new Places(scene, { height, particles, sound, toast }); seasons = new Seasons(scene, TPL, terrain, sky, nature.grassMat); wfx = new WeatherFx(scene); trader = new Trader(scene, height);
   if (state.moon) Object.assign(places.base, state.moon), places.drawBase();
-  v10 = createV10({ scene, camera, player, state, give, toast, sound, particles, physics, nature, terrain, places, $, cv, models, coop, get ach(){return ach;}, onPlanet:i=>social?.visitedPlanet(i),
+  v10 = createV10({ scene, camera, player, state, give, toast, sound, particles, physics, nature, terrain, places, $, cv, models, coop,renderInv, get ach(){return ach;}, onPlanet:i=>social?.visitedPlanet(i),
     keys, cam, get world() { return world; }, act: a => act(a), setMode: m => setMode(m), getMode: () => mode, fade, markDirty: () => { dirty = true; },
     spendItem: (k, n) => { if (coop.isGuest) coop.send('act', { a: { a: 'spend', k, n } }); state.inv[k] = Math.max(0, state.inv[k] - n); renderInv(); dirty = true; } });
   social = createSocial({ state, settings, toast, give, $, sound, get ach(){return ach;}, coop, away:()=>visiting||coop.isGuest, persist:()=>{dirty=true;queueSave();}, get world() { return world; }, earn: n => v10.earn(n), saveSettings: () => applySettings(),

@@ -1,4 +1,25 @@
-# Vom Stein zu den Sternen · v10.0
+# Vom Stein zu den Sternen · v11.0
+
+## Neue Horizonte
+
+Auf dem Mond öffnet das Raumschiff die **Galaxiekarte**. Mit **Landeplatz wählen** den Globus öffnen, ziehen, den gewünschten Punkt antippen und **Hier landen** wählen. Die Basis ist immer direkt erreichbar. Zuletzt angeflogene Plätze und eigene Gebäude stehen in der Ortsliste.
+
+| Himmelskörper | Durchmesser | Spielstunden pro Tag |
+| --- | ---: | ---: |
+| Mond | 20 km | 112 |
+| Eiswelt | 50 km | 34 |
+| Wüstenwelt | 95 km | 43 |
+| Giftwelt | 145 km | 19 |
+| Urwaldwelt | 230 km | 24 |
+| Vulkanwelt | 340 km | 11 |
+| Exotische Welt | 500 km | 61 |
+
+- Über den Planetennamen am Bildschirmrand oder Umschalt + N öffnest du die Kolonieansicht. Solartürme versorgen Module im Umkreis von 45 Metern. Mit Farm und Strom ziehen pro Minute Bewohner in Wohnkuppeln ein. Eine besetzte Kuppel im Umkreis einer Fabrik ermöglicht die Produktion. Lager werden beim Öffnen anhand der verstrichenen Zeit berechnet und fassen je 100 Einheiten.
+- Die alten Basen und die ersten Module bleiben am Heimatort. Die neuen Gebäude werden mit ihrer Position auf der Kugel gespeichert. Das Gelände entsteht in einem lokalen Ausschnitt von 240 Metern. Beim Wechsel des Bezugspunktes wird die Laufrichtung entlang der Kugel weitergeführt.
+- Mit Z scannst du Arten, mit E sammelst du an markierten Adern. Bei der Basis führen östlich Felsgänge zu einer offenen Kreuzung. Westlich handeln die Bewohner der Planeten mit Nahrung. Auf dem Mond gibt es keine einheimische Bevölkerung.
+- Der Anflug ist automatisch. Die Darstellung wechselt von der Globusansicht zur lokalen 3D-Landschaft. Die Siedlungen, das Verhalten der Tiere und die Felsgänge sind vereinfachte Simulationen. Die Erde nutzt weiterhin ihre bisherige Karte.
+
+## Version 10.0
 
 ## Eine Welt ohne Grenzen
 

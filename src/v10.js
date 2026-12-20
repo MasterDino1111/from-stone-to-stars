@@ -1,3 +1,6 @@
+import {surface110} from './surface110.js';
+import {origin,diameters} from './globe110.js';
+import {choose110} from './landing110.js';
 import {detail} from './craft.js';
 import {buildModule,addModule,powered} from './colonies.js';
 import * as THREE from 'three';
@@ -189,7 +192,7 @@ function planetH(p, x, z) {   // x,z relative to the planet's centre
   let h = (vnoise(x / 16, z / 16, s) - .5) * a * 2 + (vnoise(x / 6, z / 6, s + 1) - .5) * a * .5;
   if (p.biome.id === 'vulkan') h += 7 * Math.exp(-((x - 30) ** 2 + (z + 25) ** 2) / 120) - 3 * Math.exp(-((x - 30) ** 2 + (z + 25) ** 2) / 12);
   if (p.biome.id === 'eis') h += Math.max(0, vnoise(x / 9, z / 9, s + 3) - .65) * 14;
-  const d = Math.hypot(x, z); h += d > PR - 6 ? (d - PR + 6) ** 1.6 * .6 : 0;
+
   h *= Math.min(1, Math.hypot(x, z - 6) / 10 + .15);   // flat landing site
   return h + a + .6;   // keep the ground above 0 everywhere
 }
@@ -207,7 +210,7 @@ export class Planet {
       if (b.id === 'vulkan' && Math.hypot(x - 30, z + 25) < 3.5) c.set('#ff5010');
       for (let k = 0; k < 3; k++) cols.set([c.r, c.g, c.b], (i + k) * 3); }
     ng.setAttribute('color', new THREE.BufferAttribute(cols, 3)); ng.computeVertexNormals();
-    const ground = new THREE.Mesh(ng, new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: .95 })); ground.receiveShadow = true; g.add(ground);
+    const ground = new THREE.Mesh(ng, new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: .95 })); ground.receiveShadow = true; ground.visible=false; g.add(ground);
     // sky: big dome, a giant planet with a ring, stars when the sky is dark
     const dome = new THREE.Mesh(new THREE.SphereGeometry(320, 24, 12), new THREE.MeshBasicMaterial({ color: b.sky, side: THREE.BackSide, fog: false })); g.add(dome);
     const gas = new THREE.SphereGeometry(40, 64, 64), bands = [], baseCol = new THREE.Color(b.flora[1]), mist = new THREE.Color('#fff2da');
@@ -505,6 +508,7 @@ export function createV10(ctx) {
   let planet = null;
   function colonize(k){
     if(!planet||places.kind!=='planet'||ctx.coop.isGuest)return;
+    if(!places.surface?.home)return places.surface?.panel();
     const x=Math.round(player.pos.x-planet.o.x+2.6*Math.cos(player.face)),z=Math.round(player.pos.z-planet.o.z-2.6*Math.sin(player.face));
     const err=buildModule(state,planet.p.i,x,z,k);
     if(err)return toast(err,true);
@@ -521,7 +525,7 @@ export function createV10(ctx) {
         const air=state.journey.air??={},id=planet.p.i;
         air[id]=Math.min(1,(air[id]||0)+dt/600);
       }
-      if(b.k==='haus'&&Math.hypot(player.pos.x-planet.o.x-b.x,player.pos.z-planet.o.z-b.z)<4)state.life=Math.min(1,state.life+dt*.12);
+      if(places.surface?.home&&b.k==='haus'&&Math.hypot(player.pos.x-planet.o.x-b.x,player.pos.z-planet.o.z-b.z)<4)state.life=Math.min(1,state.life+dt*.12);
       if(b.k==='garten'&&!ctx.coop.isGuest){
         b.age=(b.age||0)+dt;
         if(b.age>=60){b.age-=60;give('nahrung',1);}
@@ -534,10 +538,23 @@ export function createV10(ctx) {
   const orig = { ground: places.ground.bind(places), blocked: places.blocked.bind(places), target: places.target.bind(places), update: places.update.bind(places), leave: places.leave.bind(places) };
   const gDesc = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(places), 'gravity');
   Object.defineProperty(places, 'gravity', { get() { return this.kind === 'planet' ? 16 * planet.p.biome.g : gDesc.get.call(this); }, configurable: true });
-  places.ground = (x, z) => places.kind === 'planet' ? planet.ground(x, z) : orig.ground(x, z);
-  places.blocked = (x, z) => places.kind === 'planet' ? planet.blocked(x, z) : orig.blocked(x, z);
-  places.update = (dt, t, cam) => { if (places.kind === 'planet') { planet.update(dt, t, player); for (const n of planet.nodes) if (n.amount <= 0) { n.regrow -= dt; if (n.regrow <= 0) { n.amount = n.item === 'life' ? 1 : 3; n.obj.visible = true; } } } else orig.update(dt, t, cam); };
+  function clearSurface(){places.surface?.dispose();places.surface=null;}
+  function startSurface(i){
+    const old=i===6?orig.ground:(x,z)=>planet.ground(x,z);
+    places.surface=surface110(ctx,i,planet,old,openGalaxy);
+  }
+  const originalEnter=places.enter.bind(places);
+  places.enter=(k,p)=>{
+    leavePlanet();originalEnter(k,p);
+    if(k==='moon')startSurface(6);
+  };
+  places.ground = (x, z) => places.surface?places.surface.height(x,z):places.kind === 'planet' ? planet.ground(x, z) : orig.ground(x, z);
+  places.blocked = (x, z) => places.surface?places.surface.blocked(x,z):places.kind === 'planet' ? planet.blocked(x, z) : orig.blocked(x, z);
+  places.update = (dt, t, cam) => { places.surface?.tick(dt,t); if (places.kind === 'planet') { planet.update(dt, t, player); for (const n of planet.nodes) if (n.amount <= 0) { n.regrow -= dt; if (n.regrow <= 0) { n.amount = n.item === 'life' ? 1 : 3; n.obj.visible = true; } } } else orig.update(dt, t, cam); };
   places.target = (pos, st) => {
+    const ore=places.surface?.findOre();
+    if(ore)return {kind:'ore110',ore,txt:'Kristallader abbauen'};
+    if(places.surface&&!places.surface.home)return null;
     if (places.kind === 'moon') { const w = moonShipW(); if (Math.hypot(pos.x - w.x, pos.z - w.z) < 3.4) return { txt: 'Raumschiff: Galaxiekarte öffnen', kind: 'ship' }; }
     if (places.kind === 'planet') {
       const s = planet.ship.getWorldPosition(new THREE.Vector3()); if (Math.hypot(pos.x - s.x, pos.z - s.z) < 3.6) return { txt: 'Raumschiff: Galaxiekarte (Lebenserhaltung wird aufgefüllt)', kind: 'ship' };
@@ -546,8 +563,8 @@ export function createV10(ctx) {
     }
     return orig.target(pos, st);
   };
-  places.leave = p => { if (places.kind === 'planet') leavePlanet(); orig.leave(p); };
-  function leavePlanet() { if (!planet) return; planet.dispose(); planet = null; places.moon.visible = false; }
+  places.leave = p => { clearSurface(); if (places.kind === 'planet') leavePlanet(); orig.leave(p); };
+  function leavePlanet() { clearSurface(); if (!planet) return; planet.dispose(); planet = null; places.moon.visible = false; }
   // ---- outposts on planets: extract the planet's resource over real time, even while you are away
   const OUT_RATE = 45000;
   function outpost(i) { const o = state.outposts[i]; if (!o) return null; const now = Date.now(), n = Math.floor((now - o.last) / OUT_RATE);
@@ -561,37 +578,46 @@ export function createV10(ctx) {
     if (planet?.p.i === i) planet.drawOutpost(state.outposts[i].n); }
   function enterPlanet(i) {
     leavePlanet(); places.moon.visible = false; places.cave.visible = false;
-    planet = new Planet(PLANETS[i], ctx); scene.add(planet.g); places.kind = 'planet'; state.planet = i;
+    planet = new Planet(PLANETS[i], ctx); scene.add(planet.g); places.kind = 'planet'; state.planet = i;startSurface(i);
     const sp = planet.ship.getWorldPosition(new THREE.Vector3()); player.pos.set(sp.x + 2.5, 0, sp.z + 2.5); player.pos.y = planet.ground(player.pos.x, player.pos.z); player.vy = 0;
     state.life = Math.max(state.life, 1); const P = PLANETS[i]; ctx.onPlanet(i);ctx.markDirty();
     if (state.outposts[i]) { planet.drawOutpost(state.outposts[i].n); setTimeout(() => {if(planet?.p.i===i)collectOutpost(i);}, 2500); }
     toast(`Willkommen auf ${P.name} (${P.biome.name})! ${P.biome.hazard ? `Achtung: ${P.biome.hazard}. Behalte die Lebenserhaltung im Blick.` : 'Hier ist die Luft atembar.'} Z scannt Tiere und Pflanzen.`);
     ctx.ach?.bump?.('planet');
   }
-  function fly(dest) {
-    closeAll(); warp.classList.add('on'); sound.slide?.(player.pos.x, player.pos.y, player.pos.z, 1.8);
+  function fly(dest,landing=origin()) {
+    closeAll(); if(dest==='erde')warp.classList.add('on'); sound.slide?.(player.pos.x, player.pos.y, player.pos.z, 1.8);
     setTimeout(() => {
       if (dest === 'erde') { if (places.kind) places.leave(player); }
       else if (dest === 'mond') { leavePlanet(); places.enter('moon', player); }
       else enterPlanet(dest);
+      if(places.surface){
+        places.surface.arrive(landing);
+        (state.journey.landings??={})[places.surface.i]=landing.toArray();
+      }
       ctx.markDirty(); setTimeout(() => warp.classList.remove('on'), 500);
-    }, 1300);
+    }, dest==='erde'?1300:740);
   }
   function openGalaxy() {
-    closeAll(); state.life = 1;
+    closeAll(); if(!places.surface||places.surface.at().distanceTo(origin())*diameters[places.surface.i]*500<12)state.life=1;
     const d = state.disc;
     const el = div('galaxy', 'v10m', `<div class="panel"><button class="x">×</button><h2>🚀 Galaxiekarte</h2><div class="sub">Wähle ein Ziel. Jeder Planet hat eigene Rohstoffe, Pflanzen und Tiere. Scanne mit <b>Z</b> neue Arten für Taler.</div>
       <div class="grid">${PLANETS.map(P => { const dd = d[P.i] || { f: [], a: [] }; const here = places.kind === 'planet' && planet?.p.i === P.i;
-        return `<div class="card"><b>${P.biome.icon} ${P.name}</b><small>${P.biome.name} · Schwerkraft ${Math.round(P.biome.g * 100)}%<br>Rohstoff: ${ITEM_ICONS[P.biome.res] || ''} ${ITEMS[P.biome.res].name}<br>${P.biome.hazard ? '⚠️ ' + P.biome.hazard : '✅ Atembare Luft'}<br>Entdeckt: ${dd.f.length}/4 Pflanzen, ${dd.a.length}/3 Tiere</small><button class="go" data-p="${P.i}" ${here ? 'disabled' : ''}>${here ? 'Du bist hier' : 'Hinfliegen'}</button></div>`; }).join('')}
+        return `<div class="card"><b>${P.biome.icon} ${P.name}</b><small>${P.biome.name} · Ø ${diameters[P.i]} km · Schwerkraft ${Math.round(P.biome.g * 100)}%<br>Rohstoff: ${ITEM_ICONS[P.biome.res] || ''} ${ITEMS[P.biome.res].name}<br>${P.biome.hazard ? '⚠️ ' + P.biome.hazard : '✅ Atembare Luft'}<br>Entdeckt: ${dd.f.length}/4 Pflanzen, ${dd.a.length}/3 Tiere</small><button class="go" data-p="${P.i}" >${here ? 'Landeplatz wechseln' : 'Landeplatz wählen'}</button></div>`; }).join('')}
       ${places.kind === 'planet' ? (() => { const i = planet.p.i, o = outpost(i), lv = o ? o.n : 0; return `<div class="card"><b>🏗️ Aussenposten hier ${'★'.repeat(lv)}${'☆'.repeat(3 - lv)}</b><small>${lv ? `Sammelt ${lv} ${ITEMS[planet.p.biome.res].name} pro 45 Sekunden (auch offline), Lager: ${o.store || 0}/${30 * lv}` : `Ein Bohrer, der ${ITEMS[planet.p.biome.res].name} sammelt, auch wenn du nicht hier bist.`}</small>${lv < 3 ? `<button class="go" data-o="build">${lv ? 'Ausbauen' : 'Bauen'}: ${150 * (lv + 1)} Taler + ${5 * (lv + 1)} Eisen</button>` : ''}${o?.store ? '<button class="go" data-o="take">Lager abholen</button>' : ''}</div>`; })() : ''}
       <div class="card"><b>🌍 Erde</b><small>Zurück zu deiner Insel und Fabrik.</small><button class="go" data-p="erde">Heimfliegen</button></div>
-      <div class="card"><b>🌕 Mond</b><small>Zur Mondbasis.</small><button class="go" data-p="mond" ${places.kind === 'moon' ? 'disabled' : ''}>Hinfliegen</button></div></div></div>`);
+      <div class="card"><b>🌕 Mond</b><small>Ø 20 km · Mondbasis</small><button class="go" data-p="mond">Landeplatz wählen</button></div></div></div>`);
     el.querySelector('.x').onclick = () => el.remove(); el.onclick = e => { if (e.target === el) el.remove(); };
     el.querySelectorAll('[data-o]').forEach(b => b.onclick = () => { if (b.dataset.o === 'build') buildOutpost(planet.p.i); else collectOutpost(planet.p.i); openGalaxy(); });
-    el.querySelectorAll('[data-p]').forEach(b => b.onclick = () => fly(b.dataset.p === 'erde' || b.dataset.p === 'mond' ? b.dataset.p : +b.dataset.p));
+    el.querySelectorAll('[data-p]').forEach(b => b.onclick = () => {
+      if(b.dataset.p==='erde')return fly('erde');
+      const i=b.dataset.p==='mond'?6:+b.dataset.p;
+      choose110(i,i===6?'Mond':PLANETS[i].name,state,n=>fly(i===6?'mond':i,n));
+    });
   }
   // planet node use: life bubbles refill, everything else goes through the normal harvest
   function usePlace(t) {
+    if(t.kind==='ore110'){places.surface?.mine(t.ore);return true;}
     if (t.kind === 'ship') { openGalaxy(); return true; }
     if (t.kind === 'node' && t.node.item === 'life') { const n = t.node; n.amount = 0; n.obj.visible = false; n.regrow = 90; state.life = Math.min(1, state.life + .4);
       particles.splash?.(n.x, n.z, 12, .6); sound.pop?.(n.x, player.pos.y, n.z); toast('Frischer Sauerstoff: +40% Lebenserhaltung'); return true; }
@@ -605,8 +631,14 @@ export function createV10(ctx) {
     const R = 18 + 12 * lvl('scanner'), bonus = 1 + .5 * lvl('scanner'), P = player.pos;
     if (places.kind === 'planet') {
       const id = planet.p.i, dd = state.disc[id] ||= { f: [], a: [] }; let found = [];
-      for (const pl of planet.plants) if (!dd.f.includes(pl.sp.id) && Math.hypot(pl.x - P.x, pl.z - P.z) < R) { dd.f.push(pl.sp.id); found.push([pl.sp.name, 15]); }
-      for (const a of planet.animals) { const w = a.obj.getWorldPosition(new THREE.Vector3()); if (!dd.a.includes(a.sp.id) && Math.hypot(w.x - P.x, w.z - P.z) < R) { dd.a.push(a.sp.id); found.push([a.sp.name, 40]); particles.sparks?.(w.x, w.y + 1, w.z, 10); } }
+      for (const pl of places.surface.home?planet.plants:[]) if (!dd.f.includes(pl.sp.id) && Math.hypot(pl.x - P.x, pl.z - P.z) < R) { dd.f.push(pl.sp.id); found.push([pl.sp.name, 15]); }
+      for (const a of places.surface.home?planet.animals:[]) { const w = a.obj.getWorldPosition(new THREE.Vector3()); if (!dd.a.includes(a.sp.id) && Math.hypot(w.x - P.x, w.z - P.z) < R) { dd.a.push(a.sp.id); found.push([a.sp.name, 40]); particles.sparks?.(w.x, w.y + 1, w.z, 10); } }
+      for(const a of places.surface.life){
+        const kind=a.fauna?'a':'f',sp=(a.fauna?planet.p.fauna:planet.p.flora)[a.species];
+        if(Math.hypot(P.x-planet.o.x-a.x,P.z-planet.o.z-a.z)<R&&!dd[kind].includes(sp.id)){
+          dd[kind].push(sp.id);found.push([sp.name,a.fauna?40:15]);
+        }
+      }
       if (found.length) { const sum = Math.round(found.reduce((s, f) => s + f[1], 0) * bonus); earn(sum); sound.jingle?.(); toast(`Neue Arten entdeckt: ${found.map(f => f[0]).join(', ')} (+${sum} Taler)`);
         if (dd.f.length === 4 && dd.a.length === 3) { earn(200); toast(`${planet.p.name} komplett erforscht! Bonus: +200 Taler`); } }
       else toast(`Scanner: Hier gibt es nichts Neues. Erforscht: ${dd.f.length}/4 Pflanzen, ${dd.a.length}/3 Tiere.`);
@@ -655,13 +687,13 @@ export function createV10(ctx) {
     if (places.kind === 'planet') {
       if(planet&&places.kind==='planet')updateColony(dt);
       if (hostile) state.life = Math.max(0, state.life - dt / (160 * (1+(state.journey.world50?.climate?.[planet.p.i]||0)/25) * (1 + .5 * lvl('tank')) * (1+3*(state.journey.air?.[planet?.p.i]||0))));
-      const s = planet.ship.getWorldPosition(new THREE.Vector3()); if (Math.hypot(player.pos.x - s.x, player.pos.z - s.z) < 4) state.life = Math.min(1, state.life + dt * .2);
+      const s = planet.ship.getWorldPosition(new THREE.Vector3()); if (places.surface?.home && Math.hypot(player.pos.x - s.x, player.pos.z - s.z) < 4) state.life = Math.min(1, state.life + dt * .2);
       $('lifeFill').style.width = state.life * 100 + '%'; $('lifeFill').style.background = state.life < .25 ? '#ff6b5b' : '#5fd0ff';
       $('lifeTxt').textContent = hostile ? `Schutz vor ${planet.p.biome.hazard}` : 'Lebenserhaltung (atembare Luft)';
       if (hostile && state.life < .25 && !state.lifeWarn) { state.lifeWarn = 1; toast('Lebenserhaltung niedrig! Atme eine Sauerstoffblase ein oder geh zurück zum Raumschiff.', true); }
       if (state.life > .3) state.lifeWarn = 0;
       if (state.life <= 0) { state.life = .6; toast('Lebenserhaltung leer! Dein Anzug bringt dich automatisch zum Raumschiff zurück.', true);
-        ctx.fade(() => { const sp = planet.ship.getWorldPosition(new THREE.Vector3()); player.pos.set(sp.x + 2.5, planet.ground(sp.x + 2.5, sp.z + 2.5), sp.z + 2.5); }); }
+        ctx.fade(() => places.surface?.arrive(origin())); }
     }
     // machine animations
     for (const b of ctx.world.buildings) {

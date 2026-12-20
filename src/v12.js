@@ -453,7 +453,7 @@ export function createV12(ctx) {
     // planet modules
     const PL = v10().planet;
     if (PL !== lastPlanet) { lastPlanet = PL; if (PL) drawMods(); }
-    if (PL) { const D = S.pmods[PL.p.i];
+    if (PL&&places.surface?.home) { const D = S.pmods[PL.p.i];
       if (D) { modG?.traverse(o => { if (o.name === 'mbohr') o.rotation.y += dt * 5; });
         for (const m of D.list) { const d = Math.hypot(m.x - P.x, m.z - P.z);
           if (m.t === 'habitat' && d < 4.5) S.life = Math.min(1, S.life + dt * .25);
@@ -490,7 +490,7 @@ export function createV12(ctx) {
     if (document.querySelector('.v10m')) return false;
     if (e.code === 'KeyE' && prompt) { prompt.fn(); return true; }
     if (e.code === 'KeyQ' && !places.kind && !ctx.getMode()) { if (dive.on) { stopDive(); return true; } if (ctx.surface42(player.pos.x,player.pos.z)-height(player.pos.x,player.pos.z)>1 && player.pos.y < ctx.surface42(player.pos.x,player.pos.z)+.25) { startDive(); return true; } }
-    if (e.code === 'KeyB' && places.kind === 'planet') { buildMenu(); return true; }
+    if (e.code === 'KeyB' && places.kind === 'planet') { if(places.surface&&!places.surface.home)places.surface.panel();else buildMenu(); return true; }
     return false;
   }
   function useBuilding(b) {

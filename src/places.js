@@ -27,7 +27,7 @@ export class Places {
     const plane = new THREE.PlaneGeometry((MR + 4) * 2, (MR + 4) * 2, 120, 120).rotateX(-Math.PI / 2), pp = plane.attributes.position;
     for (let i = 0; i < pp.count; i++) { const x = pp.getX(i), z = pp.getZ(i), d = Math.hypot(x, z); pp.setY(i, moonH(x, z) + (d > MR ? (d - MR) * 0.8 : 0) + (Math.random() - .5) * 0.05); }
     plane.computeVertexNormals(); geo.dispose(); void pa;
-    const ground = new THREE.Mesh(plane, M('#a8a8ac')); ground.receiveShadow = true; g.add(ground);
+    const ground = new THREE.Mesh(plane, M('#a8a8ac')); ground.receiveShadow = true; ground.visible=false; g.add(ground);
     const stars = new THREE.Mesh(new THREE.SphereGeometry(300, 24, 12), new THREE.MeshBasicMaterial({ color: '#000000', side: THREE.BackSide, fog: false })); g.add(stars);
     const sp = []; for (let i = 0; i < 1500; i++) { const v = new THREE.Vector3().randomDirection().multiplyScalar(280); if (v.y > -20) sp.push(v.x, v.y, v.z); }
     const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.Float32BufferAttribute(sp, 3));
