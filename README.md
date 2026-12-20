@@ -1,4 +1,4 @@
-# Vom Stein zu den Sternen · v6.0
+# Vom Stein zu den Sternen · v6.0.1
 
 ## Eine lebendige Welt
 

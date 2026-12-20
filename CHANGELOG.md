@@ -1,5 +1,7 @@
 # Changelog
 
+- v6.0.1 – Das Strassenhologramm zeigt die volle Breite auf dem Gelände und spart belegte Randfelder aus.
+
 - v6.0 – Breitere Strassen, grössere Autos mit Fahrgästen, Arbeitswege, Taxilinien und Scheinwerfer. Dynamische Kraterfüllung mit Abfluss, optionale Naturgefahren, Beton, Haustechnik, Fahrzeugbau für Helikopter und Schienen, Patenthandel, Forschung und Familienbetriebe.
 
 - v5.0 – Weltlabor mit Bauplänen, Rohrnetz, F7-Maschinen, Stadtangeboten, Rover-Abstimmung und Orbit. Lava mit Wärme, Abkühlung, Dampf, Basalt und Obsidian. Verbesserte Vulkane, Egoansicht, Schulklassen und Schnee.

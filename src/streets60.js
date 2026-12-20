@@ -7,17 +7,25 @@ const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
 const smooth=x=>x*x*(3-2*x);
 const directions=[[1,0],[-1,0],[0,1],[0,-1]];
 // Road tiles remain the centreline and path graph. Shared shoulders are drawn once.
-export function roadFootprint(w){
+export function roadFootprint(w,preview=null){
  const road=new Map(),out=new Map();
- for(const b of w.buildings)if(b.type==='strasse')road.set(key(b.x,b.z),b);
- for(const b of road.values()){
+ // A preview only needs the proposed centre and its immediate neighbours.
+ if(preview){
+   road.set(key(preview.x,preview.z),preview);
+   for(const [i,j] of directions){
+     const b=w.at(preview.x+i,preview.z+j);
+     if(b?.type==='strasse')road.set(key(b.x,b.z),b);
+   }
+ }
+ else for(const b of w.buildings)if(b.type==='strasse')road.set(key(b.x,b.z),b);
+ for(const b of preview?[preview]:road.values()){
    const links=directions.map(([dx,dz])=>road.has(key(b.x+dx,b.z+dz)));
    const horizontal=links[0]||links[1],vertical=links[2]||links[3];
    const axis=horizontal||!vertical&&!(b.rot%2)?0:1;
    const cross=horizontal&&vertical;
    for(let i=-2;i<=2;i++)for(let j=-2;j<=2;j++){
      const x=b.x+i,z=b.z+j,k=key(x,z),other=w.at(x,z);
-     if(other&&other.type!=='strasse'||w.cityTiles?.has(k)||w.slabs?.has(k))continue;
+     if((!preview||i||j)&&(other&&other.type!=='strasse'||w.cityTiles?.has(k)||w.slabs?.has(k)))continue;
      const dist=i*i+j*j;
      if((out.get(k)?.dist??Infinity)<=dist)continue;
      out.set(k,{x,z,dist,axis,cross,center:!dist,b});
@@ -29,7 +37,13 @@ export function roadScene(w){
  const old=w.street60;
  if(old&&old.version===w.layoutVersion&&old.sites===w.cityTiles&&old.dig===w.dig60)return;
  if(old){old.mesh.removeFromParent();old.mesh.geometry.dispose();old.mesh.material.dispose();}
- const cells=roadFootprint(w),pos=[],colors=[],c=new T.Color();
+ const cells=roadFootprint(w);
+ const mesh=new T.Mesh(roadGeometry(w,cells),new T.MeshStandardMaterial({vertexColors:true,roughness:.88}));
+ mesh.receiveShadow=true;w.root.add(mesh);
+ w.street60={version:w.layoutVersion,sites:w.cityTiles,dig:w.dig60,mesh,cells};
+}
+function roadGeometry(w,cells,preview=false){
+ const pos=[],colors=[],c=new T.Color();
  const levels=new Map();
  const level=(x,z)=>{
    const id=key(x,z);if(levels.has(id))return levels.get(id);
@@ -51,7 +65,7 @@ export function roadScene(w){
        pos.push(x+u,ground(u,v)+lift,z+v);colors.push(c.r,c.g,c.b);
      }
    }
-   tile(0,0,1,1,b.broken?0x695048:0x434950);
+   tile(0,0,1,1,preview?(center?0xffffff:0xbfcaca):b.broken?0x695048:0x434950);
    if(center&&!cross&&(axis?z:x)%4<2&&Math.abs((axis?z:x)%4)<2){
      if(!axis)tile(0,.455,1,.545,0xffeec3,.018);else tile(.455,0,.545,1,0xffeec3,.018);
    }
@@ -65,9 +79,16 @@ export function roadScene(w){
  const g=new T.BufferGeometry();
  g.setAttribute('position',new T.Float32BufferAttribute(pos,3));
  g.setAttribute('color',new T.Float32BufferAttribute(colors,3));g.computeVertexNormals();
- const mesh=new T.Mesh(g,new T.MeshStandardMaterial({vertexColors:true,roughness:.88}));
- mesh.receiveShadow=true;w.root.add(mesh);
- w.street60={version:w.layoutVersion,sites:w.cityTiles,dig:w.dig60,mesh,cells};
+ return g;
+}
+export function roadPreview(ghost,w,x,z,rot,y){
+ const id=[x,z,rot,y,w.layoutVersion,w.dig60].join('/');
+ if(ghost.userData.patch===id&&ghost.userData.sites===w.cityTiles)return;
+ ghost.userData.patch=id;ghost.userData.sites=w.cityTiles;
+ const cells=roadFootprint(w,{x,z,rot,y,type:'strasse'});
+ ghost.geometry.dispose();
+ ghost.geometry=roadGeometry(w,cells,true);
+ ghost.position.y=.064;
 }
 export function streetY(w,x,z){
  const a=w.street60?.cells.get(key(Math.floor(x),Math.floor(z)));

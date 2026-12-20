@@ -53,3 +53,25 @@ test('Actual commuter waits overnight, walks to the door, parks at work and retu
  step(20,330);assert.equal(commute.arrivals,2);assert.equal(commute.d,0);
  assert.equal(world.vehicles60.size,1);
 });
+
+import {roadPreview,roadScene} from '../src/streets60.js';
+import {Mesh} from 'three';
+test('Road hologram matches the built surface, clips obstacles and updates at a bend',()=>{
+ const ghost=new Mesh(),b={x:60,z:45,rot:0,type:'strasse'};
+ const w={root:new Group(),buildings:[],at(x,z){return this.buildings.find(o=>o.x===x&&o.z===z);},layoutVersion:0};
+ roadPreview(ghost,w,60,45,0,0);
+ const geo=ghost.geometry;
+ geo.computeBoundingBox();
+ assert.equal(geo.boundingBox.max.x-geo.boundingBox.min.x,5);
+ assert.equal(geo.boundingBox.max.z-geo.boundingBox.min.z,5);
+ roadPreview(ghost,w,60,45,0,0);
+ assert.equal(ghost.geometry,geo);
+ w.buildings.push(b);roadScene(w);
+ assert.deepEqual(geo.attributes.position.array,w.street60.mesh.geometry.attributes.position.array);
+ w.buildings.push({...b,x:61,z:46},{x:59,z:44,type:'haus'});w.layoutVersion++;
+ roadPreview(ghost,w,61,45,1,0);
+ assert.notEqual(ghost.geometry,geo);
+ const cells=roadFootprint(w,{...b,x:61,rot:1});
+ assert(cells.get('61,45').cross);
+ assert.equal(cells.size,24);assert(!cells.has('59,44'));
+});

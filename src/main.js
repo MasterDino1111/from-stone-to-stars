@@ -42,6 +42,7 @@ import {civ,tick60,catchUp} from './civil60.js';
 import {atelier} from './atelier50.js';
 import {draw50} from './build50.js';
 import {solid50,floor50,distance,step50} from './world50.js';
+import {roadPreview} from './streets60.js';
 import {streetLife} from './urban40.js';
 import {cityPulse,manageTown} from './town40.js';
 import {cityUI} from './cityUI.js';
@@ -831,10 +832,14 @@ function setMode(m,s=null){
  document.body.classList.toggle('building-mode',!!m);
  dragging=false;mode=m;sel=s;grid.visible=!!m;if(m&&player)grid.follow(player.pos.x,player.pos.z,true);
  $('bar').classList.toggle('hidden',!m);$('hint').classList.toggle('hidden',!!m);$('menuBtns').classList.toggle('hidden',!!m);
- if(ghost){scene.remove(ghost);ghost.materialPreview.dispose();ghost=null;}
+ if(ghost){scene.remove(ghost);if(ghost.userData.patch)ghost.geometry.dispose();ghost.materialPreview.dispose();ghost=null;}
  if(m==='build'&&s){
-   ghost=models.clone(s);ghost.scale.setScalar(BUILDINGS[s].scale);
-   ghost.materialPreview=new THREE.MeshStandardMaterial({color:'#8fd16a',transparent:true,opacity:.55,depthWrite:false});
+   const road=s==='strasse';
+   const mat=road?new THREE.MeshBasicMaterial({vertexColors:true,transparent:true,opacity:.65,depthWrite:false}):
+     new THREE.MeshStandardMaterial({color:'#8fd16a',transparent:true,opacity:.55,depthWrite:false});
+   ghost=road?new THREE.Mesh(new THREE.BufferGeometry(),mat):models.clone(s);
+   if(!road)ghost.scale.setScalar(BUILDINGS[s].scale);
+   ghost.materialPreview=mat;
    ghost.traverse(o=>{if(o.isMesh){o.material=ghost.materialPreview;o.castShadow=false;}});
    scene.add(ghost);
  }
@@ -944,7 +949,8 @@ function updateGhost() {
   }
   const foundation=ghost.getObjectByName('foundation');
   if(foundation)foundation.visible=!d.upper;
-  ghost.position.set(x + s / 2, hy, z + s / 2); ghost.rotation.y = -rot * Math.PI / 2;
+  if(sel==='strasse')roadPreview(ghost,world,x,z,rot,hy);
+  else {ghost.position.set(x + s / 2, hy, z + s / 2); ghost.rotation.y = -rot * Math.PI / 2;}
   const ok = !world.canPlace(sel, x, z) && (hasKit(sel) || canAfford(costFor(d.cost, 'build', jobOf(null))));
   ghost.traverse(o => { if (o.isMesh) o.material.color.set(ok ? '#8FD16A' : '#FF6B5B'); });
 }
