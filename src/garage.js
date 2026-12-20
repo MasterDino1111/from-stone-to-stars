@@ -31,20 +31,21 @@ export const initialPlan=(type='rover')=>{
 export function inspectPlan(code,type='rover'){
  if(typeof code!=='string'||code.length!==252||/[^0-9]/.test(code)||code[center]!=='1')return null;
  const seen=new Set([center]),bill={},wheels=new Set();
- let mass=0,count=0;
+ let mass=0,count=0,mx=0,my=0,mz=0;
  for(const i of seen){
    for(const j of [i-63,i+63,i%9?i-1:-1,i%9<8?i+1:-1,i%63>=9?i-9:-1,i%63<54?i+9:-1])
      if(code[j]&&code[j]!=='0')seen.add(j);
  }
  for(let i=0;i<code.length;i++){
    const k=+code[i];if(!k)continue;
-   const item=component(type,k),kg=parts[k][3];mass+=kg;count++;bill[item]=(bill[item]||0)+1;
+   const item=component(type,k),kg=parts[k][3];mass+=kg;count++;mx+=kg*(i%9-4);mz+=kg*(Math.floor(i%63/9)-3);my+=kg*Math.floor(i/63);bill[item]=(bill[item]||0)+1;
    if(k===2&&i<63)wheels.add(Math.sign(Math.floor(i/9)-3));
  }
  const error=count!==seen.size?'Alle Teile mit dem Rahmen verbinden.':!bill.motor||!bill.akkupack?'Motor und Akku fehlen oder sind unvollständig.':
  type!=='rover'?(!wheels.has(1)||!wheels.has(-1)?'Links und rechts Tragflächen oder Schwimmer anbringen.':(bill[component(type,2)]||0)*(type==='flieger'?9:12)<mass?'Zu schwer. Mehr Tragflächen oder Schwimmer nötig.':''):
  !wheels.has(1)||!wheels.has(-1)||bill.reifen<3||!bill.achse?'Mindestens drei Räder, auf beiden Seiten am Boden, und eine Achse nötig.':'';
- return {bill,error,mass,speed:Math.min(3.8,1+95*(bill.motor||0)/(mass+20))};
+ const balance=Math.max(.45,1-(Math.abs(mz)+.4*Math.abs(mx)+.6*my)/mass*.21);
+ return {bill,error,mass,balance,center:[mx/mass,my/mass,mz/mass],speed:1+balance*Math.min(2.8,95*(bill.motor||0)/(mass+20))};
 }
 export function fitPlan(state,b,code){
  const draft=inspectPlan(code,b?.type);
@@ -81,13 +82,13 @@ export function garage(b,state,act){
  const old=state.journey.designs?.[b.id],base=inspectPlan(old,b.type)?.bill||{},cells=[...(old||initialPlan(b.type))];
  document.body.append(el);
  function draw(){
-   const {bill,mass,error,speed}=inspectPlan(cells.join(''),b.type);
+   const {bill,mass,error,speed,balance,center:gravity}=inspectPlan(cells.join(''),b.type);
    const cost=Object.entries(bill).filter(([k,n])=>n>(base[k]||0)).map(([k,n])=>{
      const qty=n-(base[k]||0);
      return '<span style="color:'+((state.inv[k]||0)>=qty||state.creative?'#92efcd':'#ff9784')+'">'+qty+' '+ITEMS[k].name+'</span>';
    });
    const btn=(t,k,n,on)=>'<button style="padding:6px;margin:1px;'+(on?'background:#5fe2bb;color:#132939':'')+'" data-'+k+'="'+n+'">'+t+'</button>';
-   el.innerHTML='<h2>Fahrzeugbau · '+mass+' kg</h2><p>Die Front zeigt nach rechts. Die Mitte trägt den Fahrersitz. Entfernte Teile gehen verloren.</p>'+
+   el.innerHTML='<h2>Fahrzeugbau · '+mass+' kg</h2><p>Schwerpunkt X/Y/Z · '+gravity.map(n=>n.toFixed(1)).join(' / ')+' Raster · Stabilität '+Math.round(balance*100)+' %. Verteile schwere Teile tief und mittig.</p><p>Die Front zeigt nach rechts. Die Mitte trägt den Fahrersitz. Entfernte Teile gehen verloren.</p>'+
    parts.map(([icon,key],i)=>btn(icon+' '+(i?(i===2&&b.type!=='rover'?(b.type==='flieger'?'Flügel · Rotorblatt':'Schwimmer · Balken'):ITEMS[key].name):key),'part',i,chosen===i)).join('')+'<p>'+
    ['Boden','Aufbau','Kabine','Dach'].map((t,i)=>btn(t,'layer',i,layer===i)).join('')+'</p><div style="display:grid;grid-template-columns:repeat(9,1fr)">'+
    cells.slice(layer*63,layer*63+63).map((k,i)=>'<button data-cell="'+i+'" style="padding:4px;margin:1px;background:'+(parts[k][2]||'#213a4c')+';color:white;text-shadow:0 1px 3px black">'+(k==='0'&&layer&&cells[(layer-1)*63+i]!=='0'?'⬚':parts[k][0])+'</button>').join('')+'</div><p>'+ (error||'Antriebsfaktor × '+speed.toFixed(2))+'</p><p>'+(state.creative?'Kreativmodus':cost.join(' · ')||'Keine neuen Teile')+'</p><button id="fit" '+(error?'disabled':'')+'>Montieren</button> <button id="cancelFit">Zurück</button>';

@@ -1,5 +1,5 @@
 import * as T from 'three';
-export const costs={haus:{stahl:4,glas:2},solar:{silizium:2,kabel:1},garten:{erde:2,wasserkanne:2}};
+export const costs={klima:{stahl:5,glas:3,wasserkanne:4,chip:1},haus:{stahl:4,glas:2},solar:{silizium:2,kabel:1},garten:{erde:2,wasserkanne:2}};
 export function buildModule(state,i,x,z,k){
  if(!Object.hasOwn(costs,k)||!Number.isInteger(i)||i<0||i>5||!Number.isFinite(x+z)||Math.hypot(x,z)>58||Math.hypot(x,z-6)<3||Math.hypot(x-6,z-1)<3)return 'Halte Abstand zu Schiff, Aussenposten und Kraterrand.';
  const list=(state.journey.colonies??={})[i]??=[];
@@ -19,7 +19,11 @@ export function addModule(planet,b){
  }
  const steel='#405361',white='#dae9ed';
  box(steel,0,-.24,0,2.18,.8,2.18);
- if(b.k==='haus'){
+ if(b.k==='klima'){
+   box(white,0,1,0,.7,2,.7);
+   for(let j=0;j<5;j++)box(j%2?steel:'#4cdac1',0,.6+j*.34,0,1.35,.17,1.35);
+   for(const x of [-.89,.89])box('#58b394',x,.8,0,.33,1.6,1.2);
+ }else if(b.k==='haus'){
    box(white,0,.95,0,1.95,1.7,1.95);box('#275166',0,1.24,0,2.02,.54,2.02);
    box(steel,0,.78,1,.68,1.39,.09);box('#e9ae43',0,1.89,0,2.1,.17,2.1);
  }else if(b.k==='solar'){

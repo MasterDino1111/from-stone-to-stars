@@ -120,11 +120,17 @@ export class World {
       if(roof)parts.push(roof);
       for(const [dx,dz] of DIRS)queue.push([i+dx,j+dz]);
     }
-    const supported=parts.some(b=>b.def.wall);
+    // Limit the unsupported span independently for each roof panel.
+    const bearings=new Set();
+    for(const wall of parts)if(wall.def.wall&&!wall.def.walk){
+      const reach=wall.type==='steinwand'?3:2;
+      for(let dx=-reach;dx<=reach;dx++)for(let dz=-reach;dz<=reach;dz++)
+        if(Math.abs(dx)+Math.abs(dz)<=reach)bearings.add(key(wall.x+dx,wall.z+dz));
+    }
     for(const b of parts){
       if(b.def.roof){
         const posts=b.obj.getObjectByName('supports');
-        if(posts)posts.visible=!supported;
+        if(posts)posts.visible=!bearings.has(key(b.x,b.z));
       }
       done?.add(b);
       const y=top+this.offset(b.def,b.x,b.z,b);
@@ -369,7 +375,7 @@ export class World {
     for (const b of this.buildings) {
       const d = b.def;
       b.flooded = !d.water && d.kind !== 'belt' && b.y < (this.pools?.size?this.waterAt(b.x,b.z):this.floodLevel) - 0.02;
-      const halt = b.labStop || b.paused || b.broken || b.flooded || (d.elec && !this.hasElec(b)), vb = this.boost.get(b.id), bdt = dt * (vb ? vb + Math.min(3, happy) * 0.05 : 1) * (eng.get(b.id) || 1) * (b.type === 'feld' ? (this.growth??1)*(this.buildings.some(c=>(c.type==='kanal'&&!c.broken&&Math.hypot(c.x-b.x,c.z-b.z)<=6)||(c.type==='bewaesserung'&&c.wet&&!c.broken&&Math.hypot(c.x-b.x,c.z-b.z)<=5))?2:(this.drought?.25:1)) : 1);
+      const halt = b.labStop || b.paused || b.broken || b.flooded || (d.elec && !this.hasElec(b)), vb = this.boost.get(b.id), bdt = dt * (vb ? vb + Math.min(3, happy) * 0.05 : 1) * (eng.get(b.id) || 1) * (b.type === 'feld' ? (b.soil??1)*(this.growth??1)*(this.buildings.some(c=>(c.type==='kanal'&&!c.broken&&Math.hypot(c.x-b.x,c.z-b.z)<=6)||(c.type==='bewaesserung'&&c.wet&&!c.broken&&Math.hypot(c.x-b.x,c.z-b.z)<=5))?2:(this.drought?.25:1)) : 1);
       if(d.special){industrialStep(this,b,dt,halt);continue;}
       if(d.reserve||d.dispatch||d.bot||d.kind==='service'){
         runLogistics(this,b,dt,halt);continue;

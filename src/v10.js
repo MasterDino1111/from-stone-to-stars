@@ -516,6 +516,10 @@ export function createV10(ctx) {
     }
     for(const b of list){
       if(b.k==='solar'||!powered(list,b))continue;
+      if(b.k==='klima'&&!ctx.coop.isGuest&&list.some(o=>o.k==='garten'&&Math.hypot(o.x-b.x,o.z-b.z)<=8&&powered(list,o))){
+        const air=state.journey.air??={},id=planet.p.i;
+        air[id]=Math.min(1,(air[id]||0)+dt/600);
+      }
       if(b.k==='haus'&&Math.hypot(player.pos.x-planet.o.x-b.x,player.pos.z-planet.o.z-b.z)<4)state.life=Math.min(1,state.life+dt*.12);
       if(b.k==='garten'&&!ctx.coop.isGuest){
         b.age=(b.age||0)+dt;
@@ -649,7 +653,7 @@ export function createV10(ctx) {
     lifeEl.classList.toggle('hidden', places.kind !== 'planet');
     if (places.kind === 'planet') {
       if(planet&&places.kind==='planet')updateColony(dt);
-      if (hostile) state.life = Math.max(0, state.life - dt / (160 * (1 + .5 * lvl('tank'))));
+      if (hostile) state.life = Math.max(0, state.life - dt / (160 * (1 + .5 * lvl('tank')) * (1+3*(state.journey.air?.[planet?.p.i]||0))));
       const s = planet.ship.getWorldPosition(new THREE.Vector3()); if (Math.hypot(player.pos.x - s.x, player.pos.z - s.z) < 4) state.life = Math.min(1, state.life + dt * .2);
       $('lifeFill').style.width = state.life * 100 + '%'; $('lifeFill').style.background = state.life < .25 ? '#ff6b5b' : '#5fd0ff';
       $('lifeTxt').textContent = hostile ? `Schutz vor ${planet.p.biome.hazard}` : 'Lebenserhaltung (atembare Luft)';

@@ -1,5 +1,12 @@
 # Changelog
 
+- v3.3 – Eigene Maschinen
+  - Erfinderstudio mit 3D-Entwurf, Profilen, Bauplänen, Prüfstand, Funk und programmierbarer Serienmontage.
+  - Regionale Wasserbilanz, Luftbelastung und Ernte. Dorfbewohner sammeln bei der Arbeit Erfahrung und verdienen später mehr.
+  - Lokale Dachstützen für flache Dächer, Fahrzeugschwerpunkt, Nachlauf und Handschuhe in der Ich-Perspektive.
+  - Klimaturm für Planetenbasen. Der Effekt wächst bei Anwesenheit mit Solarstrom und versorgtem Garten.
+
+
 - v3.2 – Die Erfinderwerkstatt
   - LUMA-Akademie mit zwölf neuen Übungen, Materialwerten und Diagnose.
   - Modulkran, Prozessrechner mit Robotersteuerung, Materiallabor, 3D-Drucker und Forschungsbiotop.

@@ -29,7 +29,7 @@ export const PART_MACHINES = {
 // which research unlocks which part machine
 export const PART_UNLOCKS = { rutsche: ['saegewerk', 'ziegelei', 'betonmischer'], glas: ['scheibenwerk'], eisen: ['plattenpresse', 'zahnradfraese'], wasserrad: ['kabelzieher'], greifarm: ['leuchtwerk'] };
 
-(PART_UNLOCKS.strom??=[]).push('kranwerk','formdruck','leitstand','kernlabor','biotop');
+(PART_UNLOCKS.strom??=[]).push('montage33','kranwerk','formdruck','leitstand','kernlabor','biotop');
 (PART_UNLOCKS.rakete??=[]).push('reaktor');
 for(const [id,ids] of Object.entries(tech))(PART_UNLOCKS[id]??=[]).push(...ids);
 

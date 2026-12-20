@@ -190,11 +190,14 @@ export class Villagers {
       const working = (v.state === 'work' && v.job && this.world.buildings.includes(v.job)) || repairing;
       if(this.town&&this.canRepair){
         const id=v.hut.id+'-'+v.k,balances=this.town.wallets??={};
+        const skills=this.town.journey?this.town.journey.skills??={}:{};
+        v.level=Math.min(5,Math.floor((skills[id]||0)/4));
         v.wallet=balances[id]||0;
         if(working&&(v.shift=(v.shift||0)+dt)>=30){
           v.shift=0;
           const skilled=trades[v.prof]?.includes(v.job?.def.makes);
-          v.wallet+=skilled?2:1;balances[id]=v.wallet;
+          skills[id]=Math.min(20,(skills[id]||0)+1);
+          v.wallet+=(skilled?2:1)+(v.level>=4?1:0);balances[id]=v.wallet;
           const price=this.town.inv.brot<this.count?4:this.town.inv.brot>2*this.count?2:3;
           if(v.wallet>=price&&this.world.buildings.some(b=>b.type==='markt')&&this.town.inv.brot>0){
             this.town.inv.brot--;balances[id]-=price;v.wallet=balances[id];this.town.money=(this.town.money||0)+price;this.onSale?.();
@@ -202,7 +205,7 @@ export class Villagers {
         }
       }
       const near = playerPos && v.g.visible && v.pos.distanceTo(playerPos) < 3.5 && !working;
-      if (working && !repairing) { const b = v.job; v.face = Math.atan2(-(b.z + b.def.size / 2 - v.pos.z), b.x + b.def.size / 2 - v.pos.x); if (!this.hungry) boost.set(b.id, Math.min(1.9, (boost.get(b.id) || 1) + (trades[v.prof]?.includes(b.def.makes)?.45:.3))); }
+      if (working && !repairing) { const b = v.job; v.face = Math.atan2(-(b.z + b.def.size / 2 - v.pos.z), b.x + b.def.size / 2 - v.pos.x); if (!this.hungry) boost.set(b.id, Math.min(1.9, (boost.get(b.id) || 1) + (trades[v.prof]?.includes(b.def.makes)?.45:.3)+.04*(v.level||0))); }
       if (near) v.face = Math.atan2(-(playerPos.z - v.pos.z), playerPos.x - v.pos.x);
       let df = v.face - v.g.rotation.y; df = Math.atan2(Math.sin(df), Math.cos(df)); v.g.rotation.y += df * Math.min(1, dt * 6);
       // walk cycle with knees and elbows

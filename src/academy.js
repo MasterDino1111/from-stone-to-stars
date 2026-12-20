@@ -1,3 +1,4 @@
+import {region} from './regions.js';
 import {ITEMS,BUILDINGS} from './data.js';
 import {labState,control,material,mechanics,beams,drives,sensors,functions,samples} from './systems.js';
 import {machineStatus} from './warehouse.js';
@@ -62,14 +63,15 @@ export function academy({state,world,player,steps,known,plan,act,book,guest,plac
          (done&&!lab.claimed[i]?btn('reward'+i,'Abholen · '+n+' '+ITEMS[k].name):'<small>'+(lab.claimed[i]?'Abgeholt':'Belohnung · '+n+' '+ITEMS[k].name)+'</small>')+
          (i<missions.length-1?btn('next'+i,'Weiter →'):'')+'</details>';
      });
-     a.innerHTML='<h2>Dein Weg zur eigenen Fabrik</h2><p>Wähle jede Übung frei. Mit Esc kehrst du ins Spiel zurück. F6 öffnet die Akademie wieder.</p><details><summary>Grundkurs · '+state.goals.length+' / '+steps.length+'</summary>'+steps.map((v,i)=>'<p>'+(state.goals.includes(i)?'✓ ':'')+safe(v.t)+' · '+safe(v.p)+'</p>').join('')+'</details>'+rows.join('');
+     a.innerHTML='<h2>Dein Weg zur eigenen Fabrik</h2><details><summary>Eigene Maschinen · F7</summary><p>Lade den Frachtarm, verändere die Zähne der beiden Räder und starte den Prüfstand. Prüfe Last und Arbeitstakte. Speichere unter Baupläne. Erforsche Strom, baue die Montagebank und verbinde sie mit Strom. Stelle eine Kiste mit Holz hinter die Bank und eine leere davor. Öffne die Bank mit E und bestelle eine Maschine. Nach sechs Sekunden beginnt sie zu arbeiten. Weitere Exemplare landen im Maschinenlager.</p></details><p>Wähle jede Übung frei. Mit Esc kehrst du ins Spiel zurück. F6 öffnet die Akademie wieder.</p><details><summary>Grundkurs · '+state.goals.length+' / '+steps.length+'</summary>'+steps.map((v,i)=>'<p>'+(state.goals.includes(i)?'✓ ':'')+safe(v.t)+' · '+safe(v.p)+'</p>').join('')+'</details>'+rows.join('');
    }else if(tab===1){
      const m=material(key);
      a.innerHTML='<h2>Material prüfen</h2>'+select('material',all,key)+btn('book','Rezept öffnen')+
        '<p>Modellgruppe '+m.group+' · Richtwerte für das Spiel. Mischprodukte verwenden eine vereinfachte Ersatzgruppe.</p><div class="metrics">'+
        Object.entries({'Dichte':m.density+' kg/L','Temperaturgrenze':m.limit+' °C','Härte':m.hard+'/10','Elektrisch leitfähig':m.conduct+'/10','Wärmeleitung':m.thermal+'/10','Elastizität':m.flex+'/10','Brennbarkeit':m.burn+'/10','Masse für 10 L':(10*m.density).toFixed(1)+' kg'}).map(([k,v])=>'<div>'+k+'<b>'+v+'</b></div>').join('')+'</div><p>Leichte Ausleger sparen Kraft. Harte Materialien vertragen grössere Lasten. Wärme schwächt den Ausleger.</p>';
    }else if(tab===2){
-     a.innerHTML='<h2>Maschinen in der Nähe</h2>'+world.buildings.filter(b=>b.def.lab||b.def.input||b.def.kind==='producer').map(b=>[Math.hypot(b.x-player.pos.x,b.z-player.pos.z),b]).sort((a,b)=>a[0]-b[0]).slice(0,18).map(([r,b])=>{
+     const c=region(state,player.pos.x,player.pos.z);
+     a.innerHTML='<h2>Umwelt im Umkreis</h2><p>Grundwasser '+Math.round(c.water)+' % · Luftbelastung '+Math.round(c.smog)+' %</p><p>Felder und Brunnen entnehmen Wasser. Kanäle und Regen füllen es auf. Kohleöfen belasten die Luft. Beides beeinflusst die Ernte im 32 × 32 m grossen Gebiet.</p><h2>Maschinen in der Nähe</h2>'+world.buildings.filter(b=>b.def.lab||b.def.input||b.def.kind==='producer').map(b=>[Math.hypot(b.x-player.pos.x,b.z-player.pos.z),b]).sort((a,b)=>a[0]-b[0]).slice(0,18).map(([r,b])=>{
        const missing=Object.entries(b.def.input||{}).filter(([k,n])=>n>(b.buf[k]||0)).map(([k,n])=>(n-(b.buf[k]||0))+' '+ITEMS[k].name);
        const msg=b.def.lab?l().devices[b.id]?.status:machineStatus(world,b);
        return '<details><summary>'+safe(b.def.name)+' · '+Math.round(r)+' m · '+safe(msg||'Bereit')+'</summary><p>Position '+b.x+' / '+b.z+'</p><p>'+(missing.length?'Lege ein · '+missing.join(', '):b.def.elec&&!world.hasElec(b)?'Verbinde eine Stromquelle. Prüfe die Last unter F2.':b.out.length>=5?'Verbinde den Ausgang mit einer Kiste.':'Prüfe die Richtung der Anschlüsse.')+'</p></details>';
@@ -78,7 +80,8 @@ export function academy({state,world,player,steps,known,plan,act,book,guest,plac
      a.innerHTML='<h2>Planetenbasis</h2>'+(place!=='planet'?'<p>Reise mit dem Raumschiff vom Mond zu einem der sechs Planeten.</p>':
        '<p>Die Module stehen zwei Meter vor dir. Solar versorgt Habitat und Garten in acht Metern Umkreis. Das Habitat füllt die Atemluft auf. Der Garten erzeugt Nahrung.</p>'+
        btn('haus','Habitat · 4 Stahl, 2 Glas')+btn('solar','Solarturm · 2 Silizium, 1 Kabel')+btn('garten','Garten · 2 Erde, 2 Wasser')+
-       '<p>Module auf diesem Planeten · '+(state.journey.colonies?.[planet]?.length||0)+'</p>');
+       btn('klima','Klimaturm · 5 Stahl, 3 Glas, 4 Wasser, 1 Chip')+
+       '<p>Atmosphäre '+Math.round((state.journey.air?.[planet]||0)*100)+' % · Ein Klimaturm mit Strom und einem versorgten Garten in 8 m Entfernung verbessert die Luft während des Aufenthalts. Dein Atemvorrat hält bis zu viermal länger.</p><p>Module auf diesem Planeten · '+(state.journey.colonies?.[planet]?.length||0)+'</p>');
    }else{
      const d=dev(),type=station.type;
      let html='<h2>'+station.def.name+'</h2><section id="readout"></section>';
@@ -126,7 +129,7 @@ export function academy({state,world,player,steps,known,plan,act,book,guest,plac
    else if(cmd.startsWith('remove'))draft.rules.splice(+cmd.slice(6),1);
    else if(cmd!=='diagnose'){
      if(guest)return;
-     if(['haus','solar','garten'].includes(cmd)){close();return colonize(cmd);}
+     if(['haus','solar','garten','klima'].includes(cmd)){close();return colonize(cmd);}
      if(cmd.startsWith('reward')){index=+cmd.slice(6);act({a:'lesson',i:index});}
      else{
        const op=cmd.startsWith('print')?'print':cmd;

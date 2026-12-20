@@ -1,4 +1,14 @@
-# Vom Stein zu den Sternen · v3.2
+# Vom Stein zu den Sternen · v3.3
+
+## Eigene Maschinen
+
+Öffne mit **F7** das Erfinderstudio und lade den Frachtarm. Ziehe über die Vorschau, um sie zu drehen. Probiere ein anderes Zahnrad aus und überprüfe Drehzahl und Last. Mit «Freies Profil» kannst du zwölf Punkte auf einer Kontur verschieben und die Tiefe angeben. Im Reiter Rechner kannst du ein Fangspiel laden und mit den Pfeilknöpfen spielen. Die Rechenbefehle laufen auf einem kleinen virtuellen Rechner mit acht Registern und 64 Bildpunkten.
+
+**Prüfstand** simuliert eine Minute unter konstanten Bedingungen in einem Web Worker. Speichere deinen Entwurf unter Baupläne oder kopiere seinen Text, um ihn zu teilen. Entwürfe enthalten bis zu 48 Teile. Masse, Belastung, Temperatur und Übersetzung sind vereinfachte Spielwerte. Die Gelenke animieren deine Konstruktion. Die Funktion ergibt sich aus den verbauten Komponenten und dem Programm. Ein angetriebener Greifer transportiert die gewählte Ware zwischen den Nachbarfeldern, auch wenn die gezeichnete Form die Kisten nicht berührt.
+
+Nach der Forschung **Strom** kannst du eine Montagebank bauen. Stelle eine gefüllte Holzkiste an den Eingang und eine freie Kiste an den Ausgang. Schliesse die Bank an Strom an. Öffne sie mit **E**, lade den Frachtarm und starte im Prüfstand die Montage. Eine Serie umfasst bis zu zehn Maschinen. Das Material wird im Voraus abgezogen. Die erste Maschine wird auf der freien Bank installiert. Weitere Maschinen kannst du aus dem gemeinsamen Lager auf eine zweite Bank setzen. Im Koop kann jeder entwerfen und testen. Der Host verwaltet die gemeinsamen Pläne und Aufträge.
+
+Die Akademie **F6** erklärt den Einstieg und zeigt unter Diagnose die Wasser- und Luftwerte an. In der Fahrzeugwerkstatt **F3** zeigt der Schwerpunkt, wie die Ladung der Bauteile verteilt ist. Mit **F4** siehst du die Welt aus dem Helm.
 
 ## Die Erfinderwerkstatt
 

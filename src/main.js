@@ -1,4 +1,9 @@
 import {offlineRoutes} from './offline.js';
+import {cockpit} from './gloves.js';
+import {studio} from './studio.js';
+import {operate} from './invent.js';
+import {updateRegions} from './regions.js';
+import {drawRigs} from './rig.js';
 import {academy,progress,reward} from './academy.js';
 import {labAction,runSystems,visualSystems} from './systems.js';
 import {openBook,manual} from './handbook.js';
@@ -91,6 +96,7 @@ const factoryBatches=new FactoryBatches(scene);
 scene.background = new THREE.Color('#9fd3ec');
 scene.fog = new THREE.Fog('#bfe2f0', 45, 140);
 const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.1, 500);
+scene.add(camera);const showGloves=cockpit(camera);
 const hemi = new THREE.HemisphereLight('#d8eefa', '#6b5a3a', 0.9); scene.add(hemi);
 const sun = new THREE.DirectionalLight('#fff1d6', 2.4);
 sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
@@ -390,12 +396,19 @@ function updatePlayer(dt) {
     const delta=((keys.Space?1:0)-(keys.KeyQ?1:0))*dt*7;
     player.alt=player.vehicle==='taucherboot'?Math.max(-6,Math.min(0,player.alt+delta)):Math.max(0,Math.min(60,player.alt+delta));
   }
+  const driving=!!player.vehicle&&!places?.kind;
+  if(driving){
+    const grip=player.vehicle==='rover'?6-3*sky.rain:8;
+    player.rollX=THREE.MathUtils.damp(player.rollX||0,fx,grip,dt);
+    player.rollZ=THREE.MathUtils.damp(player.rollZ||0,fz,grip,dt);
+    fx=Math.abs(player.rollX)>.015?player.rollX:0;fz=Math.abs(player.rollZ)>.015?player.rollZ:0;
+  }else player.rollX=player.rollZ=0;
   const moving = fx || fz;
   player.sprint=false;
   player.drive=THREE.MathUtils.damp(player.drive||0,moving?1:0,12,dt);
   if (moving && player.emote) emotes.stop(player);
   if (moving) {
-    const l = Math.hypot(fx, fz); fx /= l; fz /= l;
+    const l = Math.max(driving?1:0,Math.hypot(fx, fz)); fx /= l; fz /= l;
     const s = Math.sin(cam.yaw), c = Math.cos(cam.yaw);
     const dx = fx * c + fz * s, dz = -fx * s + fz * c;
     const wet = fleet[player.vehicle]?(player.factor||fleet[player.vehicle][2]):player.vehicle==='bootshaus'?(player.factor||1.55):!places?.kind && isWater(player.pos.x, player.pos.z) && !world.deckAt(player.pos.x, player.pos.z) ? 0.5 : 1;
@@ -487,6 +500,7 @@ function updatePlayer(dt) {
   if (!grounded) player.wasAir = true;
   // headlamp at night
   const first=cam.dist===0&&!photo&&!camOverride;
+  showGloves(first&&!player.vehicle&&!player.passenger,player);
   if(first)player.face=cam.yaw+Math.PI/2;
   const fwd = new THREE.Vector3(Math.cos(player.face), 0, -Math.sin(player.face));
   headlamp.position.set(player.pos.x, player.pos.y + 1.6, player.pos.z).addScaledVector(fwd, 0.25);
@@ -526,6 +540,14 @@ function book30(initial){
  for(const k of Object.keys(keys))keys[k]=false;
  openBook({world,state,coop,pouch:()=>coop.isGuest?guestBag:bags.get(coop.id),known:unlocked,act,villagers,guest:coop.isGuest,save:()=>{dirty=true;queueSave();},initial});
 }
+function openStudio(b){
+ if(!running)return;
+ for(const k in keys)keys[k]=false;
+ studio({state,b,guest:coop.isGuest,commit:()=>{dirty=true;renderInv();queueSave();sendInv(true);},
+   build:()=>{if(unlocked().includes('montage33')){setMode(null);setMode('build','montage33');}
+   else{toast('Erforsche zuerst Strom bei LUMA.');toggleLuma(true);}}});
+}
+$('studioOpen').onclick=()=>openStudio();
 function lessons(station){
  if(!running)return;
  for(const k in keys)keys[k]=false;
@@ -781,7 +803,7 @@ function buildHistory(redo){
    while(placed.length&&world.byId(placed.at(-1).b.id)!==placed.at(-1).b)placed.pop();
    const p=placed.at(-1);if(!p)return toast('Keine neue Platzierung verfügbar');
    const {b,x,z,cost}=p;
-   if(b.item||b.out.length||Object.values(b.buf).some(Boolean)||Object.values(b.store).some(Boolean)||b.jobs?.length||b.trip||b.kitT||state.journey.lab?.devices?.[b.id]?.job||b===player.garage)return toast('Erst leeren oder Auftrag beenden');
+   if(state.journey.inventions?.units?.[b.id]?.plan||state.journey.inventions?.units?.[b.id]?.queue.length||b.item||b.out.length||Object.values(b.buf).some(Boolean)||Object.values(b.store).some(Boolean)||b.jobs?.length||b.trip||b.kitT||state.journey.lab?.devices?.[b.id]?.job||b===player.garage)return toast('Erst leeren oder Auftrag beenden');
    if(b.def.block&&world.stackAt(x,z).at(-1)!==b||b.def.slab&&(world.upperAt(x,z)||world.roofs.has(x+','+z))||b.def.kind==='floor'&&(world.at(x,z)||world.slabAt(x,z)||world.stackAt(x,z).length||world.roofs.has(x+','+z)))return toast('Zuerst die Teile darüber entfernen');
    placed.pop();undone.push(p);world.remove(b);
    for(const [k,n] of Object.entries(cost))state.inv[k]+=n;
@@ -818,7 +840,7 @@ function findTarget() {
     if (d < 1.4 && d < bd + 0.6) { bd = d; best = { building: b }; } }
   if(!places?.kind&&best?.building){
     const focus=world.at(Math.floor(p.x+Math.cos(player.face)),Math.floor(p.z-Math.sin(player.face)));
-    if(accessible(focus)||focus?.def.lab||focus?.def.industrial||focus?.def.vehicle)best={building:focus};
+    if(accessible(focus)||focus?.def.studio||focus?.def.lab||focus?.def.industrial||focus?.def.vehicle)best={building:focus};
   }
   if (!places?.kind) for (const [i] of burning) { const n = world.nodes[i]; if (n && Math.hypot(n.x + .5 - p.x, n.z + .5 - p.z) < 3) { best = { fire: i }; break; } }
   const event=journey?.target(player,places.kind);
@@ -861,6 +883,7 @@ function findTarget() {
     if(d.vehicle)txt=d.name+' · Einsteigen'+(supported.includes(b.type)?' · F3 Fahrzeugbau':'')+(b.type==='laster'?' · Umschalt + E für Ladung':'');
     else if (b.type === 'ballon') txt = 'Heissluftballon: einsteigen und losfliegen';
     else if(d.utility&&d.kind==='station')txt=d.name+' · '+(b.type==='hauslift'?'Stockwerk wechseln':b.type==='schiebefenster'?'Fenster bewegen':d.desc);
+    else if(d.studio)txt='Montagebank · '+(state.journey.inventions?.units?.[b.id]?.status||'Erfinderstudio öffnen');
     else if(d.lab)txt=d.name+' · '+(state.journey.lab?.devices?.[b.id]?.status||'Bedienen');
     else if(b.type==='werk_zuschnitt')txt='Laserschneider · '+(!world.hasElec(b)?'Strom fehlt':b.working?'Schneidet '+Math.floor(b.timer/b.def.time*100)+' %':b.out.length?'Zuschnitt nehmen':'Metallplatte einlegen');
     else if(b.type==='reaktor')txt='Spaltungsreaktor · '+(b.timer>0?'96 kW · '+Math.ceil(b.timer)+' s':(b.buf.kernmodul||0)+'/1 Kernmodul · '+(b.buf.wasserkanne||0)+'/4 Wasser');
@@ -899,6 +922,7 @@ function interact(t = target) {
     if(special.type==='laster'&&(keys.ShiftLeft||keys.ShiftRight)){
       warehouse({building:special,world,player,inv:state.inv,known:unlocked,act,toast});return;
     }
+    if(special.def.studio){openStudio(special);return;}
     if(special.def.lab){lessons(special);return;}
     if(special.def.vehicle){
       if(special.type!=='velo'&&!world.hasElec(special)&&!state.creative){
@@ -1085,6 +1109,8 @@ function applyAct(a, from) {
     pay(cost); const b = world.place(a.t, a.x, a.z, a.r); hostEv({ a: 'place', t: a.t, x: a.x, z: a.z, r: a.r, id: b.id }); dirty = true; queueSave(); return; }
   if (a.a === 'rot') { const b = world.byId(a.id); if (b && b.def.kind === 'belt' && Number.isInteger(a.r)&&DIRS[a.r]) { world.setRot(b, a.r); hostEv(a); } return; }
   if (a.a === 'remove') { const b = world.byId(a.id); if (!b) return;
+    const assembly=state.journey.inventions?.units?.[b.id];
+    if(assembly?.plan||assembly?.queue.length)return note(from,'Erst Aufträge abschliessen und die Maschine einlagern.',true);
     if(state.journey.lab?.devices?.[b.id]?.job)return note(from,'Warte bis der Druck fertig ist.',true);
      if(b.def.slab&&(world.upperAt(b.x,b.z)||world.roofs.has(b.x+','+b.z)))return note(from,'Zuerst das Obergeschoss und Dach abbauen',true);
     if(b.def.block&&world.stackAt(b.x,b.z).at(-1)!==b)return note(from,'Zuerst den obersten Block abbauen',true);
@@ -1141,7 +1167,7 @@ function countMade() {
 // ------------------------------------------------------------------ input
 const shown = id => !$(id).classList.contains('hidden');
 addEventListener('keydown', e => {
-  if(document.getElementById('academy')?.open)return;
+  if(document.getElementById('academy')?.open||document.getElementById('studio')?.open)return;
   if(document.getElementById('garage')?.open||$('controls21').open||$('factoryBook').open)return;
   if($('warehouse').open){
     if(e.code==='Escape'){e.preventDefault();$('warehouse').close();}
@@ -1158,6 +1184,7 @@ addEventListener('keydown', e => {
   if (shown('settings') || shown('controls') || shown('achs')) { if (e.code === 'Escape') closeM('achs'); if (e.code === 'Escape') { closeM('settings'); closeM('controls'); } return; }
   if (shown('start')) return;
   if((e.ctrlKey||e.metaKey)&&['KeyZ','KeyY'].includes(e.code)){e.preventDefault();buildHistory(e.shiftKey||e.code==='KeyY');return;}
+  if(e.code==='F7'&&!e.repeat){e.preventDefault();openStudio();return;}
   if(e.code==='F6'&&!e.repeat){e.preventDefault();lessons();return;}
   if(e.code==='F3'&&!e.repeat&&running){
     e.preventDefault();
@@ -1169,7 +1196,7 @@ addEventListener('keydown', e => {
   }
   if(e.code==='F2'&&!e.repeat){e.preventDefault();book30();return;}
   if (shown('pause')) { if (e.code === 'Escape') pause(false); return; }
-  if(e.code==="KeyE"&&(player.vehicle||player.passenger||target?.building?.def.lab&&!mode)){if(!e.repeat)interact();return;}
+  if(e.code==="KeyE"&&(player.vehicle||player.passenger||(target?.building?.def.lab||target?.building?.def.studio)&&!mode)){if(!e.repeat)interact();return;}
   if (v25?.key(e)) { e.preventDefault(); return; }
   if (v24?.key(e)) { e.preventDefault(); return; }
   if (v22?.key(e)) { e.preventDefault(); return; }
@@ -2198,6 +2225,8 @@ function frame(dt, time, draw = true) {
     world.remote=coop.isGuest;world.pilot=places?.kind?null:player.pos;world.step(dt, time);
     if((systemTick+=dt)>=.25){
       if(!coop.isGuest){
+        updateRegions(world,state,systemTick,sky.rain,seasonInfo.winter);
+        operate(world,state,systemTick,{rain:sky.rain});
         runSystems(world,state,systemTick,{time:sky.time,rain:sky.rain});
         const l=progress(state,world);
         const ready=Object.keys(l.completed).filter(k=>!l.claimed[k]).length;
@@ -2208,7 +2237,7 @@ function frame(dt, time, draw = true) {
       }
       systemTick=0;
     }
-    visualSystems(world,state,dt);
+    visualSystems(world,state,dt);drawRigs(world,state,dt);
     if (!coop.isGuest) countMade();
     });
     safe(() => {

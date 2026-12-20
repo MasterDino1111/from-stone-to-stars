@@ -51,6 +51,7 @@ group('Industrie',{
 for(const id of groups.at(-1).items)Object.assign(extraBuildings[id],{industrial:true,special:id!=='raffinerie'});
 const lab={kind:'station',lab:true,elec:true};
 group('Erfinderwerkstatt',{
+ montage33:['⌘','Montagebank',{stahl:3,chip:1,kabel:2},'Mit E deine Erfindungen planen, testen und in Serie bauen. Benötigt Strom.',{kind:'station',elec:true,studio:true}],
  kranwerk:['⚙','Modulkran',{motor:1,stahl:3,seil:1},'E öffnet die Montage. Zwischen zwei Lagern aufstellen. Strom erforderlich.',lab],
  formdruck:['▧','3D-Drucker',{motor:1,steuerung:1,stahl:2},'Eigene Blöcke der Baufabrik als Bausatz drucken. Mit E starten.',lab],
  leitstand:['⌨','Prozessrechner',{chip:2,kabel:3,sensor:1},'Steuert die Maschine vor sich. Ein Roboterdepot an der Seite kann Waren transportieren.',lab],
@@ -372,6 +373,14 @@ export function workshop(tpl){
    b(steel,0,.04,0,.98,.08,.98);
    for(const s of [-1,1])b(gold,0,.092,s*.44,.93,.03,.06);
    const mini=chassis(id,box,bake);mini.scale.setScalar(.36);mini.position.y=.12;mini.name='parked';g.add(mini);
+ }
+ if(d.studio){
+   b(steel,0,.12,0,.96,.24,.96);
+   b(dark,0,.24,0,.92,.08,.92);
+   for(const s of [-1,1]){
+     b('#73ffd7',0,.285,s*.435,.9,.018,.028);
+     for(let j=-3;j<=3;j++)b(gold,s*.456,.17,j*.105,.06,.044,.058);
+   }
  }
  if(d.lab){
    b(dark,0,.1,0,.97,.2,.97);
