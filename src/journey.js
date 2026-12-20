@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {chassis,fleet,spin,fly} from './fleet.js';
 import {box,bake} from './workshop.js';
 import {height} from './terrain.js';
 import {DIRS} from './data.js';
@@ -39,6 +40,7 @@ export function resolveJourney(s,key,id,inv){
 }
 
 const wood='#98613a',stone='#68727b',rust='#b54d39',light='#c4d3d0',mint='#59eee1',amber='#ffbd42',dark='#253141';
+export function carModel(id){return chassis(id,box,bake);}
 export function vehicle(train){
  const g=new T.Group();
  box(g,train?dark:wood,0,.1,0,1.65,.21,.82);
@@ -211,10 +213,20 @@ export function expedition(scene,world,state){
  for(const s of [-1,1])box(camp,wood,.56*s,.46,0,.064,.96,.06);
  box(camp,dark,0,.91,0,1.35,.05,.05);
  const roast=box(camp,'#b75e39',0,.91,0,.59,.29,.24,0,'roast');bake(camp);
- let cart=null;
+ let cart=null,active=null;const cars=new Map();
  function ride(p,b){
-   if(p.vehicle){p.vehicle=null;cart=null;return;}
+   if(p.vehicle){
+     if(active){active.visible=false;active=null;}
+     if(p.garage)p.garage.obj.getObjectByName('parked').visible=true;
+     p.vehicle=null;p.garage=null;cart=null;p.alt=0;return;
+   }
    p.vehicle=b.type;
+   if(fleet[b.type]){
+     p.garage=b;p.alt=0;
+     b.obj.getObjectByName('parked').visible=false;
+     if(!cars.has(b.type)){const model=carModel(b.type);cars.set(b.type,model);scene.add(model);}
+     active=cars.get(b.type);active.visible=true;
+   }
    p.pos.set(b.x+.5,b.y+.4,b.z+.5);p.vy=0;
    if(b.type==='schiene')cart={b,progress:0};
  }
@@ -235,7 +247,7 @@ export function expedition(scene,world,state){
    return a>1.48||b< -1.46||(b>1.46&&(a>.68||!(state.journey.step>=4)));
  },
  target(p,env){
-   if(p.vehicle)return {key:'exit',text:'Aussteigen'};
+   if(p.vehicle)return {key:'exit',text:fly(p.vehicle)||p.vehicle==='taucherboot'?'Aussteigen · Leertaste ↑ · Q ↓':'Aussteigen'};
    if(env==='moon')return;
    const s=state.journey;
    for(const [key,x,z,name] of landmarks){
@@ -274,7 +286,10 @@ export function expedition(scene,world,state){
    }
    const rail=p.vehicle==='schiene';
    train.visible=rail;boat.visible=p.vehicle==='bootshaus';
-   if(p.vehicle){
+   if(p.vehicle&&active){
+     active.position.copy(p.pos);active.rotation.y=p.face;
+     p.obj.position.y=p.pos.y+.18;spin(active,dt);
+   }else if(p.vehicle){
      const car=rail?train:boat;
      car.position.copy(p.pos);car.position.y=rail?p.pos.y-.22:world.waterAt(p.pos.x,p.pos.z)+.06+.045*Math.sin(time*3);
      car.rotation.y=p.face;

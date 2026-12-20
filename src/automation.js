@@ -124,6 +124,7 @@ export function animateFactory(b,dt,time,ground){
  if(!b.obj.visible)return;
  const part=k=>b.obj.getObjectByName(k);
  b.flash=Math.max(0,(b.flash||0)-dt);
+ if(b.def.category&&b.working)part('shaft').rotation.y+=dt*3;
  const lit=part('working');if(lit)lit.visible=!!(b.working||b.flash||b.trip);
  if(b.def.mobile){
    const t=b.trip,v=part('carrier'),u=t?Math.max(0,1-Math.abs(1-t.progress)):0;
@@ -138,6 +139,7 @@ export function animateFactory(b,dt,time,ground){
    b.swing=Math.max(0,(b.swing||0)-dt/b.def.time);
    const arm=part('transfer');
    arm.rotation.y=Math.PI*(.5-.5*Math.cos(2*Math.PI*b.swing));
+   arm.rotation.z=-.15*Math.cos(4*Math.PI*b.swing);
    arm.position.y=1.02+.28*Math.abs(Math.sin(Math.PI*2*b.swing));
  }
  const radar=part('radar');if(radar&&lit.visible)radar.rotation.y+=dt*5;

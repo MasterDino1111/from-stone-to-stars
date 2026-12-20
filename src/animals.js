@@ -109,7 +109,8 @@ export class Animals {
     this.rabbits = []; for (let i = 0; i < 16; i++) { const o = rabbit(); scene.add(o); const p = randomLand(); o.position.copy(p);
       this.rabbits.push({ o, home: p.clone(), target: p.clone(), hop: 0, rest: Math.random() * 3, flee: false }); }
     this.deer = []; for (let i = 0; i < 7; i++) { const o = deer(i % 3 === 0); scene.add(o); const p = randomLand(-10, 10, 45); o.position.copy(p);
-      this.deer.push({ o, target: p.clone(), rest: Math.random() * 5, speed: 0, walk: 0, graze: 0, call: 10 + Math.random() * 30 }); }
+      if(i===2||i===5){o.scale.multiplyScalar(.65);o.position.copy(this.deer[i-1].o.position);o.position.x+=1;}
+      this.deer.push({ o, parent:i===2||i===5?this.deer[i-1]:null, target: p.clone(), rest: Math.random() * 5, speed: 0, walk: 0, graze: 0, call: 10 + Math.random() * 30 }); }
     this.fish = fish(); this.fish.visible = false; scene.add(this.fish); this.fishT = -1; this.nextFish = 5;
   }
 
@@ -194,6 +195,9 @@ export class Animals {
       k.call -= dt; if (k.call < 0) { k.call = 25 + Math.random() * 40; this.sound?.deer(o.position.x, o.position.y, o.position.z); }
       if (d < 8 && k.speed < 3) { const away = new THREE.Vector3(o.position.x - player.x, 0, o.position.z - player.z).normalize().multiplyScalar(16);
         const tgt = o.position.clone().add(away); k.target.copy(free(tgt.x, tgt.z) ? tgt : randomLand(-10, 10, 25)); k.rest = 0; k.speed = 5.5; }
+      if(k.parent?.o.visible&&d>8&&k.parent.o.position.distanceToSquared(o.position)>12){
+        k.target.copy(k.parent.o.position);k.target.x+=.9;k.rest=0;k.speed=2.7;
+      }
       const dx = k.target.x - o.position.x, dz = k.target.z - o.position.z, dist = Math.hypot(dx, dz);
       if (k.rest > 0 || dist < 0.5) {
         if (dist < 0.5 && k.rest <= 0) { k.rest = 4 + Math.random() * 8; k.speed = 0; }

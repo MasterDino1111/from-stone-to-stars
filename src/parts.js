@@ -1,8 +1,9 @@
+import {goods,symbols,tech} from './materials.js';
 import * as T from 'three';
 // Parts factory (v2.7): small machines that turn raw materials into building parts. They take their inputs from belts or arms
 // and push the finished part out the front, like every other crafter. Custom blocks and kits are built from these parts.
 
-export const PART_ITEMS = {
+export const PART_ITEMS = { ...goods,
   balken: { name: 'Holzbalken', color: '#b8834a', model: 'item_balken' },
   ziegel: { name: 'Ziegel', color: '#b5523a', model: 'item_ziegel' },
   beton: { name: 'Betonplatte', color: '#a8a8a2', model: 'item_beton' },
@@ -12,7 +13,7 @@ export const PART_ITEMS = {
   kabel: { name: 'Kabelrolle', color: '#d07030', model: 'item_kabel' },
   leuchtstein: { name: 'Leuchtstein', color: '#9fffe0', model: 'item_leuchtstein' },
 };
-export const PART_ICONS = { balken: '🪵', ziegel: '🧱', beton: '⬜', scheibe: '🪟', platte: '🔩', zahnrad: '⚙️', kabel: '🧵', leuchtstein: '💠' };
+export const PART_ICONS = { ...symbols, balken: '🪵', ziegel: '🧱', beton: '⬜', scheibe: '🪟', platte: '🔩', zahnrad: '⚙️', kabel: '🧵', leuchtstein: '💠' };
 
 const m = (icon, name, cost, desc, input, makes, time, extra = {}) => [icon, name, cost, desc, { kind: 'crafter', input, makes, time, ...extra }];
 export const PART_MACHINES = {
@@ -27,6 +28,8 @@ export const PART_MACHINES = {
 };
 // which research unlocks which part machine
 export const PART_UNLOCKS = { rutsche: ['saegewerk', 'ziegelei', 'betonmischer'], glas: ['scheibenwerk'], eisen: ['plattenpresse', 'zahnradfraese'], wasserrad: ['kabelzieher'], greifarm: ['leuchtwerk'] };
+
+for(const [id,ids] of Object.entries(tech))(PART_UNLOCKS[id]??=[]).push(...ids);
 
 export function partModels(tpl) {
   const M = (c, o = {}) => new T.MeshStandardMaterial({ color: c, roughness: .6, flatShading: true, ...o });

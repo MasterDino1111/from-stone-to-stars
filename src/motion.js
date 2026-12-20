@@ -49,7 +49,7 @@ export function joint(part,pivot,direction){
    for(const o of meshes){o.morphTargetInfluences[0]=1-Math.abs(1-t);o.morphTargetInfluences[1]=Math.max(0,t-1);}
  };
 }
-export function animateRig(p,dt,ground,wet,landing){
+export function animateRig(p,dt,ground,wet,landing,world){
  if(!p.joints||dt<=0)return;
  const [kl,kr,el,er]=p.joints;
  p.turn=THREE.MathUtils.damp(p.turn||0,THREE.MathUtils.clamp((p.face-(p.lastFace??p.face))/dt,-5,5),9,dt);
@@ -62,7 +62,14 @@ export function animateRig(p,dt,ground,wet,landing){
  const lift=THREE.MathUtils.clamp(p.vy/6,-1,1);
  for(const [side,leg,arm,knee,elbow] of [[1,p.legL,p.armL,kl,el],[-1,p.legR,p.armR,kr,er]]){
    const swing=Math.sin(phase)*side,up=Math.max(0,side*Math.cos(phase));
-   const bend=ground ? .08+v*up*(.58+.46*run)+dip*.86:.53+.32*side+.2*lift;
+   let rise=0;
+   if(world&&ground&&!wet&&!p.vehicle&&!p.emote){
+     const x=p.pos.x+Math.cos(p.face)*swing*.29*v+Math.sin(p.face)*side*.14;
+     const z=p.pos.z-Math.sin(p.face)*swing*.29*v+Math.cos(p.face)*side*.14;
+     rise=THREE.MathUtils.clamp(world.surface(x,z,p.pos.y)-p.pos.y,0,.32);
+   }
+   leg.userData.step=THREE.MathUtils.damp(leg.userData.step||0,rise,18,dt);
+   const bend=ground ?leg.userData.step*3.4+ .08+v*up*(.58+.46*run)+dip*.86:.53+.32*side+.2*lift;
    knee(bend);elbow(p.swing>0||p.windup>0?0:.1+run*.88+v*.14);
    leg.rotation.z=ground?swing*v*(.53+.25*run)+bend*.48:(side*.4+.4*lift)+bend*.5;
    if(ground&&v>.04&&!p.swing)arm.rotation.z=-swing*v*(.58+run*.32)-run*.42+dip*.58;

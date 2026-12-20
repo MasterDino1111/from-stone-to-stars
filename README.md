@@ -1,4 +1,31 @@
-# Vom Stein zu den Sternen · v2.2
+# Vom Stein zu den Sternen · v3.0
+
+## Version 3.0 · Werkstoffe und Mobilität
+
+### Erste Produktionslinie
+
+1. Bei LUMA „Dorf“ erforschen und das Baumenü mit B öffnen.
+2. Unter Textilien ein Baumwollfeld, eine Spinnerei und einen Webstuhl in dieser Reihenfolge platzieren. Die Ausgänge mit R auf die jeweils nächste Maschine ausrichten.
+3. Hinter den Webstuhl eine Kiste stellen. Vier Baumwolle werden in zwei Schritten zu zwei Garn und einem Baumwollstoff. Die Waren gehen direkt an die Nachbarmaschine oder über Förderbänder.
+4. F2 öffnet die Werkstatt. Die Suche findet Waren und Maschinen. Ein Klick auf eine Ware im Inventar zeigt ihr Rezept. Die Mengenwahl berücksichtigt vorhandene Zwischenprodukte.
+5. Nicht elektrische Rezepte mit Zutaten lassen sich nach der jeweiligen Forschung auch von Hand herstellen. Der Crafter erhält sein Rezept über E. Elektrische Rezepte brauchen dort ebenfalls Strom.
+
+### Transport und Energie
+
+- F2 öffnet auch die Stromübersicht. Jedes Netz hat eine eigene Leistung. Eine Maschine benötigt je nach Art 1 bis 3 kW, ein Band 0,25 kW. Bei Überlast warten die neuesten Verbraucher. Die Berechnung nutzt die Anschlussleistung.
+- Das Bestelllager holt mit Strom bis zu zehn Stück pro Fahrt von einem über Strassen verbundenen Vorratslager. E legt den Zielbestand fest. Die letzten zehn Stück je Ware bleiben im Vorratslager. Greifer übernehmen die Ausgabe.
+- Kurvenbänder lenken nach rechts. Die Bandkreuzung lässt jeweils ein Teil durch und erhält die Fahrtrichtung.
+- Fahrzeuge im Baumenü oder in der Baufabrik herstellen. E steigt ein und aus. Strom am Stellplatz oder ein Treibstoff reicht zum Start. Das Fahrrad braucht beides nicht. Leertaste und Q steuern Flughöhe und Tauchtiefe. Umschalt + E am LKW öffnet die Ladung des Stellplatzes. Der LKW kehrt beim Aussteigen dorthin zurück.
+
+### Haus, Dorf und Koop
+
+- Eine Brunnenpumpe über blaue Wasserleitungen mit Waschbecken oder Dusche verbinden. Ein Wasservorrat in der Pumpe ist erforderlich. E bedient Fenster und Lift. Für das Obergeschoss den Boden neben dem Lift platzieren.
+- Strg oder Cmd + Z nimmt die letzte eigene, leere Platzierung zurück. Mit zusätzlicher Umschalttaste wird sie wiederholt. Bausätze und fremde Bauten sind ausgenommen.
+- V kopiert einen Bereich. Unter Spiele lassen sich gespeicherte Pläne per Code weitergeben. Empfänger brauchen die entsprechenden Bauteile. Eigene Blockdefinitionen werden nicht mitgeschickt.
+- Unter F2 → Dorf Arbeitsplätze und Steuern einstellen. Bewohner verdienen beim Arbeiten Taler und kaufen am Markt Brot aus dem gemeinsamen Vorrat.
+- Unter F2 → Tasche können Spieler einzelne Waren zurücklegen und einander übergeben. Beim Verlassen oder erneuten Laden fallen die Waren an den gemeinsamen Bestand zurück. Die Baugrenze schützt einen Radius von zwölf Feldern vor dem Platzieren, Drehen und Entfernen durch Gäste.
+- Die Welt lädt ausserhalb der Heimatinseln weitere Regionen nach. Die alten Koordinaten bleiben gültig. Graben, detaillierte Bodenphysik und Ressourcenvorkommen konzentrieren sich auf die Heimatinseln. Die äusseren Ruinen und Bäume sind Kulissen. Die Koordinaten sind je Achse auf knapp eine Million Felder in beiden Richtungen begrenzt.
+- Koop benötigt weiterhin einen aktiven Host. Zwei lokale Browserfenster lassen sich über den URL-Parameter `?net=local` verbinden.
 
 Fabrik- und Aufbauspiel: Zivilisation mit echter Wissenschaft neu aufbauen und die Förderbänder selbst erfinden.
 

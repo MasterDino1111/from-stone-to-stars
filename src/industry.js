@@ -6,7 +6,7 @@ const live=b=>b&&!b.broken&&!b.flooded&&!b.paused;
 const around=(w,b)=>DIRS.map(([x,z])=>w.at(b.x+x,b.z+z));
 const distance=(b,x,z)=>Math.hypot(x-b.x-.5,z-b.z-.5);
 export function configure(b,k,n,op){
- if(!b||!['logik','lieferbox'].includes(b.type)||!Object.hasOwn(ITEMS,k)||!Number.isInteger(n)||n<1||n>999||!['lt','ge','off'].includes(op))return false;
+ if(!b||!['logik','lieferbox','bestelllager'].includes(b.type)||!Object.hasOwn(ITEMS,k)||!Number.isInteger(n)||n<1||n>999||!['lt','ge','off'].includes(op))return false;
  b.rule={k,n,op};return true;
 }
 export function plan(w,b,parts,known){
@@ -34,6 +34,26 @@ function stock(b){return Object.keys(b.store).find(k=>b.store[k]>0);}
 function output(w,b){
  const k=stock(b);if(k&&w.push(b,k)){b.store[k]--;return true;}
  return false;
+}
+// The cargo remains in the source until the truck returns. Recheck stock and the road before handover.
+function order(w,b,dt){
+ const r=b.rule;
+ if(!r||r.op==='off'){b.problem='Kein Auftrag';return;}
+ if(!b.ride){
+   if((b.timer+=dt)<1)return;
+   b.timer=0;
+   if((b.store[r.k]||0)>=r.n){b.problem='Zielbestand erreicht';return;}
+   const src=route(w,b,'strasse','vorratslager',s=>s.store[r.k]>s.def.reserve);
+   if(!src){b.problem='Strasse zum Vorratslager oder Überschuss fehlt';return;}
+   b.ride={...src,p:0};b.problem='';return;
+ }
+ const trip=b.ride;trip.p+=dt*4;
+ if(trip.p<2*(trip.points.length-1))return;
+ b.ride=null;
+ const src=w.byId(trip.id);
+ if(!live(src)||!trip.points.slice(1,-1).every(([x,z])=>w.at(x,z)?.type==='strasse'))return;
+ const n=Math.min(10,r.n-(b.store[r.k]||0),(src.store[r.k]||0)-src.def.reserve);
+ if(n>0){src.store[r.k]-=n;b.store[r.k]=(b.store[r.k]||0)+n;}
 }
 function train(w,b,dt){
  if(!b.ride){
@@ -149,6 +169,7 @@ export function industrialStep(w,b,dt,halt){
    return;
  }
  switch(b.type){
+   case 'bestelllager':order(w,b,dt);b.working=!!b.ride;break;
    case 'ladebahnhof':train(w,b,dt);b.working=!!b.ride;break;
    case 'zielbahnhof':if((b.timer+=dt)>.25){b.timer=0;b.working=output(w,b);}break;
    case 'pumpe':fuel(w,b,dt);b.working=!b.problem;break;
@@ -163,13 +184,13 @@ export function industrialVisual(b,dt,time){
  if(b.type==='akku')part('charge').scale.y=Math.max(.01,(b.charge||0)/300);
  if(b.type==='pumpe'&&b.working)part('pump').rotation.z=.38*Math.sin(time*3);
  if(b.type==='logik')part('stop').visible=!b.working;
- if(b.type==='ladebahnhof'){
+ if(b.type==='ladebahnhof'||b.type==='bestelllager'){
    const model=part('train'),r=b.ride;
-   model.position.set(0,.34,0);model.rotation.y=0;
+   const clearance=b.type==='bestelllager'?.14:.34;model.position.set(0,clearance,0);model.rotation.y=0;
    if(!r)return;
    const len=r.points.length-1,p=Math.max(0,Math.min(r.p,2*len-r.p)),i=Math.min(len-1,Math.floor(p));
    const [x,z,y]=r.points[i],[nx,nz,ny]=r.points[i+1];
-   model.position.set(x-b.x+(nx-x)*(p-i),y-b.y+.34+(ny-y)*(p-i),z-b.z+(nz-z)*(p-i));
+   model.position.set(x-b.x+(nx-x)*(p-i),y-b.y+clearance+(ny-y)*(p-i),z-b.z+(nz-z)*(p-i));
    model.rotation.y=-Math.atan2(nz-z,nx-x)+(r.p>len?Math.PI:0);
    model.position.applyAxisAngle(new T.Vector3(0,1,0),b.rot*Math.PI/2);model.rotation.y+=b.rot*Math.PI/2;
  }

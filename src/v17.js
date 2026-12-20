@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {parseBlueprint} from './team.js';
 import { ITEMS, RESEARCH } from './data.js';
 import { height, inIsland, isWater, R } from './terrain.js';
 // v1.7: quest board, treasure maps, community projects, mini-games, star book (lexicon, comets, space station).
@@ -231,10 +232,19 @@ export function createV17(ctx) {
       <div class="v17row"><div class="v17big">🚣</div><div class="i"><b>Bootsrennen</b><br><small>Im Boot durch goldene Ringe fahren. Rekord: ${S.boatBest ? S.boatBest + ' s' : '–'}</small></div><button id="g1">Start</button></div>
       <div class="v17row"><div class="v17big">🙈</div><div class="i"><b>Verstecken</b><br><small>Co-op: Du suchst, die anderen verstecken sich.</small></div><button id="g2">Start</button></div>
       <div class="v17row"><div class="v17big">🏆</div><div class="i"><b>Bauwettbewerb</b><br><small>Co-op: 5 Minuten bauen, dann abstimmen.</small></div><button id="g3">Start</button></div></div>
-      <h3 style="margin-top:16px">📐 Gespeicherte Baupläne</h3><p><small>Mit V kopierst du einen Bereich (zwei Ecken anklicken). Er wird hier gespeichert. Beim Einfügen dreht R den Plan.</small></p>
-      <div class="v17list">${bps.map((b, i) => `<div class="v17row"><div class="v17big">📐</div><div class="i"><b>${b.name}</b><br><small>${b.list.length} Teile</small></div><button data-bp="${i}">Einfügen</button><button data-ren="${i}">✏️</button><button data-del="${i}">🗑</button></div>`).join('') || '<p><small>Noch keine Baupläne.</small></p>'}</div>`);
+      <h3 style="margin-top:16px">📐 Gespeicherte Baupläne</h3><button id="planIn">Bauplan aus Code laden</button><p><small>Mit V kopierst du einen Bereich (zwei Ecken anklicken). Er wird hier gespeichert. Beim Einfügen dreht R den Plan.</small></p>
+      <div class="v17list">${bps.map((b, i) => `<div class="v17row"><div class="v17big">📐</div><div class="i"><b>${b.name}</b><br><small>${b.list.length} Teile</small></div><button data-bp="${i}">Einfügen</button><button data-share="${i}">Teilen</button><button data-ren="${i}">✏️</button><button data-del="${i}">🗑</button></div>`).join('') || '<p><small>Noch keine Baupläne.</small></p>'}</div>`);
     m.querySelector('#g1').onclick = () => { m.remove(); startBoat(); }; m.querySelector('#g2').onclick = () => { m.remove(); startHide(); }; m.querySelector('#g3').onclick = () => { m.remove(); startContest(); };
     m.querySelectorAll('[data-bp]').forEach(b => b.onclick = () => { m.remove(); ctx.pasteBlueprint(S.blueprints[+b.dataset.bp].list); });
+    m.querySelector('#planIn').onclick=()=>{
+      const list=parseBlueprint(prompt('Bauplan-Code einfügen'));
+      if(!list)return toast('Ungültiger Bauplan oder fehlende Bauteile',true);
+      saveBlueprint(list);m.remove();ctx.pasteBlueprint(list);
+    };
+    m.querySelectorAll('[data-share]').forEach(btn=>btn.onclick=async()=>{
+      const code=JSON.stringify(bps[+btn.dataset.share].list);
+      try{await navigator.clipboard.writeText(code);toast('Bauplan-Code kopiert');}catch{prompt('Bauplan-Code kopieren',code);}
+    });
     m.querySelectorAll('[data-ren]').forEach(b => b.onclick = () => { const bp = S.blueprints[+b.dataset.ren], n = prompt('Name des Bauplans', bp.name); if (n) { bp.name = n.slice(0, 30); ctx.markDirty(); games(); } });
     m.querySelectorAll('[data-del]').forEach(b => b.onclick = () => { S.blueprints.splice(+b.dataset.del, 1); ctx.markDirty(); games(); });
   }

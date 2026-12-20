@@ -129,6 +129,9 @@ export class Villagers {
     return best;
   }
   jobFor(v) {
+    const assigned=this.town?.duties?.[v.hut.id+'-'+v.k];
+    const target=assigned&&this.world.byId(assigned);
+    if(target&&!target.broken&&['producer','crafter'].includes(target.def.kind))return target;
     let best = null, bd = 16;
     for (const b of this.world.buildings) {
       if (b.def.kind !== 'producer' && b.def.kind !== 'crafter') continue;
@@ -173,6 +176,17 @@ export class Villagers {
         if (v.rep >= 8 && this.canRepair) { b.broken = false; b.fixer = null; b.fixProg = 0; v.fix = null; v.state = 'idle'; v.t = 1; this.onRepair?.(v, b); }
       }
       const working = (v.state === 'work' && v.job && this.world.buildings.includes(v.job)) || repairing;
+      if(this.town&&this.canRepair){
+        const id=v.hut.id+'-'+v.k,balances=this.town.wallets??={};
+        v.wallet=balances[id]||0;
+        if(working&&(v.shift=(v.shift||0)+dt)>=30){
+          v.shift=0;
+          balances[id]=++v.wallet;
+          if(v.wallet>=3&&this.world.buildings.some(b=>b.type==='markt')&&this.town.inv.brot>0){
+            this.town.inv.brot--;balances[id]-=3;this.town.money=(this.town.money||0)+3;this.onSale?.();
+          }
+        }
+      }
       const near = playerPos && v.g.visible && v.pos.distanceTo(playerPos) < 3.5 && !working;
       if (working && !repairing) { const b = v.job; v.face = Math.atan2(-(b.z + b.def.size / 2 - v.pos.z), b.x + b.def.size / 2 - v.pos.x); if (!this.hungry) boost.set(b.id, Math.min(1.9, (boost.get(b.id) || 1) + 0.3)); }
       if (near) v.face = Math.atan2(-(playerPos.z - v.pos.z), playerPos.x - v.pos.x);

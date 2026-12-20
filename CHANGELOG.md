@@ -1,5 +1,13 @@
 # Changelog
 
+- v3.0 – Werkstoffe und Mobilität
+  - 67 zusätzliche Waren und 82 neue Quellen und Verarbeitungsmaschinen. 108 Waren mit automatischen Produktionswegen und 91 Crafter-Rezepte.
+  - Werkstatt mit Suche, Bedarf an Vorprodukten, Handarbeit, Netzlast, Arbeitsplätzen, Steuern und persönlichen Taschen für die laufende Runde.
+  - Acht Fahrzeuge, LKW-Bestelllager, Kurvenbänder und Kreuzungen. Die Baufabrik behält laufende Bandaufträge beim Laden.
+  - Hauslift, Garagentor, Schiebefenster, Warentisch, Ladesäule und Wasseranschlüsse. Baupläne per Code teilen und Einzelplatzierungen zurücknehmen.
+  - Sechs nachgeladene Regionen, Vulkaneffekte, grössere Kristallkammer und unterirdischer Wasserfall. Junge Rehe folgen älteren Tieren.
+  - Mitfahren, Warenübergabe und Baugrenzen im Koop. Bestehende Netzverbindungen werden wiederverwendet.
+
 - v2.7 – Teilefabrik, Block-Baukasten, Anzug bemalen
   - Teilefabrik: 8 neue Maschinen machen aus Rohstoffen Bauteile – Sägewerk (Holzbalken), Ziegelei (Ziegel), Betonmischer (Betonplatte), Scheibenwerk (Glasscheibe), Plattenpresse (Metallplatte), Zahnradfräse (Zahnrad), Kabelzieher (Kabelrolle), Leuchtsteinwerk (Leuchtstein). Eingang hinten per Band oder Greifarm, Ausgang vorne. Der Crafter kann alle Rezepte auch.
   - Baufabrik mit Dauerbetrieb (🔁): baut einen gewählten Bausatz immer wieder aus Material, das per Band ankommt – ohne Aufpreis. Lager einsehbar und leerbar.

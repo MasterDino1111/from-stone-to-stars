@@ -70,8 +70,60 @@ export function height0(x,z){
  }
  return h;
 }
+// Chunked outer world. Original resource, digging and settlement coordinates stay stable.
+export function region(x,z){
+ if(Math.hypot(x,z*1.08)<526)return 'Heimat';
+ const i=Math.floor(x/192),j=Math.floor(z/192);
+ return ['Wüste','Dschungel','Schneegebirge','Moor','Vulkan','Ruinenstadt'][Math.floor(hash(i+83,j-12)*6)];
+}
+function outer(x,z,r){
+ const a=vnoise(x/100,z/100),b=vnoise(x/25,z/25),c=vnoise(x/6,z/6);
+ const zone=region(x,z);
+ const u=x-192*(Math.floor(x/192)+.5),v=z-192*(Math.floor(z/192)+.5);
+ const d=Math.hypot(u,v),mix=Math.min(1,Math.max(0,(94-Math.max(Math.abs(u),Math.abs(v)))/29));
+ const base=13*(a-.39)+3*(b-.5)+.43*c;
+ let h=base;
+ if(zone==='Schneegebirge')h+=32*b+7*c;
+ if(zone==='Vulkan')h+=Math.max(0,34-d*.52)-Math.max(0,19-1.35*d);
+ if(zone==='Moor')h=.8*(a-.5)+1.8*(b-.5);
+ if(zone==='Wüste')h=2+3*b+1.1*Math.cos(x*.16+z*.21);
+ if(zone==='Ruinenstadt')h=2+.3*c;
+ return Math.max(-4,Math.min((r-548)*.22,base+(h-base)*mix));
+}
+function scenery(chunk){
+ const {x,z}=chunk.position;
+ if(Math.hypot(x,z*1.08)<530)return;
+ const zone=region(x,z),city=zone==='Ruinenstadt',jungle=zone==='Dschungel',swamp=zone==='Moor';
+ const geo=new THREE.BoxGeometry(1,1,1),mat=new THREE.MeshStandardMaterial({flatShading:true});
+ const shapes=new THREE.InstancedMesh(geo,mat,144),o=new THREE.Object3D(),c=new THREE.Color();
+ let count=0;
+ function part(dx,dz,y,w,h,d,color){
+   o.position.set(dx,y+h/2,dz);o.scale.set(w,h,d);o.updateMatrix();
+   shapes.setMatrixAt(count,o.matrix);shapes.setColorAt(count++,c.set(color));
+ }
+ for(let i=0;i<(city?9:jungle?32:swamp?15:6);i++){
+   const dx=city?(i%3-1)*10:hash(x+i,z)*30-15,dz=city?(Math.floor(i/3)-1)*10:hash(z-i,x+1)*30-15;
+   const y=height(x+dx,z+dz);if(y<.3)continue;
+   const h=2+hash(x+i,z-i)*6;
+   if(city){
+     part(dx,dz,y-.45,5,h, .38,'#857c72');
+     part(dx-2.3,dz+2,y-.45,.38,h*.66,4,'#6e736b');
+     for(let k=1;k<h-1;k+=2)part(dx,dz+.21,y+k,3.2,.94,.14,'#354851');
+     part(dx,dz+2,y-.3,5,.38,4,'#78746e');
+   }else if(jungle||swamp){
+     part(dx,dz,y-.45,.36,h,.36,'#5c483a');
+     part(dx,dz,y+h-1,3,1.4,3,swamp?'#647b42':'#206148');
+     part(dx,dz,y+h,1.75,1.3,1.9,swamp?'#809b49':'#448e4d');
+   }else if(zone==='Wüste'){
+     part(dx,dz,y-.28,.41,h*.45,.42,'#6b964e');part(dx,dz,y+h*.2,1.45,.33,.35,'#6b964e');
+   }else part(dx,dz,y-.6,h*.46,h*.48,h*.32,zone==='Vulkan'?'#513e44':'#b5c6cf');
+ }
+ shapes.count=count;chunk.add(shapes);chunk.userData.scenery=shapes;
+}
+
 export function baseHeight(x,z){
  const r=Math.hypot(x,z*1.08);
+ if(r>521)return outer(x,z,r);
  if(r>126){
    // Preserve the original beaches. Beyond the strait, noise cuts bays into the highlands.
    const land=vnoise(x/86,z/86),ridge=vnoise(x/30,z/30);
@@ -97,7 +149,7 @@ export function baseHeight(x,z){
 }
 // only places that were water from the start count as water: dug pits on land stay dry
 export const isWater = (x, z) => height(x, z) < 0.05 && height0(x, z) < 0.05;
-export const inIsland = (x, z) => Math.hypot(x, z * 1.08) < R - 1.5;
+export const inIsland = (x, z) => Number.isFinite(x)&&Number.isFinite(z)&&Math.max(Math.abs(x),Math.abs(z))<1000000;
 export const tileCenter = t => t + 0.5;                // tile index -> world coord
 export const toTile = w => Math.floor(w);
 
@@ -122,6 +174,10 @@ export function buildTerrain() {
     if (cell(xs,zs)) c.set('#66594e');
     else if (hy < -0.2) c.copy(riverDist(xs, zs) < 3.5 ? C.bed : C.deep);
     else if (hy < 0.35) c.copy(C.sand);
+    else if(Math.hypot(xs,zs*1.08)>526){
+      const area=region(xs,zs);
+      c.set(({'Wüste':'#e8ba72','Dschungel':'#457d45','Moor':'#5b754d','Schneegebirge':hy>9?'#e7f6ff':'#97a7b6','Ruinenstadt':'#958c71','Vulkan':hy>22?'#d4532f':'#574649'})[area]);
+    }
     else if(Math.hypot(xs-37,zs-84)<14)c.set(hy>7?'#42333c':'#664e4a');
     else if(hy>5.2&&zs< -42)c.set('#e0eff5');
     else if(zs< -46&&xs>26&&xs<86)c.set(hash(xs,zs)>.45?'#dab171':'#dfbb7a');
@@ -149,9 +205,11 @@ export function buildTerrain() {
       g.setAttribute('color',new THREE.BufferAttribute(new Float32Array(g.attributes.position.count*3),3));
       const chunk=new THREE.Mesh(g,mesh.material);
       chunk.position.set((i+.5)*span,0,(j+.5)*span);chunk.receiveShadow=true;
-      paint(chunk);mesh.add(chunk);chunk.updateMatrixWorld();live.set(key,chunk);
+      paint(chunk);scenery(chunk);mesh.add(chunk);chunk.updateMatrixWorld();live.set(key,chunk);
     }
     for(const [key,chunk] of live)if(!needed.has(key)){
+      const decorations=chunk.userData.scenery;
+      if(decorations){decorations.geometry.dispose();decorations.material.dispose();decorations.dispose();}
       mesh.remove(chunk);chunk.geometry.dispose();live.delete(key);
     }
   };

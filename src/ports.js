@@ -36,7 +36,8 @@ export class Ports {
     const s = d.size, cx = x + s / 2, cz = z + s / 2, [dx, dz] = DIRS[rot];
     const top = (px, pz) => Math.max(0, this.world.ground(px, pz)) + 0.06;
     if (d.kind === 'belt' || d.kind === 'inserter') {
-      const span=(d.reachTiles||1)-.25;this.arrow(cx-dx*span,cz-dz*span,[dx,dz],IN);this.arrow(cx+dx*span,cz+dz*span,[dx,dz],OUT);
+      const span=(d.reachTiles||1)-.25;this.arrow(cx-dx*span,cz-dz*span,[dx,dz],IN);if(!d.turn)this.arrow(cx+dx*span,cz+dz*span,[dx,dz],OUT);
+      if(d.turn||d.cross)this.arrow(cx-dz*span,cz+dx*span,[-dz,dx],OUT);
       if(type==='filter'||type==='weiche')this.arrow(cx-dz*.75,cz+dx*.75,[-dz,dx],OUT);
       if (d.kind === 'inserter') { const l = label(d.reachTiles?'2 Felder hinten → 2 Felder vorne':'Hinten aufnehmen → vorne ablegen', '#ff9a3c'); l.position.set(cx, top(cx, cz) + 1.6, cz); this.g.add(l); }
       return;

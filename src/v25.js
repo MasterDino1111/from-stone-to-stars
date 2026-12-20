@@ -1,13 +1,14 @@
 import * as THREE from 'three';
 import { ITEMS, BUILDINGS } from './data.js';
 import { BUILD_GROUPS } from './visuals.js';
-import { groups, icons } from './workshop.js';
+import {chassis} from './fleet.js';
+import { groups, icons,box,bake } from './workshop.js';
 import { addTerm } from './catalog.js';
 import { H } from './modular.js';
 // v2.5: the building factory makes building kits for every house, decoration and project (even without the research),
 // and the block workshop lets you design your own blocks (colour, material, shape) that stack like the wooden blocks.
 
-const KIT_GROUPS = ['Hausbau', 'Mauerwerk', 'Einrichtung', 'Verzierung', 'Obergeschoss', 'Blöcke & Treppen', 'Licht', 'Dorf & Projekte', 'Stadt', 'Tiefe & Welt', 'Hof & See'];
+const KIT_GROUPS = ['Fahrzeuge','Hausbau', 'Mauerwerk', 'Einrichtung', 'Verzierung', 'Obergeschoss', 'Blöcke & Treppen', 'Licht', 'Dorf & Projekte', 'Stadt', 'Tiefe & Welt', 'Hof & See'];
 const MATS = { holz: ['Holz', { balken: 1 }], stein: ['Beton', { beton: 1 }], ziegel: ['Ziegel', { ziegel: 2 }], glas: ['Glas', { scheibe: 1 }], metall: ['Metall', { platte: 1 }], leucht: ['Leuchtend', { leuchtstein: 1 }] };
 const SHAPES = { wuerfel: 'Würfel', halb: 'Halbblock', platte: 'Platte', saeule: 'Säule', fenster: 'Fensterblock', gitter: 'Gitter', zinne: 'Zinne', treppe: 'Treppe', keil: 'Schräge', bogen: 'Bogen', zaun: 'Zaun', kugel: 'Kugel auf Sockel', kristall: 'Kristall' };
 const PATTERNS = { glatt: 'Glatt', ziegel: 'Ziegel', bretter: 'Bretter', kacheln: 'Kacheln', streifen: 'Streifen', punkte: 'Punkte', karo: 'Karo', rauten: 'Rauten', moos: 'Moos', sterne: 'Sterne', rost: 'Rost', marmor: 'Marmor' };
@@ -153,7 +154,7 @@ export function createV25(ctx) {
     m.querySelectorAll('[data-kit]').forEach(btn => btn.onclick = () => { const t = btn.dataset.kit, n = +btn.dataset.n, c = BUILDINGS[t].block && S.blocks.some(x => x.id === t) ? BUILDINGS[t].cost : kitCost(t);
       if (!has(Object.fromEntries(Object.entries(c).map(([k, v]) => [k, v * n])))) return; pay(c, n);
       const q = S.kitQueue.find(x => x.t === t); if (q) q.n += n; else S.kitQueue.push({ t, n, left: BUILDINGS[t].block ? 1.5 : kitTime(t) }); ctx.markDirty(); toast(`🏭 ${n}× ${BUILDINGS[t].name} in Arbeit`); factory(b); });
-    m.querySelectorAll('[data-auto]').forEach(x => x.onclick = () => { const id = x.dataset.auto; b.recipe = b.recipe === id ? null : id; b.kitT = null; ctx.markDirty(); toast(b.recipe ? `🔁 Dauerbetrieb: ${BUILDINGS[id].name}. Liefere das Material per Band oder Greifarm in die Fabrik.` : 'Dauerbetrieb aus'); factory(b); });
+    m.querySelectorAll('[data-auto]').forEach(x => x.onclick = () => { const id = x.dataset.auto; if(b.kitT)return toast('Warte, bis der laufende Bausatz fertig ist.'); b.recipe = b.recipe === id ? null : id; b.kitT = null; ctx.markDirty(); toast(b.recipe ? `🔁 Dauerbetrieb: ${BUILDINGS[id].name}. Liefere das Material per Band oder Greifarm in die Fabrik.` : 'Dauerbetrieb aus'); factory(b); });
     m.querySelector('#v25empty')?.addEventListener('click', () => { for (const [k, n] of Object.entries(b.store || {})) if (n > 0) ctx.give(k, n); b.store = {}; ctx.markDirty(); factory(b); });
     const keepName = () => { const n = m.querySelector('#v25n'); if (n) sel.name = n.value; };
     m.querySelectorAll('[data-col]').forEach(x => x.onclick = () => { keepName(); sel[x.dataset.col] = x.dataset.v; factory(b); });
@@ -225,11 +226,27 @@ export function createV25(ctx) {
     const w = world(); if (!w || ctx.places?.kind) { hint.classList.add('hidden'); return; }
     blocksTick(dt, w);
     const fabs = w.buildings.filter(b => b.type === 'baufabrik' && !b.broken);
-    if (fabs.length && S.kitQueue.length) { const q = S.kitQueue[0], speed = fabs.length * (fabs.some(b => w.hasElec(b)) ? 2 : 1); q.left -= dt * speed;
+    for(const b of fabs){
+      const id=b.kitT&&BUILDINGS[b.recipe]?.vehicle?b.recipe:null;
+      if(b.assemblyId!==id){
+        if(b.assembly)b.obj.remove(b.assembly);
+        b.assemblyId=id;b.assembly=null;
+        if(id){
+          const model=chassis(id,box,bake);model.position.set(0,2.04,0);model.scale.setScalar(.43);
+          b.assembly=model;b.obj.add(model);
+        }
+      }
+      if(b.assembly){
+        const f=1-b.kitT/kitTime(id);
+        b.assembly.rotation.y+=dt*.8;
+        b.assembly.children.forEach((part,i,list)=>part.visible=i===list.length-1||i/list.length<f);
+      }
+    }
+    if (!ctx.coop?.isGuest&&fabs.length && S.kitQueue.length) { const q = S.kitQueue[0], speed = fabs.length * (fabs.some(b => w.hasElec(b)) ? 2 : 1); q.left -= dt * speed;
       for (const b of fabs) { const a = b.obj.getObjectByName('arm'); if (a) a.rotation.y += dt * 2; }
       if (q.left <= 0) { S.kits[q.t] = (S.kits[q.t] || 0) + 1; q.n--; q.left = BUILDINGS[q.t]?.block ? 1.5 : kitTime(q.t); if (q.n <= 0) { S.kitQueue.shift(); toast(`🏭 Fertig: ${BUILDINGS[q.t]?.name} (${S.kits[q.t]} Bausätze bereit, im Baumenü gratis bauen)`); ctx.refreshBuildMenu?.(); } ctx.markDirty(); } }
-    for (const b of fabs) { if (!b.recipe || !BUILDINGS[b.recipe]) continue; b.store ||= {};
-      if (!b.kitT) { const c = beltCost(b.recipe); if (storeHas(b, c)) { for (const [k, n] of Object.entries(c)) b.store[k] -= n; b.kitT = BUILDINGS[b.recipe].block ? 3 : kitTime(b.recipe); } }
+    for (const b of fabs) { if (ctx.coop?.isGuest||!b.recipe || !BUILDINGS[b.recipe]) continue; b.store ||= {};
+      if (!b.kitT) { const c = beltCost(b.recipe); if (storeHas(b, c)) { for (const [k, n] of Object.entries(c)) b.store[k] -= n; b.kitT = BUILDINGS[b.recipe].block ? 3 : kitTime(b.recipe);ctx.markDirty(); } }
       else { b.kitT -= dt * (w.hasElec(b) ? 2 : 1); const a = b.obj.getObjectByName('arm'); if (a) a.rotation.y += dt * 3;
         if (b.kitT <= 0) { b.kitT = null; S.kits[b.recipe] = (S.kits[b.recipe] || 0) + (S.blocks.some(x => x.id === b.recipe) ? 4 : 1); ctx.markDirty(); if ((S.kits[b.recipe] || 0) <= 4) ctx.refreshBuildMenu?.(); } } }
     prompt0 = null;
@@ -237,7 +254,7 @@ export function createV25(ctx) {
       ? { t: `E: Ton spielen (${['C', 'D', 'E', 'F', 'G', 'A', 'H', 'c'][b.def.note | 0]})`, fn: () => note(b.def.note) }
       : { t: 'E: Teleportieren', fn: () => { const all = w.buildings.filter(o => o.type === b.type && o !== b); if (!all.length) return toast('Baue einen zweiten gleichen Teleporter-Block als Ziel.', true); const to = all[(all.indexOf(b.tpNext) + 1) % all.length] || all[0]; b.tpNext = to;
           player.pos.set(to.x + .5, to.y + H / 4 + .1, to.z + .5); player.vy = 0; ctx.particles?.sparks?.(to.x + .5, to.y + 1, to.z + .5, 30); note(7); } }; }
-    for (const b of fabs) if (Math.hypot(b.x + 1 - player.pos.x, b.z + 1 - player.pos.z) < 2.6) prompt0 = { t: `E: Baufabrik${b.recipe && BUILDINGS[b.recipe] ? ` · 🔁 ${BUILDINGS[b.recipe].name}${b.kitT ? ' läuft' : ' wartet auf Material'}` : ''}${S.kitQueue.length ? ` (${S.kitQueue[0].n}× ${BUILDINGS[S.kitQueue[0].t]?.name} in Arbeit)` : ''}`, fn: () => factory(b) };
+    for (const b of fabs) if (Math.hypot(b.x + 1 - player.pos.x, b.z + 1 - player.pos.z) < 2.6) prompt0 = { t: `E: Baufabrik${b.recipe && BUILDINGS[b.recipe] ? ` · 🔁 ${BUILDINGS[b.recipe].name}${b.kitT ? ' läuft' : ' wartet auf Material'}` : ''}${S.kitQueue.length ? ` (${S.kitQueue[0].n}× ${BUILDINGS[S.kitQueue[0].t]?.name} in Arbeit)` : ''}`, fn: () => ctx.coop?.isGuest?toast('Die Spielleitung steuert die Baufabrik.'):factory(b) };
     if (prompt0 && !ctx.getMode()) { hint.textContent = prompt0.t; hint.classList.remove('hidden'); } else hint.classList.add('hidden');
   }
   function key(e) { if (document.querySelector('.v10m')) return false; if (e.code === 'KeyE' && prompt0 && !ctx.getMode()) { prompt0.fn(); return true; } return false; }

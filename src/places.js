@@ -15,6 +15,10 @@ export class Places {
     this.scene = scene; this.height = height; this.p = particles; this.sound = sound; this.toast = toast;
     this.kind = null; this.nodes = []; this.base = { stage: 0, mondstein: 0, chip: 0, eisen: 0 };
     this.cave=mountain(this);try{bakeStatic(this.cave,this.nodes.filter(n=>n.place==='cave').map(n=>n.obj));}catch(e){console.warn(e);}this.buildMoon();
+    const drops=new THREE.InstancedMesh(new THREE.BoxGeometry(.065,.49,.08),new THREE.MeshStandardMaterial({color:'#83e0ef',emissive:'#176e82',transparent:true,opacity:.72}),72);
+    drops.position.set(87,0,15);drops.frustumCulled=false;
+    this.cave.add(drops);this.falls=drops;this.dropMatrix=new THREE.Matrix4();
+    this.lightSpots.push({p:new THREE.Vector3(87,1,15),i:4,c:'#4ae6fd'});
   }
   buildMoon() {
     const g = new THREE.Group(); g.position.copy(MOON); g.visible = false; this.moon = g;
@@ -114,6 +118,14 @@ export class Places {
     return 'put';
   }
   update(dt, t, camera) {
+    this.falls.visible=Math.hypot(camera.position.x-87,camera.position.z-15)<32;
+    if(this.falls.visible){
+      for(let i=0;i<72;i++){
+        const phase=(t*.74+i*.618034)%1;
+        this.falls.setMatrixAt(i,this.dropMatrix.makeTranslation(1.4+(i%8)*.075-phase*.9,5.8-5.8*phase**2,.17*Math.sin(i*27)+.14*Math.cos(i+phase)));
+      }
+      this.falls.instanceMatrix.needsUpdate=true;
+    }
     for (const n of this.nodes) if (n.amount <= 0) { n.regrow -= dt; if (n.regrow <= 0) { n.amount = 3; n.obj.visible = true; } }
     if (this.kind !== 'moon') { const c = camera.position; for (const f of this.torches) { const near = Math.hypot(f.x - c.x, f.z - c.z) < 22; f.fire.group.visible = near; if (near) f.fire.update(dt, t, camera); }
       if (this.kind==='cave' && Math.random()<dt*.4) this.sound.splash?.(96,1,0,.15); }

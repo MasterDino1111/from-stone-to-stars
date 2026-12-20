@@ -1,3 +1,5 @@
+import {utilities} from './home.js';
+import {grid} from './grid.js';
 import {prepareIndustry,industrialStep,industrialVisual} from './industry.js';
 import {recipes,runLogistics,animateFactory} from './automation.js';
 import {H,fitRoof,ROOFS} from './modular.js';
@@ -66,6 +68,7 @@ export class World {
     const stack=this.stackAt(x,z);
     if(stack.length)return stack.at(-1).y+H/4;
     const b=this.at(Math.floor(x),Math.floor(z));
+    if(b?.type==='hauslift')return b.y+(b.level||0)+.1;
     if(b?.def.stairs!=null){
       const [dx,dz]=DIRS[b.rot],u=.5+dx*(x-b.x-.5)+dz*(z-b.z-.5);
       return b.y+H*(b.def.stairs/2+Math.max(1,Math.ceil(6*u))/12);
@@ -190,8 +193,8 @@ export class World {
   }
   program(b,id){
     if(!b?.def.program||!recipes.includes(id)||!BUILDINGS[id])return false;
-    const {input,makes,time}=BUILDINGS[id];
-    b.recipe=id;b.def={...BUILDINGS.crafter,input,makes,time};
+    const {input,makes,time,elec}=BUILDINGS[id];
+    this._net=null;b.recipe=id;b.def={...BUILDINGS.crafter,input,makes,time,elec};
     return true;
   }
   changeRecipe(b,id,inv){
@@ -214,7 +217,7 @@ export class World {
     obj.position.set(cx, b.y, cz);
     obj.rotation.y = -rot * Math.PI / 2;
     obj.traverse(o => o.userData.building = b);
-    this.root.add(obj); b.obj = obj;
+    this._net=null;this.root.add(obj); b.obj = obj;
     if(def.block){
       const stack=this.stackAt(x,z);stack.push(b);this.stacks.set(key(x,z),stack);
     }else for (const [tx, tz] of this.footprint(type, x, z)) this.layer(def).set(key(tx, tz), b);
@@ -225,6 +228,7 @@ export class World {
     return b;
   }
   remove(b) {
+    this._net=null;
     if(b.def.block){
       const stack=this.stackAt(b.x,b.z).filter(v=>v!==b),k=key(b.x,b.z);
       if(stack.length)this.stacks.set(k,stack);else this.stacks.delete(k);
@@ -264,15 +268,23 @@ export class World {
   net() {
     if (this._net && this._netT === this.tick) return this._net;
     const on = this.buildings.filter(b => !b.broken && !b.paused && ((b.type==='akku'&&this.daylight<=.2&&b.charge>0&&!b.flooded)||(b.type==='generator'&&b.timer>0&&!b.flooded)||b.type === 'wasserrad' || b.type === 'damm' || (b.type === 'solarpanel' && this.daylight > 0.2) || (b.type === 'geothermie' && b.hot)));
+    // Reuse connected components until generation, relays or consumer states change.
+    const relays=this.buildings.filter(b=>b.def.relay&&!b.broken&&!b.paused);
+    const inactive=this.buildings.filter(b=>(b.def.elec||b.def.power||b.def.kind==='lamp')&&(b.broken||b.paused));
+    const unchanged=(a,list)=>a?.length===list.length&&list.every((b,i)=>a[i]===b);
+    if(this._net&&unchanged(this.sources,on)&&unchanged(this.relays,relays)&&unchanged(this.inactive,inactive)){
+      this._netT=this.tick;return this._net;
+    }
+    this.sources=on.slice();this.relays=relays;this.inactive=inactive;
     const seen = new Set(on), parent = new Map(), c = b => [b.x + b.def.size / 2, b.z + b.def.size / 2];
     for (let i = 0; i < on.length; i++) { const [ax, az] = c(on[i]);
-      for (const m of this.buildings) if (m.def.relay && !seen.has(m) && !m.broken) { const [mx, mz] = c(m);
+      for (const m of relays) if (!seen.has(m)) { const [mx, mz] = c(m);
         if (Math.hypot(mx - ax, mz - az) <= Math.max(on[i].def.radius || 0, m.def.radius || 0)) { seen.add(m); on.push(m); parent.set(m, on[i]); } } }
-    this._net = { nodes: on, parent }; this._netT = this.tick; return this._net;
+    this._net = grid(this,on,parent); this._netT = this.tick; return this._net;
   }
   elecNodes() { return this.net().nodes; }
   reachOf(n) { return n.def.reach ?? n.def.radius; }
-  hasElec(b) { return this.net().nodes.some(p => Math.hypot(p.x + p.def.size / 2 - b.x - b.def.size / 2, p.z + p.def.size / 2 - b.z - b.def.size / 2) <= this.reachOf(p)); }
+  hasElec(b) { const net=this.net();if(net.supply.has(b))return net.supply.get(b);return net.nodes.some(p => Math.hypot(p.x + p.def.size / 2 - b.x - b.def.size / 2, p.z + p.def.size / 2 - b.z - b.def.size / 2) <= this.reachOf(p)); }
   powered(b) { return this.hasElec(b); }
 
   // can building b take item type t right now?
@@ -286,7 +298,7 @@ export class World {
   }
   insert(b, t, fromDir = null) {
     const d = b.def;
-    if (d.kind === 'belt') { b.item = { type: t, prog: 0, mesh: this.itemMesh(t) }; return; }
+    if (d.kind === 'belt') { b.item = { type: t, dir:fromDir??b.rot,prog: 0, mesh: this.itemMesh(t) }; return; }
     if (d.kind === 'storage') { b.store[t] = (b.store[t] || 0) + 1; this.onDeliver(b, t); return; }
     if (d.kitFactory) { b.store ||= {}; b.store[t] = (b.store[t] || 0) + 1; return; }
     if (d.kind === 'crafter' || d.kind === 'engine' || d.kind==='service'||b.type==='generator') { b.buf[t] = (b.buf[t] || 0) + 1; }
@@ -296,7 +308,7 @@ export class World {
   push(b, t) {               // try to hand item t to whatever is in front of building b
     const [ox, oz] = this.outTile(b);
     const tgt = this.at(ox, oz);
-    if (tgt && tgt !== b && this.accepts(tgt, t)) { this.insert(tgt, t); return true; }
+    if (tgt && tgt !== b && this.accepts(tgt, t)) { this.insert(tgt, t,b.rot); return true; }
     return false;
   }
 
@@ -357,7 +369,7 @@ export class World {
         b.timer += dt; b.working = false; if (b.timer < d.time) continue; b.timer %= d.time;
         const [dx, dz] = DIRS[b.rot], range=d.reachTiles||1, src = this.at(b.x - range*dx, b.z - range*dz), dst = this.at(b.x + range*dx, b.z + range*dz);
         if (!src || !dst || src === dst || halt) continue;
-        const t = this.takeFrom(src, k => this.accepts(dst, k)); if (t) { this.insert(dst, t); b.working = true; b.swing = 1;b.flash=.25; }
+        const t = this.takeFrom(src, k => this.accepts(dst, k)); if (t) { this.insert(dst, t,b.rot); b.working = true; b.swing = 1;b.flash=.25;b.gripped=t; }
         continue;
       }
       if (d.kind === 'producer') {
@@ -373,7 +385,7 @@ export class World {
     // belts
     for (const b of this.buildings) {
       if (b.def.kind !== 'belt' || !b.item) continue;
-      const d = b.def, [dx, dz] = DIRS[b.rot];
+      const d=b.def,dir=d.cross?(b.item.dir??b.rot):d.turn?(b.rot+1)%4:b.rot,[dx,dz]=DIRS[dir];
       if(b.paused){b.stuck=true;continue;}
       let speed = d.speed;
       if (d.power && !this.powered(b)) speed = 0;
@@ -409,7 +421,7 @@ export class World {
           b.item = null; continue;
         }
         if (tgt !== b && this.accepts(tgt, b.item.type)) {
-          if (tgt.def.kind === 'belt') { tgt.item = b.item; tgt.item.prog = 0; }
+          if (tgt.def.kind === 'belt') { tgt.item = b.item;tgt.item.dir=dir; tgt.item.prog = 0; }
           else { this.itemRoot.remove(b.item.mesh); this.insert(tgt, b.item.type); }
           b.item = null;
         }
@@ -418,15 +430,31 @@ export class World {
     // item visuals
     for (const b of this.buildings) {
       if (b.def.kind !== 'belt' || !b.item) continue;
-      const [dx, dz] = DIRS[b.rot], u = b.item.prog - 0.5;
+      const [dx,dz]=DIRS[b.def.cross?(b.item.dir??b.rot):b.rot],u=b.item.prog-.5;
+      if(b.def.turn){
+        const a=b.item.prog*Math.PI/2,f=.5*Math.sin(a)-.5,r=.5-.5*Math.cos(a);
+        b.item.mesh.position.set(b.x+.5+dx*f-dz*r,b.y+b.def.top,b.z+.5+dz*f+dx*r);
+        b.item.mesh.rotation.y=-b.rot*Math.PI/2-a;continue;
+      }
       const x = b.x + 0.5 + dx * u, z = b.z + 0.5 + dz * u;
       b.item.mesh.position.set(x,b.y+b.def.top+(b.type==='lift'?b.rise||0:u*Math.sin(b.obj.rotation.z)),z);
       b.item.mesh.rotation.y = -b.rot * Math.PI / 2;
     }
     // animations
     for (const b of this.buildings) {
+      if(b.def.utility)utilities(this,b,dt,time);
       if(b.def.industrial)industrialVisual(b,dt,time);
       if(b.def.automatic)animateFactory(b,dt,time,height);
+      if(b.gripped&&b.def.automatic&&b.def.kind==='inserter'){
+        const arm=b.obj.getObjectByName('transfer');
+        if(b.swing<.48){
+          if(b.held)arm.remove(b.held);
+          b.gripped=null;b.held=null;
+        }else if(!b.held){
+          b.held=this.models.clone(ITEMS[b.gripped].model);
+          b.held.position.set(b.def.reachTiles||1,-.24,0);arm.add(b.held);
+        }
+      }
       if(b.type==='kiste'&&b.obj.visible){
         const lid=b.obj.getObjectByName('lid');
         if(lid)lid.rotation.x=THREE.MathUtils.damp(lid.rotation.x,b.open?1.98:0,9,dt);
@@ -464,7 +492,7 @@ export class World {
   // ---------------------------------------------------------------- save / load
   serialize() {
     return {
-      buildings: this.buildings.map(b => ({ id: b.id, t: b.type, x: b.x, z: b.z, r: b.rot, charge:b.charge,rule:b.rule,jobs:b.jobs,recipe:b.recipe, item: b.item?.type || null, prog:b.item?.prog||0,side:!!b.side, buf: b.buf, out: b.out, store: b.store, timer: b.timer, broken: !!b.broken })),
+      buildings: this.buildings.map(b => ({ id: b.id, t: b.type, x: b.x, z: b.z, r: b.rot, kitT:b.kitT,dir:b.item?.dir,up:b.up,level:b.level,windowOpen:b.type==="schiebefenster"&&b.open,charge:b.charge,rule:b.rule,jobs:b.jobs,recipe:b.recipe, item: b.item?.type || null, prog:b.item?.prog||0,side:!!b.side, buf: b.buf, out: b.out, store: b.store, timer: b.timer, broken: !!b.broken })),
       wv: 3, nodes: this.nodes.map(n => [n.amount, Math.min(9999, Math.round(n.regrow))]),
     };
   }
@@ -472,8 +500,8 @@ export class World {
     this.loading=true;
     for (const b of [...this.buildings]) this.remove(b);
     for (const s of [...(data.buildings || [])].sort((a,b)=>Number(BUILDINGS[b.t].kind==="floor")-Number(BUILDINGS[a.t].kind==="floor"))) {
-      const b = this.place(s.t, s.x, s.z, s.r, { id: s.id, charge:s.charge,rule:s.rule,jobs:s.jobs,recipe:s.recipe, buf: s.buf || {}, out: s.out || [], store: s.store || {}, timer: s.timer || 0, broken: !!s.broken });
-      b.side=!!s.side;if (s.item) b.item = { type: s.item, prog: s.prog||0, mesh: this.itemMesh(s.item) };
+      const b = this.place(s.t, s.x, s.z, s.r, { id: s.id, kitT:s.kitT,up:s.up,level:s.level,open:s.windowOpen,charge:s.charge,rule:s.rule,jobs:s.jobs,recipe:s.recipe, buf: s.buf || {}, out: s.out || [], store: s.store || {}, timer: s.timer || 0, broken: !!s.broken });
+      b.side=!!s.side;if (s.item) b.item = { type: s.item,dir:s.dir, prog: s.prog||0, mesh: this.itemMesh(s.item) };
     }
     this.loading=false;
     const done=new Set();

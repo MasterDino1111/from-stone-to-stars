@@ -33,11 +33,11 @@ export function machineStatus(world,b){
  if(b.broken)return 'Defekt';
  if(b.flooded)return 'Überflutet';
  if(b.paused)return 'Durch Schalter gestoppt';
- if(b.def.elec&&!world.hasElec(b))return 'Kein Strom';
+ if(b.def.elec&&!world.hasElec(b))return b.overload?'Netz überlastet':'Kein Strom';
  if(b.type==='akku')return Math.round((b.charge||0)/3)+' % · '+(b.working?(world.daylight>.2?'Lädt':'Entlädt'):'Bereit');
  if(b.type==='generator'&&b.timer>0)return Math.ceil(b.timer)+' s Strom';
  if(b.type==='bauport')return (b.jobsLeft??b.jobs?.length??0)+' offen · '+(b.problem|| (b.flight?'Baut':'Bauplan mit V'));
- if(b.type==='lieferbox'&&b.rule&&b.rule.op!=='off')return ITEMS[b.rule.k].name+' bis '+b.rule.n+' · '+(b.problem||(b.flight?'Unterwegs':'Bereit'));
+ if(['lieferbox','bestelllager'].includes(b.type)&&b.rule&&b.rule.op!=='off')return ITEMS[b.rule.k].name+' bis '+b.rule.n+' · '+(b.problem||(b.flight||b.ride?'Unterwegs':'Bereit'));
  if(b.type==='logik'&&(!b.rule||b.rule.op==='off'))return 'Keine Regel aktiv';
  if(b.problem)return b.problem;
  if(b.ride)return 'Zug unterwegs';
@@ -61,7 +61,7 @@ export function machineStatus(world,b){
 export function dashboard(el,world,player){
  const targets=world.buildings.filter(b=>(b.def.industrial&&b.type!=='rohr')||b.def.automatic||['producer','crafter','engine'].includes(b.def.kind));
  const rows=targets.map(b=>({b,status:machineStatus(world,b),distance:Math.round(Math.hypot(player.pos.x-b.x-.5,player.pos.z-b.z-.5))}));
- const issue=s=>/^(Fehlt|Kein Strom|Defekt|Überflutet|Ausgang voll|Gleis zum Ziel fehlt|Rohr fehlt)/.test(s);
+ const issue=s=>/^(Fehlt|Kein Strom|Netz überlastet|Defekt|Überflutet|Ausgang voll|Gleis zum Ziel fehlt|Rohr fehlt)/.test(s);
  rows.sort((a,b)=>Number(issue(b.status))-Number(issue(a.status))||a.distance-b.distance);
  el.innerHTML='<strong>Fabrik · '+rows.length+(rows.length===1?' Maschine':' Maschinen')+' · '+rows.filter(r=>issue(r.status)).length+' mit Handlungsbedarf</strong>'+
  rows.map(({b,status,distance})=>'<div class="line"><span>'+b.def.name+' <small>'+distance+' m · '+b.x+' / '+b.z+'</small></span><b class="'+(issue(status)?'warn':'')+'">'+status+'</b></div>').join('');
@@ -86,10 +86,10 @@ export function warehouse({building:b,world,player,inv,known,act,toast}){
    last=key;
    const backpack=counts(inv).filter(([k])=>!craft||d.input[k]),stored=counts(stock);
    const offsets=[...el.querySelectorAll('.bins')].map(o=>o.scrollTop);
-   const options=recipes.filter(k=>known().includes(k)).map(k=>'<option value="'+k+'" '+(k===b.recipe?'selected':'')+'>'+ITEMS[BUILDINGS[k].makes].name+'</option>').join('');
+   const options=recipes.filter(k=>known().includes(k)).sort((a,b)=>ITEMS[BUILDINGS[a].makes].name.localeCompare(ITEMS[BUILDINGS[b].makes].name,'de')).map(k=>'<option value="'+k+'" '+(k===b.recipe?'selected':'')+'>'+ITEMS[BUILDINGS[k].makes].name+(BUILDINGS[k].elec?' ⚡':'')+' · '+BUILDINGS[k].name+'</option>').join('');
    el.innerHTML='<header><div><small>'+status+'</small><h2>'+d.name+'</h2></div><button data-close aria-label="Schliessen">✕</button></header>'+
    (craft?'<section><label>Rezept <select>'+options+'</select></label><p>'+list(d.input)+' → 1 '+ITEMS[d.makes].name+' · '+d.time+' s</p><progress max="1" value="'+b.timer/d.time+'"></progress><p>Eingang · '+(list(b.buf)||'Leer')+'</p><small>Beim Rezeptwechsel kommen Zutaten und Produkte in den Rucksack.</small></section>':'<p>'+d.desc+'</p>')+
-   (b.type==='lieferbox'?'<button data-rule>Lieferauftrag einstellen</button>':'')+
+   (['lieferbox','bestelllager'].includes(b.type)?'<button data-rule>Lieferauftrag einstellen</button>':'')+
    '<nav>'+[1,10,'all'].map(n=>'<button data-n="'+n+'" aria-pressed="'+(n===amount)+'">'+(n==='all'?'Stapel':n+'×')+'</button>').join('')+'<button data-empty>'+(craft?'Produkte nehmen':'Alles nehmen')+'</button></nav>'+
    '<div class="shelves"><div><h3>Rucksack</h3><div class="bins" data-side="put">'+(backpack.map(v=>slot(v,'put')).join('')||'<small>'+(craft?'Keine passenden Zutaten':'Leer')+'</small>')+'</div></div>'+
    '<div><h3>'+(craft?'Ausgang':'Lager')+'</h3><div class="bins" data-side="get">'+(stored.map(v=>slot(v,'get')).join('')||'<small>Leer</small>')+'</div></div></div><footer>Antippen oder auf die andere Seite ziehen · Esc schliesst</footer>';
@@ -122,12 +122,12 @@ export function warehouse({building:b,world,player,inv,known,act,toast}){
 }
 
 export function controls(b,world,act){
- const el=document.getElementById('controls21'),build=b.type==='bauport',delivery=b.type==='lieferbox';
+ const el=document.getElementById('controls21'),build=b.type==='bauport',delivery=['lieferbox','bestelllager'].includes(b.type);
  const r=b.rule||{k:'holz',n:20,op:'lt'};
  const jobs=b.jobsLeft??b.jobs?.length??0;
  el.innerHTML='<form><h2>'+b.def.name+'</h2><p>'+b.def.desc+'</p><strong></strong>'+
  (build?'':`<label>Ware<select name="item">${Object.entries(ITEMS).map(([k,v])=>'<option value="'+k+'">'+v.name+'</option>').join('')}</select></label>
- <label>${delivery?'Lieferung':'Maschine einschalten, wenn der Vorrat'}<select name="op"><option value="lt">${delivery?'Rucksack auffüllen':'kleiner ist als'}</option>${delivery?'':'<option value="ge">mindestens so gross ist wie</option>'}<option value="off">Aus</option></select></label>
+ <label>${delivery?'Lieferung':'Maschine einschalten, wenn der Vorrat'}<select name="op"><option value="lt">${delivery?(b.type==='lieferbox'?'Rucksack auffüllen':'Lager auffüllen'):'kleiner ist als'}</option>${delivery?'':'<option value="ge">mindestens so gross ist wie</option>'}<option value="off">Aus</option></select></label>
  <label>${delivery?'Zielbestand':'Grenzwert'}<input name="qty" type="number" required min="1" max="999" value="${r.n}"></label>`)+
  '<footer><button type="button">Schliessen</button>'+(build&&!jobs?'':'<button type="submit">'+(build?'Auftrag stoppen':'Speichern')+'</button>')+'</footer></form>';
  el.querySelector('strong').textContent=machineStatus(world,b);

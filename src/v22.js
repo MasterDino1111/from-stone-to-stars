@@ -96,12 +96,12 @@ export function createV22(ctx) {
     let fun = 0; for (const b of w.buildings) fun += LEISURE[b.type] || 0;
     let roadOk = 0; for (const h of homes) { const s = h.def.size; let ok = false; for (let x = h.x - 2; x < h.x + s + 2 && !ok; x++) for (let z = h.z - 2; z < h.z + s + 2 && !ok; z++) if (w.at(x, z)?.type === 'strasse') ok = true; if (ok) roadOk++; }
     needs = { pop, food: v.hungry ? .25 : 1, home: pop ? .5 + .5 * houseSeats / pop : 1, fun: pop ? Math.min(1, fun / (pop * 1.2)) : 1, road: homes.length ? roadOk / homes.length : 1 };
-    needs.sat = (needs.food * 1.3 + needs.home + needs.fun + needs.road * .7) / 4;
+    needs.sat = Math.min(1,Math.max(0,(needs.food * 1.3 + needs.home + needs.fun + needs.road * .7) / 4 + (3-(S.levy??3))*.045));
     v.mood = .75 + needs.sat * .5;
     let lv = 0; LEVELS.forEach(([, p, s], i) => { if (pop >= p && needs.sat >= s) lv = i; });
     if (lv > S.city) { S.city = lv; const reward = [0, 200, 500, 1000, 2000][lv]; ctx.earn(reward); toast(`🏘️ Deine Siedlung ist jetzt eine ${LEVELS[lv][0]}! +${reward} Münzen`); sound.pickup?.(); ctx.markDirty(); }
     cityChip.textContent = `🏘️ ${LEVELS[S.city][0]} · ${pop} 👤 · ${needs.sat > .7 ? '😊' : needs.sat > .45 ? '🙂' : '😟'} ${Math.round(needs.sat * 100)} %`;
-    const d = day(); if (S.taxDay !== d && pop) { S.taxDay = d; const tax = Math.round(pop * needs.sat * 3); if (tax) { ctx.earn(tax); toast(`🏘️ Die Bewohner zahlen ${tax} Münzen Steuern (zufrieden: ${Math.round(needs.sat * 100)} %).`); } }
+    const d = day(); if (S.taxDay !== d && pop) { S.taxDay = d; const tax = Math.round(pop * needs.sat * (S.levy??3)); if (tax) { ctx.earn(tax); toast(`🏘️ Die Bewohner zahlen ${tax} Münzen Steuern (zufrieden: ${Math.round(needs.sat * 100)} %).`); } }
   }
   function city() {
     const row = (n, v, tip) => `<p><b>${n}</b> ${Math.round(v * 100)} %<div class="v22bar"><div style="width:${v * 100}%"></div></div><small>${tip}</small></p>`;

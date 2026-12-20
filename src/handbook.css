@@ -1,0 +1,26 @@
+#factoryBook{margin:auto;width:min(890px,96vw);height:min(670px,90dvh);background:#10252c;color:#e9f6ef;border:1px solid #719e9c66;border-radius:21px;padding:0;overflow:hidden;line-height:1.45}
+#factoryBook::backdrop{background:#021114ad}
+#factoryBook header,#factoryBook nav button{display:flex;align-items:center;gap:8px;justify-content:space-between}
+#factoryBook header{height:68px;padding:0 18px;background:#19383f}
+#factoryBook h2{margin:4px auto 12px 0}
+#factoryBook header h2{margin:0 auto 0 0}
+#factoryBook .layout{display:grid;grid-template-columns:32% 1fr;height:calc(100% - 68px)}
+#factoryBook .single{grid-template-columns:1fr}
+#factoryBook aside,#factoryBook article{min-height:0;padding:16px;overflow:auto}
+#factoryBook article{padding:24px;background:#142e36}
+#factoryBook aside:not([hidden]){display:flex;flex-direction:column;gap:9px}
+#factoryBook nav{overflow:auto}
+#factoryBook section{background:#0c2027;border-radius:12px;padding:16px;margin:16px 0}
+#factoryBook input,#factoryBook select,#factoryBook button{font:inherit;font-size:14px;color:inherit;background:#24454b;border:1px solid #92c9ba35;border-radius:8px;padding:8px 11px;max-width:100%}
+#factoryBook nav button{width:100%;margin:2px 0;text-align:left}
+#factoryBook [aria-pressed=true],#factoryBook [data-craft]:enabled{background:#8febc2;color:#09272b;font-weight:bold}
+#factoryBook button:hover{border-color:#91efcf}
+#factoryBook small{color:#a6d2c8}
+#factoryBook p{margin:10px 0}
+#factoryBook .miss{color:#ffc083}
+#factoryBook progress{width:100%;accent-color:#72e6ba;display:block;margin:10px 0}
+#inv{max-height:19vh;overflow:auto;pointer-events:auto}
+@media(max-width:640px){#factoryBook header h2{display:none}#factoryBook header{padding:0 6px;gap:3px}#factoryBook .layout:not(.single){grid-template-columns:1fr;grid-template-rows:34% 1fr}#factoryBook aside:not([hidden]){display:grid;grid-template-columns:1fr 1fr;grid-template-rows:auto 1fr;padding:6px}#factoryBook nav{grid-column:span 2}#factoryBook input{min-width:0}#factoryBook article{padding:12px}}
+#inv [data-ware]{cursor:pointer}
+#menuBtns{max-width:calc(100vw - 28px);flex-wrap:wrap;justify-content:flex-end}
+@media(max-width:600px){#factoryBook header button{font-size:12px;padding:7px 6px}#menuBtns{max-height:90px;overflow:auto;justify-content:flex-start}}

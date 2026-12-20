@@ -52,7 +52,7 @@ RESEARCH.push({ id: 'chemie', unlocks: ['chemielabor', 'ballon'], cost: { glas: 
   luma: 'Chemie! Aus Fett und Asche wird Seife. Und mit einem Fell-Ballon voll heisser Luft können wir fliegen, wie die Brüder Montgolfier 1783.' });
 Object.assign(RESEARCH_NAMES, { bergbau: 'Bergbau-Handel', tiefbau: 'Tiefbohrer', chemie: 'Chemielabor und Heissluftballon' });
 
-export const PRICE = {diamant:120,rohoel:4,treibstoff:12, ersatzteil: 24, holz: 1, stein: 1, erde: 1, sand: 2, kohle: 3, erz: 3, zinn: 4, kupfer: 6, glas: 8, nahrung: 4, fleisch: 3, braten: 6, fell: 5,
+export const PRICE = {...Object.fromEntries(Object.entries(ITEMS).filter(([,d])=>d.category).map(([id,d])=>[id,({Textilien:6,Geologie:3,Lebensmittel:5,Metallurgie:16,Chemie:9,Feintechnik:24,Raumfahrt:50})[d.category]])),diamant:120,rohoel:4,treibstoff:12, ersatzteil: 24, holz: 1, stein: 1, erde: 1, sand: 2, kohle: 3, erz: 3, zinn: 4, kupfer: 6, glas: 8, nahrung: 4, fleisch: 3, braten: 6, fell: 5,
   seife: 18, bronze: 12, eisenerz: 6, eisen: 14, gold: 30, kristall: 40, chip: 60, mondstein: 25, kobalt: 35, ferrit: 30, sporen: 45, obsidian: 50 };
 const UPGRADES = [
   { id: 'hacke', name: 'Spitzhacke', icon: '⛏️', max: 5, cost: [50, 120, 250, 500, 900], desc: l => `+${30 * l}% Chance auf ein Extra-Item beim Abbauen` },
@@ -425,7 +425,7 @@ export function createV10(ctx) {
   }
   function canDig(x, z) {
     if (places.kind) return 'Hier kannst du nicht graben.';
-    if (!inIsland(x, z)) return 'Ausserhalb der Insel';
+    if (!inIsland(x,z)||Math.max(Math.abs(x),Math.abs(z))>HALF_N-5) return 'Graben ist nur auf den Heimatinseln möglich.';
     if (reserved(x, z)) return 'Der Fels des Ostbergs ist zu hart.';
     for (let dz = -2; dz <= 2; dz++) for (let dx = -2; dx <= 2; dx++) { const b = ctx.world.at(Math.floor(x) + dx, Math.floor(z) + dz); if (b && Math.hypot(dx, dz) < 2.6) return 'Zu nah an einem Gebäude'; }
     for (const n of ctx.world.nodes) if (n.amount > 0 && Math.hypot(n.x + .5 - x, n.z + .5 - z) < 1.5) return 'Hier steht ein Baum oder Fels im Weg';

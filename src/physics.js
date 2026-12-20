@@ -64,6 +64,10 @@ export class Physics {
     for (const it of this.items) {
       const b = it.body, p = b.position;
       it.age += dt;
+      if(Math.max(Math.abs(p.x),Math.abs(p.z))>R+3){
+        const floor=height(p.x,p.z)+.17;
+        if(p.y<floor){p.y=floor;b.velocity.y=Math.max(0,-b.velocity.y*.25);b.velocity.x*=.93;b.velocity.z*=.93;}
+      }
       // buoyancy and river drift
       if (p.y < 0.05 && height(p.x, p.z) < 0.02) {
         const sub = Math.min(1, (0.05 - p.y) / 0.3);
@@ -73,7 +77,7 @@ export class Physics {
         b.wakeUp();
         if (!it.wet) { it.wet = true; this.onSplash(p.x, p.z, Math.min(1.5, Math.abs(b.velocity.y) / 4)); }
       } else if (p.y > 0.3) it.wet = false;
-      if (p.y < -5 || Math.hypot(p.x, p.z) > R + 12) { this.remove(it); continue; }
+      if (p.y < -5 && p.y < height(p.x,p.z)-3) { this.remove(it); continue; }
       // pickup: magnet when the player is close and the item has settled a bit
       const dx = playerPos.x - p.x, dz = playerPos.z - p.z, dy = playerPos.y + 0.8 - p.y, d = Math.hypot(dx, dy, dz);
       if (it.age > 0.7 && (d < 2.6 || it.magnet)) {

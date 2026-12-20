@@ -26,7 +26,7 @@ export const ITEMS = {
   gold: { name: 'Gold', color: '#f0c040', model: 'item_gold', epoch: 3 },
   kristall: { name: 'Kristall', color: '#b48cff', model: 'item_kristall', epoch: 3 },
   chip: { name: 'Chip', color: '#3fb87a', model: 'item_chip', epoch: 4 },
-  mondstein: { name: 'Mondgestein', color: '#c8c8cc', model: 'item_mondstein', epoch: 4 },
+  mondstein: { name: 'Mondprobe', color: '#c8c8cc', model: 'item_mondstein', epoch: 4 },
 };
 // which resource a node gives when harvested
 export const NODE_ITEM = { baum: 'holz', fels: 'stein', erz: 'erz', sand: 'sand', zinn: 'zinn', magnetit: 'eisenerz' };
@@ -173,6 +173,10 @@ export const RESEARCH = [
     fact: 'Eine Solarzelle wandelt Licht direkt in Strom um. Albert Einstein bekam 1921 den Nobelpreis dafür, dass er diesen Effekt erklärte.',
     luma: 'Elektrizität! Mit Kupferdraht, Glas und Gold aus den Stollen des Ostbergs baue ich Solarzellen, Lampen und Chips. Jetzt kann ich wieder richtig denken.' },
 ];
+for(const [id,d] of Object.entries(extraBuildings))if(d.utility)
+ RESEARCH.find(r=>r.id===(d.kind==='belt'?'greifarm':['hauslift','ladestation'].includes(id)?'strom':'dorf')).unlocks.push(id);
+for(const [id,d] of Object.entries(extraBuildings))if(d.vehicle)
+ RESEARCH.find(r=>r.id===(id==='velo'?'eisen':'strom')).unlocks.push(id);
 for (const [rid, ids] of Object.entries(PART_UNLOCKS)) RESEARCH.find(r => r.id === rid)?.unlocks.push(...ids);
 
 export const RESEARCH_NAMES = { jagd: 'Speer und Grillstelle', stege: 'Holzsteg', spielplatz: 'Spielplatz', meiler: 'Kohlemeiler', rutsche: 'Holzrutsche, Kiste und Hausbau', holzfaeller: 'Holzfäller-Posten', steinbruch: 'Steinbruch',

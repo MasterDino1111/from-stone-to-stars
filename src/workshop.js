@@ -1,3 +1,5 @@
+import {pads,chassis} from './fleet.js';
+import {plants,goods} from './materials.js';
 import {machines,recipes} from './automation.js';
 import {PART_MACHINES} from './parts.js';
 import {chamfer} from './craft.js';
@@ -27,8 +29,14 @@ group('Logistik',{
 group('Automatisierung',machines);
 for(const id of Object.keys(machines))extraBuildings[id].automatic=true;
 group('Teilefabrik',PART_MACHINES);
+for(const [category,entries] of Object.entries(plants)){
+ group(category,entries);
+ for(const id of Object.keys(entries))if(extraBuildings[id].input)recipes.push(id);
+}
+recipes.push('induktion','glaswanne','kupferofen','raffinerie');
 for(const id of Object.keys(PART_MACHINES)){extraBuildings[id].automatic=true;if(!recipes.includes(id))recipes.push(id);}
 group('Industrie',{
+ bestelllager:['🚛','Bestelllager',{fahrwerk:1,reifen:4,steuerung:1},'Mit E einen Zielbestand festlegen. Ein LKW fährt über Strassen zum Vorratslager und holt bis zu 10 Stück über der Reserve ab. Entnahme per Greifer.',{kind:'storage',elec:true}],
  ladebahnhof:['🚂','Ladebahnhof',{eisen:8,kupfer:3,chip:1},'Mit E oder per Band beladen. Der Zug bringt bis zu 12 Stück über verbundene Gleise zum nächsten Zielbahnhof.',{kind:'storage',elec:true}],
  zielbahnhof:['🚉','Zielbahnhof',{eisen:5,holz:4},'Empfängt Züge. Gibt Waren in Pfeilrichtung aus.',{kind:'storage'}],
  bauport:['🏗️','Bauroboter',{eisen:6,chip:2,glas:2},'Mit V kopieren und im Umkreis von 24 Feldern einsetzen. Der Roboter verbaut Material aus dem Rucksack. Umschalt + Klick baut direkt.',{kind:'station',elec:true,radius:24}],
@@ -41,6 +49,21 @@ group('Industrie',{
  generator:['⚡','Treibstoffgenerator',{eisen:6,kupfer:4},'Mit E oder Band befüllen. Ein Fass Treibstoff liefert 50 Sekunden Strom für 9 Felder.',{kind:'station',input:{treibstoff:1},radius:9}]
 });
 for(const id of groups.at(-1).items)Object.assign(extraBuildings[id],{industrial:true,special:id!=='raffinerie'});
+group('Haustechnik',{
+ garagentor:['▤','Garagentor',{platte:2,feder:2},'Öffnet sich bei Annäherung. Mehrere nebeneinander bilden ein breites Tor.',{kind:'station',walk:true}],
+ hauslift:['↕','Hauslift',{motor:1,seil:2,stahl:2},'Mit E zwischen Erdgeschoss und Obergeschoss fahren. Einen OG-Boden daneben setzen.',{kind:'station',walk:true,elec:true}],
+ wasserleitung:['🚰','Wasserleitung',{rohrteil:1},'Verbindet Brunnenpumpe mit Waschbecken und Dusche.',{kind:'station',walk:true}],
+ becken:['🚰','Waschbecken',{porzellan:1,rohrteil:1},'E zum Trinken. Benötigt eine Verbindung zur Brunnenpumpe.',{kind:'station'}],
+ dusche:['🚿','Dusche',{fliese:2,rohrteil:2,scheibe:1},'E zum Duschen. Frischt die Ausdauer auf.',{kind:'station',walk:true}],
+ schiebefenster:['🪟','Schiebefenster',{scheibe:2,balken:1},'Mit E die Fensterhälften verschieben.',{kind:'station'}],
+ ablage:['🗄','Warentisch',{balken:2,schraube:1},'Mit E einlagern. Die erste Ware steht auf der Tischplatte.',{kind:'storage'}],
+ ladestation:['🔌','Ladesäule',{kabel:2,zelle:2},'Leitet Strom zu Fahrzeugstellplätzen und Maschinen weiter.',{kind:'power',relay:true,radius:6}],
+ kurve:['↱','Kurvenband',{holz:2,kupfer:1},'Nimmt Ware von hinten an und lenkt sie nach rechts.',{...belt,turn:true}],
+ kreuzung:['✚','Bandkreuzung',{eisen:2,kupfer:2},'Förderbänder kreuzen sich ohne Richtungswechsel. Je eine Ware passiert die Mitte.',{...belt,cross:true}],
+ schutzzone:['🚩','Baugrenze',{holz:4,farbtuch:1},'Nur die Spielleitung darf im Umkreis von 12 Feldern bauen, drehen und abreissen.',{kind:'station'}]
+});
+for(const id of groups.at(-1).items)extraBuildings[id].utility=true;
+group('Fahrzeuge',pads);
 group('Hausbau',{
  boden:['▦','Dielen',{holz:2},'Grundfläche für Wände und Möbel.',{kind:'floor'}],
  wand:['▤','Holzwand',{holz:3},'Eine Wand mit tragenden Balken.'],
@@ -135,7 +158,7 @@ export function bake(g){
 }
 function machineModel(g,d,id){
  const b=(...args)=>box(g,...args),dark='#233747',brass='#eea54e',mint='#4eccc1',ivory='#d4ded3';
- const accent=d.kind==='inserter'?brass:d.kind==='service'?'#ff6546':d.kind==='storage'?mint:id==='gewaechshaus'?'#80c85c':'#429aca';
+ const accent=d.accent|| (d.kind==='inserter'?brass:d.kind==='service'?'#ff6546':d.kind==='storage'?mint:id==='gewaechshaus'?'#80c85c':'#429aca');
  b(dark,0,.105,0,.95,.21,.95);
  for(const z of [-.415,.415])b(accent,0,.21,z,.94,.08,.07);
  if(d.mobile){
@@ -189,6 +212,27 @@ function machineModel(g,d,id){
    b(brass,0,1.27,0,.8,.22,.9);b(dark,0,1,0,.19,.55,.19);
    b(ivory,0,.68,0,.68,.18,.59,0,'piston');
    b(steel,0,.315,0,.76,.15,.64);
+ }else if(d.category){
+   const c=d.accent;
+   b(steel,0,.47,0,.83,.53,.78);
+   b(dark,.426,.44,0,.04,.26,.51);
+   for(const s of [-1,1])b(c,0,.59,s*.39,.78,.1,.035);
+   if(d.kind==='producer'){
+     for(const s of [-1,1])b(ivory,0,1,s*.32,.12,.74,.1);
+     b(c,0,1.37,0,.72,.13,.89);
+     b(brass,0,.95,0,.32,.5,.32,0,'shaft');
+   }else if(['Textilien','Lebensmittel','Chemie'].includes(d.category)){
+     for(const s of [-1,1]){
+       b(c,s*.2,1,0,.33,.55,.55);b(steel,s*.2,1.28,0,.36,.07,.58);
+       b(ivory,s*.2,1,.28,.21,.21,.025);
+     }
+     b(brass,0,1.36,0,.61,.07,.13,0,'shaft');
+   }else{
+     b(dark,0,.84,0,.91,.17,.85);
+     b(c,0,1,0,.74,.22,.73);
+     b(ivory,0,1.15,0,.81,.08,.81);
+     b(brass,0,1.26,0,.65,.12,.18,0,'shaft');
+   }
  }else if(id==='wartung'){
    b(ivory,0,.66,0,.8,.88,.8);
    for(const z of [-1,1]){b(accent,0,.68,z*.41,.51,.145,.05);b(accent,0,.68,z*.41,.145,.52,.05);}
@@ -205,6 +249,21 @@ function machineModel(g,d,id){
 }
 
 export function workshop(tpl){
+ for(const [i,[id,d]] of Object.entries(goods).entries()){
+   const g=new T.Group(),c=new T.Color(d.color).offsetHSL((i%7-3)*.023,0,(i%5-2)*.044);
+   if(['Textilien','Chemie'].includes(d.category)){
+     for(const z of [-.1,0,.1])box(g,z===0?c:steel,0,.13,z,.24,z===0?.24:.15,.1);
+     box(g,'#ffedcb',0,.13,0,.11,.13,.37);
+   }else if(['Feintechnik','Raumfahrt'].includes(d.category)){
+     box(g,dark,0,.09,0,.32,.16,.28);
+     box(g,c,0,.18,0,.21,.065,.19);
+     for(let j=-1;j<=1;j++)box(g,gold,.14,.12,j*.08,.1,.06,.04);
+   }else {
+     for(let j=0;j<3;j++)box(g,j===1?d.color:c,0,.04+.071*j,0,.34-j*.04,.065,.23);
+   }
+   tpl[d.model]=bake(g);
+ }
+
  for(const id of ['rohoel','treibstoff']){
    const barrel=new T.Group();
    box(barrel,id==='rohoel'?dark:'#fc852e',0,0,0,.26,.36,.26);
@@ -229,6 +288,49 @@ export function workshop(tpl){
  if(d.upper){tpl[id]=tpl[d.base].clone();continue;}
  const g=new T.Group(),b=(...args)=>box(g,...args);
  const pair=[-1,1];
+ if(d.utility){
+   if(id==='garagentor'||id==='schiebefenster'){
+     for(const s of pair)b(steel,.47*s,H/2,0,.07,H,.17);
+     if(id==='garagentor'){
+       const gate=new T.Group();gate.name='gate';g.add(gate);
+       for(let i=0;i<10;i++)box(gate,i%2?steel:light,0,H*(i+.5)/10,0,1,H/10,.11);
+       box(gate,gold,0,.14,.08,.45,.08,.07);bake(gate);
+     }else{
+       b(wood,0,.45,0,1,.9,.18);b(wood,0,H-.16,0,1,.32,.18);
+       for(const s of pair){
+         const pane=b('#82d3ed',s*.23,1.44,s*.04,.47,1.08,.067,0,s===1?'glass':'fixed');
+         pane.material=new T.MeshStandardMaterial({color:'#75cbde',transparent:true,opacity:.43});
+       }
+     }
+   }else if(id==='hauslift'){
+     for(const s of pair)b(steel,.45*s,1.9,-.44,.08,3.8,.09);
+     b(gold,0,.05,0,.98,.1,.98,0,'platform');
+   }else if(id==='ablage'){
+     b(wood,0,.8,0,.96,.12,.91);
+     for(const x of pair)for(const z of pair)b(dark,x*.37,.4,z*.33,.1,.8,.1);
+   }else if(id==='schutzzone'){
+     b(wood,0,1,0,.1,2,.1);b(red,.32,1.78,0,.62,.38,.08);b(gold,0,.1,0,.45,.2,.45);
+   }else if(id==='ladestation'){
+     b(steel,0,.75,0,.48,1.5,.41);b('#52f1bc',0,1,.21,.34,.48,.06);
+     b(gold,0,1.5,0,.56,.1,.46);
+   }else if(id==='wasserleitung'){
+     for(const a of [0,1.57])b(blue,0,.07,0,1,.12,.12).rotation.y=a;
+     b(light,0,.08,0,.2,.16,.2);
+   }else if(id==='becken'||id==='dusche'){
+     const h=id==='becken'?1.22:2.32;
+     b(light,0,(h-.3)/2,-.36,.1,h+.3,.12);b(steel,0,h-.07,-.17,.16,.09,.49);
+     b('#e5eee9',0,.08,0,.86,.16,.88);
+     if(id==='becken'){b(light,0,.44,0,.41,.87,.42);b('#c7edfa',0,.91,0,.88,.18,.73);}
+     const rain=new T.Group();rain.name='spray';g.add(rain);
+     for(let i=-2;i<=2;i++)box(rain,'#67d4f6',i*.067,id==='becken'?1.06:1.16,0,.023,id==='becken'?.17:1.94,.023);
+     bake(rain);rain.visible=false;
+   }
+ }
+ if(d.vehicle){
+   b(steel,0,.04,0,.98,.08,.98);
+   for(const s of [-1,1])b(gold,0,.092,s*.44,.93,.03,.06);
+   const mini=chassis(id,box,bake);mini.scale.setScalar(.36);mini.position.y=.12;mini.name='parked';g.add(mini);
+ }
  if(d.industrial)industrialModel(g,id);
  if(d.automatic)machineModel(g,d,id);
  if(d.block){
@@ -263,7 +365,14 @@ export function workshop(tpl){
    if(!gem&&!fire)for(const sign of pair)b(gold,0,y+.17*sign,0,.32,.032,.32);
  }
  if(d.kind==='belt'){
-   if(id==='lift'){
+   if(d.cross||d.turn){
+     b(steel,0,d.top-.1,0,1,.19,1);
+     for(let i=0;i<7;i++){
+       const a=i*Math.PI/12;
+       if(d.turn)b(gold,-.5+.5*Math.sin(a),d.top,.5-.5*Math.cos(a),.074,.045,.67).rotation.y=-a;
+       else for(const r of [0,1])b(light,r?0:(i-3)*.15,d.top+r*.019,r?(i-3)*.15:0,r?.72:.057,.035,r?.057:.72);
+     }
+   }else if(id==='lift'){
      for(const z of pair)b(steel,0,1.58,.46*z,.13,3.16,.09);
      b(gold,0,.1,0,.98,.18,.86,0,'car');
    }else if(id==='schiene'){
@@ -393,7 +502,10 @@ function industrialModel(g,id){
  const sub=name=>{const o=new T.Group();o.name=name;g.add(o);return o;};
  b(dark,0,.06,0,.96,.12,.94);
  b(mint,0,.15,.43,.32,.06,.05,0,'led');
- if(id==='ladebahnhof'||id==='zielbahnhof'){
+ if(id==='bestelllager'){
+   for(const s of [-1,1])b(gold,0,.17,s*.38,.96,.14,.08);
+   const van=chassis('laster',box,bake);van.name='train';van.scale.setScalar(.48);van.position.y=.14;g.add(van);
+ }else if(id==='ladebahnhof'||id==='zielbahnhof'){
    for(const s of [-1,1]){
      b(steel,0,.16,s*.19,1,.08,.06);
      b(amber,s*.4,.6,-.39,.07,1,.08);

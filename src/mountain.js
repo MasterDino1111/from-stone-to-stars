@@ -1,6 +1,6 @@
 // One grid drives the mountain shell, tunnel walls, map and collision.
 export const doors = [{x:94,z:25},{x:98,z:-25}];
-export const rooms = [[94,15,4.4],[85,7,4.6],[87,-9,4.8],[98,-15,4.3],[106,-5,4.7],[104,9,4.6],[96,0,4]];
+export const rooms = [[94,15,4.4],[85,7,4.6],[87,-9,4.8],[98,-15,4.3],[106,-5,4.7],[104,9,4.6],[96,0,6.6]];
 export const routes = [
  [[94,26],[94,15],[88,12],[85,7],[84,0],[87,-9],[93,-11],[98,-15],[98,-26]],
  [[94,15],[104,9],[108,3],[106,-5],[102,-11],[98,-15]],
@@ -41,5 +41,5 @@ export function relief(x,z){
  const ridge=(a,b)=>Math.exp(-(((x-a)/9)**2+((z-b)/8)**2));
  return t*t*(3-2*t)*(5.1*ridge(87,-9)+4.7*ridge(104,9)-.65*ridge(96,0));
 }
-export const roof=(x,z)=>5.6+relief(x,z)+.32*Math.sin(x*1.8+z*.4)+.24*Math.cos(z*1.7-x)+
+export const roof=(x,z)=>5.6+Math.max(0,4.5-.65*Math.hypot(x-96,z))+relief(x,z)+.32*Math.sin(x*1.8+z*.4)+.24*Math.cos(z*1.7-x)+
  Math.max(0,...rooms.map(([a,b])=>2.1-.4*Math.hypot(x-a,z-b)));
