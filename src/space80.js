@@ -283,7 +283,7 @@ export function visit80(s,o,commit,exit){
      if(mode==='map'&&a.next-a.time<45&&!(g.n.shield&&g.live))hint='Mikrometeoriten in '+Math.ceil(a.next-a.time)+' s · Schutzfeld aktivieren';
      if(mode==='map'&&a.rooms.some(m=>m.fault))hint='Modul beschädigt · Betrieb → Reparieren';
      if(mode==='map'&&!g.live)hint='Strommangel · Speicher oder Solarflügel ergänzen';
-     if((mode==='map'||mode==='missions')&&a.flight)hint=routes80[a.flight.i][0]+' · Rückkehr in '+Math.ceil(a.flight.left)+' s';
+     if((mode==='map'||mode==='missions')&&a.flight)hint=(a.flight.freight120?'Koloniefracht':routes80[a.flight.i][0])+' · Rückkehr in '+Math.ceil(a.flight.left)+' s';
      if(clock>=until)tip.textContent=hint;
    }
    if(draw){view.animate(a,clock,mode,target);if(mode==='flight'&&inside)view.ship.visible=false;return {scene,camera};}

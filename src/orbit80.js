@@ -152,10 +152,18 @@ export function step80(o,dt){
  const live=gen>=load||a.power>0;
  const add=(k,v)=>a.stock[k]=Math.min(999,(a.stock[k]||0)+v);
  if(a.flight&&(a.flight.left-=dt)<=0){
+   if(a.flight.freight120){
+     const {k,count}=a.flight.freight120;
+     const n=Math.min(count,999-(a.stock[k]||0));
+     add(k,n);
+     if(n<count){a.flight.freight120.count-=n;a.flight.left=5;}
+     else {delete a.flight;report(a,'Koloniefracht entladen · '+k);}
+   }else{
    const i=a.flight.i,[name,,,loot]=routes80[i];
    for(const [k,v] of Object.entries(loot))add(k,v);
    if(!a.visits.includes(i))a.visits.push(i);
    delete a.flight;report(a,'Rückkehr · '+name+' · Fracht bereit');
+   }
  }
  if(a.time>=a.next){
    a.next=a.time+360;

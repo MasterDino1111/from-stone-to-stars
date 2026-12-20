@@ -1,3 +1,4 @@
+import {fleet120,tick120} from './works120.js';
 import {city,news,surname,salePrice} from './town40.js';
 import {pathFor,transport} from './traffic41.js';
 import {lab,facilities,place50,cost50,distance,front,install50} from './world50.js';
@@ -27,9 +28,12 @@ export function dispatch(s,w,food=false){
    const dealer=food?null:dealers.find(m=>chain(w,[b,m])&&buyers.some(q=>chain(w,[m,q.b])));
    if(!food&&!dealer)continue;
    const buyer=food?null:buyers.find(q=>chain(w,[dealer,q.b]));
-   const goods=food?supply:bill70;
-   if(!spend(s,goods))return 'Es fehlt Material. Benötigt werden '+cost50(goods);
-   const job=r.order={id:++r.serial,phase:0,food,price,goods:{...goods},depot:a.id,plant:b.id,dealer:dealer?.id,home:buyer?.b.id,buyer:buyer?.f.i,paid:!s.creative};
+   const detailed=!food&&r.line120;
+   const depot=detailed&&r.stock120>0;
+   const goods=food?supply:detailed?{pruefwagen:1}:bill70;
+   if(depot)r.stock120--;
+   if(!depot&&!spend(s,goods))return 'Es fehlt Material. Benötigt werden '+cost50(goods);
+   const job=r.order={id:++r.serial,phase:0,food,price,depot120:!!depot,goods:{...goods},depot:a.id,plant:b.id,dealer:dealer?.id,home:buyer?.b.id,buyer:buyer?.f.i,paid:!s.creative};
    if(buyer){buyer.f.cash-=price;buyer.f.reserved70=job.id;}
    return 'Auftrag #'+job.id+' · '+stages[0];
  }
@@ -46,7 +50,8 @@ export function cancel70(s){
  if(!o)return;
  const f=d.sites.flatMap(b=>b.families||[]).find(f=>f.reserved70===o.id);
  if(f){f.cash+=o.price;delete f.reserved70;}
- if(o.paid)for(const [k,n] of Object.entries(o.goods))s.inv[k]=(s.inv[k]||0)+n;
+ if(o.depot120)r.stock120=(r.stock120||0)+1;
+ else if(o.paid)for(const [k,n] of Object.entries(o.goods))s.inv[k]=(s.inv[k]||0)+n;
  delete r.order;r.auto=false;return 'Auftrag storniert, Material zurück im Inventar.';
 }
 export function fuelOrder100(s,w,station){
@@ -74,6 +79,7 @@ export function fuelTick100(s,c,v){
 export function tick70(s,w,dt){
  const d=s.journey.district;if(!d)return;
  const v=lab(s),c=city(d),r=bureau(d);
+ tick120(s,w,dt);
  fuelTick100(s,c,v);
  if(r.payMonth!==d.months){
    if(r.payMonth!=null)for(const shop of outlet(v,'shop'))if(shop.clerk70){
@@ -83,7 +89,7 @@ export function tick70(s,w,dt){
  }
  r.timer=(r.timer||0)-dt;
  if(r.timer<=0){
-   r.timer=8;
+   r.timer=8;fleet120(s,w);
    const traffic=Object.values(c.trips60||{}).filter(t=>t.stage==='drive').length;
    const filters=outlet(v,'filter').length,parks=outlet(v,'park').length;
    r.air=Math.max(0,Math.min(100,r.air+traffic*.22+(r.order?.phase===1?2:0)-.4-parks*.6-(w.rain40||0)));
@@ -116,7 +122,7 @@ export function tick70(s,w,dt){
    if(o.blocked||!c.trips60?.[leg[0]]?.arrivals)return;
    if(o.phase===0){o.phase=o.food?4:1;o.left=o.food?6:24;return;}
    if(o.phase===2){o.phase=3;return;}
-   f.car='Aurora #'+o.id;delete f.reserved70;s.money+=o.price;
+   f.car=(o.goods.pruefwagen?'Volt #':'Aurora #')+o.id;delete f.reserved70;s.money+=o.price;
  }
  const text=o.food?'8 Lebensmittel eingeräumt':surname(f.i)+' hat '+f.car+' abgeholt · '+o.price+' Taler';
  news(c,text);r.history.unshift({...o,text});r.history.length=Math.min(12,r.history.length);delete r.order;

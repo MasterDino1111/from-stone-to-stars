@@ -1,3 +1,4 @@
+import {life120} from './works120.js';
 import {rehouse90} from './neighborhood90.js';
 import {applicants,contract,wishes,offer,roles,buildSite,findPlot,example} from './district.js';
 import {city,occupants,news,surname,price,rent,tenant} from './town40.js';
@@ -65,6 +66,8 @@ export function market42(s,d,elapsed){
    if(grown)c.graduates42--;
    const id=(grown?null:i)??(c.next42=Math.max(10,(c.next42||9)+1));
    const f=tenant(id);
+   const child=grown&&c.alumni120?.shift();
+   if(child){f.parent120=child.parent;f.education=child.education;f.degree=child.degree;f.generation=child.generation;f.cv=['Ausgezogen aus '+child.house];}
    f.rent=b.rents42?.[id]??b.ask;
    f.age=grown?18:20+id%10*3;f.cash=3800+id%9*350;f.region=grown?"Vor Ort":regions42[id%4];f.moved=d.months;f.auto=true;
    (b.families??=[]).push(f);news(c,name42(id)+' zieht ein · '+b.name+' · '+f.rent+' Taler / Monat');
@@ -110,6 +113,7 @@ export function life42(s,d,b,f,job){
  if(f.kids){
    f.childMonths=(f.childMonths||0)+1;
    if(f.childMonths===216){
+     if((c.graduates42||0)<64)(c.alumni120??=[]).push({parent:f.i,house:b.name,education:f.education,degree:!!f.degree,generation:(f.generation||1)+1});
      c.graduates42=Math.min(64,(c.graduates42||0)+1);
      f.kids=0;f.childMonths=0;f.grown=true;
      event('Erwachsen geworden · sucht eine Wohnung.');
@@ -118,8 +122,10 @@ export function life42(s,d,b,f,job){
  if(f.age>=65){f.job='Pension';f.work=null;f.cash+=125;}
  if(f.age>=82){
    f.generation=(f.generation||1)+1;f.age=22;f.grown=false;f.partner=false;f.kids=0;f.childMonths=0;f.education=0;f.degree=false;
+   delete f.bio120;
    event('Generation '+f.generation+' übernimmt das Erbe.');
  }
+ life120(c,d,b,f);
  if(f.partner&&f.joy<36){f.partner=false;event('Trennung');}
  if(f.relation>=60&&!f.partner)f.inLove=true;
  if(f.partner)f.inLove=false;

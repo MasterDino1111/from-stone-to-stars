@@ -1,5 +1,7 @@
 # Changelog
 
+- v12.0 – Das lebendige Universum. Manueller Anflug mit optionalem Co-Piloten, Frachtflüge, Volt-Fertigung, Lieferroboter, Logikschaltungen, Periodensystem, Strassenbau, Haushaltsprofile, Roverbremsen und lokale Sicherungen.
+
 - v11.0 – Neue Horizonte. Mond und sechs Planeten mit Kugelkoordinaten, frei wählbaren Landeplätzen, regionalem Gelände, lokalen Tageszeiten, neuen Kolonien und Handel.
 
 - v10.0 – Eine Welt ohne Grenzen. Zoombare Weltkarte mit Relief, Rohstoffebenen und Kompasszielen, detailliertere Landschaften, grosser Rucksack mit Favoriten, Laptop, Schnellauswahl, Haushaltsgeräte, Waldwachstum, Treibstofftransporte, Wahlen und Orbit-Erweiterungen.

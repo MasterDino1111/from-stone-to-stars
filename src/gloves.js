@@ -19,6 +19,11 @@ export function cockpit(camera){
    add(pad,grip,-side*.031,.01,-.048,.019,.021,.034);
    for(let i=0;i<4;i++)add(pad,grip,(i-1.5)*.017,.004,-.062,.011,.025,.025);
  }
+ const dial=document.createElement('canvas');dial.width=256;dial.height=134;
+ const ctx=dial.getContext('2d'),texture=new T.CanvasTexture(dial);texture.colorSpace=T.SRGBColorSpace;
+ const clock=new T.Mesh(new T.PlaneGeometry(.086,.045),new T.MeshBasicMaterial({map:texture,toneMapped:false}));
+ clock.position.set(0,.052,.084);clock.rotation.x=-1.17;hands[0].add(clock);
+ let stamp='';
  const gear=[];
  for(const [id,color] of [0xb8632c,0x99b6bc,0x87939d,0xffb739,0xb78952].entries()){
    const g=new T.Group();hands[1].add(g);gear.push(g);
@@ -48,6 +53,15 @@ export function cockpit(camera){
    t+=dt;p.handFood=Math.max(0,(p.handFood||0)-dt);p.handBuild=Math.max(0,(p.handBuild||0)-dt);
    root.visible=show;if(!show)return;
    const driving=p.vehicle==='rover';
+   const minutes=Math.floor((p.clock120||0)*60);
+   const text=String(Math.floor(minutes/60)).padStart(2,'0')+':'+String(minutes%60).padStart(2,'0');
+   const value=driving?Math.round((p.speed||0)*100):Math.round(100*(p.food120??1));
+   if(stamp!==text+value+driving){
+     stamp=text+value+driving;ctx.fillStyle='#09202a';ctx.fillRect(0,0,256,134);
+     ctx.fillStyle='#dcfffc';ctx.font='bold 70px monospace';ctx.fillText(text,19,66);
+     ctx.fillStyle='#88efd0';ctx.font='bold 28px system-ui';ctx.fillText((driving?'Antrieb ':'Satt ')+value+' %',20,103);
+     ctx.fillRect(18,114,2.18*value,7);texture.needsUpdate=true;
+   }
    wheel.visible=driving;
    wheel.rotation.z=T.MathUtils.damp(wheel.rotation.z,driving?Math.max(-1,Math.min(1,p.steer60||0)):0,8,dt);
    shell.roughness=.65-.47*(c?.wet||0);
@@ -70,7 +84,7 @@ export function cockpit(camera){
      const side=i?1:-1,reach=i?swing:0,step=Math.sin(p.walk||0)*side*p.speed;
      hand.position.set(side*(.155-.055*reach),-.153+.014*step+.07*reach,-.39+.024*step-.16*reach);
      for(let j=0;j<4;j++){
-       const digit=hand.children[6+j],flex=(driving||tool>=0?.94:.16)+reach*(1.08-j*.1)+.05*Math.sin(p.walk+j*.45);
+       const digit=hand.children[6+j],flex=(driving||p.grab100||tool>=0?.94:.16)+reach*(1.08-j*.1)+.05*Math.sin(p.walk+j*.45);
        digit.rotation.x=flex;digit.position.y=.004-.013*Math.sin(flex);digit.position.z=-.062+.008*Math.sin(flex);
      }
      hand.rotation.set(.49+.1*step-.2*reach,side*.32,side*.16);
@@ -92,7 +106,7 @@ export function cockpit(camera){
        hand.rotation.x+=.6*eat-1.08*build-1.13*reach+1.3*(wind-.56)*throwing;
        hand.rotation.z+=.36*reach+.48*throwing;
      }else if(p.idle>8&&(p.idle%12)<2){
-       const check=Math.sin(Math.PI*(p.idle%12)/2);hand.position.x+=check*.13;hand.position.y+=check*.115;hand.rotation.z-=check*1.02;
+       const check=Math.sin(Math.PI*(p.idle%12)/2);hand.position.x+=check*.13;hand.position.y+=check*.115;hand.rotation.z-=check*.12;hand.rotation.x+=check*.78;hand.position.y+=check*.073;
      }
    });
  };

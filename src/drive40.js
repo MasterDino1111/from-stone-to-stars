@@ -5,7 +5,17 @@ const rear=new T.PerspectiveCamera(43,3,.18,80),mirror=new T.Vector2();
 let carLight,noise,volume,unit,ui;
 function control(){
  ui=document.createElement('div');ui.id='cab40';ui.hidden=true;
- ui.innerHTML=['◀','Licht','Rückblick','▶'].map((n,i)=>'<button data-i="'+i+'">'+n+'</button>').join('');
+ ui.innerHTML=['◀','Licht','Rückblick','▶','Bremse'].map((n,i)=>'<button data-i="'+i+'">'+n+'</button>').join('');
+ const brake=ui.children[4];
+ brake.style.touchAction='none';
+ brake.onpointerdown=e=>{
+   if(!unit||unit.brake)return;
+   brake.setPointerCapture(e.pointerId);
+   unit.brake=true;
+ };
+ const release=()=>{if(unit)unit.brake=false};
+ brake.onlostpointercapture=brake.onpointercancel=brake.onpointerup=release;
+ window.addEventListener('blur',release);
  ui.onclick=e=>{
    const i=+e.target.dataset.i;
    if(i===0||i===3)unit.signal=unit.signal===i?null:i;
@@ -18,7 +28,7 @@ function control(){
 export function drive40(scene,s,p,dt,t,sound,guest,hidden){
  const rover=p?.vehicle==='rover'&&!hidden;
  if(!rover){
-   if(ui&&!ui.hidden)ui.hidden=true;
+   if(ui&&!ui.hidden){ui.hidden=true;unit.brake=false;}
    if(carLight)carLight.visible=false;
    if(volume)volume.gain.setTargetAtTime(0,sound.ctx.currentTime,.12);
    return 1;
@@ -32,8 +42,14 @@ export function drive40(scene,s,p,dt,t,sound,guest,hidden){
      const o=new T.Mesh(new T.BoxGeometry(.12,.12,.12),new T.MeshBasicMaterial({color:'#ffa622'}));
      o.position.set(sign*.99,.66,side*.54);carLight.add(o);
    }
+   for(const side of [-1,1]){
+     const lamp=new T.Mesh(new T.BoxGeometry(.12,.1,.22),new T.MeshBasicMaterial({color:0xff2020}));
+     lamp.position.set(-1,.66,side*.34);carLight.add(lamp);
+   }
  }
  unit=p.driveControls??={signal:null,light:false,rear:false};
+ carLight.children[6].visible=carLight.children[7].visible=!!p.brake120;
+ ui.children[4].classList.toggle('on',!!p.brake120);
  carLight.visible=true;carLight.position.copy(p.pos);carLight.rotation.y=p.face;
  carLight.children[0].visible=!!unit.light;
  for(let i=2;i<6;i++)carLight.children[i].visible=Math.floor(t*3)%2===0&&unit.signal===(i<4?0:3);

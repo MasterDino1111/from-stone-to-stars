@@ -98,3 +98,10 @@ test('Fuel cargo stays on the road until arrival and credits only once',()=>{
  run(4);assert(!station.fuel100);
  run(55);assert.equal(station.fuel100,8);assert(!c.seven.tanker100);
 });
+test('A tested electric vehicle is handed over once and returns to depot on cancellation',()=>{
+ const {s,w,c,run,f}=scene();
+ tick70(s,w,.25);const r=c.seven;r.line120=true;r.stock120=1;
+ dispatch(s,w);assert.equal(r.stock120,0);
+ cancel70(s);assert.equal(r.stock120,1);assert.equal(s.inv.stahl,6);
+ dispatch(s,w);run(115);assert.equal(f.car,'Volt #2');assert.equal(s.money,3300);assert.equal(r.stock120,0);
+});

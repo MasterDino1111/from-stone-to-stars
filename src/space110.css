@@ -11,3 +11,13 @@
 #base110.diving110>:not(canvas){display:none}
 #base110.diving110 canvas{float:none;position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:100vmax;height:100vmax}
 #base110.diving110::backdrop{background:transparent}
+#base110.manual120>:not(#pilot120){display:none}
+#base110.manual120{width:min(620px,96vw)}
+#base110 #pilot120 canvas{width:100%;float:none;max-height:42dvh;object-fit:contain;filter:none}
+#pilot120 button{touch-action:none;user-select:none}
+#pilot120 output{color:#8af6d6;display:block;margin:5px}
+#pilot120 button[data-key=Space]{min-width:108px;background:#9ce9dc;color:#102937}
+@media(max-height:460px){#pilot120 h2{display:none}#pilot120 p{font-size:12px}#base110.manual120{padding:6px}}
+#helm120{position:fixed;z-index:80;left:50%;transform:translateX(-50%);bottom:18%;width:min(360px,92vw);border-radius:16px;padding:10px;background:#092433eb;color:#f3ffff;text-align:center}
+#helm120 button{padding:10px;margin:4px;background:#9bf3e3;border:0;border-radius:9px;color:#0b3034;touch-action:none;user-select:none}
+#helm120 :is(output,span){display:block}

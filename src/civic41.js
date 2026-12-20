@@ -16,7 +16,7 @@ export function develop(d){
    fund.fund-=60;b.damage=Math.max(0,b.damage-12);fund.projects++;
    news(c,b.name+' · Nachbarschaft hat Schäden repariert.');
  }
- if(fund.fund>=180&&fund.shops){
+ if(fund.fund>=180+60*homes.filter(b=>b.damage>=9).length&&fund.shops){
    fund.fund-=180;fund.projects++;c.science+=5;
    news(c,'Die Betriebe finanzieren ein Forschungsprojekt.');
  }

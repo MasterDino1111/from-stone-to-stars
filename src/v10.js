@@ -612,7 +612,7 @@ export function createV10(ctx) {
     el.querySelectorAll('[data-p]').forEach(b => b.onclick = () => {
       if(b.dataset.p==='erde')return fly('erde');
       const i=b.dataset.p==='mond'?6:+b.dataset.p;
-      choose110(i,i===6?'Mond':PLANETS[i].name,state,n=>fly(i===6?'mond':i,n));
+      choose110(i,i===6?'Mond':PLANETS[i].name,state,n=>fly(i===6?'mond':i,n),i===6?2.7/16:PLANETS[i].biome.g,ctx.coop);
     });
   }
   // planet node use: life bubbles refill, everything else goes through the normal harvest

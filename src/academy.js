@@ -15,14 +15,19 @@ const missions=[
  ['Ein kleines Ökosystem','biotop','Fülle Erde und Wasser ein. Beobachte, wie Gräser, Hasen und Füchse voneinander abhängen.','brot',4],
  ['Eine neue Stadt',null,'Gründe mit Umschalt + E in einer Ruinenstadt eine Siedlung. Versorge sie mit Brot und Wasser.','wasserkanne',6],
  ['Energie aus Kernen','reaktor','Versorge den Spaltungsreaktor mit einem fiktiven Kernmodul und vier Wasser. F2 zeigt die elektrische Leistung.','titan',2],
- ['Zweite Heimat',null,'Fliege über den Mond zu einem Planeten. Errichte dort in der Akademie ein Habitat, einen Solarturm und einen Garten.','diamant',1]
+ ['Zweite Heimat',null,'Fliege über den Mond zu einem Planeten. Errichte dort in der Akademie ein Habitat, einen Solarturm und einen Garten.','diamant',1],
+ ['Die erste Lieferung',null,'Laptop → Industrie. Fülle eine Kiste im Stromnetz, wähle Quelle und Ziel, mache eine Lieferung vor und starte die Schleife.','chip',2],
+ ['Vom Blech zum Auto','werk_pruefwagen','Verbinde Walzwerk, Karosseriepresse und Schweisszelle. Ergänze Lack, Innenausbau, Radsätze und Antrieb. Eine Prüfung auf dem Rollenprüfstand schliesst die Fertigung ab.','motor',1],
+ ['Nachbarschaft',null,'Auf einem Planeten über den Planetennamen eine Wohnkuppel und eine Farm höchstens 45 m vom Solarturm errichten. Warte eine Minute und öffne die Kolonieübersicht.','titan',2],
+ ['Sanfte Landung',null,'In der Galaxiekarte einen Ort auswählen, Selbst landen wählen und mit Schub kurz vor dem Boden auf weniger als 4 m/s bremsen.','treibstoff',4]
 ];
 export function progress(state,w){
  const l=labState(state),j=state.journey;
  const done=[w.buildings.some(b=>b.type==='wasserrad'),state.stats.made_zuschnitt,state.stats.made_winkel,
  Object.keys(j.designs||{}).length,l.lifted,l.programmed,l.printed,Object.keys(l.discoveries).length,l.foodChain,
  Object.keys(j.settlements||{}).length,w.buildings.some(b=>b.type==='reaktor'&&b.timer>0),
- Object.values(j.colonies||{}).some(list=>['haus','solar','garten'].every(k=>list.some(o=>o.k===k)))];
+ Object.values(j.colonies||{}).some(list=>['haus','solar','garten'].every(k=>list.some(o=>o.k===k))),
+ j.shuttle120?.count,state.stats.made_pruefwagen,Object.values(j.frontier||{}).some(list=>list.some(b=>b.people>0)),j.land120];
  done.forEach((v,i)=>{if(v)l.completed[i]=true;});return l;
 }
 export function reward(state,w,i){

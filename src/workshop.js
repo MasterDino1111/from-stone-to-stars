@@ -169,11 +169,49 @@ export function bake(g){
  if(list.length){const mesh=new T.Mesh(mergeGeometries(list),material);mesh.castShadow=mesh.receiveShadow=true;g.add(mesh);}
  return g;
 }
+function car120(g,scale,body,complete){
+ const group=new T.Group();group.scale.setScalar(scale);g.add(group);
+ box(group,body,0,.145,0,.83,.135,.395);
+ box(group,body,0,.24,0,.73,.08,.39);
+ box(group,'#284256',-.04,.305,0,.43,.15,.342);
+ box(group,body,-.04,.386,0,.38,.035,.36);
+ for(const side of [-1,1]){
+   box(group,body,-.055,.31,.177*side,.033,.15,.016);
+   box(group,'#d3ffff',.413,.182,.126*side,.017,.055,.098);
+   box(group,'#ff6055',-.414,.185,.125*side,.014,.065,.105);
+   if(complete)for(const x of [-.255,.25]){
+     const w=new T.Mesh(new T.CylinderGeometry(.096,.096,.07,12),new T.MeshStandardMaterial({color:0x17222d}));
+     w.rotation.x=Math.PI/2;w.position.set(x,.096,side*.194);group.add(w);
+     box(group,light,x,.096,side*.23,.076,.076,.012);
+   }
+ }
+ return bake(group);
+}
 function machineModel(g,d,id){
  const b=(...args)=>box(g,...args),dark='#233747',brass='#eea54e',mint='#4eccc1',ivory='#d4ded3';
  const accent=d.accent|| (d.kind==='inserter'?brass:d.kind==='service'?'#ff6546':d.kind==='storage'?mint:id==='gewaechshaus'?'#80c85c':'#429aca');
  b(dark,0,.105,0,.95,.21,.95);
  for(const z of [-.415,.415])b(accent,0,.21,z,.94,.08,.07);
+ if(['werk_rohbau','werk_lackiert','werk_fahrzelle','werk_montageauto','werk_pruefwagen'].includes(id)){
+   const paint=id==='werk_lackiert',test=id==='werk_pruefwagen';
+   for(let j=-4;j<=4;j++)b(steel,j*.099,.243,0,.064,.062,.63);
+   for(const z of [-.37,.37]){
+     b(ivory,0,.59,z,.095,.78,.09);
+     b(dark,0,.95,z,.92,.088,.096);
+     for(const x of [-.38,.38])b(brass,x,.42,z,.066,.36,.069);
+   }
+   const car=car120(g,.95,id==='werk_rohbau'?steel:test?'#10ad9a':'#df6247',test||id==='werk_montageauto');
+   car.name='volt120';car.position.y=.272;
+   const bridge=new T.Group();bridge.name='bridge120';g.add(bridge);
+   box(bridge,test?mint:brass,0,.98,0,.13,.09,.89);
+   for(const z of [-.265,.265]){
+     box(bridge,dark,0,.81,z,.066,.31,.071);
+     box(bridge,paint?'#ff905f':mint,0,.63,z,.085,.07,.082);
+   }
+   const scan=box(bridge,blue,0,.708,0,.018,.016,.49,0,'scan120');
+   scan.material=new T.MeshBasicMaterial({color:paint?0xff9961:0x5bf8e4});scan.visible=false;
+   return;
+ }
  if(id==='werk_zuschnitt'){
    for(let i=-4;i<=4;i++)b('#55697a',i*.09,.24,0,.045,.06,.72);
    b(ivory,0,.28,0,.65,.02,.57);
@@ -295,7 +333,8 @@ function machineModel(g,d,id){
 export function workshop(tpl){
  for(const [i,[id,d]] of Object.entries(goods).entries()){
    const g=new T.Group(),c=new T.Color(d.color).offsetHSL((i%7-3)*.023,0,(i%5-2)*.044);
-   if(['Textilien','Chemie'].includes(d.category)){
+   if(['montageauto','pruefwagen'].includes(id))car120(g,.47,id==='pruefwagen'?blue:red,true);
+   else if(['Textilien','Chemie'].includes(d.category)){
      for(const z of [-.1,0,.1])box(g,z===0?c:steel,0,.13,z,.24,z===0?.24:.15,.1);
      box(g,'#ffedcb',0,.13,0,.11,.13,.37);
    }else if(['Feintechnik','Raumfahrt'].includes(d.category)){

@@ -17,3 +17,10 @@
 .pixels100{display:grid;grid-template-columns:repeat(8,14px);gap:2px;padding:8px}
 .pixels100 i{height:14px}
 @media(max-height:540px){#laptop100 :is(nav,header,footer){padding:3px 8px}#laptop100 button{padding:6px 9px}}
+#laptop100 .elements120{grid-column:1/-1;min-width:0}
+#laptop100 .elements120>div{overflow:auto;padding-bottom:8px}
+#laptop100 .elements120 section{display:grid;grid-template-columns:repeat(18,minmax(38px,1fr));gap:3px}
+#laptop100 .elements120 button{padding:1px;margin:0;border-radius:6px;line-height:1.14}
+#laptop100 .elements120 button[data-has="1"]{background:#82f0cd;color:#153038}
+#laptop100 .elements120 small{display:block;font-size:10px}
+#laptop100 .elements120 output{display:block;color:#a3f2de}

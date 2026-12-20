@@ -1,9 +1,10 @@
+import {pilot120} from './flight120.js';
 import {Vector3 as V} from 'three';
 import {diameters,periods,radius,origin,frame,coords,elevation} from './globe110.js';
 const hues=[[157,199,227],[221,155,77],[145,174,64],[55,152,87],[164,81,56],[143,103,212],[151,154,168]];
-export function choose110(i,name,s,fly){
+export function choose110(i,name,s,fly,gravity=1,coop){
  const d=document.createElement('dialog');d.id='base110';document.body.append(d);
- d.innerHTML='<button data-k="close" style="float:right">×</button><h2>'+name+' · Ø '+diameters[i]+' km</h2><p>Tag · '+periods[i]+' Spielstunden. Ziehen dreht den Globus. Tippe auf dein Ziel.</p><canvas width="268" height="268"></canvas><p></p><button data-k="land">Hier landen</button><button data-k="base">Zur Basis</button><select aria-label="Landeplatz"><option value="">Gespeicherte Orte</option></select>';
+ d.innerHTML='<button data-k="close" style="float:right">×</button><h2>'+name+' · Ø '+diameters[i]+' km</h2><p>Tag · '+periods[i]+' Spielstunden. Ziehen dreht den Globus. Tippe auf dein Ziel.</p><canvas width="268" height="268"></canvas><p></p><button data-k="land">Hier landen</button><button data-k="manual">Selbst landen</button><button data-k="base">Zur Basis</button><select aria-label="Landeplatz"><option value="">Gespeicherte Orte</option></select>';
  const c=d.querySelector('canvas'),g=c.getContext('2d'),sel=d.querySelector('select'),pins=[];
  if(s.journey.landings?.[i])pins.push({label:'Letzte Landung',p:s.journey.landings[i]});
  for(const b of s.journey.frontier?.[i]||[])pins.push({label:b.kind+' '+coords(new V(...b.p)),p:b.p});
@@ -51,6 +52,9 @@ export function choose110(i,name,s,fly){
  d.onclick=e=>{
    const k=e.target.dataset.k;if(!k)return;
    if(k==='close')return d.close();
+   if(k==='manual')return pilot120(d,n,i,gravity,s.journey.engine120||0,site=>{
+     s.journey.land120=(s.journey.land120||0)+1;n=site;d.querySelector('[data-k=land]').click();
+   },coop);
    if(k==='base')n=origin();
    f=frame(n);draw();fly(n);
    d.inert=true;d.classList.add('diving110');

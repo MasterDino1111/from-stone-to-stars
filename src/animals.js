@@ -248,11 +248,18 @@ export class Animals {
       const dx = k.target.x - o.position.x, dz = k.target.z - o.position.z, dist = Math.hypot(dx, dz);
       if (k.rest > 0 || dist < 0.5) {
         if (dist < 0.5 && k.rest <= 0) { k.rest = 4 + Math.random() * 8; k.speed = 0; }
-        k.forage+=dt;
+        // Resting on a depleted grazing patch no longer counts as feeding.
+        const id=Math.floor(o.position.x/10)+','+Math.floor(o.position.z/10);
+        const meadows=this.meadows120??=new Map(),patch=meadows.get(id)||{food:30,last:t};
+        patch.food=Math.min(30,patch.food+Math.max(0,t-patch.last)*.18);patch.last=t;
+        const bite=Math.min(patch.food,dt);k.forage+=bite;patch.food-=bite;meadows.set(id,patch);
+        if(!bite)k.rest=0;
         k.rest-=dt;
         if(k.rest<=0){
+          const herd=this.deer.find(m=>m!==k&&m.o.visible&&m.maturity===1&&m.o.position.distanceToSquared(o.position)>15**2&&m.o.position.distanceToSquared(o.position)<32**2);
           const patch=this.flowerSpots?.find(f=>Math.hypot(f.x-k.home.x,f.z-k.home.z)<17&&Math.hypot(f.x-o.position.x,f.z-o.position.z)>5&&free(f.x,f.z));
-          if(patch)k.target.set(patch.x,height(patch.x,patch.z),patch.z);
+          if(herd&&Math.random()<.55)k.target.copy(herd.o.position);
+          else if(patch)k.target.set(patch.x,height(patch.x,patch.z),patch.z);
           else k.target.copy(randomLand(k.home.x,k.home.z,14));
           k.speed=1.2;
         }

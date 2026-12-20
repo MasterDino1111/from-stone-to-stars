@@ -234,10 +234,11 @@ export function buildTerrain() {
   mesh.name='terrain';mesh.matrixAutoUpdate=false;
   const tex=grain('terrain').clone();tex.repeat.set(span/2.64,span/2.64);tex.needsUpdate=true;
   mesh.material=new THREE.MeshStandardMaterial({vertexColors:true,map:tex,flatShading:true,roughness:.95});
-  mesh.cover={value:0};
+  mesh.cover={value:0};mesh.wet120={value:0};
   mesh.material.onBeforeCompile=sh=>{
-    sh.uniforms.cover50=mesh.cover;
-    sh.fragmentShader='uniform float cover50;\n'+sh.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+    sh.uniforms.cover50=mesh.cover;sh.uniforms.wet120=mesh.wet120;
+    sh.fragmentShader='uniform float cover50,wet120;\n'+sh.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+      diffuseColor.rgb*=1.-wet120*.22;
       float mask50=clamp((diffuseColor.g-.05)*7.,0.,1.);
       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.77,.86,.95),mask50*cover50*.91);`);
   };

@@ -1,4 +1,12 @@
-# Vom Stein zu den Sternen · v11.0
+# Vom Stein zu den Sternen · v12.0
+
+## Das lebendige Universum
+
+- **Laptop öffnen** mit Umschalt + L auf der Heimatinsel zu Fuss. Unter **Industrie** die Volt-Produktion einschalten, Lieferungen vormachen oder ein Element im Periodensystem auswählen. Der erste vorgeführte Schritt bewegt bereits eine Ware. Die Quelle braucht Strom und das Ziel muss innerhalb von 32 m liegen.
+- **Stadtblatt** zeigt die Haushalte und erlaubt nach der entsprechenden Forschung den automatischen Strassenbau. Die Stadt verbraucht einen Stein pro Feld. Unter **Computer** lassen sich Logikschaltungen in den Editor laden.
+- **Raumfahrt** bietet drei Antriebe und Frachtflüge für ausgebaute Stationen. In der Galaxiekarte über **Landeplatz wählen → Selbst landen** den Anflug starten. Mit Leertaste oder Schub abbremsen und mit den Pfeilen seitlich steuern. Ein eingeladener Mitspieler kann die Seitendüsen übernehmen. Beim Aufsetzen höchstens 4 m/s senkrecht und 3 m/s seitlich erreichen.
+- **Rover** mit Leertaste oder gedrücktem Bremsknopf verzögern. Auf Eis verlängert sich der Bremsweg.
+- **Spielstände → Sicherungen** kopiert eine lokale Sicherung auf einen freien Platz. Die letzten zwei Sicherungen bleiben im jeweiligen Browser, bis der Spielstand gelöscht oder zurückgesetzt wird. Sie sind kein Schutz vor dem Löschen der Browserdaten.
 
 ## Neue Horizonte
 

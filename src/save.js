@@ -1,3 +1,4 @@
+import {backup120,copies120} from './backups120.js';
 import {spielkonto} from './spielkonto.js';
 import {emailFlow,loginError} from './signin.js';
 const fragment=new URLSearchParams(location.hash.slice(1)),query=new URLSearchParams(location.search);
@@ -63,7 +64,18 @@ export async function renameSlot(n, name) {
   d.slotName = name; try { localStorage.setItem(keyFor(n), JSON.stringify(d)); } catch { /* ignore */ }
   await writeCloud(n, d); return name;
 }
-export async function deleteSlot(n) { try { localStorage.removeItem(keyFor(n)); } catch { /* ignore */ } await deleteCloud(n); }
+export async function backups(n){return copies120(keyFor(n)).catch(()=>[]);}
+export async function restore120(raw,n){
+ if(n===active||n<1||n>SLOTS||readLocal(n))return false;
+ if(supabase&&user){
+   const {error,data}=await readCloud(n);if(error||data)return false;
+ }
+ const payload=JSON.parse(raw);
+ payload.savedAt=new Date().toISOString();payload.slotName='Kopie · '+(payload.slotName||'Welt');
+ if(readLocal(n))return false;
+ localStorage.setItem(keyFor(n),JSON.stringify(payload));return true;
+}
+export async function deleteSlot(n) { backup120(keyFor(n),null);try { localStorage.removeItem(keyFor(n)); } catch { /* ignore */ } await deleteCloud(n); }
 export const slotName = () => curName || 'Welt ' + active;
 export function cacheGame(payload){
   try {localStorage.setItem(slot(), JSON.stringify(payload));return true;} catch {return false;}
@@ -89,6 +101,7 @@ export async function initCloud() {
 export async function saveGame(state) {
   const payload = { ...state, slotName: slotName(), savedAt: new Date().toISOString() };
   const cached=cacheGame(payload);
+  if(cached)try{backup120(slot(),localStorage.getItem(slot()));}catch{}
   if (!supabase || !user || !checked) return cached?'lokal':'Fehler';
   const { error } = await writeCloud(active, payload);
   if (error) { console.warn(error); return cached?'lokal':'Fehler'; }
@@ -108,6 +121,7 @@ export async function loadGame() {
 
 export function cloudReady(){return checked;}
 export async function resetGame() {
+  backup120(slot(),null);
   try { localStorage.removeItem(slot()); } catch (e) { /* ignore */ }
   await deleteCloud(active);
 }

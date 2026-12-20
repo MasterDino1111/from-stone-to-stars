@@ -11,6 +11,9 @@ import {plot,mount,company,businessTick,applyLines,configureSite,digRoute,terraf
 import {showTunnels,snowSlide,galleryWall} from './landworks.js';
 import {studio} from './studio.js';
 import {operate} from './invent.js';
+import {courier120} from './works120.js';
+import {link120} from './copilot120.js';
+import {roadWork120} from './roads120.js';
 import {updateRegions} from './regions.js';
 import {drawRigs} from './rig.js';
 import {academy,progress,reward} from './academy.js';
@@ -100,7 +103,7 @@ import {frontierLabel,frontierAction,advanceSettlements} from './frontier.js';
 import { nearestSite,region, DIGW, height, isWater, inIsland, buildTerrain, buildGrid, R } from './terrain.js';
 import { World } from './sim.js';
 import {Rooms} from './rooms.js';
-import { supabase,accountMenu, cacheGame, cloudReady, initCloud, saveGame, loadGame, resetGame, listSlots, useSlot, renameSlot, deleteSlot, activeSlot, slotName } from './save.js';
+import { supabase,accountMenu, backups,restore120,cacheGame, cloudReady, initCloud, saveGame, loadGame, resetGame, listSlots, useSlot, renameSlot, deleteSlot, activeSlot, slotName } from './save.js';
 import { Sky } from './sky.js';
 import { buildWater } from './water.js';
 import { wind, swayMaterial, buildGrass } from './nature.js';
@@ -194,6 +197,7 @@ const SET0 = { adaptive:true, name: '', vol: 0.8, music: 0.5, shadows: true, sui
 const settings = (() => { try { return { ...SET0, ...JSON.parse(localStorage.getItem('vszs-settings') || '{}') }; } catch (e) { return { ...SET0 }; } })();
 if (!settings.name) settings.name = 'Astronaut ' + (10 + Math.floor(Math.random() * 90));
 let world, player, ruins, dirty = false;
+link120(coop);
 const unlocked = () => [...RESEARCH.filter(r => state.researched.includes(r.id)).flatMap(r => r.unlocks), ...Object.keys(state.kits || {}).filter(k => state.kits[k] > 0 && BUILDINGS[k])];
 const hasKit = t => (state.kits?.[t] || 0) > 0;
 
@@ -447,11 +451,12 @@ function updatePlayer(dt) {
     player.alt=player.vehicle==='taucherboot'?Math.max(-6,Math.min(0,player.alt+delta)):Math.max(0,Math.min(60,player.alt+delta));
   }
   const driving=!!player.vehicle&&!places?.kind;
+  player.brake120=player.vehicle==='rover'&&!!(keys.Space||player.driveControls?.brake);
   if(driving){
     const tyre=state.journey.world50?.tuning?.tyre;
     const grip=player.vehicle==='rover'?(frozen36(player.pos.x,player.pos.z)?(tyre===2?4.3:1.2):6-2*sky.rain-1.6*seasonInfo.winter+(tyre===1?1.2:tyre===2?-.55:0)):8;
-    player.rollX=THREE.MathUtils.damp(player.rollX||0,fx,grip,dt);
-    player.rollZ=THREE.MathUtils.damp(player.rollZ||0,fz,grip,dt);
+    player.rollX=THREE.MathUtils.damp(player.rollX||0,player.brake120?0:fx,player.brake120?grip*2:grip,dt);
+    player.rollZ=THREE.MathUtils.damp(player.rollZ||0,player.brake120?0:fz,player.brake120?grip*2:grip,dt);
     fx=Math.abs(player.rollX)>.015?player.rollX:0;fz=Math.abs(player.rollZ)>.015?player.rollZ:0;
   }else player.rollX=player.rollZ=0;
   const moving = fx || fz;
@@ -584,6 +589,7 @@ function updatePlayer(dt) {
   // headlamp at night
   const first=cam.dist===0&&!photo&&!camOverride;
   player.first70=first;
+  player.clock120=sky.hour;player.food120=satiety;
   showGloves(first&&!player.passenger&&(!player.vehicle||player.vehicle==='rover'),player,dt,cam.pitch,state.journey.world50?.six);
   if(first)player.face=cam.yaw+Math.PI/2;
   const fwd = new THREE.Vector3(Math.cos(player.face), 0, -Math.sin(player.face));
@@ -1606,6 +1612,23 @@ async function renderSlots() {
     if (on) btn('Spielen', 'go', () => { $('slotsMenu').classList.add('hidden'); $('mMain').classList.remove('hidden'); $('play').click(); });
     else { btn(s.used ? 'Laden' : 'Neue Welt', 'go', () => useSlot(s.n)); if (!s.used) btn('🎨 Kreativ', '', () => { try { localStorage.setItem('vszs-creative-' + s.n, '1'); } catch { /* ignore */ } useSlot(s.n); }); }
     if (s.used || on) btn('✏️', '', async () => { const n = prompt('Name der Welt', on ? slotName() : s.name); if (n === null) return; await renameSlot(s.n, n); if (on && s.used) await doSave(); renderSlots(); updateSlotBtn(); });
+    const empty=list.find(o=>!o.used&&o.n!==activeSlot()&&o.n!==s.n);
+    const copies=await backups(s.n);
+    if(copies.length)btn('Sicherungen','',()=>{
+      if(!empty)return toast('Du brauchst einen freien Spielstand für die Kopie.');
+      const pick=document.createElement('dialog');pick.id='base110';
+      const title=document.createElement('p');title.textContent='Kopie auf freiem Platz '+empty.n+' anlegen';pick.append(title);
+      for(const copy of copies){
+        const button=document.createElement('button');button.textContent=new Date(copy.at).toLocaleString('de-CH');
+        button.onclick=async()=>{try{
+          if(!await restore120(copy.raw,empty.n)){title.textContent='Platz belegt oder Cloud nicht erreichbar.';return;}
+          pick.close();renderSlots();
+        }catch{title.textContent='Nicht genug lokaler Speicher.';}};
+        pick.append(button);
+      }
+      const cancel=document.createElement('button');cancel.textContent='Zurück';cancel.onclick=()=>pick.close();pick.append(cancel);
+      document.body.append(pick);pick.onclose=()=>pick.remove();pick.showModal();
+    });
     if (s.used && !on) { const d = btn('🗑', 'del', async () => { if (!d.classList.contains('sure')) { d.classList.add('sure'); d.textContent = 'Wirklich?'; return; } await deleteSlot(s.n); renderSlots(); }); }
     el.appendChild(row);
   }
@@ -1950,6 +1973,8 @@ function v6Tick(dt, t) {
   places.update(dt, t, camera);
   seasonInfo = seasons.update(dt, sky.time / 600, player.pos, sky.rain);
   water.material.uniforms.uIce.value = seasonInfo.winter;terrain.cover.value=state.journey.world50?.snow||0;
+  terrain.wet120.value=THREE.MathUtils.damp(terrain.wet120.value,sky.rain*(1-seasonInfo.winter),sky.rain>.1?.28:.028,dt);
+  terrain.material.roughness=.95-.59*terrain.wet120.value;
   $('clock').dataset.season = seasons.name;
   const wev = wfx.update(dt, { rain: sky.rain, night: 1 - sky.day, hour: sky.hour, center: player.pos, camera, fog: places.kind ? null : scene.fog });
   if (wev === 'star' && !places.kind) toast('Eine Sternschnuppe! Drück schnell Y und wünsch dir was.');
@@ -2637,6 +2662,15 @@ function frame(dt, time, draw = true) {
         if(!places.kind){
           const changed=state.journey.world50?.six?.months;
           tick70(state,world,systemTick);
+          if(state.journey.district?.soc?.road120?.enabled){
+            world.pave120=(world.pave120||0)-systemTick;
+            if(world.pave120<=0){
+              world.pave120=3;
+              roadWork120(state,world,state.creative||unlocked().includes('strasse'),b=>{
+                hostEv({a:'place',t:'strasse',x:b.x,z:b.z,r:0,id:b.id});dirty=true;renderInv();sendInv(true);
+              });
+            }
+          }
           tick60(state,world,player.pos,systemTick,sky,seasonInfo.winter,v24,events60);
           world.conveyor60=state.journey.world50.six;
           if(changed!==world.conveyor60.months){dirty=true;v10?.renderMoney();}
@@ -2665,6 +2699,7 @@ function frame(dt, time, draw = true) {
       systemTick=0;
     }
     visualSystems(world,state,dt);drawRigs(world,state,dt);showTunnels(world,state);drawLife(world,state,dt,particles,seasonInfo.winter);drawDistrict(world,state,player.pos,dt);streetLife(world,state,player.pos,dt,time);draw50(world,state,player.pos,time,dt);liftPanel(world,player,places?.kind||photo||mode);
+    if(draw&&!dedicated37)courier120(state,world,models,scene,places.kind);
     if(draw&&!dedicated37)(tyreTracks??=tracks90(scene))(player,state.journey.world50?.snow||0,!!places.kind);
     if(!places.kind)snowSlide(world,player,dt,seasonInfo.winter,sky.rain,particles,toast);
     if (!coop.isGuest) countMade();

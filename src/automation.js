@@ -129,6 +129,13 @@ export function animateFactory(b,dt,time,ground){
  if(!b.obj.visible)return;
  const part=k=>b.obj.getObjectByName(k);
  b.flash=Math.max(0,(b.flash||0)-dt);
+ if(['werk_rohbau','werk_lackiert','werk_fahrzelle','werk_montageauto','werk_pruefwagen'].includes(b.type)){
+   const phase=b.timer/b.def.time;
+   part('bridge120').position.x=.33*Math.sin(phase*Math.PI*4);
+   part('volt120').visible=!!(b.working||b.timer||b.out.length);
+   part('scan120').visible=!!b.working;
+   return;
+ }
  if(b.type==='werk_zuschnitt'){
    const p=b.timer/b.def.time;
    part('gantry').position.x=.26*Math.sin(6*Math.PI*p);
