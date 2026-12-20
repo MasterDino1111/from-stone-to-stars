@@ -7,7 +7,7 @@ export function faucet(w,b){
    if(!n||seen.has(n)||n.broken||n.paused)continue;
    seen.add(n);
    if(n.type==='werk_wasserkanne'&&n.out[0]==='wasserkanne'){n.out.shift();return true;}
-   if(n.type==='wasserleitung')q.push(n);
+   if(n.type==='wasserleitung'||n.pipe)q.push(n);
  }
  return false;
 }

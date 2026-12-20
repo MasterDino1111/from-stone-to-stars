@@ -1,4 +1,33 @@
-# Vom Stein zu den Sternen · v3.3.1
+# Vom Stein zu den Sternen · v3.4
+
+## Die lebendige Welt
+
+**F8 oder Projekte** öffnet die Bereiche Antrieb, Werk, Bau, Firma und Raumfahrt. Auf dem Handy findest du Projekte im Menü. Die Spielleitung verwaltet die Projekte. Alle können gemeinsam bauen und eigene Fahrzeugteile montieren.
+
+### Eine Erfindung auf die Strasse bringen
+
+1. Stelle dich neben eine Fahrzeugstation und montiere mit **F3** den Rahmen. Im Team werden gleichzeitig bearbeitete unterschiedliche Rasterzellen zusammengeführt. Bei einem Konflikt öffne die Werkstatt erneut.
+2. Öffne eine versorgte Montagebank mit **E**. Wähle «Kompaktantrieb», lade die Vorlage und starte unter Prüfstand eine Montage.
+3. Lagere den Motor nach der Fertigstellung ein. Gehe zur Fahrzeugstation und wähle unter **F8 → Antrieb** das Exemplar. Schwimmer und Tragflächen müssen das Zusatzgewicht tragen.
+4. Steige mit **E** ein. Der Motor erhöht das Tempo. Bei leerer Batterie oder Verschleiss fährt das Fahrzeug mit dem Grundantrieb weiter. Ausgestiegen kannst du den Zusatzantrieb überholen oder ausbauen.
+
+### Fabrik, Bau und Landschaft
+
+- Die Rechnerbefehle HOLE und BRING steuern ein Roboterdepot rechts vom Ausgangspfeil der Montagebank. Die Vorlage «Roboterzelle» nutzt den Sensor DEPOT. Stelle vorne und hinten Kisten auf und versorge Depot und Bank mit Strom.
+- Der «Druckgreifer» kann unter Werk mit Druckluft oder Wasser betrieben werden. Das Förderband in deiner Nähe lässt sich zwischen Stillstand und doppeltem Tempo einstellen.
+- Baue Wände, Leitungen und Böden bis 24 Meter am Stück in Kartenrichtung. Nahe Wände nehmen Kabel und Rohre auf. Der Elektroherd verarbeitet Fleisch mit Strom. Ungestützte Schrägdächer können bei Winterstürmen absinken und werden durch Reparatur wiederhergestellt.
+- Geländeprojekte verändern die Karte dauerhaft. Der Kanal wird unter den Wasserspiegel abgesenkt. Wasserflächen richten sich nach der Höhe. Den Staudamm aus dem Baumenü kannst du für lokalen Rückstau verwenden. Stollen sind überdeckte Einschnitte mit waagrechter Sohle und seitlichen Stützen.
+- Bei Winterniederschlag können steile Hänge Schneerutsche auslösen. Ein Treffer bremst dich kurz. Rehe suchen Weideplätze, bekommen Nachwuchs und wachsen in der laufenden Sitzung heran.
+
+### Wirtschaft und Raumfahrt
+
+Die gemeinsame Firma startet mit 20 Talern aus der Spielkasse. Betriebsflächen sind 16 × 16 Meter gross und begrenzen die Lohnabrechnung und die Abholung aus Kisten. Sie ändern keine Baurechte. Stadtlieferungen tauschen Platten und Rationen zwischen zwei Aussenposten. Firmen und Sonden laufen während des Spiels. Die bisherigen Dauerwelten behalten ihren eigenen Offline-Produktionsumfang.
+
+Eine Station mit Kern, Solar, Labor und Dock kann eine Sonde losschicken. Nach fünf Spielminuten kommt sie mit Gold zurück. Die Reise ist eine zeitgesteuerte Expedition.
+
+### Touch anpassen
+
+Unter **Menü → Touch** wählst du Grösse, Position und optional fünf Schnellplätze für Aktionen und Rezepte. Tippe zweimal kurz auf den Joystick für Dauerlauf und erneut zum Stoppen. Ziehe zwei Finger auseinander zum Heranzoomen. Die Web-App benötigt weiterhin eine Internetverbindung.
 
 ## Auf dem Handy
 

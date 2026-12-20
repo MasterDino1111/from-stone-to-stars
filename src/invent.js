@@ -21,14 +21,17 @@ export const examples={
  part('greifer',6,0,-148,0),part('chip',0,-190,110,0)],
  'Federpresse':[{...part(),w:440,h:90,d:330},part('motor',0,-160,140,0),{...part('feder',0,0,180,0),h:300},{...part('kolben',2,0,210,0),join:'hub'},part('pumpe',0,160,140,0)],
  'Signallicht':[part('chip'),{...part('licht',0,0,200,0),mat:'glas'}],
+ 'Roboterzelle':[part('chip'),part('licht',0,0,180,0)],
+ 'Kompaktantrieb':[part('motor'),{...part('welle',0,0,0,142),d:210},part('rad',1,0,0,128),{...part('rad',2,144,0,0),teeth:12,w:130,h:130}],
+ 'Druckgreifer':[part('motor'),part('pumpe',0,180,0,0),{...part('kolben',1,0,200,0),join:'hub',axis:1},part('greifer',2,0,120,0),part('chip',0,-160,0,0)],
  'Leer':[part()]
 };
 export function draft(name='Frachtarm'){
- return {name,parts:structuredClone(examples[name]),cargo:'holz',channel:0,code:'IN A HINTEN\nGT B A 0\nOUT B\nSET C 1\nMOD D T 8\nCLR\nPIX D C B'};
+ return {name,parts:structuredClone(examples[name]),cargo:'holz',channel:0,code:name==='Roboterzelle'?'IN A DEPOT\nGT B A 0\nSKIP B\nBRING 1\nNOT C B\nSKIP C\nHOLE 1':'IN A HINTEN\nGT B A 0\nOUT B\nSET C 1\nMOD D T 8\nCLR\nPIX D C B'};
 }
 // Small, bounded instruction set. No JS, network or host access.
-const ops={SET:2,IN:2,ADD:3,SUB:3,MUL:3,MOD:3,AND:3,OR:3,XOR:3,NOT:2,GT:3,EQ:3,OUT:1,SEND:1,PIX:3,CLR:0,SKIP:1};
-const inputs=['HINTEN','VORNE','LICHT','REGEN','FUNK','TASTE','TEMP'];
+const ops={HOLE:1,BRING:1,SET:2,IN:2,ADD:3,SUB:3,MUL:3,MOD:3,AND:3,OR:3,XOR:3,NOT:2,GT:3,EQ:3,OUT:1,SEND:1,PIX:3,CLR:0,SKIP:1};
+const inputs=['DEPOT','HINTEN','VORNE','LICHT','REGEN','FUNK','TASTE','TEMP'];
 export function compile(code){
  if(typeof code!=='string'||code.length>1300)throw Error('Maximal 1300 Zeichen');
  const rows=[];
@@ -47,7 +50,7 @@ export function compile(code){
 export function run(rows,vm,io){
  const r=vm.r??={},pixels=vm.pixels??=Array(64).fill(0);
  const val=k=>k==='T'?vm.t||0:/^[A-H]$/.test(k)?r[k]||0:Number(k);
- vm.on=true;vm.send=0;
+ vm.on=true;vm.send=0;vm.route=0;
  for(let i=0;i<rows.length;i++){
    const [op,k,b,c]=rows[i],x=val(b),y=val(c);
    switch(op){
@@ -65,6 +68,8 @@ export function run(rows,vm,io){
     case 'GT':r[k]=+(x>y);break;
     case 'SKIP':if(!val(k))i++;break;
     case 'OUT':vm.on=!!val(k);break;
+    case 'HOLE':if(val(k))vm.route=2;break;
+    case 'BRING':if(val(k))vm.route=3;break;
     case 'SEND':vm.send=val(k);break;
     case 'CLR':pixels.fill(0);break;
     case 'PIX':if(val(k)>=0&&val(k)<8&&x>=0&&x<8)pixels[8*x+val(k)]=+!!y;break;
@@ -154,21 +159,43 @@ export function operate(w,s,dt,env){
    if(!u.plan){b.rig?.dispose();b.rig=null;b.rigStamp=null;u.status='Montiert';continue;}
    if(b.blueprint!==u.plan){b.blueprint=u.plan;b.info=inspect(u.plan);}
    const p=u.plan,a=b.info,k=p.cargo,[x,z]=DIRS[b.rot],src=w.at(b.x-x,b.z-z),dst=w.at(b.x+x,b.z+z);
-   const vm=u.vm;
-   const io={HINTEN:count(src,k),VORNE:count(dst,k),TEMP:Math.round(u.temp||20),LICHT:Math.round(w.daylight*100),REGEN:Math.round(env.rain*100),FUNK:store.signals?.[p.channel]||0,TASTE:u.key||0};
+   const vm=u.vm,bot=w.at(b.x-z,b.z+x);
+   const io={DEPOT:bot?.def.bot?count(bot,k):0,HINTEN:count(src,k),VORNE:count(dst,k),TEMP:Math.round(u.temp||20),LICHT:Math.round(w.daylight*100),REGEN:Math.round(env.rain*100),FUNK:store.signals?.[p.channel]||0,TASTE:u.key||0};
    run(a.cpu?a.rows:[],vm,io);u.key=0;
    if(vm.send)signals[p.channel]=vm.send;
    u.temp=heating(u.temp||20,a.motors,vm.on&&!a.fault,dt,env.rain);
+   const hydraulic=u.medium==='wasser',compressed=u.medium==='luft';
+   if(hydraulic||compressed){
+     if(hydraulic&&!u.reserve&&(s.creative||s.inv.wasserkanne>0)){
+       if(!s.creative)s.inv.wasserkanne--;u.reserve=20;
+     }
+     const pressure=vm.on&&(!hydraulic||u.reserve)?(hydraulic?.46:.84):-.25;
+     u.pressure=Math.min(1,Math.max(0,(u.pressure||0)+dt*pressure));
+   }
    u.running=vm.on&&u.temp<100&&!a.fault;
    u.status=!vm.on?'Pause per Programm':u.temp>=100?'Kühlt ab':a.fault||'In Betrieb';
    if(!u.running)continue;
+   if((hydraulic||compressed)&&((hydraulic&&!u.reserve)||u.pressure<.6)){
+     u.running=false;u.status=hydraulic&&!u.reserve?'Wasser fehlt':'Druckaufbau';continue;
+   }
+   if(vm.route){
+     const pick=vm.route===2,other=pick?src:dst;
+     if(!bot?.def.bot||!other)u.status='Depot rechts und zwei Kisten nötig';
+     else if(bot.trip)u.status='Roboter unterwegs';
+     else if(!bot.broken&&!bot.paused&&!bot.flooded&&!other.broken&&!other.flooded&&w.hasElec(bot)&&w.accepts(pick?bot:dst,k)&&count(pick?src:bot,k)){
+       bot.trip={item:k,dx:other.x-bot.x,dz:other.z-bot.z,dy:0,dst:other.id,progress:0,duration:.7,route:vm.route};u.status='Roboter startet';
+     }else u.status='Roboter wartet';
+   }
    if(a.transport){
      const ready=src&&dst&&!src.broken&&!src.flooded&&!dst.broken&&!dst.flooded&&w.accepts(dst,k);
      if(!ready){u.status='Anschlüsse prüfen';continue;}
      u.time=(u.time||0)+dt;
-     if(u.time>=a.cycle){
+     if(u.time>=a.cycle*(hydraulic?.62:compressed?.78:1)){
        u.time=0;
-       if(w.takeFrom(src,t=>t===k)){w.insert(dst,k,b.rot);u.moved=(u.moved||0)+1;}
+       if(w.takeFrom(src,t=>t===k)){w.insert(dst,k,b.rot);
+         if(hydraulic){u.reserve--;u.pressure-=.55;}
+         if(compressed)u.pressure-=.45;
+         u.moved=(u.moved||0)+1;}
        else u.status='Wartet auf Ladung';
      }
    }
@@ -194,7 +221,7 @@ export function handleStudio(state,b,action){
    if(unit.plan&&stock.length>=64&&action.index===-1)return 'Lager voll';
    const plan=action.index<0?null:stock.splice(action.index,1)[0];
    if(unit.plan)stock.push(unit.plan);
-   unit.plan=plan;unit.vm={};unit.time=0;unit.temp=20;return '';
+   unit.plan=plan;unit.medium="aus";unit.reserve=0;unit.pressure=0;unit.vm={};unit.time=0;unit.temp=20;return '';
  }
  return 'Unbekannte Aktion';
 }

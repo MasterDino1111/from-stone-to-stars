@@ -62,6 +62,7 @@ group('Kernenergie',{
  reaktor:['⚛','Spaltungsreaktor',{messkopf:1,leichtbau:2,beton:8},'Spielmodell der Kernspaltung. Ein Kernmodul und vier Wasser liefern 96 kW für 120 Sekunden. Mit E oder Band befüllen.',{kind:'station',input:{kernmodul:1,wasserkanne:4},radius:14,industrial:true,special:true}]
 });
 group('Haustechnik',{
+ herd34:['🍳','Elektroherd',{platte:2,kabel:2,glas:1},'Mit Strom ein Fleisch zu einem Braten garen. Mit E befüllen oder ein Band anschliessen.',{kind:'crafter',input:{fleisch:1},makes:'braten',time:3,elec:true,house:true}],
  garagentor:['▤','Garagentor',{platte:2,feder:2},'Öffnet sich bei Annäherung. Mehrere nebeneinander bilden ein breites Tor.',{kind:'station',walk:true}],
  hauslift:['↕','Hauslift',{motor:1,seil:2,stahl:2},'Mit E zwischen Erdgeschoss und Obergeschoss fahren. Einen OG-Boden daneben setzen.',{kind:'station',walk:true,elec:true}],
  wasserleitung:['🚰','Wasserleitung',{rohrteil:1},'Verbindet Brunnenpumpe mit Waschbecken und Dusche.',{kind:'station',walk:true}],
@@ -332,7 +333,14 @@ export function workshop(tpl){
  const g=new T.Group(),b=(...args)=>box(g,...args);
  const pair=[-1,1];
  if(d.utility){
-   if(id==='garagentor'||id==='schiebefenster'){
+   if(id==='herd34'){
+     b(light,0,.5,0,.89,1,.77);b(dark,0,1,0,.94,.06,.82);
+     for(const x of pair)for(const z of pair)b(steel,x*.22,1.04,z*.19,.29,.024,.26);
+     b(steel,0,.45,.39,.78,.58,.04);b(dark,0,.43,.42,.61,.39,.04);
+     b(wood,0,.73,.46,.61,.044,.05);
+     for(const x of [-.29,-.1,.1,.29])b(dark,x,.87,.41,.09,.09,.06);
+     b('#fd892b',0,.43,.45,.55,.28,.02,0,'herd34_glut');
+   }else if(id==='garagentor'||id==='schiebefenster'){
      for(const s of pair)b(steel,.47*s,H/2,0,.07,H,.17);
      if(id==='garagentor'){
        const gate=new T.Group();gate.name='gate';g.add(gate);

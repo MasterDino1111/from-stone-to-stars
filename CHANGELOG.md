@@ -1,5 +1,10 @@
 # Changelog
 
+- v3.4 – Die lebendige Welt
+  - F8 für Motoren, Drucksysteme, Bandtempo, Reihenbau, Geländearbeiten, Firmen und Sonden.
+  - Roboterbefehle, kooperativer Fahrzeugbau, Kabel und Rohre in Wänden, Elektroherd, Schneerutsche und Rehfamilien.
+  - Touch-Layout, fünf optionale Schnellplätze, Dauerlauf, Zoomgesten und App-Symbole.
+
 - v3.3.1 – Kompakte Handysteuerung
   - Menü, Inventar und Karte öffnen auf Wunsch. Der Hungerbalken ist eine Taste zum Essen.
   - Nach der Teilewahl klappt der Katalog ein. Der Joystick bleibt beim Platzieren erreichbar.

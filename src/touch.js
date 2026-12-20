@@ -1,4 +1,5 @@
 import './touch.css';
+import {handy} from './handy.js';
 
 const icons={
  menu:'M4 6h16M4 12h16M4 18h16',
@@ -12,7 +13,7 @@ const icons={
 const icon=k=>'<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+icons[k]+'"/></svg>';
 const get=id=>document.getElementById(id);
 
-export function setupTouch({keys,cam,press}){
+export function setupTouch({keys,cam,press,zoom,book}){
  if(!('ontouchstart' in window)&&!navigator.maxTouchPoints)return false;
  document.body.classList.add('touch');
  const ui=document.createElement('div');ui.id='touchui';
@@ -45,7 +46,7 @@ export function setupTouch({keys,cam,press}){
  document.body.append(panel);
  const area=panel.querySelector('section'),slots=new Map();
  const actions=document.createElement('div');actions.id='pocketActions';
- actions.innerHTML='<button data-key="KeyF">🏹 Speer</button><button data-key="KeyH">🍖 Essen</button><button data-key="F4">◉ Ansicht</button><button data-key="KeyT">☺ Emotes</button>';
+ actions.innerHTML='<button data-key="KeyQ">↓ Senken</button><button data-key="F3">Fahrzeug</button><button data-key="KeyV">Bauplan</button><button data-key="KeyF">🏹 Speer</button><button data-key="KeyH">🍖 Essen</button><button data-key="F4">◉ Ansicht</button><button data-key="KeyT">☺ Emotes</button>';
  const pages={menu:['menuBtns'],bag:['goal','inv'],map:['minimap','clock','v22drought','v22city','money','coop']};
  function restore(){
    for(const [el,slot] of slots)slot.replaceWith(el);
@@ -121,5 +122,6 @@ export function setupTouch({keys,cam,press}){
    if(document.body.classList.contains('building-mode'))return;
    const t=e.changedTouches[0];if(lid===null){lid=t.identifier;lx=t.clientX;ly=t.clientY;}
  },{passive:true});
+ handy(ui,actions,keys,cam,press,zoom,book);
  return true;
 }

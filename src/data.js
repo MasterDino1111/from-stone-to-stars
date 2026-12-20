@@ -174,7 +174,7 @@ export const RESEARCH = [
     luma: 'Elektrizität! Mit Kupferdraht, Glas und Gold aus den Stollen des Ostbergs baue ich Solarzellen, Lampen und Chips. Jetzt kann ich wieder richtig denken.' },
 ];
 for(const [id,d] of Object.entries(extraBuildings))if(d.utility)
- RESEARCH.find(r=>r.id===(d.kind==='belt'?'greifarm':['hauslift','ladestation'].includes(id)?'strom':'dorf')).unlocks.push(id);
+ RESEARCH.find(r=>r.id===(d.kind==='belt'?'greifarm':['hauslift','ladestation','herd34'].includes(id)?'strom':'dorf')).unlocks.push(id);
 for(const [id,d] of Object.entries(extraBuildings))if(d.vehicle)
  RESEARCH.find(r=>r.id===(id==='velo'?'eisen':'strom')).unlocks.push(id);
 for (const [rid, ids] of Object.entries(PART_UNLOCKS)) RESEARCH.find(r => r.id === rid)?.unlocks.push(...ids);

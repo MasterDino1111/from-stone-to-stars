@@ -47,7 +47,21 @@ export function inspectPlan(code,type='rover'){
  const balance=Math.max(.45,1-(Math.abs(mz)+.4*Math.abs(mx)+.6*my)/mass*.21);
  return {bill,error,mass,balance,center:[mx/mass,my/mass,mz/mass],speed:1+balance*Math.min(2.8,95*(bill.motor||0)/(mass+20))};
 }
-export function fitPlan(state,b,code){
+export function mergeFrame(base,current,edited){
+ if(![base,current,edited].every(c=>typeof c==='string'&&/^[0-9]{252}$/.test(c)))return null;
+ const out=[...current];
+ for(let i=0;i<252;i++){
+   if(base[i]===edited[i])continue;
+   if(base[i]!==current[i]&&current[i]!==edited[i])return null;
+   out[i]=edited[i];
+ }
+ return out.join('');
+}
+export function fitPlan(state,b,code,base){
+ if(base!==undefined){
+   code=mergeFrame(base,state.journey.designs?.[b?.id]||initialPlan(b?.type),code);
+   if(!code)return false;
+ }
  const draft=inspectPlan(code,b?.type);
  if(!supported.includes(b?.type)||!draft||draft.error)return false;
  const cars=state.journey.designs??={},old=inspectPlan(cars[b.id],b.type)?.bill||{};
@@ -88,7 +102,7 @@ export function garage(b,state,act){
      return '<span style="color:'+((state.inv[k]||0)>=qty||state.creative?'#92efcd':'#ff9784')+'">'+qty+' '+ITEMS[k].name+'</span>';
    });
    const btn=(t,k,n,on)=>'<button style="padding:6px;margin:1px;'+(on?'background:#5fe2bb;color:#132939':'')+'" data-'+k+'="'+n+'">'+t+'</button>';
-   el.innerHTML='<h2>Fahrzeugbau · '+mass+' kg</h2><p>Schwerpunkt X/Y/Z · '+gravity.map(n=>n.toFixed(1)).join(' / ')+' Raster · Stabilität '+Math.round(balance*100)+' %. Verteile schwere Teile tief und mittig.</p><p>Die Front zeigt nach rechts. Die Mitte trägt den Fahrersitz. Entfernte Teile gehen verloren.</p>'+
+   el.innerHTML='<h2>Fahrzeugbau · '+mass+' kg</h2><p>Schwerpunkt X/Y/Z · '+gravity.map(n=>n.toFixed(1)).join(' / ')+' Raster · Stabilität '+Math.round(balance*100)+' %. Verteile schwere Teile tief und mittig.</p><p>Die Front zeigt nach rechts. Die Mitte trägt den Fahrersitz. Entfernte Teile gehen verloren. Im Team werden Änderungen an verschiedenen Zellen zusammengeführt.</p>'+
    parts.map(([icon,key],i)=>btn(icon+' '+(i?(i===2&&b.type!=='rover'?(b.type==='flieger'?'Flügel · Rotorblatt':'Schwimmer · Balken'):ITEMS[key].name):key),'part',i,chosen===i)).join('')+'<p>'+
    ['Boden','Aufbau','Kabine','Dach'].map((t,i)=>btn(t,'layer',i,layer===i)).join('')+'</p><div style="display:grid;grid-template-columns:repeat(9,1fr)">'+
    cells.slice(layer*63,layer*63+63).map((k,i)=>'<button data-cell="'+i+'" style="padding:4px;margin:1px;background:'+(parts[k][2]||'#213a4c')+';color:white;text-shadow:0 1px 3px black">'+(k==='0'&&layer&&cells[(layer-1)*63+i]!=='0'?'⬚':parts[k][0])+'</button>').join('')+'</div><p>'+ (error||'Antriebsfaktor × '+speed.toFixed(2))+'</p><p>'+(state.creative?'Kreativmodus':cost.join(' · ')||'Keine neuen Teile')+'</p><button id="fit" '+(error?'disabled':'')+'>Montieren</button> <button id="cancelFit">Zurück</button>';
@@ -98,7 +112,7 @@ export function garage(b,state,act){
    if(d.part!=null)chosen=+d.part;
    if(d.layer!=null)layer=+d.layer;
    if(d.cell!=null&&layer*63+Number(d.cell)!==center)cells[layer*63+Number(d.cell)]=String(chosen);
-   if(e.target.id==='fit')act({a:'design',id:b.id,code:cells.join('')});
+   if(e.target.id==='fit')act({a:'design',id:b.id,base:old||initialPlan(b.type),code:cells.join('')});
    if(['fit','cancelFit'].includes(e.target.id)){el.close();el.remove();return;}
    draw();
  };

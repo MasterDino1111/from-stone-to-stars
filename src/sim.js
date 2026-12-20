@@ -131,6 +131,7 @@ export class World {
       if(b.def.roof){
         const posts=b.obj.getObjectByName('supports');
         if(posts)posts.visible=!bearings.has(key(b.x,b.z));
+        b.unsupported=!posts&&!bearings.has(key(b.x,b.z));
       }
       done?.add(b);
       const y=top+this.offset(b.def,b.x,b.z,b);
@@ -411,7 +412,7 @@ export class World {
       if (b.def.kind !== 'belt' || !b.item) continue;
       const d=b.def,dir=d.cross?(b.item.dir??b.rot):d.turn?(b.rot+1)%4:b.rot,[dx,dz]=DIRS[dir];
       if(b.paused||b.labStop){b.stuck=true;continue;}
-      let speed = d.speed;
+      let speed = d.speed*(b.rate??1);
       if (d.power && !this.powered(b)) speed = 0;
       if (d.elec && !this.hasElec(b)) speed = 0;
       if (b.type === 'rutsche') {
@@ -471,6 +472,10 @@ export class World {
         if(this.pilot&&(b.x-this.pilot.x)**2+(b.z-this.pilot.z)**2>32**2&&(this.tick+b.id)%4)continue;
       }
       if(b.def.utility)utilities(this,b,dt,time);
+      if(b.def.roof&&b.obj.visible){
+        const dy=b.broken?-1.65:0;
+        b.obj.position.y+=(b.y+dy-b.obj.position.y)*Math.min(1,dt*6);
+      }
       if(b.def.industrial)industrialVisual(b,dt,time);
       if(b.def.automatic)animateFactory(b,dt,time,height);
       if(b.gripped&&b.def.automatic&&b.def.kind==='inserter'){

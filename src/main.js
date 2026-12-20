@@ -1,5 +1,8 @@
 import {offlineRoutes} from './offline.js';
 import {cockpit} from './gloves.js';
+import {projects} from './projectUI.js';
+import {mount,company,businessTick,applyLines,configureSite,digRoute,terraform,layRow,sendProbe,probeTick,drivePower} from './projects.js';
+import {showTunnels,snowSlide,galleryWall} from './landworks.js';
 import {studio} from './studio.js';
 import {operate} from './invent.js';
 import {updateRegions} from './regions.js';
@@ -361,7 +364,7 @@ function blocked(x, z) {
   if (places?.kind==='moon'||places?.kind==='planet') return places.blocked(x,z);
   if(fly(player.vehicle)&&player.alt>3)return !inIsland(x,z);
   if(player.vehicle==='taucherboot')return !isWater(x,z)||!inIsland(x,z);
-  if (!inIsland(x,z)||solid(x,z)||journey?.blocked(x,z)) return true;
+  if (!inIsland(x,z)||solid(x,z)||galleryWall(world,x,z)||journey?.blocked(x,z)) return true;
   const tx = Math.floor(x), tz = Math.floor(z);
   const b = world.at(tx, tz); if(world.obstructed(x,z,player.pos.y))return true;
   if (b?.def.hollow && houseWallAt(b, x, z, player.pos.y)) return true;
@@ -381,7 +384,7 @@ function updatePlayer(dt) {
   }
   if (player.slide) {player.obj.visible=true;updateSlide(dt); return; }
   let fx = 0, fz = 0;
-  if (keys.KeyW) fz -= 1; if (keys.KeyS) fz += 1; if (keys.KeyA) fx -= 1; if (keys.KeyD) fx += 1;
+  if (keys.KeyW||keys.autoWalk) fz -= 1; if (keys.KeyS) fz += 1; if (keys.KeyA) fx -= 1; if (keys.KeyD) fx += 1;
   if (photo) { // free camera
     const s = Math.sin(cam.yaw), c = Math.cos(cam.yaw), sp = (keys.ShiftLeft ? 16 : 7) * dt;
     photoTgt.x += (fx * c + fz * s) * sp; photoTgt.z += (-fx * s + fz * c) * sp;
@@ -412,7 +415,7 @@ function updatePlayer(dt) {
     const s = Math.sin(cam.yaw), c = Math.cos(cam.yaw);
     const dx = fx * c + fz * s, dz = -fx * s + fz * c;
     const wet = fleet[player.vehicle]?(player.factor||fleet[player.vehicle][2]):player.vehicle==='bootshaus'?(player.factor||1.55):!places?.kind && isWater(player.pos.x, player.pos.z) && !world.deckAt(player.pos.x, player.pos.z) ? 0.5 : 1;
-    player.sprint = (keys.touchSprint || (settings.sprintToggle ? sprintOn : keys.ShiftLeft)) && stamina > 0.05 && !photo && (!settings.hunger || satiety > .18); const sp = (player.sprint ? 8.8 : 5.2) * (.35+.65*player.drive) * wet * dt * (settings.hunger && satiety < .18 ? .72 : 1) * (world.at(Math.floor(player.pos.x), Math.floor(player.pos.z))?.type === 'strasse' ? 1.35 : 1);
+    player.sprint = (keys.touchSprint || (settings.sprintToggle ? sprintOn : keys.ShiftLeft)) && stamina > 0.05 && !photo && (!settings.hunger || satiety > .18); player.snowSlow=Math.max(0,(player.snowSlow||0)-dt);const sp = (player.snowSlow?1.4:player.sprint ? 8.8 : 5.2) * (.35+.65*player.drive) * wet * dt * (settings.hunger && satiety < .18 ? .72 : 1) * (world.at(Math.floor(player.pos.x), Math.floor(player.pos.z))?.type === 'strasse' ? 1.35 : 1);
     // Limit the travel per stair update so sprinting cannot skip three risers.
     const ahead=world.at(Math.floor(player.pos.x+dx*sp),Math.floor(player.pos.z+dz*sp));
     const travel=!places?.kind&&ahead?.def.stairs!=null?Math.min(sp,.32):sp;
@@ -540,6 +543,27 @@ function book30(initial){
  for(const k of Object.keys(keys))keys[k]=false;
  openBook({world,state,coop,pouch:()=>coop.isGuest?guestBag:bags.get(coop.id),known:unlocked,act,villagers,guest:coop.isGuest,save:()=>{dirty=true;queueSave();},initial});
 }
+function projectAction(a){
+ if(coop.isGuest||places.kind||player.vehicle)return 'Steige aus und gehe auf die Heimatinsel.';
+ let msg;
+ if(a.op==='row'){
+   msg=layRow(state,world,player.pos,a.type,a.dir,a.n,unlocked(),b=>hostEv({a:'place',t:b.type,x:b.x,z:b.z,r:b.rot,id:b.id}));
+ }else if(['kanal','damm','stollen'].includes(a.op)){
+   const r=digRoute(state,world,player.pos,a.op,a.dir,a.n);
+   if(r.error)return r.error;
+   terraform(r.pts,v10,nature);world.rebuildReservoirs();state.digDirty=true;hostEv({a:'land34',pts:r.pts});msg='Gelände umgebaut.';
+ }else if(['found','buy','sell','hire','dismiss','deposit','withdraw','route'].includes(a.op)){
+   msg=company(state,player.pos,a.op,a.name);v10.renderMoney();
+ }else if(a.op==='probe')msg=sendProbe(state);
+ else msg=configureSite(state,world,player.pos,a.op,a.value);
+ dirty=true;renderInv();queueSave();sendInv(true);return msg;
+}
+function openProjects(){
+ if(!running||document.getElementById('projects34'))return;
+ for(const k in keys)keys[k]=false;
+ projects(state,world,player.pos,coop.isGuest,projectAction);
+}
+$('projectOpen').onclick=openProjects;
 function openStudio(b){
  if(!running)return;
  for(const k in keys)keys[k]=false;
@@ -803,7 +827,7 @@ function buildHistory(redo){
    while(placed.length&&world.byId(placed.at(-1).b.id)!==placed.at(-1).b)placed.pop();
    const p=placed.at(-1);if(!p)return toast('Keine neue Platzierung verfügbar');
    const {b,x,z,cost}=p;
-   if(state.journey.inventions?.units?.[b.id]?.plan||state.journey.inventions?.units?.[b.id]?.queue.length||b.item||b.out.length||Object.values(b.buf).some(Boolean)||Object.values(b.store).some(Boolean)||b.jobs?.length||b.trip||b.kitT||state.journey.lab?.devices?.[b.id]?.job||b===player.garage)return toast('Erst leeren oder Auftrag beenden');
+   if(mount(state,b)||state.journey.inventions?.units?.[b.id]?.plan||state.journey.inventions?.units?.[b.id]?.queue.length||b.item||b.out.length||Object.values(b.buf).some(Boolean)||Object.values(b.store).some(Boolean)||b.jobs?.length||b.trip||b.kitT||state.journey.lab?.devices?.[b.id]?.job||b===player.garage)return toast('Erst leeren oder Auftrag beenden');
    if(b.def.block&&world.stackAt(x,z).at(-1)!==b||b.def.slab&&(world.upperAt(x,z)||world.roofs.has(x+','+z))||b.def.kind==='floor'&&(world.at(x,z)||world.slabAt(x,z)||world.stackAt(x,z).length||world.roofs.has(x+','+z)))return toast('Zuerst die Teile darüber entfernen');
    placed.pop();undone.push(p);world.remove(b);
    for(const [k,n] of Object.entries(cost))state.inv[k]+=n;
@@ -1025,7 +1049,8 @@ function applyAct(a, from) {
   }
   if(a.a==='design'){
     const b=world.byId(a.id),p=from?coop.peers.get(from)?.pos:player.pos;
-    if(!b||!p||!(Math.hypot(p.x-b.x-.5,p.z-b.z-.5)<4)||!fitPlan(state,b,a.code))return note(from,'Teile fehlen oder Aufbau ungültig.',true);
+    if(b&&mount(state,b))return note(from,"Vor dem Umbau den Zusatzantrieb unter F8 ausbauen.",true);
+    if(!b||!p||!(Math.hypot(p.x-b.x-.5,p.z-b.z-.5)<4)||!fitPlan(state,b,a.code,a.base))return note(from,'Teile fehlen, Aufbau ungültig oder Zelle im Team geändert. Öffne F3 erneut.',true);
     dirty=true;renderInv();note(from,'Aufbau montiert · Mit E losfahren');return;
   }
   if(['rule','cancelBuild','buildPlan'].includes(a.a)){
@@ -1109,6 +1134,7 @@ function applyAct(a, from) {
     pay(cost); const b = world.place(a.t, a.x, a.z, a.r); hostEv({ a: 'place', t: a.t, x: a.x, z: a.z, r: a.r, id: b.id }); dirty = true; queueSave(); return; }
   if (a.a === 'rot') { const b = world.byId(a.id); if (b && b.def.kind === 'belt' && Number.isInteger(a.r)&&DIRS[a.r]) { world.setRot(b, a.r); hostEv(a); } return; }
   if (a.a === 'remove') { const b = world.byId(a.id); if (!b) return;
+    if(mount(state,b))return note(from,'Baue den Zusatzantrieb unter F8 aus.',true);
     const assembly=state.journey.inventions?.units?.[b.id];
     if(assembly?.plan||assembly?.queue.length)return note(from,'Erst Aufträge abschliessen und die Maschine einlagern.',true);
     if(state.journey.lab?.devices?.[b.id]?.job)return note(from,'Warte bis der Druck fertig ist.',true);
@@ -1167,7 +1193,7 @@ function countMade() {
 // ------------------------------------------------------------------ input
 const shown = id => !$(id).classList.contains('hidden');
 addEventListener('keydown', e => {
-  if(document.getElementById('pocket')?.open||document.getElementById('academy')?.open||document.getElementById('studio')?.open)return;
+  if(document.querySelector('.mobilePrefs[open],#projects34[open]')||document.getElementById('pocket')?.open||document.getElementById('academy')?.open||document.getElementById('studio')?.open)return;
   if(document.getElementById('garage')?.open||$('controls21').open||$('factoryBook').open)return;
   if($('warehouse').open){
     if(e.code==='Escape'){e.preventDefault();$('warehouse').close();}
@@ -1184,6 +1210,7 @@ addEventListener('keydown', e => {
   if (shown('settings') || shown('controls') || shown('achs')) { if (e.code === 'Escape') closeM('achs'); if (e.code === 'Escape') { closeM('settings'); closeM('controls'); } return; }
   if (shown('start')) return;
   if((e.ctrlKey||e.metaKey)&&['KeyZ','KeyY'].includes(e.code)){e.preventDefault();buildHistory(e.shiftKey||e.code==='KeyY');return;}
+  if(e.code==='F8'&&!e.repeat){e.preventDefault();openProjects();return;}
   if(e.code==='F7'&&!e.repeat){e.preventDefault();openStudio();return;}
   if(e.code==='F6'&&!e.repeat){e.preventDefault();lessons();return;}
   if(e.code==='F3'&&!e.repeat&&running){
@@ -1683,7 +1710,7 @@ function blueprintKey() {
   bp = { step: 'a' }; toast('Blaupause: Klicke auf die erste Ecke des Bereichs, den du kopieren willst.');
 }
 cv.addEventListener('pointerdown', e => {
-  if (!bp || e.button !== 0) return; const t = hoverTile(); if (!t) return; e.stopImmediatePropagation();
+  if (!bp || e.button !== 0) return; if(e.pointerType==='touch')mouse.set(e.clientX/innerWidth*2-1,-e.clientY/innerHeight*2+1); const t = hoverTile(); if (!t) return; e.stopImmediatePropagation();
   if (bp.step === 'a') { bp.a = t; bp.step = 'b'; toast('Jetzt die zweite Ecke anklicken.'); return; }
   if (bp.step === 'b') { const [x0, x1] = [Math.min(bp.a[0], t[0]), Math.max(bp.a[0], t[0])], [z0, z1] = [Math.min(bp.a[1], t[1]), Math.max(bp.a[1], t[1])];
     bp.list = world.buildings.filter(b => b.x >= x0 && b.z >= z0 && b.x + b.def.size - 1 <= x1 && b.z + b.def.size - 1 <= z1 && unlocked().includes(b.type)).map(b => ({ t: b.type, dx: b.x - x0, dz: b.z - z0, recipe:b.recipe,rule:b.rule,r: b.rot }));
@@ -1856,6 +1883,9 @@ function applySync(p) {
   const br = new Set(p.broken || []); for (const b of world.buildings) b.broken = br.has(b.id);
 }
 function applyEv(e) {
+  if(e.a==='land34'&&Array.isArray(e.pts)&&e.pts.length>0&&e.pts.length<=72&&e.pts.every(t=>Array.isArray(t)&&t.length===3&&t.every(Number.isFinite)&&t.slice(0,2).every(n=>Number.isInteger(n)&&Math.abs(n)<=490)&&Math.abs(t[2])<100)){
+    terraform(e.pts,v10,nature);world.rebuildReservoirs();return;
+  }
   if(e.a==='erosion'){v10?.erosion(e.x,e.z);return;}
   if(e.a==='refresh'&&e.to===coop.id)stamina=1;
   if (e.a === 'dig') { if (e.by !== coop.id) v10?.remoteDig(e); return; }
@@ -1871,7 +1901,7 @@ function applyEv(e) {
 }
 function applyInv(p) {
   guestBag=p.bags?.[coop.id]||{};state.levy=p.levy;state.duties=p.duties;state.wallets=p.wallets;
-  if(p.journey)state.journey=p.journey;
+  if(p.journey){state.journey=p.journey;applyLines(world,state);}
   const before = state.researched.length;
   Object.assign(state.inv, p.inv); Object.assign(state.stats, p.stats); state.won = p.won; state.goals = p.goals || state.goals;
   state.capsule = p.capsule || state.capsule; if (p.capsuleFixed && !state.capsuleFixed) { state.capsuleFixed = true; capsuleGlow(); } state.hungry = !!p.hungry;
@@ -1886,7 +1916,7 @@ function applySnap(d) {
   Object.assign(state.inv, d.inv); state.researched = d.researched || []; Object.assign(state.stats, d.stats); state.won = !!d.won; state.goals = d.goals || [];
   loadExtra(d);
   for (const b of state.blocks || []) { try { registerBlock(b, addModel); } catch (e) { reportErr(e); } }
-  world.load(d.world || {});
+  world.load(d.world || {});applyLines(world,state);
   sky.time = d.time || sky.time; sky.rainTarget = d.rain || 0; sky.weatherTimer = 1e9;
   if (d.player && inIsland(...d.player)) { player.pos.set(d.player[0], 0, d.player[1]); player.pos.y = world.surface(player.pos.x,player.pos.z,d.feetY??-Infinity); }
   renderInv(); renderGoal();
@@ -2204,7 +2234,7 @@ function frame(dt, time, draw = true) {
     if (goalView !== null && (goalViewT -= dt) <= 0) { goalView = null; renderGoal(); }
     safe(() => { winterT -= dt; if (winterT <= 0 && world) { winterT = 1;
       const snowy = seasonInfo.winter > 0.45; if (snowy !== snowOn) { snowOn = snowy; for (const b of world.buildings) b.obj.traverse(o => { if (o.name === 'snow') o.visible = snowy; }); }
-      if (!coop.isGuest && !places?.kind && seasonInfo.winter > 0.4 && sky.rain > 0.6 && Math.random() < 0.012) { const roofs = world.buildings.filter(b => !b.broken && (b.def.hollow || b.type === 'dachschraege' || b.type === 'dachfirst'));
+      if (!coop.isGuest && !places?.kind && seasonInfo.winter > 0.4 && sky.rain > 0.6 && Math.random() < 0.012) { const roofs = world.buildings.filter(b => !b.broken && (b.def.hollow || b.def.roof&&b.unsupported));
         const b = roofs[Math.floor(Math.random() * roofs.length)]; if (b) { b.broken = true; hostEv({ a: 'broken', id: b.id }); toast(`❄️ Der Wintersturm hat das Dach von ${b.def.name} beschädigt! Deine Dorfbewohner kommen zum Reparieren.`, true); } } } });
     safe(() => {
     if (!places.kind) { scene.fog.near *= settings.view; scene.fog.far *= settings.view; }
@@ -2226,6 +2256,11 @@ function frame(dt, time, draw = true) {
     world.remote=coop.isGuest;world.pilot=places?.kind?null:player.pos;world.step(dt, time);
     if((systemTick+=dt)>=.25){
       if(!coop.isGuest){
+        businessTick(state,world,villagers.list,systemTick);
+        if(probeTick(state,systemTick)){toast('Sonde zurück · 3 Gold gewonnen');renderInv();dirty=true;}
+        if(coop.isHost)for(const peer of coop.peers.values()){
+          const q=peer.pos;if(q?.vehicle&&q.garage&&q.garage!==player.garage?.id)drivePower(state.journey.drives?.[q.garage],systemTick,Math.min(1,Math.max(0,+q.speed||0)));
+        }
         updateRegions(world,state,systemTick,sky.rain,seasonInfo.winter);
         operate(world,state,systemTick,{rain:sky.rain});
         runSystems(world,state,systemTick,{time:sky.time,rain:sky.rain});
@@ -2238,7 +2273,8 @@ function frame(dt, time, draw = true) {
       }
       systemTick=0;
     }
-    visualSystems(world,state,dt);drawRigs(world,state,dt);
+    visualSystems(world,state,dt);drawRigs(world,state,dt);showTunnels(world,state);
+    if(!places.kind)snowSlide(world,player,dt,seasonInfo.winter,sky.rain,particles,toast);
     if (!coop.isGuest) countMade();
     });
     safe(() => {
@@ -2320,7 +2356,7 @@ function loop() {
   requestAnimationFrame(loop);
   const elapsed=clock.getDelta(),dt = Math.min(elapsed, 0.05), time = clock.elapsedTime;
   if(running&&settings.adaptive&&!document.hidden){
-    const ratio=renderer.getPixelRatio(),next=qualityMonitor.sample(elapsed,ratio,Math.min(devicePixelRatio,settings.res));
+    const ratio=renderer.getPixelRatio(),next=qualityMonitor.sample(elapsed,ratio,Math.min(devicePixelRatio,settings.res,navigator.maxTouchPoints?1.5:2));
     if(Math.abs(next-ratio)>.001)renderer.setPixelRatio(next);
   }
   lastFrameSeconds=elapsed;frame(dt, time);
@@ -2359,7 +2395,7 @@ async function boot() {
     place: () => places.kind === 'planet' ? 'auf ' + v10.planet.p.name : places.kind === 'moon' ? 'auf dem Mond' : places.kind === 'cave' ? 'im Ostberg' : 'auf der Insel',
     joinRoom: code => joinFriend(code), ensureHost: async () => { if(rooms.code){toast('Den privaten Link direkt im Koop-Fenster kopieren.');return null;}if (coop.isHost) return coop.code; if (coop.active) { toast('Du bist gerade Gast in einem anderen Spiel.', true); return null; } return (await startHost()) ? coop.code : null; } });
   music.onPiece = n => toast('♪ ' + n);
-  setupTouch({ keys, cam, press: k => { dispatchEvent(new KeyboardEvent('keydown', { code: k })); setTimeout(() => dispatchEvent(new KeyboardEvent('keyup', { code: k })), 120); } });
+  setupTouch({ keys, cam, zoom:zoomView, book:book30, press: k => { dispatchEvent(new KeyboardEvent('keydown', { code: k })); setTimeout(() => dispatchEvent(new KeyboardEvent('keyup', { code: k })), 120); } });
   $('loading').textContent = 'Verbinde mit der Cloud …';
   const cloud = await initCloud();
 
@@ -2372,7 +2408,7 @@ async function boot() {
     if (save.cam) Object.assign(cam, save.cam);
     if (save.time) sky.time = save.time;
     for (const b of state.blocks || []) { try { registerBlock(b, addModel); } catch (e) { reportErr(e); } }
-    world.load(save.world || {});
+    world.load(save.world || {});applyLines(world,state);
     player.pos.y=Math.max(world.surface(player.pos.x,player.pos.z,save.feetY??-Infinity),waterFloor(player.pos.x,player.pos.z));
     $('play').textContent = 'Weiterspielen';
   } else $('play').textContent = 'Spielen';

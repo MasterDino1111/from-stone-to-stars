@@ -110,7 +110,7 @@ export class Animals {
       this.rabbits.push({ o, home: p.clone(), target: p.clone(), hop: 0, rest: Math.random() * 3, flee: false }); }
     this.deer = []; for (let i = 0; i < 7; i++) { const o = deer(i % 3 === 0); scene.add(o); const p = randomLand(-10, 10, 45); o.position.copy(p);
       if(i===2||i===5){o.scale.multiplyScalar(.65);o.position.copy(this.deer[i-1].o.position);o.position.x+=1;}
-      this.deer.push({ o, parent:i===2||i===5?this.deer[i-1]:null, target: p.clone(), rest: Math.random() * 5, speed: 0, walk: 0, graze: 0, call: 10 + Math.random() * 30 }); }
+      this.deer.push({ o, home:o.position.clone(),maturity:i===2||i===5?0:1,forage:0,parent:i===2||i===5?this.deer[i-1]:null, target: p.clone(), rest: Math.random() * 5, speed: 0, walk: 0, graze: 0, call: 10 + Math.random() * 30 }); }
     this.fish = fish(); this.fish.visible = false; scene.add(this.fish); this.fishT = -1; this.nextFish = 5;
   }
 
@@ -185,9 +185,25 @@ export class Animals {
       o.position.y = height(o.position.x, o.position.z) + Math.abs(Math.sin(r.hop * Math.PI)) * (r.flee ? 0.35 : 0.2);
       o.rotation.y = Math.atan2(-dz, dx); o.userData.body.rotation.z = Math.cos(r.hop * Math.PI) * 0.25;
     }
+    // Families stay in a territory and seek nearby blossom patches between rests.
+    if(this.deer.length<14){
+      for(const adult of this.deer){
+        if(!adult.o.visible||adult.maturity<1||adult.forage<70||adult.parent)continue;
+        const mate=this.deer.find(a=>a!==adult&&a.maturity===1&&a.o.visible&&a.o.position.distanceTo(adult.o.position)<14);
+        if(!mate)continue;
+        adult.forage=0;
+        const o=deer(false);o.position.copy(adult.o.position);o.scale.setScalar(.55);this.scene.add(o);
+        this.deer.push({o,home:adult.home.clone(),target:adult.o.position.clone(),parent:adult,maturity:0,forage:0,rest:1,speed:0,walk:0,graze:0,call:14});break;
+      }
+    }
     // deer: graze, wander, run away
     for (const k of this.deer) {
       if (!this.revive(k, dt)) continue;
+      if(k.maturity<1){
+        k.maturity=Math.min(1,k.maturity+dt/180);
+        k.o.scale.setScalar(.55+.45*k.maturity);
+        if(k.maturity===1)k.parent=null;
+      }
       const close=k.o.position.distanceToSquared(player)<50**2;
       k.o.children.forEach(o=>o.visible=close);
       if(!close)continue;
@@ -201,7 +217,14 @@ export class Animals {
       const dx = k.target.x - o.position.x, dz = k.target.z - o.position.z, dist = Math.hypot(dx, dz);
       if (k.rest > 0 || dist < 0.5) {
         if (dist < 0.5 && k.rest <= 0) { k.rest = 4 + Math.random() * 8; k.speed = 0; }
-        k.rest -= dt; if (k.rest <= 0) { k.target.copy(randomLand(o.position.x, o.position.z, 12)); k.speed = 1.2; }
+        k.forage+=dt;
+        k.rest-=dt;
+        if(k.rest<=0){
+          const patch=this.flowerSpots?.find(f=>Math.hypot(f.x-k.home.x,f.z-k.home.z)<17&&Math.hypot(f.x-o.position.x,f.z-o.position.z)>5&&free(f.x,f.z));
+          if(patch)k.target.set(patch.x,height(patch.x,patch.z),patch.z);
+          else k.target.copy(randomLand(k.home.x,k.home.z,14));
+          k.speed=1.2;
+        }
         k.graze = Math.min(1, k.graze + dt); k.walk *= 0.9;
       } else {
         k.graze = Math.max(0, k.graze - dt * 2); const sp = k.speed;

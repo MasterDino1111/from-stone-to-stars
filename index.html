@@ -3,6 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#102633">
+<link rel="apple-touch-icon" href="/icon192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
 <title>Vom Stein zu den Sternen</title>
 <meta name="claude:search" content="Ein 3D-Fabrik- und Aufbauspiel im Browser: Ein Astronaut baut auf einer Insel mit Förderbändern, Maschinen und Erfindungen die Zivilisation von der Steinzeit bis zum Mond wieder auf. Low-Poly-Grafik, jagen, bauen, rutschen. Ähnlich wie Factorio.">
 
@@ -364,7 +368,7 @@ body.touch.building-mode #tbtns{display:none}
 <div id="fps" class="hidden"></div>
 <div id="chatlog"></div>
 <div id="chat" class="hidden"><input id="chatIn" maxlength="200" placeholder="Nachricht an alle, Enter zum Senden"></div>
-<div id="menuBtns"><button id="studioOpen" title="Erfinderstudio (F7)">⌘ Erfinden</button><button id="academyOpen" title="LUMA-Akademie (F6)">✦ Akademie</button><button id="book30" title="Rezepte, Strom und Dorf (F2)">⚙ Werkstatt</button><button id="btnMenu" title="Menü (Esc)">☰ Menü</button><button id="btnFriends" title="Freunde (O)">👥 Freunde</button><button id="btnJournal" title="Expedition (J)">🧭 Reise</button><button id="btnSound" title="Ton (M)">🔊 Ton</button><button id="btnSave" title="Speichern">💾 Speichern</button><button id="btnStars" title="Sternenbuch, Raumstation, Schatzkarten (I)">📖 Sternenbuch</button><button id="btnGames" title="Minispiele und Baupläne">🎮 Spiele</button><button id="btnBook" title="Handbuch, Forschungsbaum, Statistik, Stadt, Zeitraffer (F1)">📘 Handbuch</button><button id="btnMoon" title="Mondbasis und Frachtrakete">🌙 Mond</button><button id="btnLuma" title="LUMA (Tab)">🧠 LUMA</button><button id="btnBuild" title="Bauen (B)">🔨 Bauen</button></div>
+<div id="menuBtns"><button id="projectOpen" title="Projekte (F8)">◆ Projekte</button><button id="studioOpen" title="Erfinderstudio (F7)">⌘ Erfinden</button><button id="academyOpen" title="LUMA-Akademie (F6)">✦ Akademie</button><button id="book30" title="Rezepte, Strom und Dorf (F2)">⚙ Werkstatt</button><button id="btnMenu" title="Menü (Esc)">☰ Menü</button><button id="btnFriends" title="Freunde (O)">👥 Freunde</button><button id="btnJournal" title="Expedition (J)">🧭 Reise</button><button id="btnSound" title="Ton (M)">🔊 Ton</button><button id="btnSave" title="Speichern">💾 Speichern</button><button id="btnStars" title="Sternenbuch, Raumstation, Schatzkarten (I)">📖 Sternenbuch</button><button id="btnGames" title="Minispiele und Baupläne">🎮 Spiele</button><button id="btnBook" title="Handbuch, Forschungsbaum, Statistik, Stadt, Zeitraffer (F1)">📘 Handbuch</button><button id="btnMoon" title="Mondbasis und Frachtrakete">🌙 Mond</button><button id="btnLuma" title="LUMA (Tab)">🧠 LUMA</button><button id="btnBuild" title="Bauen (B)">🔨 Bauen</button></div>
 
 <div id="luma" class="modal hidden"><div class="box panel">
   <header><div class="eye"></div><div><h2>LUMA · Bordcomputer der Aurora</h2><p>Bring mir Rohstoffe, dann erkläre ich dir, wie man etwas Neues erfindet.</p></div><button class="close" id="lumaX">Schliessen (Tab)</button></header>
@@ -384,7 +388,7 @@ body.touch.building-mode #tbtns{display:none}
 </dialog>
 <div id="start"  class="modal"><div class="box panel">
   <h1>Vom Stein<br>zu den Sternen</h1>
-  <div class="sub">Version 3.3.1 · Kompakte Handysteuerung</div>
+  <div class="sub">Version 3.4 · Die lebendige Welt</div>
   <div id="mMain" class="menu">
     <p>Deine Kapsel ist abgestürzt. Sammle Rohstoffe, erfinde mit LUMA neue Maschinen und entdecke die Insel – allein oder mit Freunden.</p>
     <button class="big" id="play" disabled>Lädt …</button>

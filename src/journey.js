@@ -1,5 +1,7 @@
 import * as T from 'three';
 import {chassis,fleet,spin,fly} from './fleet.js';
+import {drivePower,mount} from './projects.js';
+import {rig} from './rig.js';
 import {customCar} from './garage.js';
 import {box,bake} from './workshop.js';
 import {height} from './terrain.js';
@@ -214,9 +216,10 @@ export function expedition(scene,world,state){
  for(const s of [-1,1])box(camp,wood,.56*s,.46,0,.064,.96,.06);
  box(camp,dark,0,.91,0,1.35,.05,.05);
  const roast=box(camp,'#b75e39',0,.91,0,.59,.29,.24,0,'roast');bake(camp);
- let cart=null,active=null;const cars=new Map();
+ let cart=null,active=null,engine=null,baseSpeed=1,shaft=0;const cars=new Map();
  function ride(p,b){
    if(p.vehicle){
+     engine?.dispose();engine=null;
      if(active){active.visible=false;if(p.design)scene.remove(active);active=null;}
      p.design=null;p.factor=null;
      const parked=p.garage?.obj.getObjectByName('parked');if(parked)parked.visible=true;
@@ -236,10 +239,22 @@ export function expedition(scene,world,state){
      else active=cars.get(b.type);
      active.visible=true;
    }
+   const d=mount(state,b);
+   if(active&&p.design&&d){
+     engine=rig(d.plan);engine.group.scale.setScalar(.56);engine.group.position.set(-.46,.45,0);active.add(engine.group);
+     baseSpeed=p.factor;
+   }
    p.pos.set(b.x+.5,b.y+.4,b.z+.5);p.vy=0;
    if(b.type==='schiene')cart={b,progress:0};
  }
  function travel(p,dt){
+   if(engine){
+     const d=mount(state,p.garage);
+     p.factor=baseSpeed*drivePower(d,world.remote?0:dt,p.speed||0);
+     const on=p.factor>baseSpeed;
+     if(on)shaft+=dt*p.speed;
+     engine.animate(shaft,on);
+   }
    if(!cart)return;
    const {b}=cart,[dx,dz]=DIRS[b.rot],next=world.at(b.x+dx,b.z+dz);
    if(next?.type!=='schiene'||world.at(b.x,b.z)!==b){p.vehicle=null;cart=null;return;}
