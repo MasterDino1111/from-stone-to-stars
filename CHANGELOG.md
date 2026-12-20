@@ -1,5 +1,11 @@
 # Changelog
 
+- v3.7 – Stadtbau und freie Fahrzeuge
+  - Zehn Hausaufträge mit anteiliger Bezahlung und verbindlicher Übergabe, 13 Bauarten, begehbare Räume und Schulmöbel.
+  - 18 Berufe, 42 Bewerbungen, Monatslöhne, Schulplätze, Betriebseinnahmen und Kassenbuch.
+  - Freie Fahrzeugteile in 3D, Isometrie-Vorschau, Montageprüfung und Koop.
+  - Dauerwelt-Stadtbetrieb, separater Servermodus und Übertragung geänderter Stadtpläne.
+
 - v3.6 – Forschung und Stadtleben
   - Legierungstests mit Materialverbrauch, Versuchsbuch und Motoreinbau. Profilbohrungen, RAM, Bildschirm, Bewegungsmelder und Wachkamera.
   - Stadtbuch mit Versorgung, Ausbildungswegen, Stadtwährung und Kredit. Koop-Bauplanbörse und Baurechte auf Firmengrundstücken.

@@ -1,4 +1,22 @@
-# Vom Stein zu den Sternen · v3.6
+# Vom Stein zu den Sternen · v3.7
+
+## Stadtbau
+
+Im Menü **Stadtbau → Wünsche** siehst du zehn Haushalte, ihre Anforderungen und den vereinbarten Vollpreis. Wähle „Für mich planen“, setze ein Bauteil mit einem Tipp auf ein Feld und kontrolliere den Preis schon vor dem Bau. Die Bauplatzsuche prüft Gelände und vorhandene Bauten. Unter „Orte“ führt dich die Navigation zum Haus und du kannst es nachträglich verändern. Unter „Freier Bau“ lassen sich über „Orte“ bestehende Anlagen in einen selbst gezeichneten Grundriss einbinden. Die markierten Bestandsfelder bleiben für die Anlage frei.
+
+Ein Haus braucht einen begehbaren Innenraum, eine geschlossene Aussenwand, eine Tür und ein Bett. Der Wert ist der vorher vereinbarte Preis des jeweiligen Auftrags. Jedes gewünschte Stück zählt einmal bis zur gewünschten Anzahl. Elifs Bett am Fenster zählt als zusätzliche Bedingung. Zusätzliche Gegenstände ändern den Preis nicht. Die Auszahlung wird auf ganze Taler abgerundet. Mira bietet 25 Taler für Bett, Regal, Lampe und zwei Fenster. Fehlt nur das Regal, bezahlt sie 20 Taler. Ein Haushalt kauft nur einmal. Vor einem Verkauf unter dem Vollpreis kannst du nachbessern.
+
+**Stadtbau → Jobs** zeigt 18 Berufe und 42 Bewerbungen. Jede Einrichtung braucht passende Ausstattung. Ein Klassenzimmer benötigt eine erreichbare Tafel, Stühle mit zugehörigen Tischen und einen begehbaren Zugang. Eine Lehrkraft übernimmt ein Klassenzimmer. Ein Monat dauert 300 Simulationssekunden. Die Stadtkasse zahlt die vereinbarten Löhne in Vertragsreihenfolge. Fehlt das Geld, pausiert der Dienst. Die Beschäftigten sammeln ihre Löhne im Vertrag. Das Kassenbuch zeigt die letzten zwölf Monate. Andere Betriebe erwirtschaften je nach Anzahl bewohnter Häuser und Qualifikation Einnahmen. Personal in Kliniken, Werkstätten und Gärtnereien wirkt zusätzlich auf Gesundheit, Produktion und Baumwachstum. Die Schulbildung in der Stadtsimulation erfordert jetzt bezahlte Lehrkräfte.
+
+## Fahrzeuge
+
+Wähle neben einem Rover, Bootshaus oder Flugzeug über F3 oder Stadtbau → Garage den freien 3D-Entwurf. Gestalte bis zu 96 Teile mit Position, Abmessungen und drei Drehwinkeln. Ziehen dreht die Vorschau. Die Montage prüft Kontakt anhand von Begrenzungsboxen, Sitz, Antrieb und je nach Fahrzeug Bodenkontakt oder Auftrieb. Schwerpunkt und Masse beeinflussen die Geschwindigkeit. Das Fahrmodell nutzt die drei bisherigen Fahrzeugklassen, keine individuelle Gelenksimulation für jedes Bauteil.
+
+## Dauerwelt und Server
+
+Die private Datenbankfunktion city37 aktualisiert unbesetzte Dauerwelten mit Stadtgebäuden im Zehnsekundentakt. Sie berechnet Wege in 3D, Löhne, Unterricht und Einnahmen. Die bestehenden Hintergrundläufe für Fabriken und Siedlungen bleiben unabhängig. Das Spiel speichert im laufenden Betrieb alle zehn Sekunden. Bei Rückkehr können seit dem letzten Serverlauf einige Sekunden fehlen.
+
+Für die volle Spielschleife ohne menschlichen Host ist zusätzlich ein laufender Rechner mit Python 3 und Chromium nötig. Installiere dort Playwright mit `python3 -m pip install playwright` und `python3 -m playwright install chromium`. Hinterlege den privaten Raumcode einer leeren Dauerwelt als Umgebungsvariable `VSZS_ROOM` und starte `python3 server/world.py` als beaufsichtigten Prozess. Der Prozess lädt das veröffentlichte Spiel, übernimmt einen freien Raum, aktualisiert die Welt ohne Bildausgabe, speichert regelmässig und gibt bei SIGTERM die Sitzung frei. Der Code bleibt privat. Im Servermodus dürfen eingeladene Spieler Stadtbau und Verträge gemeinsam verwalten, einschliesslich endgültiger Hausverkäufe. Nutze ihn nur mit vertrauten Personen. Die normalen Dauerwelten bleiben durch die jeweilige Spielleitung verwaltet.
 
 ## Forschung und Stadtleben
 

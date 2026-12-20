@@ -25,7 +25,7 @@ function limb(parent, x, y, z, upper, lower, w, matU, matL, end) {
   return { root, joint };
 }
 
-export function person(seed) {
+export function person(seed,showHunger=true) {
   const pick = (a, k) => a[(seed * k + 3) % a.length];
   const female = seed % 2 === 0, skin = M(pick(SKIN, 5)), tunicC = pick(TUNIC, 7), tunic = M(tunicC), hair = M(pick(HAIR, 3)), pants = M(pick(PANTS, 11));
   const dark = M('#2a1e16'), shoe = M('#4a3220'), belt = M('#3a2a1a'), white = M('#f4f0ea');
@@ -72,10 +72,13 @@ export function person(seed) {
   const basket = new THREE.Group(); basket.position.set(0.12, -0.18, 0); armL.joint.add(basket);
   const bk = mesh(new THREE.CylinderGeometry(0.1, 0.08, 0.1, 8, 1, true), M('#b08a5a')); bk.material.side = THREE.DoubleSide; basket.add(bk);
   basket.add(mesh(new THREE.SphereGeometry(0.06, 6, 4), M('#e8b04a'), 0, 0.04, 0)); basket.visible = false;
+  let bub;
+  if(showHunger){
   // hunger bubble
   const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d');
   x.fillStyle = '#ffffff'; x.beginPath(); x.arc(32, 28, 24, 0, 7); x.fill(); x.fillStyle = '#e8463a'; x.font = 'bold 34px sans-serif'; x.textAlign = 'center'; x.fillText('!', 32, 41);
-  const bub = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), depthTest: false })); bub.scale.setScalar(0.35); bub.position.y = 1.55; bub.visible = false; g.add(bub);
+  bub = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), depthTest: false })); bub.scale.setScalar(0.35); bub.position.y = 1.55; bub.visible = false; g.add(bub);
+  }
   // v1.3: as tall as the player, with more detail: rosy cheeks, smile, eyelids, sleeves, boots, a satchel strap
   g.scale.setScalar((0.92 + (seed % 5) * 0.04) * 1.36);
   for (const z of [-0.075, 0.075]) head.add(mesh(new THREE.SphereGeometry(0.022, 5, 4).scale(.4, .7, 1), M('#e88a7a'), 0.108, 0.06, z));

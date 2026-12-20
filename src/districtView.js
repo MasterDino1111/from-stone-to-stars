@@ -1,0 +1,77 @@
+import * as T from 'three';
+const cube=new T.BoxGeometry(),material=new T.MeshStandardMaterial({roughness:.81});
+function box(g,c,x,y,z,w,h,d){
+ (g.blocks??=[]).push([c,new T.Matrix4().makeScale(w,h,d).setPosition(x,y,z)]);
+}
+function bake(g){
+ if(!g.blocks)return;
+ const m=new T.InstancedMesh(cube,material,g.blocks.length);
+ g.blocks.forEach(([c,t],i)=>{m.setColorAt(i,new T.Color(c));m.setMatrixAt(i,t);});
+ m.castShadow=m.receiveShadow=true;g.add(m);delete g.blocks;
+}
+import {person} from './villagers.js';
+import {indexSites,W} from './district.js';
+export const paints=[['Sandstein','#ead3ab','#a14f40'],['Fjord','#8abfc7','#365879'],['Salbei','#99b69b','#254c48'],['Kreide','#eee8de','#484154']];
+export function model(b){
+ const root=new T.Group(),roof=new T.Group(),walls=new T.Group(),inside=new T.Group();
+ const [,wall,tile]=paints[b.paint]||paints[0],wood='#8d5838',oak='#c49053';
+ root.position.set(b.x,b.y,b.z);root.add(roof,walls,inside);root.userData.roof=roof.uuid;
+ for(let i=0;i<b.code.length;i++){
+   const k=b.code[i];if(k==='.'||k==='X')continue;
+   const x=i%W+.5,z=Math.floor(i/W)+.5;
+   const put=(c,y,w,h,d,dx=0,dz=0,parent=inside)=>box(parent,c,x+dx,y,z+dz,w,h,d);
+   put((i%2)?'#c4a27d':'#c9ab87',-.34,1,.68,1);
+   put(tile,2.64,1.006,.22,1.006,0,0,roof);
+   if('WGD'.includes(k)){
+     const cross=i%W>0&&'WGD'.includes(b.code[i-1])||i%W<W-1&&'WGD'.includes(b.code[i+1]);
+     const panel=(c,y,w,h,d,dx=0)=>cross?put(c,y,w,h,d,dx,0,walls):put(c,y,d,h,w,0,dx,walls);
+     const corner=cross&&('WGD'.includes(b.code[i-W])||'WGD'.includes(b.code[i+W]));
+     if(corner)put(wood,1.27,.22,2.54,1,0,0,walls);
+     panel(wood,2.39,1,.3,.25);
+     if(k==='W')panel(wall,1.12,1,2.24,.2);
+     if(k==='G'){panel(wall,.41,1,.82,.2);panel('#81c5db',1.53,.97,1.42,.08);panel('#fff2cc',1.53,.06,1.42,.14);panel(wood,.84,1,.08,.32);}
+     if(k!=='W')for(const j of [-1,1])panel(wood,1.13,.09,2.26,.23,j*.455);
+   }
+   if(k==='T'||k==='C'){
+     const y=k==='T'?.76:.44,l=k==='T'?.86:.54;
+     put(k==='T'?oak:'#497f85',y,l,.09,l);
+     for(const dx of [-1,1])for(const dz of [-1,1])put(wood,y/2,.065,y,.065,dx*l*.39,dz*l*.39);
+     if(k==='C')put('#487378',.71,.54,.55,.08,0,.23);
+   }
+   if(k==='B'){put(wood,1.06,.12,2,.13);put(wood,1.43,.96,.98,.15);put('#1d5353',1.43,.88,.9,.18);for(let n=0;n<3;n++)put('#e5f2d8',1.6-.14*n,.52-n*.08,.023,.19);}
+   if(k==='R'){put(wood,.92,.94,1.84,.4);for(let n=0;n<4;n++)for(let j=0;j<5;j++)put([tile,'#c2ae70','#538591'][(j+n)%3],.3+n*.4,.13,.29,.49,j*.16-.32);}
+   if(k==='S'){put(wood,.2,.86,.4,.99);put('#b6d8df',.47,.82,.16,.95);put('#fff9df',.59,.67,.13,.28,0,-.3);}
+   if(k==='L'){put(wood,.8,.08,1.6,.08);put('#ffe4a0',1.65,.38,.44,.38);}
+   if(k==='P'){put('#b46043',.2,.45,.4,.45);for(let j=0;j<3;j++)put('#49875b',.59+j*.2,.62-j*.14,.31,.62-j*.14);}
+   if(k==='K'||k==='A'){put(wood,.45,.94,.9,.7);put('#dad8c6',.93,.99,.08,.8);if(k==='K')for(const j of [-1,1])put('#434353',.99,.29,.04,.29,.21*j);}
+ }
+ for(const g of root.children)bake(g);return root;
+}
+function dispose(o){o.removeFromParent();o.traverse(m=>{if(m.isInstancedMesh)m.dispose();else if(m.isMesh)m.geometry.dispose();});}
+export function drawDistrict(w,s,p,dt){
+ const d=s.journey.district;if(!d&&!w.districtModels)return;
+ const models=w.districtModels??=new Map(),actors=w.districtActors??=new Map();
+ if(w.currentDistrict!==d||w.districtDirty){
+   w.currentDistrict=d;w.districtDirty=false;
+   indexSites(w,d);
+   for(const [id,o] of models)if(!d?.sites.some(b=>b.id===id&&b.code+':'+b.paint===o.userData.key)){dispose(o);models.delete(id);}
+   for(const b of d?.sites||[])if(!models.has(b.id)){
+     const o=model(b);o.userData.key=b.code+':'+b.paint;w.root.add(o);models.set(b.id,o);
+   }
+   for(const [id,o] of actors)if(!d?.people?.some(t=>t.key===id)){dispose(o.g);actors.delete(id);}
+ }
+ for(const o of models.values()){
+   const dx=Math.abs(p.x-o.position.x-5.5),dz=Math.abs(p.z-o.position.z-4.5);
+   o.visible=dx<80&&dz<80;o.children[0].visible=dx>6||dz>5;
+ }
+ for(const a of d?.people||[]){
+   let t=actors.get(a.key);
+   if(!t){t=person(+a.key.slice(1)+(a.key[0]==='t'?11:1),false);actors.set(a.key,t);w.root.add(t.g);t.g.position.fromArray(a.xyz);}
+   const q=t.g.position,[x,y,z]=a.xyz,dist=Math.hypot(x-q.x,z-q.z);
+   t.g.visible=Math.hypot(p.x-x,p.z-z)<38;
+   if(!t.g.visible||dist>1.5)q.set(x,y,z);
+   else if(dist>.01){t.g.rotation.y=Math.atan2(q.z-z,x-q.x);q.x+=(x-q.x)*Math.min(1,1.4*dt/dist);q.z+=(z-q.z)*Math.min(1,1.4*dt/dist);}
+   const swing=dist>.03?Math.sin(performance.now()*.01)*.37:0;
+   t.legL.root.rotation.z=swing;t.legR.root.rotation.z=-swing;
+ }
+}

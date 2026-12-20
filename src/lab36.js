@@ -44,7 +44,7 @@ export function openLab(s,w,p,coop,commit,market,trade){
      else {
        panel(c.name+' · '+c.cash+' '+c.unit,'<p>'+s.money+' Taler · Offener Kredit '+c.debt+' · Produktionsbonus '+(c.bonus||0)+' %</p>'+btn('exchange','5 Taler → 10 '+c.unit)+btn(c.debt?'repay':'loan',c.debt?'44 zurückzahlen':'40 leihen · 44 zurückzahlen'));
        const b=near(w,pos,house);
-       panel('Versorgung · '+c.food+' Rationen',btn('meal','5 Nahrung einlagern')+'<p>Pro Spielminute wächst ein versorgtes Kind um ein Jahr. Schule bildet Fachkräfte aus, Klinik stärkt die Gesundheit, Restaurant halbiert den Verbrauch und Laden bringt Einnahmen.</p>');
+       panel('Versorgung · '+c.food+' Rationen',btn('meal','5 Nahrung einlagern')+'<p>Pro Spielminute wächst ein versorgtes Kind um ein Jahr. Schulhaus mit Lehrkraft im Stadtbau bildet Fachkräfte aus, Klinik stärkt die Gesundheit, Restaurant halbiert den Verbrauch und Laden bringt Einnahmen.</p>');
        panel(b?services[c.roles[b.id]||0]+' bei '+b.x+' / '+b.z:'Kein Wohnhaus in der Nähe',sel('Dienst',services)+btn('role','Umwidmen · 10')+'<p>Nur freie Häuser bis 5 m. Rückkehr zur Wohnnutzung kostenlos.</p>');
        panel('Familien · Jahr '+c.turn,Object.entries(c.homes).map(([id,h])=>'<p>Haus '+esc(id)+' · '+esc(h.job)+' · '+h.age+' Jahre · Bildung '+h.edu+'/6 · Gesundheit '+h.health+' %</p>').join('')||'Nahrung und freien Wohnraum bereitstellen.');
      }

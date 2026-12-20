@@ -44,7 +44,8 @@ test('Town loan, public service and education can survive a JSON save',()=>{
  const w=world(),s={money:10,inv:{nahrung:20},journey:{}};
  w.place('haus2',0,0);w.place('haus2',7,0);
  const op=(op,o={})=>manage(s,w,p,{op,...o});
- op('town',{name:'Tal',unit:'S'});op('loan');op('loan');op('role',{i:1});op('exchange');op('exchange');op('repay');
+ op('town',{name:'Tal',unit:'S'});op('loan');op('loan');op('role',{i:2});op('exchange');op('exchange');op('repay');
+ s.journey.district={places:1,learning:1};
  for(let i=0;i<4;i++)op('meal');
  const copy=JSON.parse(JSON.stringify(s)),c=copy.journey.civic;
  assert.equal(c.cash,6);assert.equal(c.debt,0);assert.equal(s.money,0);

@@ -87,6 +87,8 @@ export class World {
     return this.ground(x,z);
   }
   obstructed(x,z,feet){
+    const city=this.cityTiles?.get(key(Math.floor(x),Math.floor(z)));
+    if(city&&!['D','F'].includes(city.k))return true;
     const slab=this.slabAt(x,z),above=slab&&feet>=slab.y-.36;
     if(slab&&!above&&feet>slab.y-1.97)return true;
     const b=above?this.upperAt(x,z):this.at(Math.floor(x),Math.floor(z));
@@ -94,6 +96,8 @@ export class World {
     return !!b&&b.def.kind!=='belt'&&!b.def.walk;
   }
   ground(x, z) {
+    const city=this.cityTiles?.get(key(Math.floor(x),Math.floor(z)));
+    if(city)return city.site.y;
     const deck=this.deckAt(x,z),b=this.at(Math.floor(x),Math.floor(z));
     if(['tuer','fachtuer','teppich','webteppich'].includes(b?.type))return b.y;
     if(b?.type==='lift')return b.y+.2+(b.rise||0);
@@ -187,6 +191,7 @@ export class World {
     const def = BUILDINGS[type]; let water = 0;
     for (const [tx, tz] of this.footprint(type, x, z)) {
       const cx = tx + 0.5, cz = tz + 0.5;
+      if(this.cityTiles?.has(key(tx,tz)))return 'Stadtgrundstück belegt';
       if(reserved(cx,cz)) return 'Felsmassiv und Zugänge freihalten';
       if (!inIsland(cx, cz)) return 'Ausserhalb der Insel';
       const k=key(tx,tz),lower=this.tiles.get(k),stack=this.stackAt(tx,tz);

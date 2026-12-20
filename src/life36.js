@@ -1,3 +1,4 @@
+import {expertise} from './district.js';
 import {spend,testSample,tune} from './research36.js';
 import {region} from './regions.js';
 import {near,mount} from './projects.js';
@@ -34,7 +35,7 @@ export function manage(s,w,p,a){
    j.orchard.splice(i,1);s.inv.holz+=6;return 'Sechs Holz geerntet.';
  }
  if(a.op==='town'&&!c){
-   if(!a.name?.trim()||!a.unit?.trim()||!w.buildings.some(house))return 'Gib Stadt und Währung einen Namen und baue ein Wohnhaus.';
+   if(!a.name?.trim()||!a.unit?.trim()||(!w.buildings.some(house)&&!j.district?.sites.some(o=>o.kind===0)))return 'Gib Stadt und Währung einen Namen und baue ein Wohnhaus.';
    j.civic={name:a.name.trim().slice(0,24),unit:a.unit.trim().slice(0,14),cash:0,debt:0,roles:{},homes:{},food:0,turn:0};
    return 'Stadtrat gegründet.';
  }
@@ -45,6 +46,7 @@ export function manage(s,w,p,a){
    if(a.op==='meal'&&spend(s,{nahrung:5})){c.food+=5;return 'Fünf Rationen eingelagert.';}
    if(a.op==='role'){
      const b=near(w,pos,house);
+     if(a.i===1)return 'Schulen im Stadtbau einrichten und Lehrkräfte einstellen.';
      if(!b||!services[a.i])return 'Gehe zu einem Wohnhaus.';
      if(c.roles[b.id]===a.i)return 'Schon eingerichtet.';
      if(c.homes[b.id])return 'Dieses Haus ist bewohnt.';
@@ -84,26 +86,28 @@ export function lifeTick(w,s,dt,winter){
  const elapsed=w.bioTime;w.bioTime=0;
  for(const o of j.orchard||[]){
    const r=region(s,o.x,o.z);
-   if(!w.at(o.x,o.z))o.growth=Math.min(100,o.growth+elapsed/1.8*(1-winter*.88)*Math.min(1,r.water/50)*(1-r.smog*.008));
+   if(!w.at(o.x,o.z))o.growth=Math.min(100,o.growth+elapsed*(1+.1*expertise(j.district,11,12))/1.8*(1-winter*.88)*Math.min(1,r.water/50)*(1-r.smog*.008));
  }
+ const staff=j.district;
+ const industry=Math.min(20,expertise(staff,9,10,16));
+ w.civicBoost=1+((c?.bonus||0)+industry)/100;
  if(!c)return;
- w.civicBoost=1+(c.bonus||0)/100;
  c.time=(c.time||0)+elapsed;
  if(c.time<60)return;
  c.time-=60;c.turn++;
- const houses=w.buildings.filter(house),residents=houses.filter(b=>!c.roles[b.id]&&!b.broken&&!b.flooded);
+ const houses=w.buildings.filter(house).concat((j.district?.sites||[]).filter(b=>b.kind===0&&b.res!=null).map(b=>({id:'city'+b.id}))),residents=houses.filter(b=>!c.roles[b.id]&&!b.broken&&!b.flooded);
  for(const id in c.homes)if(!houses.some(b=>String(b.id)===id))delete c.homes[id];
- const service=i=>houses.some(b=>c.roles[b.id]===i&&!b.broken&&!b.flooded);
- const clinic=service(2),school=service(1)||w.buildings.some(b=>b.type==='schule'&&!b.broken),dining=service(3),shop=service(4);
+ const service=i=>staff?.sites?.some(b=>b.kind===i&&staff.staff?.some(t=>t.id===b.id&&t.active))||houses.some(b=>c.roles[b.id]===i&&!b.broken&&!b.flooded);
+ const clinic=service(2),school=j.district?.places||0,dining=service(3),shop=service(4);
  let skilled=0,served=0;
  for(const b of residents.slice(0,64)){
    if(!c.homes[b.id]&&!c.food)continue;
    const h=c.homes[b.id]??={age:0,edu:0,health:80};
    const fed=c.food>0||(dining&&served%2===1);
-   if(fed){if(!dining||served%2===0)c.food--;served++;h.age=Math.min(18,h.age+1);if(school)h.edu=Math.min(6,h.edu+1);}
-   h.health=Math.min(100,Math.max(0,h.health+(fed?5:-15)+(clinic?8:0)));
+   if(fed){if(!dining||served%2===0)c.food--;served++;h.age=Math.min(18,h.age+1);if(served<=school)h.edu=Math.min(6,h.edu+Math.max(1,Math.floor(j.district.learning/school)));}
+   h.health=Math.min(100,Math.max(0,h.health+(fed?5:-15)+(clinic?8+expertise(staff,1,2):0)));
    h.job=h.age<18?'Kind':h.edu>=6?'Techniker':'Hilfskraft';
    if(fed&&h.health>=50){skilled+=h.job==='Techniker'?3:h.age===18?1:0;if(shop)c.cash++;}
  }
- c.bonus=Math.min(20,skilled);w.civicBoost=1+c.bonus/100;
+ c.bonus=Math.min(20,skilled);w.civicBoost=1+(c.bonus+industry)/100;
 }
