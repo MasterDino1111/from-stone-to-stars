@@ -1,5 +1,7 @@
 # Changelog
 
+- v13.0 – Erde. Weltkarte und Start per Koordinaten, reales Höhenraster, Fernsicht, Ski, Schlitten, Schneeschuhe, Paddelboot, Forschungsfilter, Voraussetzungen und Waffenschmiede mit vier Jagdwaffen.
+
 - v12.3 – Freunde auf der Karte
   - Minikarte: Mitspieler erscheinen als Punkt in ihrer Anzugfarbe mit Namen. Wer ausserhalb des Ausschnitts ist, wird am Rand angezeigt.
   - Weltkarte: Mitspieler bewegen sich live mit (Name, Anzugfarbe, Entfernung, wenn sie ausserhalb des Ausschnitts sind). Auf einen Freund tippen setzt ihn als Ziel, „Hinführen“ zeigt dir den Weg.

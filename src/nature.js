@@ -1,5 +1,6 @@
 import {reserved} from './mountain.js';
 import * as THREE from 'three';
+import {earth,snowline} from './geo13.js';
 import { R as ISL, height, isWater, inIsland, riverDist } from './terrain.js';
 
 export const wind = { uFeet:{value:new THREE.Vector2()}, uTime: { value: 0 }, uStrength: { value: 1 } };
@@ -58,7 +59,7 @@ export function buildGrass(scene) {
   let n = 0;
   for (let i = 0; i < COUNT * 3 && n < COUNT; i++) {
     const radius=n<46000?126:ISL, x = (Math.random() * 2 - 1) * radius, z = (Math.random() * 2 - 1) * radius, hy = height(x, z);
-    if ((z< -46&&x>26&&x<86)||Math.hypot(x-37,z-84)<14||reserved(x,z) || !inIsland(x, z) || hy < 0.45 || hy > 3.6 || isWater(x, z) || riverDist(x, z) < 3.4) continue;
+    if ((z< -46&&x>26&&x<86)||Math.hypot(x-37,z-84)<14||reserved(x,z) || !inIsland(x, z) || hy < 0.45 || hy > (earth.origin?snowline(earth.origin[0])-700:3.6) || isWater(x, z) || riverDist(x, z) < 3.4) continue;
     const slope = Math.abs(height(x + 0.5, z) - hy) + Math.abs(height(x, z + 0.5) - hy); if (slope > 0.35) continue;
     if (Math.hypot(x + 2.5, z - 2.5) < 2.2) continue;
     q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.random() * 6.28); const sc = 0.7 + Math.random() * 0.9;

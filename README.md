@@ -1,8 +1,22 @@
-# Vom Stein zu den Sternen · v12.0
+# Vom Stein zu den Sternen · v13.0
+
+## Erde
+
+Wähle im Atlas einen Punkt, gib Dezimalgrade wie `46.948, 7.4474` ein oder füge einen langen Google-Maps- oder Google-Earth-Link mit Koordinaten ein. Kurzlinks werden nicht aufgelöst. Die Auswahl legt den Ursprung einer Spielwelt fest. Zum Testen eines anderen Ortes einen freien Speicherplatz wählen. Eine neue Welt auf einem belegten Platz ersetzt beim nächsten Speichern den bisherigen Stand. Einladungslinks für den Koop enthalten den Startort.
+
+- **Reisen** über den Knopf mit der Höhe am rechten Rand oder Umschalt + G. Zu Fuss, Ski, Schlitten, Schneeschuhe und Paddelboot sind von Beginn an verfügbar. Auf See startest du im Boot. WASD oder Stick steuern, zum Bremsen loslassen.
+- **Forschung** über Tab. Die Liste sortiert nach Forschungsstatus. Die Materialanzeige vergleicht Bestand und Kosten. Klicke auf eine Voraussetzung, um direkt zur passenden Erfindung zu springen.
+- **Waffenschmiede** unter Forschung. Für die vier neuen Jagdwaffen brauchst du die Speerforschung, die jeweilige Metallforschung, einen betriebsbereiten Ofen und Material. Die Gruppe teilt die Freischaltung. Mit F werfen, mit V im Nahkampf abwehren.
+
+### Gelände und Grenzen
+
+Die Übersicht verwendet GMT SRTM15+ mit 30 Bogenminuten Raster. Die Erkundung lädt Mapzen Terrarium-Höhenkacheln von AWS nach. Anfragen enthalten die Kachelkoordinaten der Region. Der Punktabstand der Kacheln ist nicht die Messgenauigkeit. Bei fehlenden Daten und jenseits von etwa 85° Breite bleibt das grobe Relief. Die Schweizer Beispielregion bringt zwei Kacheln mit. Datenquellen und Attribution stehen in [terrain-sources.txt](public/terrain-sources.txt).
+
+Lokale Koordinaten sind Meter, die geographische Position folgt einer Kugelprojektion vom Startort. Die bestehende Simulation begrenzt eine Welt auf knapp 1000 km pro Richtung ab dem Ursprung. Für grössere Sprünge einen neuen Startort wählen. Es gibt keine durchgehende Erdumrundung. Städte, Gewässer, Pflanzen, Jahreszeiten und Ressourcen sind Spielinhalte. Der Höhleneingang der früheren Insel ist deaktiviert.
 
 ## Das lebendige Universum
 
-- **Laptop öffnen** mit Umschalt + L auf der Heimatinsel zu Fuss. Unter **Industrie** die Volt-Produktion einschalten, Lieferungen vormachen oder ein Element im Periodensystem auswählen. Der erste vorgeführte Schritt bewegt bereits eine Ware. Die Quelle braucht Strom und das Ziel muss innerhalb von 32 m liegen.
+- **Laptop öffnen** mit Umschalt + L auf der Erde zu Fuss. Unter **Industrie** die Volt-Produktion einschalten, Lieferungen vormachen oder ein Element im Periodensystem auswählen. Der erste vorgeführte Schritt bewegt bereits eine Ware. Die Quelle braucht Strom und das Ziel muss innerhalb von 32 m liegen.
 - **Stadtblatt** zeigt die Haushalte und erlaubt nach der entsprechenden Forschung den automatischen Strassenbau. Die Stadt verbraucht einen Stein pro Feld. Unter **Computer** lassen sich Logikschaltungen in den Editor laden.
 - **Raumfahrt** bietet drei Antriebe und Frachtflüge für ausgebaute Stationen. In der Galaxiekarte über **Landeplatz wählen → Selbst landen** den Anflug starten. Mit Leertaste oder Schub abbremsen und mit den Pfeilen seitlich steuern. Ein eingeladener Mitspieler kann die Seitendüsen übernehmen. Beim Aufsetzen höchstens 4 m/s senkrecht und 3 m/s seitlich erreichen.
 - **Rover** mit Leertaste oder gedrücktem Bremsknopf verzögern. Auf Eis verlängert sich der Bremsweg.
@@ -51,7 +65,7 @@ Raketenstarts im Laptop sind Berechnungen. Die Programme unterstützen einen beg
 
 ## Aufbruch ins All
 
-Gehe auf der Heimatinsel zu Fuss und öffne **Umschalt + J** oder **Weltlabor → Orbit** (F10). Wähle einen Satelliten oder starte deine erste Station für 6 Stahl, 2 Chips, 4 Kabel und 2 Motoren. Im Kreativmodus hat die erste neue Station bereits acht Module.
+Gehe auf der Erde zu Fuss und öffne **Umschalt + J** oder **Weltlabor → Orbit** (F10). Wähle einen Satelliten oder starte deine erste Station für 6 Stahl, 2 Chips, 4 Kabel und 2 Motoren. Im Kreativmodus hat die erste neue Station bereits acht Module.
 
 1. Unter **Bauen** wählst du ein Modul und ein Plus an der Station. Drücke **Andocken**. Du kannst die Ansicht drehen und freie Anschlüsse durchschalten. Die Gänge müssen beim Abbau verbunden bleiben. Pro Station passen bis zu 36 Module zusammen.
 2. Baue Solarflügel, Speicher, Raumhafen, Wohnquartier und Luftaufbereitung. Hole unter **Betrieb** die erste Person an Bord. Ein Gewächshaus ernährt zwei Personen. Plane Akkureserven für den Erdschatten ein. Ein aktives Schutzfeld wehrt Mikrometeoriten ab.

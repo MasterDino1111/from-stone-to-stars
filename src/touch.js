@@ -115,7 +115,7 @@ export function setupTouch({keys,cam,press,zoom,book}){
  window.addEventListener('touchmove',e=>{
    for(const t of e.changedTouches){
      if(t.identifier===jid)steer(t.clientX-cx,t.clientY-cy);
-     if(t.identifier===lid){cam.yaw-=(t.clientX-lx)*.008;cam.pitch=Math.max(cam.dist===0?-1.38:.1,Math.min(1.4,cam.pitch+(t.clientY-ly)*.006));lx=t.clientX;ly=t.clientY;}
+     if(t.identifier===lid){cam.yaw-=(t.clientX-lx)*.008;cam.pitch=Math.max(cam.dist===0?-1.38:-.55,Math.min(1.4,cam.pitch+(t.clientY-ly)*.006));lx=t.clientX;ly=t.clientY;}
    }
  },{passive:true});
  function finish(e){

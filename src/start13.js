@@ -1,0 +1,126 @@
+import {earth,coordinates,overview,relief,stream,wrap,quality,point} from './geo13.js';
+import {initCloud,loadGame,activeSlot,listSlots,useSlot} from './save.js';
+import './earth13.css';
+const spots=[['Matterhorn · Tal',45.975,7.683],['Gipfel',45.9763,7.6586],['Bern',46.948,7.4474],['Zürich',47.3769,8.5417],['Jungfraujoch',46.5475,7.985],['Everest',27.9881,86.925],['Fuji',35.3606,138.7274],['Grand Canyon',36.06,-112.14],['Kapstadt',-33.92,18.42],['Rio',-22.91,-43.17],['Sydney',-33.86,151.21]];
+const root=document.createElement('div');
+root.id='atlas13';document.body.append(root);
+root.innerHTML=`<section><div class="atlasMap"><header>VOM STEIN ZU DEN STERNEN　 /　 13.0</header>
+<canvas width="900" height="450" aria-label="Weltkarte, Startpunkt antippen"></canvas>
+<div class="tools"><button id="out13" aria-label="Verkleinern">−</button><button id="all13">Welt</button><button id="in13" aria-label="Vergrössern">+</button><span></span></div>
+<small>Karte antippen · Ziehen zum Verschieben · Rad zum Zoomen</small></div>
+<aside><small>01　/　STARTORT</small><h1>Erde</h1>
+<form><label for="coord13">Breite, Länge oder Google-Kartenlink</label><div><input id="coord13" autocomplete="off"><button>Ort zeigen</button></div></form>
+<nav></nav><div class="links"><a target="_blank" rel="noreferrer">Google Maps ↗</a>　<a target="_blank" rel="noreferrer">Google Earth ↗</a></div>
+<output>Relief wird geladen …</output><button disabled id="go13">Hier starten →</button>
+<button id="resume13" hidden></button><div id="slot13"></div>
+<small>Höhen · <a href="/terrain-sources.txt" target="_blank">Mapzen / GMT SRTM15+ · Quellen</a></small></aside></section>`;
+const q=s=>root.querySelector(s),out=q('output'),go=q('#go13'),input=q('input'),map=q('canvas'),ctx=map.getContext('2d');
+let selected=spots[0].slice(1),center=[0,0],zoom=1,ready=false,working=false;
+function draw(){
+ if(!earth.base||working)return;
+ const w=map.width,h=map.height,m=360/w/zoom,img=ctx.createImageData(w,h);
+ for(let j=0;j<h;j++){
+  let prev=0;
+  for(let i=0;i<w;i++){
+   const lat=center[0]+(h/2-j)*m,lon=center[1]+(i-w/2)*m;
+   const v=relief(lat,lon,zoom>=256),p=(j*w+i)*4;
+   const light=1+Math.max(-.27,Math.min(.27,(v-prev)/Math.max(30,1400/zoom)));prev=v;
+   const c=v<=0?[16,62+v*.005,77+v*.005]:Math.abs(lat)>70||v>3600?[206,225,219]:v>1400?[180,156,106]:v>600?[129,153,100]:[84,146,111];
+   for(let k=0;k<3;k++)img.data[p+k]=c[k]*light;
+   img.data[p+3]=255;
+  }
+ }
+ ctx.putImageData(img,0,0);ctx.strokeStyle='#e0fcff18';ctx.beginPath();
+ for(let x=0;x<w;x+=75){ctx.moveTo(x,0);ctx.lineTo(x,h)}
+ for(let y=0;y<h;y+=75){ctx.moveTo(0,y);ctx.lineTo(w,y)}ctx.stroke();
+ const x=w/2+wrap(selected[1]-center[1])/m,y=h/2-(selected[0]-center[0])/m;
+ ctx.beginPath();ctx.arc(x,y,13,0,2*Math.PI);ctx.lineWidth=3;ctx.strokeStyle='#fff';ctx.stroke();ctx.fillStyle='#ff904c';ctx.fill();ctx.lineWidth=1;
+ q('.tools span').textContent='× '+zoom+'　·　'+(zoom>=256?quality(...selected):'Übersicht');
+}
+function limit(){
+ center[0]=Math.max(-90+90/zoom,Math.min(90-90/zoom,center[0]));center[1]=wrap(center[1]);
+}
+function pick(pos,focus=false){
+ selected=pos;
+ if(focus){center=[...pos];zoom=16;limit()}
+ const pair=pos.map(v=>v.toFixed(6)).join(', ');
+ input.value=pair;
+ q('.links a').href='https://www.google.com/maps/search/?api=1&query='+pos.join(',');
+ q('.links a+a').href='https://earth.google.com/web/search/'+pos.join(',');
+ if(ready)out.textContent='Ausgewählt · '+pair;
+ draw();
+}
+function parse(){
+ const p=coordinates(input.value);
+ if(!p){out.textContent='Bitte zwei Dezimalzahlen oder einen langen Link mit Koordinaten eingeben.';return}
+ return p;
+}
+q('form').onsubmit=e=>{e.preventDefault();const p=parse();if(p)pick(p,true)};
+for(const [name,...pos] of spots){
+ const b=document.createElement('button');b.textContent=name;b.onclick=()=>pick(pos,true);q('nav').append(b);
+}
+let drag;
+map.onpointerdown=e=>{map.setPointerCapture(e.pointerId);drag=[e.clientX,e.clientY,...center]};
+map.onpointermove=e=>{
+ if(!drag)return;
+ const dx=e.clientX-drag[0],dy=e.clientY-drag[1];
+ if(Math.hypot(dx,dy)<4)return;
+ center=[drag[2]+dy*180/map.clientHeight/zoom,drag[3]-dx*360/map.clientWidth/zoom];limit();
+ if(!drag.pending)drag.pending=requestAnimationFrame(()=>{if(drag)drag.pending=0;draw()});
+};
+map.onpointercancel=()=>drag=null;
+map.onpointerup=e=>{
+ if(!drag)return;
+ const [x,y]=drag;drag=null;if(Math.hypot(e.clientX-x,e.clientY-y)>4)return;
+ const b=map.getBoundingClientRect();
+ pick([center[0]+(.5-(e.clientY-b.top)/b.height)*180/zoom,wrap(center[1]+((e.clientX-b.left)/b.width-.5)*360/zoom)]);
+};
+let timer;
+function magnify(f){
+ zoom=Math.min(8192,Math.max(1,zoom*f));center=zoom===1?[0,0]:[...selected];limit();draw();
+ clearTimeout(timer);if(zoom>=256)timer=setTimeout(()=>stream(...selected).then(draw),250);
+}
+q('#in13').onclick=()=>magnify(2);q('#out13').onclick=()=>magnify(.5);q('#all13').onclick=()=>magnify(0);
+map.onwheel=e=>{e.preventDefault();magnify(e.deltaY<0?2:.5)};
+pick(selected);
+async function start(pos,save){
+ if(working)return;
+ working=true;root.classList.add('busy');out.textContent='Höhen und Täler werden geladen …';
+ try{
+  clearTimeout(timer);earth.origin=pos;
+  const current=save?.player?point(pos,save.player[0]-1.5,save.player[1]-5.5):pos;
+  await stream(...pos);
+  if(save?.player&&Math.hypot(...save.player)>750)await stream(...current);
+  earth.saved=save;out.textContent=quality(...current)+' · Welt wird aufgebaut …';
+  await new Promise(r=>setTimeout(r,30));await import('./main.js');root.remove();
+ }catch(err){console.error(err);out.textContent='Start fehlgeschlagen. Bitte neu laden.';root.classList.remove('busy');working=false}
+}
+async function init(){
+ const state=initCloud().then(async cloud=>{earth.cloud=cloud;return loadGame()});
+ await overview();draw();
+ const save=await state;
+ ready=true;
+ const query=new URLSearchParams(location.search),invite=query.get('join')&&coordinates(query.get('geo'));
+ if(invite||globalThis.__vszsDedicated)return start(invite||save?.geo13||selected,null);
+ const prev=save?.geo13;
+ if(query.has('join'))return start(prev||selected,save);
+ pick(prev||selected);
+ if(prev){
+  const b=q('#resume13');b.hidden=false;b.textContent='Weiterspielen · Welt '+activeSlot();b.onclick=()=>start(prev,save);
+ }
+ const slots=q('#slot13');
+ slots.textContent='Welt '+activeSlot()+(save?' · belegt':' · frei');
+ const choose=document.createElement('button');choose.textContent='Speicherplatz wechseln';slots.append(' ',choose);
+ choose.onclick=async()=>{
+  const list=await listSlots();slots.replaceChildren();
+  for(const s of list){const b=document.createElement('button');b.textContent=s.n+' · '+(s.used?s.name:'frei');b.onclick=()=>useSlot(s.n);slots.append(b)}
+ };
+ go.disabled=false;
+ go.onclick=()=>{
+  const p=parse();if(!p)return;
+  if(prev&&Math.hypot(prev[0]-p[0],prev[1]-p[1])<.000001)return start(prev,save);
+  if(save&&!confirm('Welt '+activeSlot()+' ist belegt. Beim Speichern wird sie durch eine neue Erdwelt ersetzt. Zum Behalten abbrechen und einen freien Speicherplatz wählen.'))return;
+  start(p,null);
+ };
+}
+init().catch(e=>{console.error(e);out.textContent='Karte nicht erreichbar. Bitte Seite neu laden.'});

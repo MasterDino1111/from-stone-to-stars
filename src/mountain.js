@@ -26,7 +26,9 @@ for(let x=76;x<116;x++)for(let z=-24;z<24;z++){
  const kind=classify(x+.5,z+.5);
  if(kind){grid.set(x*100+z,kind);cells.push([x,z,kind]);}
 }
+import {earth} from './geo13.js';
 export function cell(x,z){
+ if(earth.origin)return 0;
  if(x<76||x>=116||z< -24||z>=24)return 0;
  return grid.get(Math.floor(x)*100+Math.floor(z))||0;
 }

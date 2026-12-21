@@ -79,9 +79,9 @@ export function createMobs(ctx) {
     return [kind, x, z];
   }
   // spear: pick a creature roughly in front of the player
-  function aim(pos, face) {
+  function aim(pos, face, reach=15) {
     const fx = Math.cos(face), fz = -Math.sin(face); let best = null, bs = 0;
-    for (const m of mobs) { const dx = m.pos.x - pos.x, dz = m.pos.z - pos.z, d = Math.hypot(dx, dz); if (d > 15 || d < .3) continue; const dot = (dx * fx + dz * fz) / d; if (dot < .82) continue; const s = dot - d / 40; if (s > bs) { bs = s; best = m; } }
+    for (const m of mobs) { const dx = m.pos.x - pos.x, dz = m.pos.z - pos.z, d = Math.hypot(dx, dz); if (Math.hypot(d,m.pos.y-pos.y)>reach || d < .3) continue; const dot = (dx * fx + dz * fz) / d; if (dot < .82) continue; const s = dot - d / 40; if (s > bs) { bs = s; best = m; } }
     return best;
   }
   function damage(m, n, from) {

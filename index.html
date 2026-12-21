@@ -371,8 +371,8 @@ body.touch.building-mode #tbtns{display:none}
 <div id="menuBtns"><button id="open37">⌂ Stadtbau</button><button id="life36open">✧ Forschung</button><button id="projectOpen" title="Projekte (F8)">◆ Projekte</button><button id="studioOpen" title="Erfinderstudio (F7)">⌘ Erfinden</button><button id="academyOpen" title="LUMA-Akademie (F6)">✦ Akademie</button><button id="book30" title="Rezepte, Strom und Dorf (F2)">⚙ Werkstatt</button><button id="btnMenu" title="Menü (Esc)">☰ Menü</button><button id="btnFriends" title="Freunde (O)">👥 Freunde</button><button id="btnJournal" title="Expedition (J)">🧭 Reise</button><button id="btnSound" title="Ton (M)">🔊 Ton</button><button id="btnSave" title="Speichern">💾 Speichern</button><button id="btnStars" title="Sternenbuch, Raumstation, Schatzkarten (I)">📖 Sternenbuch</button><button id="btnGames" title="Minispiele und Baupläne">🎮 Spiele</button><button id="btnBook" title="Handbuch, Forschungsbaum, Statistik, Stadt, Zeitraffer (F1)">📘 Handbuch</button><button id="btnMoon" title="Mondbasis und Frachtrakete">🌙 Mond</button><button id="btnLuma" title="LUMA (Tab)">🧠 LUMA</button><button id="btnBuild" title="Bauen (B)">🔨 Bauen</button></div>
 
 <div id="luma" class="modal hidden"><div class="box panel">
-  <header><div class="eye"></div><div><h2>LUMA · Bordcomputer der Aurora</h2><p>Bring mir Rohstoffe, dann erkläre ich dir, wie man etwas Neues erfindet.</p></div><button class="close" id="lumaX">Schliessen (Tab)</button></header>
-  <div id="researchTools"><input id="researchSearch" type="search" placeholder="Erfindungen suchen …" aria-label="Erfindungen suchen"><select id="researchFilter" aria-label="Forschungsstatus"><option value="all">Alle</option><option value="open">Verfügbar</option><option value="done">Erforscht</option></select><span id="researchProgress"></span></div><div id="cards"></div>
+  <header><div class="eye"></div><div><h2>Forschung</h2><p>LUMA · Materialien im Rucksack / Bedarf</p></div><button class="close" id="lumaX">Schliessen (Tab)</button></header>
+  <div id="researchTools"><input id="researchSearch" type="search" placeholder="Erfindungen suchen …" aria-label="Erfindungen suchen"><select id="researchFilter" aria-label="Forschungsstatus"><option value="all">Alle</option><option value="ready">Sofort möglich</option><option value="open">Freigeschaltet</option><option value="missing">Material fehlt</option><option value="locked">Gesperrt</option><option value="forge">Waffenschmiede</option><option value="done">Erforscht</option></select><button id="smith13">Waffenschmiede</button><span id="researchProgress"></span></div><div id="cards"></div>
 </div></div>
 
 <dialog id="controls21" class="panel" aria-label="Industrie"></dialog>
@@ -388,7 +388,7 @@ body.touch.building-mode #tbtns{display:none}
 </dialog>
 <div id="start"  class="modal"><div class="box panel">
   <h1>Vom Stein<br>zu den Sternen</h1>
-  <div class="sub">Version 12.3 · Freunde auf der Karte</div>
+  <div class="sub">Version 13.0 · Erde</div>
   <div id="mMain" class="menu">
     <p>Deine Kapsel ist abgestürzt. Sammle Rohstoffe, erfinde mit LUMA neue Maschinen und entdecke die Insel – allein oder mit Freunden.</p>
     <button class="big" id="play" disabled>Lädt …</button>
@@ -520,6 +520,6 @@ body.touch.building-mode #tbtns{display:none}
   <button class="small" id="win2X">Auf der Erde weiterbauen</button>
 </div></div>
 
-<script type="module" src="/src/main.js"></script>
+<script type="module" src="/src/start13.js"></script>
 </body>
 </html>

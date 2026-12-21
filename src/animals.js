@@ -115,17 +115,17 @@ export class Animals {
     this.fish = fish(); this.fish.visible = false; scene.add(this.fish); this.fishT = -1; this.nextFish = 5;
   }
 
-  hunt(pos, face) {
+  hunt(pos, face, reach=16, power=1) {
     const fwd = new THREE.Vector3(Math.cos(face), 0, -Math.sin(face));
     let best = null, score = Infinity;
     for (const [list, deer] of [[this.rabbits, false], [this.deer, true]]) for (const a of list) {
       if (!a.o.visible) continue;
       const d = a.o.position.clone().sub(pos); d.y = 0; const range = d.length();
-      if (range > 16 || range < .05 || d.normalize().dot(fwd) < .68) continue;
+      if (Math.hypot(range,a.o.position.y-pos.y)>reach || range < .05 || d.normalize().dot(fwd) < .68) continue;
       if (range < score) { best = { a, deer }; score = range; }
     }
     if (!best) return null;
-    const {a, deer} = best; a.hp = (a.hp ?? (deer ? 2 : 1)) - 1;
+    const {a, deer} = best; a.hp = (a.hp ?? (deer ? 2 : 1)) - power;
     const killed = a.hp <= 0; if (killed) { a.o.visible = false; a.respawn = 45; }
     return { pos: a.o.position.clone(), killed, deer };
   }

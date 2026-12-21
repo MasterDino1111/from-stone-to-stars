@@ -1,0 +1,122 @@
+// Local east/south coordinates in metres, projected onto a spherical Earth.
+// Mercator is only used for DEM lookup, not as a game distance.
+const rad=Math.PI/180,R=6371008.8;
+export const wrap=x=>((x+180)%360+360)%360-180;
+export function coordinates(input){
+ let s=String(input).trim();
+ try{s=decodeURIComponent(s)}catch{return}
+ const pair=s.match(/!3d(-?[\d.]+)!4d(-?[\d.]+)/)||s.match(/(?:^|@|[?&](?:q|query|ll|center)=|\/search\/|\/place\/)([+-]?[\d.]+)[\s,+]+([+-]?[\d.]+)(?=$|[,/&#?])/i);
+ if(pair&&Math.abs(+pair[1])<=90&&Math.abs(+pair[2])<=180)return [+pair[1],+pair[2]];
+}
+export function point([lat,lon],east,south){
+ const d=Math.hypot(east,south)/R;
+ if(!d)return [lat,lon];
+ if(Math.abs(lat)===90)return [Math.sign(lat)*(90-d/rad),wrap(lon+Math.atan2(east,Math.sign(lat)*south)/rad)];
+ const phi=lat*rad,b=Math.atan2(east,-south);
+ const a=Math.sin(phi)*Math.cos(d)+Math.cos(phi)*Math.sin(d)*Math.cos(b);
+ const l=Math.atan2(Math.sin(b)*Math.sin(d)*Math.cos(phi),Math.cos(d)-Math.sin(phi)*a);
+ return [Math.asin(Math.max(-1,Math.min(1,a)))/rad,wrap(l/rad+lon)];
+}
+export function mercator(lat,lon){
+ return [(wrap(lon)+180)/360,.5-Math.asinh(Math.tan(lat*rad))/(2*Math.PI)];
+}
+export const decode=(r,g,b)=>r*256+g+b/256-32768;
+export function sample(data,w,h,x,y,loop=false){
+ const i=Math.floor(x),j=Math.floor(y),u=x-i,v=y-j;
+ const l=loop?(i+w)%w:Math.max(0,Math.min(i,w-1)),r=loop?(l+1)%w:Math.min(w-1,Math.max(0,i+1));
+ const a=Math.max(0,Math.min(j,h-1))*w,b=Math.max(0,Math.min(j+1,h-1))*w;
+ return (data[a+l]*(1-u)+data[a+r]*u)*(1-v)+(data[b+l]*(1-u)+data[b+r]*u)*v;
+}
+export const snowline=lat=>Math.max(0,5150-53*Math.abs(lat)-Math.max(0,Math.abs(lat)-46)*63);
+export const earth={origin:null,tiles:new Map(),revision:0};
+export function local(x,z){return point(earth.origin,x-1.5,z-5.5)}
+export function level(lat){return Math.max(9,Math.round(13+Math.log2(Math.cos(lat*rad)/.7)))}
+const id=(z,x,y)=>z+'/'+((x%2**z+2**z)%2**z)+'/'+y;
+const requests=new Map(),failed=new Map();
+async function png(url,localFile){
+ let src;
+ try{
+  const res=await fetch(url,{signal:AbortSignal.timeout(10000),referrerPolicy:'no-referrer'});
+  if(!res.ok)throw Error(res.status);
+  const im=new Image();
+  im.src=localFile?'data:image/png;base64,'+(await res.text()).trim():(src=URL.createObjectURL(await res.blob()));
+  await im.decode();
+  const el=document.createElement('canvas');el.width=im.width;el.height=im.height;
+  const ctx=el.getContext('2d');ctx.drawImage(im,0,0);
+  const pixels=ctx.getImageData(0,0,el.width,el.height).data,grid=new Float32Array(pixels.length/4);
+  for(let i=0;i<grid.length;i++)grid[i]=decode(pixels[4*i],pixels[4*i+1],pixels[4*i+2]);
+  return grid;
+ }finally{if(src)URL.revokeObjectURL(src)}
+}
+export async function overview(){
+ earth.base=await png('/relief13.txt',true);
+}
+async function load(k){
+ if(earth.tiles.has(k)){
+  const t=earth.tiles.get(k);earth.tiles.delete(k);earth.tiles.set(k,t);return;
+ }
+ if(requests.has(k))return requests.get(k);
+ if(failed.get(k)>Date.now())return;
+ const here={'12/2135/1457':'alps12','10/533/364':'alps10'}[k];
+ const promise=png(here?'/'+here+'.txt':'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/'+k+'.png',!!here).then(data=>{
+  if(data.length!==65536)throw Error('Kachelformat');
+  earth.tiles.set(k,data);
+  if(earth.tiles.size>64)earth.tiles.delete(earth.tiles.keys().next().value);
+  earth.revision++;
+ }).catch(()=>{failed.set(k,Date.now()+45000)}).finally(()=>requests.delete(k));
+ requests.set(k,promise);return promise;
+}
+export async function stream(lat,lon){
+ if(Math.abs(lat)>85.0511)return;
+ const [u,v]=mercator(lat,lon),keys=[];
+ const zoom=level(lat);
+ for(const z of new Set([zoom,zoom-3,...(zoom===13&&Math.abs(lat-46)<.3&&Math.abs(lon-7.65)<.3?[12]:[])])){
+  const n=2**z,x=Math.floor(u*n-.5),y=Math.floor(v*n-.5);
+  for(let i=x;i<=x+1;i++)for(let j=y;j<=y+1;j++)if(j>=0&&j<n)keys.push(id(z,i,j));
+ }
+ await Promise.all(keys.map(load));
+}
+export function relief(lat,lon,detail=true){
+ let h=sample(earth.base,720,360,(wrap(lon)+180)*2-.5,(90-lat)*2-.5,true);
+ if(!detail||Math.abs(lat)>85.0511)return h;
+ const [u,v]=mercator(lat,lon),zoom=level(lat);
+ for(let z=zoom-3;z<=zoom;z++){
+  const n=2**z,x=u*n,y=v*n,i=Math.floor(x),j=Math.floor(y),data=earth.tiles.get(id(z,i,j));
+  if(!data)continue;
+  const px=(x-i)*256-.5,py=(y-j)*256-.5;
+  const gap=Math.min(earth.tiles.has(id(z,i-1,j))?256:px,earth.tiles.has(id(z,i+1,j))?256:255-px,
+   earth.tiles.has(id(z,i,j-1))?256:py,earth.tiles.has(id(z,i,j+1))?256:255-py);
+  const f=Math.max(0,Math.min(1,gap/32));
+  h+=(sample(data,256,256,px,py)-h)*f*f*(3-2*f);
+ }
+ return h;
+}
+export function quality(lat,lon){
+ if(Math.abs(lat)<85.0511){
+  const [u,v]=mercator(lat,lon);
+  for(let z=level(lat);z>=level(lat)-3;z--){
+   if(earth.tiles.has(id(z,Math.floor(u*2**z),Math.floor(v*2**z))))return 'Raster ~'+Math.round(40030228*Math.cos(lat*rad)/256/2**z)+' m';
+  }
+ }
+ return 'Grobrelief · ½°';
+}
+// Memoise six-metre samples for physics, plants, roads and repeated mesh queries.
+const cache=new Map();
+let revision=-1;
+function vertex(x,z){
+ if(revision!==earth.revision){cache.clear();revision=earth.revision}
+ const key=x*4000001+z;
+ let h=cache.get(key);
+ if(h===undefined){
+  h=relief(...local(x*6,z*6));
+  if(cache.size>480000)cache.clear();
+  cache.set(key,h);
+ }
+ return h;
+}
+export function ground13(x,z){
+ x/=6;z/=6;
+ const i=Math.floor(x),j=Math.floor(z),u=x-i,v=z-j;
+ if(!u&&!v)return vertex(i,j);
+ return (vertex(i,j)*(1-u)+vertex(i+1,j)*u)*(1-v)+(vertex(i,j+1)*(1-u)+vertex(i+1,j+1)*u)*v;
+}

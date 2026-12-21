@@ -1,0 +1,38 @@
+#atlas13{position:fixed;inset:0;background:radial-gradient(ellipse at 17% 35%,#18414b,#08191f 76%);z-index:2147483646;overflow:auto;color:#e9f5f0;display:grid;place-items:center;font:15px system-ui;padding:3vw}
+#atlas13 section{display:grid;grid-template-columns:minmax(0,1fr) minmax(310px,32%);gap:4vw;max-width:1460px;width:100%;align-items:center}
+#atlas13 header,#atlas13 aside>small:first-child{color:#8fe3ca;letter-spacing:.17em;font-size:12px;font-weight:700;margin-bottom:18px}
+#atlas13 canvas{width:100%;height:auto;touch-action:none;cursor:crosshair;border-radius:15px;box-shadow:0 18px 54px #010d1550}
+#atlas13 aside{background:#102830;padding:clamp(16px,2vw,34px);border:1px solid #92cbc62b;border-radius:22px}
+#atlas13 h1{font:700 48px/1.3 system-ui;margin:5px 0 14px;letter-spacing:-.04em}
+#atlas13 button,#atlas13 input,#travel13,#kit13 button{background:#1b3940;color:#e0f4f0;border:1px solid #91ddd62b;padding:9px 12px;border-radius:10px;font-size:14px;touch-action:manipulation}
+#atlas13 input{min-width:0;width:100%;background:#081c22;font-size:16px;user-select:text}
+#atlas13 form div,#atlas13 nav,#atlas13 .tools,#slot13{display:flex;gap:6px;align-items:center;margin:10px 0 16px;flex-wrap:wrap}
+#atlas13 form div{flex-wrap:nowrap}#atlas13 form button{white-space:nowrap}
+#atlas13 .tools span{margin-left:auto}#atlas13 :is(small,label,span,output),#slot13{font-size:13px;color:#b3cdcf}
+#atlas13 a,#kit13 a{color:#9ee1d7;font-size:13px}#atlas13 output{display:block;min-height:40px;padding:12px 0}
+#atlas13 #go13,#atlas13 #resume13{width:100%;font-weight:750;font-size:16px;padding:13px;margin-bottom:6px}
+#atlas13 #go13{background:#a7efce;color:#10272f}#atlas13 button:hover,#kit13 button:hover{border-color:#7bd5bd}
+#atlas13.busy{pointer-events:none}#atlas13 button:disabled{opacity:.6}
+#travel13{position:fixed;z-index:6;right:14px;top:47%;background:#0d262dea;padding:10px;font-weight:bold}
+#kit13{margin:auto;background:#102730;color:white;border:1px solid #749697;border-radius:20px;width:min(420px,94vw);max-height:90dvh;padding:20px}
+#kit13::backdrop{background:#06161c99}#kit13 button{margin:4px}
+@media(max-width:780px) and (orientation:portrait){#atlas13 section{grid-template-columns:100%;gap:15px}#atlas13 h1{font-size:29px}#atlas13 header{margin-bottom:8px}#atlas13 button{padding:7px 9px}}
+@media(max-height:530px){#atlas13{padding:10px}#atlas13 section{gap:12px}#atlas13 aside{max-height:94dvh;overflow:auto;padding:12px}#atlas13 h1{font-size:25px}#atlas13 nav button{padding:6px}#travel13{top:28%;right:5px}}
+#luma .box{display:flex;flex-direction:column;max-height:92dvh;width:min(960px,96vw);background:#0d2229f7;border-color:#58787966}
+#luma header{margin-bottom:12px}
+#luma #cards{overflow:auto;min-height:0;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));padding-right:5px;overscroll-behavior:contain}
+#luma .card{background:#163139;border:1px solid #73989d38;border-radius:12px;gap:9px;min-width:0}
+#luma .card small{font-size:12px;font-weight:700;color:#abcbcf}
+#luma .phase0 small{color:#9eebbf}#luma .phase1 small{color:#ffcd8c}
+#luma .card h3{font-size:18px;line-height:1.1}
+#luma .card p{color:#d1dfe0;font-size:14px}
+#luma .card details{font-size:13px;color:#91c7c8}#luma .card summary{cursor:pointer}
+#luma .cost .miss{color:#ffb0a4}
+#luma .need13,#smith13{background:#254953;color:#d5f0eb;padding:8px 12px;border:1px solid #527b81;border-radius:9px}
+#luma button[data-r]:enabled,#luma button[data-w]:enabled,#smith13.selected{background:#a7efce;color:#10272f}
+#luma .guide13{grid-column:1/-1;margin:0;font-size:14px;color:#c8e1dd}
+#luma #researchTools input{flex:1;min-width:120px}
+@media(max-height:520px),(max-width:580px){
+ #luma .box{padding:10px}#luma header p,#luma .eye,#researchProgress{display:none}#luma header{margin:0 0 5px}
+ #luma #researchTools{padding:0 0 6px;gap:4px}#luma #researchTools>*{font-size:13px;padding:6px}
+}
