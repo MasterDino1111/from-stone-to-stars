@@ -1,3 +1,4 @@
+import {facilities,furnishings,fieldModel} from './airfield162.js';
 import {pads,chassis} from './fleet.js';
 import {plants,goods} from './materials.js';
 import {machines,recipes} from './automation.js';
@@ -77,6 +78,8 @@ group('Haustechnik',{
 });
 for(const id of groups.at(-1).items)extraBuildings[id].utility=true;
 group('Fahrzeuge',pads);
+group('Flughafen',facilities);
+group('Wohnkomfort',furnishings);
 group('Hausbau',{
  boden:['▦','Dielen',{holz:2},'Grundfläche für Wände und Möbel.',{kind:'floor'}],
  wand:['▤','Holzwand',{holz:3},'Eine Wand mit tragenden Balken.'],
@@ -136,7 +139,8 @@ group('Obergeschoss',{
 for(const id of ['holzblock','steinblock','lauf1','lauf2','ogboden','fackel','leselicht','kristalllicht']){
  const d=extraBuildings[id];d.house=true;if(d.block||d.stairs!=null)d.walk=true;
 }
-export const upstairs=['wand','fachwand','fenster','tuer','panorama','bank','tisch','bett','regal','sofa','leselicht','fackel','kristalllicht'];
+extraBuildings.regal.kind='living';extraBuildings.regal.desc='Bücher mitnehmen, lesen und zurückgeben.';
+export const upstairs=[...Object.keys(furnishings),'wand','fachwand','fenster','tuer','panorama','bank','tisch','bett','regal','sofa','leselicht','fackel','kristalllicht'];
 for(const base of upstairs){
  const id='og_'+base,d=extraBuildings[base];
  groups.at(-1).items.push(id);icons[id]=icons[base];
@@ -374,6 +378,7 @@ export function workshop(tpl){
  if(d.upper){tpl[id]=tpl[d.base].clone();continue;}
  const g=new T.Group(),b=(...args)=>box(g,...args);
  const pair=[-1,1];
+ if(facilities[id]||furnishings[id])fieldModel(id,b);
  if(d.utility){
    if(id==='herd34'){
      b(light,0,.5,0,.89,1,.77);b(dark,0,1,0,.94,.06,.82);

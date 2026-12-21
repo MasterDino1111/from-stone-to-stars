@@ -1,5 +1,7 @@
 # Changelog
 
+- v16.2 – Abflug mit sechs zusätzlichen Fahrzeugen, Flugplatzbau, gemeinsamen Linienflügen, interaktiver Einrichtung, fünf kurzen Büchern sowie tropischen Bäumen mit vereinfachten Fernmodellen.
+
 - v16.0.1 – Skibindungen und Stockgriffe folgen den animierten Schuhen und Händen im Einzelspiel und Koop. Regional- und Höhenfilter für Tiere, kürzere Fresspausen, Flucht und Ausweichen. Die Verbreitungsgebiete sind Näherungen.
 - v16.0 – Schnee am Fuji, Skikanten, Bremse und Spuren. Unabhängige Wildtiere, verteilte Schmetterlinge und natürliche Lichtreflexe auf Seen. Materialauswahl und seitliche Stollen mit der Schaufel. Neue Erze, Tiefbau, Industrie, Wartung, Umwelt und Handel.
 

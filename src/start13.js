@@ -8,7 +8,7 @@ import {vectors,buildMap} from './map14.js';
 const spots=[['Matterhorn · Tal',45.975,7.683],['Gipfel',45.9763,7.6586],['Ätna · Sizilien',37.747,14.999],['Sahara',23.3,12.1],['Serengeti',-2.33,34.83],['Namib',-24,15],['Kongo',-2,22],['Kreta',35.047652,24.980166],['Gobi',43.7,104],['Amazonas',-3,-61.2],['Grönland',72,-40],['Bern',46.948,7.4474],['Zürich',47.3769,8.5417],['Jungfraujoch',46.5475,7.985],['Everest',27.9881,86.925],['Fuji',35.3606,138.7274],['Grand Canyon · Südrand',36.06162,-112.10808],['Kapstadt',-33.92,18.42],['Rio',-22.91,-43.17],['Sydney',-33.86,151.21]];
 const root=document.createElement('div');
 root.id='atlas13';document.body.append(root);
-root.innerHTML=`<section><div class="atlasMap"><header>VOM STEIN ZU DEN STERNEN　 /　 16.0.1</header>
+root.innerHTML=`<section><div class="atlasMap"><header>VOM STEIN ZU DEN STERNEN　 /　 16.2</header>
 <canvas width="900" height="450" aria-label="Weltkarte, Startpunkt antippen"></canvas>
 <div class="tools"><button id="out13" aria-label="Verkleinern">−</button><button id="all13">Welt</button><button id="in13" aria-label="Vergrössern">+</button><label><input type="checkbox" id="borders15" checked> Ländergrenzen</label><span></span></div>
 <div class="legend151"><b>Wüste</b><b>Savanne</b><b>Regenwald</b><b>Steppe</b><b>Eis</b></div><small>Karte antippen · Ziehen zum Verschieben · Rad zum Zoomen</small></div>

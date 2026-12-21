@@ -1,3 +1,4 @@
+import {airframe as frame,aircraft,road} from './airfield162.js';
 import * as T from 'three';
 import {freeStats,freeModel,freeUI} from './free37.js';
 import {ITEMS} from './data.js';
@@ -10,8 +11,8 @@ const parts=[
  ['▰','polster','#d67855',2]
 ];
 const center=31;
-export const supported=['rover','flieger','bootshaus','helikopter','schiene'];
-const frame=t=>t==='helikopter'?'flieger':t==='schiene'?'rover':t;
+export const supported=[...aircraft,...road,'laster','jet','raumgleiter','taucherboot','panzer','rover','flieger','bootshaus','helikopter','schiene'];
+
 function component(type,i){
  if(type==='schiene'&&i===2)return 'zahnrad';type=frame(type);
  if(i===2&&type==='flieger')return 'rotorblatt';
@@ -83,7 +84,7 @@ const cube=new T.BoxGeometry(.34,.32,.34),tyre=new T.CylinderGeometry(.255,.255,
 const mats=parts.map((p,i)=>i&&new T.MeshStandardMaterial({color:p[2],emissive:i===8?'#ffe892':'#000000',metalness:.3,roughness:.55}));
 export function customCar(code,type='rover'){
  const stats=inspectPlan(code,type);if(!stats||stats.error)return null;
- const rotor=type==='helikopter';type=frame(type);
+ const rotor=type==='helikopter'||type==='rettung162';type=frame(type);
  if(stats.data)return decorate(freeModel(stats),rotor);
  const g=new T.Group();g.userData.factor=stats.speed;
  for(let i=0;i<252;i++){

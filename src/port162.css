@@ -1,0 +1,9 @@
+#desk162{width:min(480px,94vw);max-height:82dvh;overflow:auto;padding:24px;background:#102932;color:#f6fbf9;border:1px solid #497177;border-radius:20px;box-shadow:0 22px 64px #0007}
+#desk162::backdrop{background:#02131899}
+#desk162 small{color:#96eed2;letter-spacing:.13em;text-transform:uppercase}
+#desk162 h2{margin:8px 0 20px}#desk162 h3{font-size:16px;margin:16px 0 5px}
+#desk162 p{color:#c0d4dc;line-height:1.5}
+#desk162 button{padding:10px 14px;background:#1e4850;color:#edffff;border:1px solid #568080;border-radius:10px;margin:4px}
+#desk162 button:hover{background:#266765}#desk162 .exit{float:right}
+#desk162 article{font:21px/1.65 Georgia,serif;background:#fff3d9;color:#453b32;border-radius:6px 14px 14px 6px;padding:22px;border-left:6px solid #bb8548}
+#flight162:not([hidden]){position:fixed;top:15%;left:50%;transform:translateX(-50%);background:#122832ec;color:#9df5d7;z-index:10;padding:7px 12px;border-radius:13px;pointer-events:none;font-size:13px}

@@ -1,3 +1,4 @@
+import {jungleTree,tropical} from './jungle162.js';
 import * as T from 'three';
 import {zone} from './climate15.js';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -26,6 +27,12 @@ export function regionalModels(nodes){
  for(const n of nodes){
   if(n.type!=='baum'||n.map14)continue;
   const id=zone(n.x,n.z).id;
+  if((id===1||id===2)&&n.obj.position.y<2350){
+   const f=Math.sin(n.x*71.23+n.z*15.41)*1331.5,r=f-Math.floor(f);
+   const kind=r<.26?0:r<.64?1:r<.86?2:3;
+   const mesh=jungleTree(kind).clone();mesh.userData.nodeRef=n;
+   n.obj.clear().add(mesh);n.model=tropical[kind];n.tropical=true;
+  }
   if(id===3||id===4){n.obj.clear().add((crown??=tree(false)).clone());n.model='akazie'}
   if(id===7||id===8){n.obj.clear().add((dry??=tree(true)).clone());n.model='totholz'}
  }

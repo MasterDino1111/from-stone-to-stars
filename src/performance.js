@@ -1,3 +1,4 @@
+import {tropical,jungleTree} from './jungle162.js';
 import * as THREE from 'three';
 
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -189,9 +190,14 @@ export class FactoryBatches {
 // Vertex-coloured silhouettes. A whole belt of forest costs two draw calls.
 function canopies(scene,nodes){
  const groups=[];
- for(const model of ['kiefer','laubbaum','akazie']){
+ for(const model of ['kiefer','laubbaum','akazie',...tropical]){
   const trees=nodes.filter(n=>n.model===model);
   if(!trees.length)continue;
+  if(tropical.includes(model)){
+   const ref=jungleTree(tropical.indexOf(model));
+   const mesh=new THREE.InstancedMesh(ref.geometry.userData.lod,ref.material,trees.length);
+   mesh.visible=false;mesh.frustumCulled=false;scene.add(mesh);groups.push({trees,mesh});continue;
+  }
   const pine=model==='kiefer';
   const parts=[];
   function piece(geometry,x,y,z,tint){
@@ -228,7 +234,7 @@ function canopies(scene,nodes){
     n.obj.updateMatrix();matrix.copy(n.obj.matrix);
     if(n.obj.parent)matrix.premultiply(n.obj.parent.matrixWorld);
     // Sink progressively into the ground at the outer edge.
-    matrix.elements[13]-=5*n.obj.scale.y*THREE.MathUtils.smoothstep(d,2.45*r,3*r);
+    matrix.elements[13]-=(n.tropical?11:5)*n.obj.scale.y*THREE.MathUtils.smoothstep(d,2.45*r,3*r);
     mesh.setMatrixAt(i++,matrix);
    }
    mesh.count=i;mesh.visible=i>0;if(i)mesh.instanceMatrix.needsUpdate=true;

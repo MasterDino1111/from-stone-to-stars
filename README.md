@@ -1,4 +1,14 @@
-# Vom Stein zu den Sternen · v16.0.1
+# Vom Stein zu den Sternen · v16.2
+
+## Abflug
+
+Nach der Stromforschung erscheint im Baumenü die Gruppe Flughafen. Baue zwei Terminals mit mindestens 40 Metern Abstand. Beide benötigen im Umkreis von 24 Metern je drei gleich ausgerichtete Pistenstücke in einer geraden Reihe oder je einen Helikopterlandeplatz. Stelle das Fluggerät am Start bereit. Nimm am Terminal mit E einen Auftrag an, steige in Startnähe auf über fünf Meter und lande innerhalb von 25 Metern um das Ziel. Nach dem Aussteigen am Zielterminal abrechnen. Es gibt jeweils einen gemeinsamen Auftrag für die Gruppe. Die Abfertigung ist simuliert.
+
+Öffne mit F3 neben dem Fahrzeug den Rastereditor oder wechsle in den freien 3D-Entwurf. Ein Hangar erlaubt auch den Umbau für Stellplätze im Umkreis von 16 Metern. Eine Tankstelle mit eingelagertem Treibstoff versorgt Stellplätze bis 24 Meter.
+
+Das Bücherregal mit E öffnen. Mitgenommene Bücher erscheinen unter Umschalt + B → Bücher. Ausleihe und Lesezeichen gehören zur gemeinsamen Spielwelt. Auch die Kommode, Standuhr, der Kartentisch, das Lesepult und der Sessel sind benutzbar. Der Wecker gilt für die laufende Sitzung.
+
+Die Startorte in Regenwald- und Monsunklimazonen verwenden Kapokbäume, Feigenbäume, Palmen und Bananenstauden. Die Formen sind stilisiert.
 
 ## Schnee und Bergbau
 

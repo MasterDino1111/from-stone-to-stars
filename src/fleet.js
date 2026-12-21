@@ -1,6 +1,8 @@
+import {vehicles,aircraft} from './airfield162.js';
 import {combatModel} from './arsenal153.js';
 import * as T from 'three';
 export const fleet={
+ ...vehicles,
  panzer:['⛨','Panzer · Luchs',1.86,{stahl:14,motor:2,steuerung:1,platte:6},'#819570'],
  jet:['✈','Jet · Falke',6.5,{aluminium:10,titan:4,motor:2,steuerung:2,scheibe:2},'#68e3ff'],
  velo:['🚲','Fahrrad',1.75,{rohrteil:2,zahnrad:2,leder:1},'#5de8b5'],
@@ -12,7 +14,7 @@ export const fleet={
  flieger:['✈','Flugzeug',4.3,{rotorblatt:2,motor:2,segel:4,aluminium:5,steuerung:1},'#91bdfa'],
  raumgleiter:['🚀','Raumgleiter',5,{triebwerk:2,hitzeschild:3,titan:4},'#c9abff']
 };
-export const fly=k=>['jet','helikopter','flieger','raumgleiter'].includes(k);
+export const fly=k=>[...aircraft,'jet','helikopter','flieger','raumgleiter'].includes(k);
 export const pads=Object.fromEntries(Object.entries(fleet).map(([id,[icon,name,,cost]])=>[id,[icon,name,cost,
  'Mit E einsteigen und aussteigen. '+(fly(id)?'Leertaste steigt, Q sinkt. ':id==='taucherboot'?'Auf dem Wasser bauen. Q taucht, Leertaste steigt. ':'')+(id==='laster'?'Umschalt + E öffnet den Laderaum. ':'')+(id==='velo'?'Fährt mit Muskelkraft.':'Start mit Strom am Stellplatz oder 1 Treibstoff.'),
  {kind:id==='laster'?'storage':'station',vehicle:true,walk:true,water:id==='taucherboot'}]]));
@@ -45,15 +47,40 @@ export function chassis(id,box,bake){
    if(sub){b(color,-.72,.95,0,.77,.52,1.1);b(ink,-.68,1.32,0,.25,.61,.26);b(glass,-.56,1.61,0,.48,.18,.21);}
    if(air){
      b(color,-1.65,.84,0,1.7,.26,.36,-.23);b(color,-2.37,1.18,0,.43,.74,.18,.34);
-     if(id==='helikopter'){
+     if(id==='helikopter'||id==='rettung162'){
        b(ink,-.49,1.55,0,.15,1.58,.16);
        b(metal,-.49,2.38,0,4.52,.065,.19,0,'blade');
      }else{
        b(color,-.2,.66,0,.72,.14,4.7);b(metal,-2.21,1,0,.4,.11,1.5);
-       if(id==='flieger')b(ink,1.27,.64,0,.1,1.59,.12,0,'prop');
+       if(id==='flieger'||id==='doppel162')b(ink,1.27,.64,0,.1,1.59,.12,0,'prop');
        else for(const s of [-1,1])b('#79fff7',-1.25,.57,.38*s,.4,.24,.27);
      }
    }
+ }
+ if(id==='doppel162'){
+   b(color,-.18,1.72,0,.8,.12,4.94);
+   for(const z of [-1.8,-.66,.66,1.8])b(ink,-.11,1.18,z,.07,1.1,.07);
+ }
+ if(id==='cargo162'){
+  b(color,-.82,1,0,1.7,1.06,1.32);
+  for(const s of [-1,1]){b(ink,-.2,.43,1.45*s,1,.48,.44);b('#df7530',-.87,1.09,.675*s,1.61,.23,.06)}
+  g.scale.setScalar(1.42);
+ }
+ if(id==='rettung162')for(const s of [-1,1]){
+  b(color,-.68,1,.56*s,.96,.86,.19);b('#bf3030',-.66,1,.67*s,.47,.13,.035);b('#bf3030',-.66,1,.67*s,.13,.47,.035);
+ }
+ if(id==='bus162'){
+  b(color,-.54,1.94,0,3.36,.15,1.36);b(color,-1.58,.64,0,1.29,.53,1.19);
+  b(color,-2.13,1.31,0,.14,1.26,1.28);
+  for(const s of [-1,1])for(let i=0;i<5;i++){
+   b(glass,.73-i*.62,1.53,.63*s,.54,.64,.06);b(color,.73-i*.62,1,.63*s,.62,.43,.07);
+  }
+  g.scale.set(1.4,1.14,1.55);
+ }
+ if(id==='quad162'){b(ink,-.28,.84,0,.83,.15,.52);b(ink,.44,1.11,0,.1,.07,1.48);g.scale.set(.84,1,1)}
+ if(id==='schlepper162'){
+  b(metal,-1.78,.36,0,1.55,.12,.12);b(ink,-2.61,.44,0,1.51,.13,1.24);
+  for(const s of [-1,1]){wheel(-2.64,.62*s,.2);b(s>0?'#b25334':'#357f96',-2.6,.8,.29*s,1.28,.57,.52)}
  }
  if(id==='rover'){
    g.scale.set(1.58,1.19,1.44);

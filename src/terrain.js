@@ -1,3 +1,4 @@
+import {jungleTree} from './jungle162.js';
 import {fills,soilIndex} from './soil16.js';
 import {strata,canyonStart} from './canyon151.js';
 import {zone} from './climate15.js';
@@ -157,6 +158,18 @@ function scenery(chunk){
  const {x,z}=chunk.position;
  if(Math.hypot(x,z*1.08)<530)return;
  const zone=region(x,z),city=zone==='Ruinenstadt',jungle=zone==='Dschungel'||zone==='Wald',swamp=zone==='Moor';
+ if(zone==='Dschungel'){
+   const tree=jungleTree(hash(x,z)<.64?1:2),o=new THREE.Object3D();
+   const shapes=new THREE.InstancedMesh(tree.geometry.userData.lod,tree.material,32);
+   shapes.count=0;shapes.userData.shared162=true;
+   for(const s of sitesAt(x,z)){
+    o.position.set(s.dx,s.y-.06,s.dz);o.rotation.y=hash(x+s.i,z)*6.28;
+    o.scale.setScalar(.68+hash(z+s.i,x)*.68);o.updateMatrix();
+    s.first=shapes.count;shapes.setMatrixAt(shapes.count++,o.matrix);s.end=shapes.count;
+    (chunk.userData.sites??=[]).push(s);
+   }
+   chunk.add(shapes);chunk.userData.scenery=shapes;return;
+ }
  const geo=jungle||swamp||zone==='Savanne'||zone==='Wüste'||zone==='Schneegebirge'?new THREE.DodecahedronGeometry(.64,0):new THREE.BoxGeometry(1,1,1),mat=new THREE.MeshStandardMaterial({flatShading:true});
  const shapes=new THREE.InstancedMesh(geo,mat,256),o=new THREE.Object3D(),c=new THREE.Color();
  let count=0;
@@ -329,7 +342,7 @@ export function buildTerrain() {
   function recycle(chunk){
     const decoration=chunk.userData.scenery;
     if(decoration){
-      chunk.remove(decoration);decoration.geometry.dispose();decoration.material.dispose();
+      chunk.remove(decoration);if(!decoration.userData.shared162){decoration.geometry.dispose();decoration.material.dispose();}
       decoration.dispose();delete chunk.userData.scenery;delete chunk.userData.sites;
     }
     if(spare.length<12)spare.push(chunk);else chunk.geometry.dispose();

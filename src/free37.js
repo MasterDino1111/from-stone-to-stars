@@ -1,3 +1,4 @@
+import {airframe} from './airfield162.js';
 import * as T from 'three';
 import {ITEMS} from './data.js';
 const list=[
@@ -9,7 +10,7 @@ const cube=new T.BoxGeometry(),wheel=new T.CylinderGeometry(.5,.5,1,24).rotateX(
 const materials=list.map(([,,,color],i)=>new T.MeshStandardMaterial({color,metalness:.18,roughness:.54,transparent:i===5,opacity:i===5?.55:1}));
 const highlight=new T.MeshStandardMaterial({color:'#f7d14e',emissive:'#66410b'});
 export function starter(type){
- if(type==='schiene')type='rover';if(type==='helikopter')type='flieger';
+ type=airframe(type);
  const p=[[0,0,42,0,210,18,80,0,0,0],[1,-70,71,0,48,40,62,0,0,0],[2,65,65,0,42,30,60,0,0,0],[9,0,60,0,46,18,54,0,0,0]];
  for(const s of [-1,1]){
    if(type==='rover'||type==='flieger'){
@@ -24,7 +25,7 @@ export function starter(type){
 export const encodeFree=a=>'V37'+JSON.stringify(a);
 const rotation=p=>new T.Euler(...p.slice(7).map(v=>v*Math.PI/180));
 export function freeStats(code,type){
- if(type==='schiene')type='rover';if(type==='helikopter')type='flieger';
+ type=airframe(type);
  if(typeof code!=='string'||code.length>12000||!code.startsWith('V37'))return null;
  let data;try{data=JSON.parse(code.slice(3));}catch{return null;}
  if(!Array.isArray(data)||!data.length||data.length>96)return null;

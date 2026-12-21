@@ -250,7 +250,7 @@ export function buildModular(id, g) {
   } else if (id === 'regal') {
     add(g, wood, 0, 1, -.3, .96, 2, .06); for (const s of [-1, 1]) add(g, wood, s * .46, 1, -.18, .05, 2, .3);
     const C = ['#a0483a', '#3f6a8a', '#5a8a4a', '#c99a4a', '#6a4a8a'];
-    for (let r = 0; r < 4; r++) { add(g, wood, 0, .1 + r * .5, -.18, .9, .04, .3); for (let i = 0; i < 9; i++) add(g, C[(i + r * 2) % 5], -.38 + i * .095, .26 + r * .5, -.18, .07, .28 - (i % 3) * .03, .22); }
+    for (let r = 0; r < 4; r++) { add(g, wood, 0, .1 + r * .5, -.18, .9, .04, .3); for (let i = 0; i < 9; i++) add(g, C[(i + r * 2) % 5], -.38 + i * .095, .26 + r * .5, -.18, .07, .28 - (i % 3) * .03, .22, r===2&&i%2===0?{name:"book162_"+i/2}:{}); }
   } else if (id === 'teppich') {
     add(g, '#a8423a', 0, .02, 0, .92, .02, .92); add(g, '#e8c060', 0, .03, 0, .7, .02, .7); add(g, '#2f5f7a', 0, .04, 0, .44, .02, .44);
   } else if (id === 'topfpflanze') {

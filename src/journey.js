@@ -3,7 +3,7 @@ import {trailer} from './scenery36.js';
 import {chassis,fleet,spin,fly} from './fleet.js';
 import {drivePower,mount} from './projects.js';
 import {rig} from './rig.js';
-import {customCar} from './garage.js';
+import {customCar,supported} from './garage.js';
 import {box,bake} from './workshop.js';
 import {height} from './terrain.js';
 import {DIRS} from './data.js';
@@ -179,7 +179,7 @@ export function expedition(scene,world,state){
      p.garage=b;p.alt=0;
      b.obj.getObjectByName('parked').visible=false;
      if(!cars.has(b.type)){const model=carModel(b.type);cars.set(b.type,model);scene.add(model);}
-     p.design=['rover','flieger','helikopter'].includes(b.type)?state.journey.designs?.[b.id]:null;
+     p.design=supported.includes(b.type)?state.journey.designs?.[b.id]:null;
      active=p.design&&customCar(p.design,b.type);
      if(active){scene.add(active);p.factor=active.userData.factor;}
      else active=cars.get(b.type);
