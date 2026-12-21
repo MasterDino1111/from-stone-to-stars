@@ -79,7 +79,7 @@ export class World {
     for(let i=Math.floor((cx-r)/16);i<=Math.floor((cx+r)/16);i++)
       for(let j=Math.floor((cz-r)/16);j<=Math.floor((cz+r)/16);j++){
         const list=this.resourceCells.get(key(i,j));
-        if(list)for(const n of list)if(n.type===type&&!n.covered70&&n.amount>0&&(n.x+.5-cx)**2+(n.z+.5-cz)**2<=r*r)found.push(n);
+        if(list)for(const n of list)if(n.type===type&&!n.map14&&!n.covered70&&n.amount>0&&(n.x+.5-cx)**2+(n.z+.5-cz)**2<=r*r)found.push(n);
       }
     return found;
   }
@@ -230,7 +230,7 @@ export class World {
         if(lower||(!def.block&&stack.length)||(def.kind==='floor'&&this.floors.has(k)))return 'Feld ist belegt';
         if(((def.block||def.stairs!=null)&&this.slabs.has(k))||((def.hollow||def.size>1)&&(this.slabs.has(k)||this.roofs.has(k))))return 'Zu wenig Platz nach oben';
       }
-      if (this.nodeTiles.has(key(tx, tz))) return 'Hier steht ein Baum, Fels oder Erz';
+      if (this.nodeTiles.has(key(tx, tz))&&!this.nodeTiles.get(key(tx,tz)).map14) return 'Hier steht ein Baum, Fels oder Erz';
       if (isWater(cx, cz) && !this.deckAt(cx, cz)) water++;
     }
     if (def.water && water === 0) return 'Muss am Fluss stehen';

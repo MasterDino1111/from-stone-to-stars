@@ -1,6 +1,12 @@
-# Vom Stein zu den Sternen · v13.0
+# Vom Stein zu den Sternen · v14.0
 
 ## Erde
+
+Neue Welten beginnen ohne vorgebaute Siedlungen, Strassen und Ruinen. Über die Höhenanzeige oder Umschalt + G kannst du am Startort selbst ein Lager mit Kapsel und Feuer aufstellen. Eigene Bauten bleiben erhalten. Alte Inselaufgaben rund um das Bergdorf und die Ruinen sind in neuen Erdwelten nicht verfügbar.
+
+Unter Grafik lässt sich die Fernsicht bei klarem Wetter von 10 bis 200 km einstellen. Erdkrümmung, Gelände und Regen verkürzen die tatsächliche Sicht. Weiter entfernt sinkt der Detailgrad. OpenFreeMap liefert in der Nähe zusätzliche Gewässer, Bodenbedeckung und Gipfelnamen. Die Anfragen übermitteln die Kacheln der Region. Moderne Höhen- und Gewässerdaten können menschliche Eingriffe enthalten. Die ursprüngliche Wildnis ist eine Annäherung.
+
+Das Auge neben jedem Passwortfeld zeigt die Eingabe einzeln an und verdeckt sie beim erneuten Antippen oder Verlassen des Formulars.
 
 Wähle im Atlas einen Punkt, gib Dezimalgrade wie `46.948, 7.4474` ein oder füge einen langen Google-Maps- oder Google-Earth-Link mit Koordinaten ein. Kurzlinks werden nicht aufgelöst. Die Auswahl legt den Ursprung einer Spielwelt fest. Zum Testen eines anderen Ortes einen freien Speicherplatz wählen. Eine neue Welt auf einem belegten Platz ersetzt beim nächsten Speichern den bisherigen Stand. Einladungslinks für den Koop enthalten den Startort.
 
@@ -12,7 +18,7 @@ Wähle im Atlas einen Punkt, gib Dezimalgrade wie `46.948, 7.4474` ein oder füg
 
 Die Übersicht verwendet GMT SRTM15+ mit 30 Bogenminuten Raster. Die Erkundung lädt Mapzen Terrarium-Höhenkacheln von AWS nach. Anfragen enthalten die Kachelkoordinaten der Region. Der Punktabstand der Kacheln ist nicht die Messgenauigkeit. Bei fehlenden Daten und jenseits von etwa 85° Breite bleibt das grobe Relief. Die Schweizer Beispielregion bringt zwei Kacheln mit. Datenquellen und Attribution stehen in [terrain-sources.txt](public/terrain-sources.txt).
 
-Lokale Koordinaten sind Meter, die geographische Position folgt einer Kugelprojektion vom Startort. Die bestehende Simulation begrenzt eine Welt auf knapp 1000 km pro Richtung ab dem Ursprung. Für grössere Sprünge einen neuen Startort wählen. Es gibt keine durchgehende Erdumrundung. Städte, Gewässer, Pflanzen, Jahreszeiten und Ressourcen sind Spielinhalte. Der Höhleneingang der früheren Insel ist deaktiviert.
+Lokale Koordinaten sind Meter, die geographische Position folgt einer Kugelprojektion vom Startort. Die bestehende Simulation begrenzt eine Welt auf knapp 1000 km pro Richtung ab dem Ursprung. Für grössere Sprünge einen neuen Startort wählen. Es gibt keine durchgehende Erdumrundung. Pflanzen, Jahreszeiten und Ressourcen sind Spielinhalte. Der Höhleneingang der früheren Insel ist deaktiviert.
 
 ## Das lebendige Universum
 

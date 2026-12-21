@@ -28,7 +28,7 @@ export function sample(data,w,h,x,y,loop=false){
  return (data[a+l]*(1-u)+data[a+r]*u)*(1-v)+(data[b+l]*(1-u)+data[b+r]*u)*v;
 }
 export const snowline=lat=>Math.max(0,5150-53*Math.abs(lat)-Math.max(0,Math.abs(lat)-46)*63);
-export const earth={origin:null,tiles:new Map(),revision:0};
+export const earth={origin:null,tiles:new Map(),revision:0,farTiles:new Map(),farRevision:0};
 export function local(x,z){return point(earth.origin,x-1.5,z-5.5)}
 export function level(lat){return Math.max(9,Math.round(13+Math.log2(Math.cos(lat*rad)/.7)))}
 const id=(z,x,y)=>z+'/'+((x%2**z+2**z)%2**z)+'/'+y;
@@ -51,18 +51,19 @@ async function png(url,localFile){
 export async function overview(){
  earth.base=await png('/relief13.txt',true);
 }
-async function load(k){
- if(earth.tiles.has(k)){
-  const t=earth.tiles.get(k);earth.tiles.delete(k);earth.tiles.set(k,t);return;
+async function load(k,far=false){
+ const tiles=far?earth.farTiles:earth.tiles;
+ if(tiles.has(k)){
+  const t=tiles.get(k);tiles.delete(k);tiles.set(k,t);return;
  }
  if(requests.has(k))return requests.get(k);
  if(failed.get(k)>Date.now())return;
  const here={'12/2135/1457':'alps12','10/533/364':'alps10'}[k];
  const promise=png(here?'/'+here+'.txt':'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/'+k+'.png',!!here).then(data=>{
   if(data.length!==65536)throw Error('Kachelformat');
-  earth.tiles.set(k,data);
-  if(earth.tiles.size>64)earth.tiles.delete(earth.tiles.keys().next().value);
-  earth.revision++;
+  tiles.set(k,data);
+  if(tiles.size>(far?42:64))tiles.delete(tiles.keys().next().value);
+  if(!far)earth.revision++;
  }).catch(()=>{failed.set(k,Date.now()+45000)}).finally(()=>requests.delete(k));
  requests.set(k,promise);return promise;
 }
@@ -74,18 +75,33 @@ export async function stream(lat,lon){
   const n=2**z,x=Math.floor(u*n-.5),y=Math.floor(v*n-.5);
   for(let i=x;i<=x+1;i++)for(let j=y;j<=y+1;j++)if(j>=0&&j<n)keys.push(id(z,i,j));
  }
- await Promise.all(keys.map(load));
+ await Promise.all(keys.map(k=>load(k)));
 }
-export function relief(lat,lon,detail=true){
+// Load the two coarser DEM levels independently of the simulation's height cache.
+export async function panorama(lat,lon){
+ if(Math.abs(lat)>85.0511)return;
+ const [u,v]=mercator(lat,lon);
+ const keys=new Set();
+ for(const z of [level(lat)-7,level(lat)-5]){
+  const n=2**z,x=Math.floor(u*n),y=Math.floor(v*n);
+  for(let i=x-1;i<=x+1;i++)for(let j=y-1;j<=y+1;j++)if(j>=0&&j<n)keys.add(id(z,i,j));
+ }
+ async function next(){
+  while(keys.size){const k=keys.values().next().value;keys.delete(k);await load(k,true)}
+ }
+ await Promise.all([next(),next(),next(),next()]);earth.farRevision++;
+}
+export function relief(lat,lon,detail=true,far=false){
  let h=sample(earth.base,720,360,(wrap(lon)+180)*2-.5,(90-lat)*2-.5,true);
  if(!detail||Math.abs(lat)>85.0511)return h;
  const [u,v]=mercator(lat,lon),zoom=level(lat);
- for(let z=zoom-3;z<=zoom;z++){
-  const n=2**z,x=u*n,y=v*n,i=Math.floor(x),j=Math.floor(y),data=earth.tiles.get(id(z,i,j));
+ for(let z=zoom-(far?7:3);z<=zoom;z++){
+  const tiles=z<zoom-3?earth.farTiles:earth.tiles;
+  const n=2**z,x=u*n,y=v*n,i=Math.floor(x),j=Math.floor(y),data=tiles.get(id(z,i,j));
   if(!data)continue;
   const px=(x-i)*256-.5,py=(y-j)*256-.5;
-  const gap=Math.min(earth.tiles.has(id(z,i-1,j))?256:px,earth.tiles.has(id(z,i+1,j))?256:255-px,
-   earth.tiles.has(id(z,i,j-1))?256:py,earth.tiles.has(id(z,i,j+1))?256:255-py);
+  const gap=Math.min(tiles.has(id(z,i-1,j))?256:px,tiles.has(id(z,i+1,j))?256:255-px,
+   tiles.has(id(z,i,j-1))?256:py,tiles.has(id(z,i,j+1))?256:255-py);
   const f=Math.max(0,Math.min(1,gap/32));
   h+=(sample(data,256,256,px,py)-h)*f*f*(3-2*f);
  }

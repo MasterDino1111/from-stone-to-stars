@@ -1,10 +1,12 @@
+import './password14.js';
 import {earth,coordinates,overview,relief,stream,wrap,quality,point} from './geo13.js';
 import {initCloud,loadGame,activeSlot,listSlots,useSlot} from './save.js';
 import './earth13.css';
+import {vectors,buildMap} from './map14.js';
 const spots=[['Matterhorn · Tal',45.975,7.683],['Gipfel',45.9763,7.6586],['Bern',46.948,7.4474],['Zürich',47.3769,8.5417],['Jungfraujoch',46.5475,7.985],['Everest',27.9881,86.925],['Fuji',35.3606,138.7274],['Grand Canyon',36.06,-112.14],['Kapstadt',-33.92,18.42],['Rio',-22.91,-43.17],['Sydney',-33.86,151.21]];
 const root=document.createElement('div');
 root.id='atlas13';document.body.append(root);
-root.innerHTML=`<section><div class="atlasMap"><header>VOM STEIN ZU DEN STERNEN　 /　 13.0</header>
+root.innerHTML=`<section><div class="atlasMap"><header>VOM STEIN ZU DEN STERNEN　 /　 14.0</header>
 <canvas width="900" height="450" aria-label="Weltkarte, Startpunkt antippen"></canvas>
 <div class="tools"><button id="out13" aria-label="Verkleinern">−</button><button id="all13">Welt</button><button id="in13" aria-label="Vergrössern">+</button><span></span></div>
 <small>Karte antippen · Ziehen zum Verschieben · Rad zum Zoomen</small></div>
@@ -13,7 +15,7 @@ root.innerHTML=`<section><div class="atlasMap"><header>VOM STEIN ZU DEN STERNEN�
 <nav></nav><div class="links"><a target="_blank" rel="noreferrer">Google Maps ↗</a>　<a target="_blank" rel="noreferrer">Google Earth ↗</a></div>
 <output>Relief wird geladen …</output><button disabled id="go13">Hier starten →</button>
 <button id="resume13" hidden></button><div id="slot13"></div>
-<small>Höhen · <a href="/terrain-sources.txt" target="_blank">Mapzen / GMT SRTM15+ · Quellen</a></small></aside></section>`;
+<small>Kartendaten · OpenFreeMap © OpenMapTiles · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a><br>Höhen · <a href="/terrain-sources.txt" target="_blank">Mapzen / GMT SRTM15+ · Quellen</a></small></aside></section>`;
 const q=s=>root.querySelector(s),out=q('output'),go=q('#go13'),input=q('input'),map=q('canvas'),ctx=map.getContext('2d');
 let selected=spots[0].slice(1),center=[0,0],zoom=1,ready=false,working=false;
 function draw(){
@@ -89,8 +91,11 @@ async function start(pos,save){
  try{
   clearTimeout(timer);earth.origin=pos;
   const current=save?.player?point(pos,save.player[0]-1.5,save.player[1]-5.5):pos;
+  const tiles=vectors(...current);
   await stream(...pos);
   if(save?.player&&Math.hypot(...save.player)>750)await stream(...current);
+  out.textContent='Wälder, Fels und Gewässer werden geladen …';
+  try{earth.detail=await buildMap(await tiles,save?.player?.[0]??1.5,save?.player?.[1]??5.5)}catch(err){console.warn(err)}
   earth.saved=save;out.textContent=quality(...current)+' · Welt wird aufgebaut …';
   await new Promise(r=>setTimeout(r,30));await import('./main.js');root.remove();
  }catch(err){console.error(err);out.textContent='Start fehlgeschlagen. Bitte neu laden.';root.classList.remove('busy');working=false}

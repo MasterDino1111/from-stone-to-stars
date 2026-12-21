@@ -1,3 +1,4 @@
+import {drape} from './map14.js';
 import {earth,ground13,snowline} from './geo13.js';
 import {cell,relief} from './mountain.js';
 import * as THREE from 'three';
@@ -247,6 +248,7 @@ export function buildTerrain() {
       diffuseColor.rgb*=1.-wet120*.22;
       float mask50=clamp((diffuseColor.g-.05)*7.,0.,1.);
       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.77,.86,.95),mask50*cover50*.91);`);
+    drape(sh);
   };
   function paint(chunk,from=0,to=span+1){
    const g=chunk.geometry,p=g.attributes.position,col=g.attributes.color;

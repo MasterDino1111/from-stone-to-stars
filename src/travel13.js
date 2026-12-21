@@ -1,53 +1,12 @@
 import * as T from 'three';
-import {earth,local,stream,quality,relief,snowline} from './geo13.js';
-export function landscape(scene,terrain){
- const n=144,g=new T.PlaneGeometry(1,1,n,n).rotateX(-Math.PI/2);
- const p=g.attributes.position,c=new T.BufferAttribute(new Float32Array(p.count*3),3);
- g.setAttribute('color',c);
- const m=new T.Mesh(g,new T.MeshLambertMaterial({vertexColors:true,flatShading:true}));
- m.name='Erdhorizont';scene.add(m);
- const ocean=new T.Mesh(new T.PlaneGeometry(40000,40000).rotateX(-Math.PI/2),new T.MeshLambertMaterial({color:'#256078'}));
- scene.add(ocean);
- let ax=Infinity,az=Infinity,bx=Infinity,bz=Infinity,busy=false,rev=-1;
-
- const col=new T.Color(),granite=new T.Color('#646675'),line=snowline(earth.origin[0]);
- const distances=Array.from({length:n+1},(_,i)=>{
-  const u=Math.abs(i-n/2);
-  return Math.sign(i-n/2)*(u*10+15500*(u/72)**4);
- });
- return (pos,visible)=>{
-  m.visible=ocean.visible=visible;if(!visible)return;
-  if(!busy&&Math.hypot(pos.x-bx,pos.z-bz)>420){
-   bx=pos.x;bz=pos.z;busy=true;
-   stream(...local(bx,bz)).finally(()=>busy=false);
-  }
-  if(Math.hypot(pos.x-ax,pos.z-az)<60&&rev===earth.revision)return;
-  if(rev>=0&&rev!==earth.revision)terrain.refresh(pos.x-220,pos.z-220,pos.x+220,pos.z+220);
-  rev=earth.revision;ax=pos.x;az=pos.z;
-  ocean.position.set(ax,-.28,az);
-  for(let j=0,k=0;j<=n;j++)for(let i=0;i<=n;i++,k++){
-   const x=ax+distances[i],z=az+distances[j],d=Math.hypot(x-ax,z-az);
-   const h=relief(...local(x,z));
-   p.setXYZ(k,x,h-(d<70?18:1.3)-d*d/12742000,z);
-   col.set(h>line?'#edf7ff':h>line-750?'#898786':h<1?'#bcae91':'#688957');
-   c.setXYZ(k,col.r,col.g,col.b);
-  }
-  p.needsUpdate=c.needsUpdate=true;g.computeVertexNormals();g.computeBoundingSphere();
-  const normals=g.attributes.normal;
-  for(let i=0;i<p.count;i++){
-   const steep=1-normals.getY(i);
-   if(p.getY(i)<line-750||steep<.08)continue;
-   col.fromBufferAttribute(c,i).lerp(granite,Math.min(.97,(steep-.08)*2.9));
-   c.setXYZ(i,col.r,col.g,col.b);
-  }
- };
-}
-export function gear(p,scene,height,allowed,toast){
+import {freshwater} from './map14.js';
+import {earth,local,quality,snowline} from './geo13.js';
+export function gear(p,scene,height,allowed,toast,hasCamp,deploy){
  const button=document.createElement('button'),dialog=document.createElement('dialog');
  button.id='travel13';button.hidden=true;dialog.id='kit13';
  document.body.append(button,dialog);
  const names=['Zu Fuss','Ski','Schlitten','Schneeschuhe','Paddelboot'];
- let mode=height(p.pos.x,p.pos.z)<.05?4:0,speed=0,angle=0,last=0;
+ let mode=height(p.pos.x,p.pos.z)<.05||freshwater(p.pos.x,p.pos.z)?4:0,speed=0,angle=0,last=0;
  const group=new T.Group();scene.add(group);group.visible=false;
  const kits=names.map(()=>new T.Group());group.add(...kits);
  function part(i,x,y,z,l,h,w,color,tilt=0){
@@ -76,14 +35,38 @@ export function gear(p,scene,height,allowed,toast){
   if(!allowed())return;
   const loc=local(p.pos.x,p.pos.z);
   dialog.innerHTML='<h2>Unterwegs</h2><p>'+loc.map(v=>v.toFixed(5)).join(', ')+' · '+quality(...loc)+'</p><p>Mit WASD oder dem Stick anschieben und lenken. Loslassen zum Bremsen. Ski und Schlitten gleiten bergab schneller. Schneeschuhe helfen bergauf.</p>';
+  const area=earth.detail;
+  if(area){
+   const status=document.createElement('p');
+   status.textContent=area.covers+' Naturflächen · '+area.water+' Gewässerabschnitte';
+   dialog.append(status);
+   const nearby=area.names.map(q=>({...q,d:Math.hypot(q.x-p.pos.x,q.z-p.pos.z)})).sort((a,b)=>a.d-b.d).slice(0,6);
+   if(nearby.length){
+    const labels=document.createElement('details'),head=document.createElement('summary');
+    head.textContent='Gipfel und Gewässer · '+nearby[0].name;labels.append(head);
+    for(const q of nearby){
+     const line=document.createElement('div');
+     const dir=Math.round(Math.atan2(q.x-p.pos.x,p.pos.z-q.z)*4/Math.PI);
+     line.textContent=q.name+' · '+Math.round(q.d)+' m '+['N','NO','O','SO','S','SW','W','NW'][(dir+8)%8];labels.append(line);
+    }
+    dialog.append(labels);
+   }
+  }else dialog.append('Lokale Kartendetails nicht verfügbar.');
   names.forEach((label,i)=>{
    const b=document.createElement('button');b.textContent=(mode===i?'✓ ':'')+label;
    b.onclick=()=>{
-    if(i===4&&height(p.pos.x,p.pos.z)>.05){toast('Zum Paddeln zuerst ins Wasser gehen.');return}
+    if(i===4&&height(p.pos.x,p.pos.z)>.05&&!freshwater(p.pos.x,p.pos.z)){toast('Zum Paddeln zuerst ins Wasser gehen.');return}
     mode=i;speed=0;last=0;dialog.close();
    };dialog.append(b);
   });
+  if(!hasCamp()){
+   const deployButton=document.createElement('button');deployButton.textContent='Lager mit Feuer und Kapsel am Startort aufstellen';
+   deployButton.onclick=()=>{dialog.close();deploy()};dialog.append(deployButton);
+  }
   const b=document.createElement('button');b.textContent='Schliessen';b.onclick=()=>dialog.close();dialog.append(b);
+  const attr=document.createElement('p');
+  attr.innerHTML='<a target="_blank" rel="noreferrer" href="https://openfreemap.org/">OpenFreeMap</a> © <a target="_blank" rel="noreferrer" href="https://openmaptiles.org/">OpenMapTiles</a> · Daten <a target="_blank" rel="noreferrer" href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>';
+  dialog.append(attr);
   const a=document.createElement('a');a.href='https://www.google.com/maps/search/?api=1&query='+loc.join(',');a.target='_blank';a.rel='noreferrer';a.textContent='Auf Google Maps ansehen ↗';dialog.append(document.createElement('br'),a);dialog.showModal();
  };
  addEventListener('keydown',e=>{
@@ -96,7 +79,7 @@ export function gear(p,scene,height,allowed,toast){
    if(on&&performance.now()>last){last=performance.now()+250;button.textContent=names[mode]+' ▾ · '+Math.round(p.pos.y)+' m';button.title='Ausrüstung (Shift + G) · '+Math.round(speed*3.6)+' km/h'}
   },
   move(dt,x,z,yaw,valid){
-   const h=height(p.pos.x,p.pos.z),water=h<.05;
+   const h=height(p.pos.x,p.pos.z),water=h<.05||freshwater(p.pos.x,p.pos.z);
    this.float=valid&&mode===4&&water;
    if(!valid||!mode||dialog.open||water!==(mode===4)){this.active=false;speed=0;return 0}
    this.active=true;

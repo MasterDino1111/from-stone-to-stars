@@ -1,5 +1,7 @@
 # Changelog
 
+- v14.0 – Unberührte Erde mit optionalem Lager, natürlichen Kartendetails, gekrümmtem Horizont und einstellbarer Fernsicht bis 200 km. Passwortanzeige für Spielkonten und E-Mail-Anmeldung.
+
 - v13.0 – Erde. Weltkarte und Start per Koordinaten, reales Höhenraster, Fernsicht, Ski, Schlitten, Schneeschuhe, Paddelboot, Forschungsfilter, Voraussetzungen und Waffenschmiede mit vier Jagdwaffen.
 
 - v12.3 – Freunde auf der Karte

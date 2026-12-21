@@ -26,3 +26,8 @@ Overview, polar regions and coarse fallback
 SRTM15+ Earth Relief v2.7, Tozer et al. (2019), https://doi.org/10.1029/2019EA000658
 GMT earth_relief_30m_p.grd, 30 arc minutes, rounded to 16 m for storage.
 https://oceania.generic-mapping-tools.org/server/earth/earth_relief/
+
+Natural map features
+OpenFreeMap https://openfreemap.org/
+OpenMapTiles https://openmaptiles.org/
+Data © OpenStreetMap contributors, ODbL https://www.openstreetmap.org/copyright

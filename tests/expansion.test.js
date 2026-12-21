@@ -60,6 +60,8 @@ test('dynamic resolution uses sustained frame times and respects the set maximum
 });
 test('village, volcano and laboratory unlock in sequence with reachable door',()=>{
  const w=make(),s={},j=expedition(w.scene,w,{journey:s});
+ assert.equal(j.blocked(109,-3.3),false); // No invisible door on the Earth surface.
+ j.update({pos:new T.Vector3(109,0,-3.3)},"cave",0,0);
  assert.ok(j.blocked(109,-3.3));
  assert.ok(resolveJourney(s,'dorf',0,{}).error);
  assert.ok(resolveJourney(s,'archiv',0,{}).error);

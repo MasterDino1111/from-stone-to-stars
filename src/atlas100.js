@@ -1,5 +1,6 @@
 import { height, region, inIsland, islandCover } from './terrain.js';
-import { doors } from './mountain.js';
+import {earth,snowline} from './geo13.js';
+import {drawNatural} from './map14.js';
 import './atlas100.css';
 
 const palette={Wüste:[224,179,109],Dschungel:[44,123,87],Moor:[110,133,79],Schneegebirge:[156,171,180],Vulkan:[115,77,72],Ruinenstadt:[157,143,123]};
@@ -9,14 +10,8 @@ function colour(x,z,h){
    return [46-28*depth,156-88*depth,167-67*depth];
  }
  if(h<.36)return [236,211,151];
- const area=region(x,z);
- if(area!=='Heimat')return area==='Schneegebirge'&&h>9?[226,240,243]:palette[area];
- if((x-37)**2+(z-84)**2<196)return [121,82,72];
- if(h>5.2&&z< -42)return [224,238,244];
- const cover=islandCover(x,z);
- if(cover==='sand')return [218,178,111];
- if(cover==='forest')return [53,128,86];
- return h>4?[145,149,132]:[114,163,98];
+ const line=snowline(earth.origin?.[0]||0);
+ return h>line?[226,240,243]:h>line-700?[145,149,132]:[114,163,98];
 }
 export function atlas100(world,player,items,capsule,nav,current,friends=()=>[]){
  const dialog=document.createElement('dialog');dialog.id='atlas100';
@@ -34,7 +29,7 @@ export function atlas100(world,player,items,capsule,nav,current,friends=()=>[]){
      const t=f.name+(out?' ('+Math.round(Math.hypot(f.x-pos.x,f.z-pos.z))+' m)':'');lg.lineWidth=4;lg.strokeStyle='#123039';lg.strokeText(t,a,b-13);lg.fillStyle='#fff';lg.fillText(t,a,b-13);}
    const a=u(pos.x),b=v(pos.z);lg.beginPath();lg.arc(a,b,7,0,7);lg.fillStyle='#53fff0';lg.fill();lg.lineWidth=2;lg.strokeStyle='#122c38';lg.stroke();}
  const liveTimer=setInterval(()=>{if(!dialog.isConnected)return clearInterval(liveTimer);drawLive();},250);
- const pins=[{...capsule,name:'Kapsel'},{x:-89,z:-24,name:'Bergdorf'},{x:37,z:84,name:'Vulkan'},{x:-48,z:80,name:'Felspass'},{x:0,z:-64,name:'Nordgipfel'},{x:-50,z:44,name:'Waldsee'},...doors.map((p,i)=>({...p,name:'Stollen '+(i+1)}))];
+ const pins=[{x:1.5,z:5.5,name:'Startort'},...(earth.detail?.names||[])];
  let x=pos.x,z=pos.z,span=270,target=current,frame,drag,labels=[];
  const dist=p=>Math.hypot(p.x-pos.x,p.z-pos.z);
  const scale=()=>Math.min(canvas.clientWidth,canvas.clientHeight)/span;
@@ -66,7 +61,7 @@ export function atlas100(world,player,items,capsule,nav,current,friends=()=>[]){
        if(performance.now()>until){j++;break;}
      }
      if(j<H){frame=requestAnimationFrame(paint);return;}
-     ctx.putImageData(img,0,0);g.drawImage(bg,0,0,w,h);overlay();drawLive();
+     ctx.putImageData(img,0,0);g.drawImage(bg,0,0,w,h);drawNatural(g,u,v,s);overlay();drawLive();
    }
    function dot(p,r,c){
      g.beginPath();g.arc(u(p.x),v(p.z),r,0,Math.PI*2);g.fillStyle=c;g.fill();g.strokeStyle='#122c38';g.lineWidth=2;g.stroke();
@@ -88,7 +83,7 @@ export function atlas100(world,player,items,capsule,nav,current,friends=()=>[]){
          const r=b.def.size||1,road=b.type==='strasse';
          square(b.x+r/2,b.z+r/2,Math.max(2,s*(road?3:r)),road?'#495360':b.broken?'#ff5642':'#f9bb60');
        }
-     }else for(const n of world.nodes)if(n.type===mode&&n.amount>0)square(n.x+.5,n.z+.5,Math.max(3,s*.8),mode==='baum'?'#104334':'#ffda68');
+     }else for(const n of world.nodes)if(!n.map14&&n.type===mode&&n.amount>0)square(n.x+.5,n.z+.5,Math.max(3,s*.8),mode==='baum'?'#104334':'#ffda68');
      if(target){
        g.setLineDash([6,6]);g.strokeStyle='white';g.lineWidth=2;g.beginPath();g.moveTo(u(pos.x),v(pos.z));g.lineTo(u(target.x),v(target.z));g.stroke();g.setLineDash([]);
      }
@@ -99,7 +94,7 @@ export function atlas100(world,player,items,capsule,nav,current,friends=()=>[]){
        labels.push({a,b,p});g.strokeStyle='#123039';g.strokeText(p.name,a,b);g.fillStyle='white';g.fillText(p.name,a,b);
      }
      if(!mode){
-       for(const p of pins){label(p);dot(p,5,'#ffcc6c');}
+       for(const p of pins){if(!Number.isFinite(p.x))continue;label(p);dot(p,5,'#ffcc6c');}
        for(let i=Math.floor((x-w/s/2)/192);i<=(x+w/s/2)/192;i++)for(let j=Math.floor((z-h/s/2)/192);j<=(z+h/s/2)/192;j++){
          const a=i*192+96,b=j*192+96,name=region(a,b);
          if(name!=='Heimat'&&height(a,b)>.05)label({x:a,z:b,name});

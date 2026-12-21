@@ -36,7 +36,9 @@ import {dressingRoom} from './dressing.js';
 import {catalog,unlockTech} from './catalog.js';
 import {weapons,available,forge,checkForge} from './forge13.js';
 import {earth,snowline} from './geo13.js';
-import {landscape,gear} from './travel13.js';
+import {barren,freshwater} from './map14.js';
+import {gear} from './travel13.js';
+import {landscape,limit,range14} from './horizon14.js';
 import {baseHeight} from './terrain.js';
 import {pockets} from './team.js';
 import {faucet,protectedTile} from './home.js';
@@ -80,7 +82,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { ITEMS, BUILDINGS, RESEARCH, RESEARCH_NAMES, GOAL_COPPER, DIRS, NODE_ITEM, NODE_NAME, CAPSULE_NEED } from './data.js';
 import { buildProcModels } from './procmodels.js';
 import { enhanceModels, ITEM_ICONS, BUILD_GROUPS, BUILD_ICONS } from './visuals.js';
-import { createRuins } from './exploration.js';
+
 import { Villagers } from './villagers.js';
 import { RepairSigns } from './repair.js';
 import { houseWallAt, insideHouse, setWindowGlow, houseGround } from './houses.js';
@@ -197,7 +199,7 @@ const state = { journey:{}, inv: { rohoel:0,treibstoff:0,fleisch: 0, braten: 0, 
   won: false, goals: [], story: [], team: { i: 0, base: null }, moon: null, capsule: { bronze: 0, glas: 0, kupfer: 0 }, capsuleFixed: false, launched: false, hungry: false, ruinRecovered: false };
 const dedicated37=globalThis.__vszsDedicated===true;
 const coop = new Coop(),bags=pockets(),market36=exchange();let guestBag={},remote36={};
-const SET0 = { adaptive:true, name: '', vol: 0.8, music: 0.5, shadows: true, suit: 'weiss', visor: 'blau', patch: 'ch', pet: 'fuchs', quality: 'mittel', res: 1, shadowQ: 'mittel', grass: 0.6, view: 1, fov: 50, sens: 1, invertY: false, fps: false, shake: true, ui: 1, hints: true, map: true, effects: 1, selfEcho: true, sprintToggle: false, hunger: true, enemies: 'normal', intro: '' };
+const SET0 = { horizon:200, adaptive:true, name: '', vol: 0.8, music: 0.5, shadows: true, suit: 'weiss', visor: 'blau', patch: 'ch', pet: 'fuchs', quality: 'mittel', res: 1, shadowQ: 'mittel', grass: 0.6, view: 1, fov: 50, sens: 1, invertY: false, fps: false, shake: true, ui: 1, hints: true, map: true, effects: 1, selfEcho: true, sprintToggle: false, hunger: true, enemies: 'normal', intro: '' };
 const settings = (() => { try { return { ...SET0, ...JSON.parse(localStorage.getItem('vszs-settings') || '{}') }; } catch (e) { return { ...SET0 }; } })();
 if (!settings.name) settings.name = 'Astronaut ' + (10 + Math.floor(Math.random() * 90));
 let world, player, ruins, dirty = false;
@@ -231,7 +233,7 @@ function treeFall(n, axis) {
   };
 }
 function nodeCollider(n, on) {
-  if (!physics) return;
+  if (!physics||n.map14) return;
   const k = 'n' + n.idx, cx = n.x + .5, cz = n.z + .5, gy = height(cx, cz);
   if (!on) { physics.removeStatic(k); return; }
   if (n.type === 'baum') physics.addStatic(k, cx, gy + 0.6, cz, 0.22, 0.6, 0.22); else physics.addStatic(k, cx, gy + 0.25, cz, 0.55 * n.baseScale / 0.62, 0.35, 0.55 * n.baseScale / 0.62);
@@ -245,8 +247,13 @@ function genWorld() {
   const free = (x, z) => oldIsland(x + 0.5, z + 0.5) && legacyHeight(x + 0.5, z + 0.5) > 0.4 && !world.nodeTiles.has(x + ',' + z) && Math.hypot(x - 1, z - 5) > 6;
   const deco = (name, x, z, rot, tiles) => { const o = models.clone(name); o.position.set(x, height(x, z), z); o.rotation.y = rot; world.root.add(o);
     for (const [tx, tz] of tiles) world.nodeTiles.set(tx + ',' + tz, { type: 'deco' }); };
-  deco('kapselwrack', -2.5, 2.5, 0.6, [[-4, 1], [-3, 1], [-2, 1], [-4, 2], [-3, 2], [-2, 2], [-4, 3], [-3, 3], [-2, 3], [-1, 2], [-1, 3]]);
-  deco('lagerfeuer', 3.5, 2.5, 0, [[3, 2]]);
+  let unpacked=false;
+  world.unpack14=()=>{
+   if(unpacked||!state.journey.camp14)return;
+   unpacked=true;
+   deco('kapselwrack', -2.5, 2.5, 0.6, [[-4, 1], [-3, 1], [-2, 1], [-4, 2], [-3, 2], [-2, 2], [-4, 3], [-3, 3], [-2, 3], [-1, 2], [-1, 3]]);
+   deco('lagerfeuer', 3.5, 2.5, 0, [[3, 2]]);
+  };
   let n = 0;
   for (let i = 0; i < 5200 && n < 430; i++) {
     const x = Math.floor((rnd() * 2 - 1) * 82), z = Math.floor((rnd() * 2 - 1) * 82);
@@ -336,7 +343,7 @@ function genWorld() {
   };
   world.onDeliver = (b, t) => { if (b.def.toInv && !coop.isGuest && b.store[t] > 0) { b.store[t]--; give(t, 1); }
     if (t === 'kupfer') state.stats.kisteKupfer++; anims.push(pulse(b.obj, b.def.scale)); sound.thud(b.x + .5, b.y, b.z + .5); };
-  world.nodes.forEach((n, i) => { n.idx = i; nodeCollider(n, true); });
+  world.nodes.forEach((n, i) => { n.idx = i;n.map14=freshwater(n.x+.5,n.z+.5)||n.type==="baum"&&Math.hypot(n.x,n.z)>11&&barren(n.x+.5,n.z+.5);nodeCollider(n, true); });
   world.onDrop = (t, x, y, z, vx, vz) => coop.isGuest ? null : physics.spawn(t, { x, y, z }, { x: vx, y: 0.5, z: vz }, false);
   world.onLevel=b=>{
     const body=physics.statics.get('b'+b.id);
@@ -411,6 +418,7 @@ function zoomView(first) {
 // in water you swim at the surface (-0.2); in a dry pit you stand on its floor
 const frozen36=(x,z)=>ice(x,z,seasonInfo.winter);
 function surface42(x,z){
+ if(freshwater(x,z)&&height(x,z)>.05)return height(x,z)+.06;
  const local=v24?.surface(x,z),base=world?.waterAt(x,z)||0;
  if(local!==undefined)return local??-1e9;
  return isWater(x,z)||base>0&&height(x,z)<base?base:-1e9;
@@ -426,7 +434,7 @@ function blocked(x, z) {
   const b = world.at(tx, tz); if(world.obstructed(x,z,player.pos.y))return true;
   if (b?.def.hollow && houseWallAt(b, x, z, player.pos.y)) return true;
   const n = world.nodeTiles.get(tx + ',' + tz);
-  if (n && !n.covered70 && (n.type === 'deco' || (n.amount > 0 && Math.hypot(x - tx - 0.5, z - tz - 0.5) < 0.45))) return true;
+  if (n && !n.map14 && !n.covered70 && (n.type === 'deco' || (n.amount > 0 && Math.hypot(x - tx - 0.5, z - tz - 0.5) < 0.45))) return true;
   return false;
 }
 function updatePlayer(dt) {
@@ -500,7 +508,7 @@ function updatePlayer(dt) {
   $('stamina').style.width = (stamina * 100) + '%'; $('staminaBox').classList.toggle('hidden', stamina > 0.99);
   if(player.vehicle==='bootshaus'&&surface42(player.pos.x,player.pos.z)<=height(player.pos.x,player.pos.z))journey.ride(player);
   const trampoline = !places?.kind && world.at(Math.floor(player.pos.x), Math.floor(player.pos.z))?.type === 'trampolin';
-  const ground = fly(player.vehicle)?Math.max(0,world.ground(player.pos.x,player.pos.z))+player.alt:player.vehicle==='taucherboot'?Math.max(world.ground(player.pos.x,player.pos.z),surface42(player.pos.x,player.pos.z)+player.alt-.22):player.vehicle==='bootshaus'?Math.max(world.ground(player.pos.x,player.pos.z),surface42(player.pos.x,player.pos.z))+.18:player.vehicle==='schiene'?world.ground(player.pos.x,player.pos.z)+.38:places?.kind ? Math.max(-.2,places.ground(player.pos.x, player.pos.z)) : Math.max(floor50(state.journey.world50,player.pos.x,player.pos.z,player.pos.y),houseAt() ? houseGround(houseAt(), player.pos.x, player.pos.z, player.pos.y) : world.surface(player.pos.x,player.pos.z,player.pos.y), trampoline ? world.at(Math.floor(player.pos.x), Math.floor(player.pos.z)).y + .4 : kit13?.float ? .13 : waterFloor(player.pos.x, player.pos.z));
+  const ground = fly(player.vehicle)?Math.max(0,world.ground(player.pos.x,player.pos.z))+player.alt:player.vehicle==='taucherboot'?Math.max(world.ground(player.pos.x,player.pos.z),surface42(player.pos.x,player.pos.z)+player.alt-.22):player.vehicle==='bootshaus'?Math.max(world.ground(player.pos.x,player.pos.z),surface42(player.pos.x,player.pos.z))+.18:player.vehicle==='schiene'?world.ground(player.pos.x,player.pos.z)+.38:places?.kind ? Math.max(-.2,places.ground(player.pos.x, player.pos.z)) : Math.max(floor50(state.journey.world50,player.pos.x,player.pos.z,player.pos.y),houseAt() ? houseGround(houseAt(), player.pos.x, player.pos.z, player.pos.y) : world.surface(player.pos.x,player.pos.z,player.pos.y), trampoline ? world.at(Math.floor(player.pos.x), Math.floor(player.pos.z)).y + .4 : kit13?.float ? Math.max(.13,height(player.pos.x,player.pos.z)+.13) : waterFloor(player.pos.x, player.pos.z));
   if (trampoline && player.pos.y <= ground + .12 && player.vy <= 0) { player.vy = keys.Space ? 13.2 : 8.4; player.onGround = false; player.jumped = true; if (keys.Space) ach.bump('bounce'); sound.step(player.pos.x, ground, player.pos.z, false); }
   if (!player.vehicle && keys.Space && player.onGround) { player.vy = 5.5; player.onGround = false; player.jumped = true; }
   const ceiling=!places?.kind&&world.slabAt(player.pos.x,player.pos.z);
@@ -821,7 +829,7 @@ const STEPS = [
   { t: 'Glas aus Sand', p: 'Erforsche Glas. Sand liegt an den Stränden. Ein Glasofen macht aus Sand und Holzkohle Glas.', v: () => (state.stats.made_glas || 0) / 1 },
   { t: 'Zinn am Berg', p: 'Erforsche die Zinnmine. Am Berg im Nordwesten findest du Zinnerz (blau-grau). Sammle 5.', v: () => state.stats.zinn / 5 },
   { t: 'Bronze giessen', p: 'Erforsche Bronze. Die Bronzegiesserei mischt 3 Kupfer mit 1 Zinn.', v: () => (state.stats.made_bronze || 0) / 1 },
-  { t: 'Repariere die Kapsel', p: 'Bring 20 Bronze, 15 Glas und 20 Kupfer zur Kapsel beim Absturzort und drücke E.', v: () => state.capsuleFixed ? 1 : Object.entries(CAPSULE_NEED).reduce((a, [k, v]) => a + state.capsule[k] / v, 0) / 3 },
+  { t: 'Repariere die Kapsel', p: 'Über Unterwegs dein Lager aufstellen. Bring dann 20 Bronze, 15 Glas und 20 Kupfer zur Kapsel und drücke E.', v: () => state.capsuleFixed ? 1 : Object.entries(CAPSULE_NEED).reduce((a, [k, v]) => a + state.capsule[k] / v, 0) / 3 },
   { t: 'Baue die Sternwarte', p: 'Erforsche die Sternwarte und baue sie. Schau nachts durch das Teleskop.', v: () => +world.buildings.some(b => b.type === 'sternwarte') },
   { t: 'Zurück zu den Sternen', p: 'Erforsche die Rakete, baue sie und starte sie mit E. LUMA bringt dich nach Hause.', v: () => +state.launched },
   { t: 'Bonus: Eisen schmelzen', p: 'Erforsche Eisen. Eisenerz (rotbraun) liegt im Süden. Die Eisenhütte macht aus 2 Eisenerz und 2 Holzkohle 1 Eisen.', v: () => (state.stats.made_eisen || 0) / 1 },
@@ -1089,10 +1097,10 @@ function tryPlace(x, z, r, quiet = false) {
 let target = null;
 function findTarget() {
   const p = player.pos; let best = null, bd = 2.4;
-  if (!places?.kind) for(let x=Math.floor(p.x)-3;x<=p.x+3;x++)for(let z=Math.floor(p.z)-3;z<=p.z+3;z++){const n=world.nodeTiles.get(x+','+z);if(!(n?.amount>0))continue; const d = Math.hypot(n.x + .5 - p.x, n.z + .5 - p.z); if (d < bd) { bd = d; best = { node: n }; } }
-  if (Math.hypot(CAPSULE.x - p.x, CAPSULE.z - p.z) < 3.2) { best = { capsule: true }; bd = 1; }
+  if (!places?.kind) for(let x=Math.floor(p.x)-3;x<=p.x+3;x++)for(let z=Math.floor(p.z)-3;z<=p.z+3;z++){const n=world.nodeTiles.get(x+','+z);if(n?.map14||!(n?.amount>0))continue; const d = Math.hypot(n.x + .5 - p.x, n.z + .5 - p.z); if (d < bd) { bd = d; best = { node: n }; } }
+  if (state.journey.camp14&&Math.hypot(CAPSULE.x - p.x, CAPSULE.z - p.z) < 3.2) { best = { capsule: true }; bd = 1; }
   const pt = places?.target(p, state); if (places?.kind) best = pt ? { place: pt } : null; else if (pt) best = { place: pt };
-  if (!places?.kind && Math.hypot(p.x-3.5,p.z-2.5)<2 && state.researched.includes('jagd')) best={campfire:true};
+  if (state.journey.camp14&&!places?.kind && Math.hypot(p.x-3.5,p.z-2.5)<2 && state.researched.includes('jagd')) best={campfire:true};
   if (!places?.kind && ruins && !coop.isGuest && Math.hypot(p.x-ruins.x,p.z-ruins.z)<3.2) best={ruins:true};
   if (!places?.kind && trader?.near(p)) best = { trader: true };
   if (!places?.kind && treasure && Math.hypot(treasure.x - p.x, treasure.z - p.z) < 2) best = { treasure: true };
@@ -1277,6 +1285,15 @@ function note(to, msg, bad = false) { if (!to) { toast(msg, bad); if (bad) sound
 function act(a) { if (coop.isGuest) { coop.send('act', { a }); return; } applyAct(a, null); }
 function applyAct(a, from) {
   if(!a||typeof a.a!=='string')return;
+  if(a.a==='camp14'){
+    if(state.journey.camp14)return;
+    if(freshwater(3.5,2.5)||freshwater(-2.5,2.5)||isWater(3.5,2.5)||isWater(-2.5,2.5))return note(from,'Der Startplatz liegt im Wasser.',true);
+    for(let x=-4;x<=3;x++)for(let z=1;z<=3;z++){
+      if(world.at(x,z))return note(from,'Der Startplatz ist schon bebaut.',true);
+    }
+    state.journey.camp14=true;world.unpack14();dirty=true;queueSave();sendInv(true);
+    toast('Lagerfeuer und Kapsel stehen am Startort.');return;
+  }
   if(a.a==='forge13'){
     const err=forge(state,world,a.i);
     if(err){if(!from)toast(err,true);return}
@@ -1708,13 +1725,17 @@ const CAMPFIRE = new THREE.Vector3(3.5, height(3.5, 2.5), 2.5);
 const meilerFx = new Map();
 let campFire = null;
 function updateFx(dt, time) {
+  const lights=[];
+  world.unpack14();
+  if(state.journey.camp14){
   if (!campFire) campFire = new Fire(scene, CAMPFIRE.x, CAMPFIRE.y + 0.06, CAMPFIRE.z, 1.3, 0.3);
   campFire.update(dt, time, camera);
-  const lights = [{ p: CAMPFIRE.clone().setY(CAMPFIRE.y + 0.55), i: 1.4 * campFire.flick, c: '#ffa257' }];
+  lights.push({ p: CAMPFIRE.clone().setY(CAMPFIRE.y + 0.55), i: 1.4 * campFire.flick, c: '#ffa257' });
   if (Math.random() < dt * 5) particles.sparks(CAMPFIRE.x + (Math.random() - .5) * 0.2, CAMPFIRE.y + 0.6, CAMPFIRE.z + (Math.random() - .5) * 0.2, 1);
   if (Math.random() < dt * 5) particles.soft.spawn({ x: CAMPFIRE.x + (Math.random() - .5) * 0.15, y: CAMPFIRE.y + 1.05, z: CAMPFIRE.z + (Math.random() - .5) * 0.15,
     vx: 0.12 + Math.random() * 0.1, vy: 0.6 + Math.random() * 0.3, vz: (Math.random() - .5) * 0.1, life: 3.5 + Math.random() * 2, size: 0.18, grow: 0.4, drag: 0.4, r: 0.42, gg: 0.4, b: 0.39, a: 0.3 });
-  let fireD = player.pos.distanceTo(CAMPFIRE), furnaceD = 99, rattleD = 99, wheelD = 99;
+  }
+  let fireD = state.journey.camp14?player.pos.distanceTo(CAMPFIRE):999, furnaceD = 99, rattleD = 99, wheelD = 99;
   const nightK = Math.max(0, Math.min(1, (0.75 - sky.day) / 0.5)); setWindowGlow(nightK);
   const pt=world.roofs.get(Math.floor(player.pos.x)+','+Math.floor(player.pos.z));
   const underRoof=!places?.kind&&cam.dist!==0&&!!pt&&player.pos.y<pt.y+WALL_H;
@@ -1804,7 +1825,7 @@ function loadExtra(d) {
   if (d.profile && !coop.isGuest) { for (const a of d.profile.ach || []) ach.done.add(a); Object.assign(ach.local, d.profile.local || {}); for (const e of d.profile.local?.emotesList || []) ach.local.emotes.add(e); ach.save();
     if (d.profile.looks) Object.assign(settings, d.profile.looks); } state.capsule = d.capsule || { bronze: 0, glas: 0, kupfer: 0 }; state.capsuleFixed = !!d.capsuleFixed; state.launched = !!d.launched; if (state.capsuleFixed) capsuleGlow(); }
 function capsuleGlow() {
-  if (capsuleLight) return;
+  if (capsuleLight||!state.journey.camp14) return;
   capsuleLight = new THREE.PointLight('#7fe0ff', 6, 7, 1.6); capsuleLight.position.set(CAPSULE.x, height(CAPSULE.x, CAPSULE.z) + 1.4, CAPSULE.z); scene.add(capsuleLight);
   particles.sparks(CAPSULE.x, capsuleLight.position.y, CAPSULE.z, 30);
 }
@@ -2032,7 +2053,7 @@ function v6Tick(dt, t) {
   const wev = wfx.update(dt, { rain: sky.rain, night: 1 - sky.day, hour: sky.hour, center: player.pos, camera, fog: places.kind ? null : scene.fog });
   if (wev === 'star' && !places.kind) toast('Eine Sternschnuppe! Drück schnell Y und wünsch dir was.');
   if (wev === 'rainbow' && !places.kind) { toast('Ein Regenbogen!'); ach.bump('rainbow'); }
-  const tev = trader.update(dt, t);
+  const tev = world.buildings.some(b=>b.type==='handelshafen'||b.type==='hafen')?trader.update(dt, t):null;
   if (tev === 'arrive') toast('Ein Händler-Schiff hat am Südstrand angelegt! Geh hin und drück E zum Tauschen.');
   if (tev === 'leave') toast('Das Händler-Schiff legt wieder ab.');
   voice.selfEcho = settings.selfEcho;
@@ -2479,7 +2500,7 @@ function showJournal(){
 $('btnJournal').onclick=showJournal;
 // compile every shader once at the start, so nothing stutters when new things come into view (flying down, turning around)
 function startGame() {  closeM('start'); running = true; social.init(); clock.getDelta(); sound.start(); sound.volume = settings.vol; sound.setEnabled(sound.enabled); music.vol = settings.music; music.start(sound.ctx, sound.ctx.destination);
-  if (settings.intro !== 'v13') { settings.intro = 'v13'; applySettings(); setTimeout(() => showIntro(), coop.isGuest ? 1200 : 300); } }
+  if(!state.journey.camp14)toast('Unberührte Erde · Ausrüstung und Lager über die Höhenanzeige oder Shift + G.'); }
 function showIntro() {
   if (places?.kind) return; running = false; document.body.classList.add('photo');
   const peers = [...avatars.entries()].map(([id, a]) => ({ name: coop.peers.get(id)?.name, pos: a.obj.position }));
@@ -2507,7 +2528,7 @@ function applySettings() {
   settings.shadows = settings.shadowQ !== 'aus';
   renderer.setPixelRatio(Math.min(devicePixelRatio, settings.res)); renderer.setSize(innerWidth, innerHeight);
   if (lastShadow !== settings.shadowQ) { lastShadow = settings.shadowQ; const sz = settings.shadowQ === 'hoch' ? 2048 : 1024; sun.shadow.mapSize.set(sz, sz); sun.shadow.map?.dispose(); sun.shadow.map = null; }
-  nature.setDensity(settings.grass); camera.fov = settings.fov; camera.far = 24000; camera.updateProjectionMatrix();
+  nature.setDensity(settings.grass); camera.fov = settings.fov; camera.far = limit(settings.horizon); camera.updateProjectionMatrix();
   document.documentElement.style.setProperty('--ui', settings.ui); document.body.classList.toggle('nohints', !settings.hints);
   $('fps').classList.toggle('hidden', !settings.fps); $('minimap').classList.toggle('hidden', !settings.map);
   particles.scale = settings.effects;
@@ -2529,7 +2550,7 @@ function renderGfx() {
     ${sel('quality', 'Qualität (Voreinstellung)', [['niedrig', 'Niedrig (schnell)'], ['mittel', 'Mittel'], ['hoch', 'Hoch'], ['ultra', 'Ultra'], ['eigene', 'Eigene']])}
     ${chk('adaptive','Auflösung bei niedrigen FPS automatisch anpassen')}${sel('res', 'Auflösung', [[0.5, '50 %'], [0.6, '60 %'], [0.75, '75 %'], [1, '100 %'], [1.5, '150 %'], [2, 'Retina (200 %)']])}
     ${sel('shadowQ', 'Schatten', [['aus', 'Aus'], ['mittel', 'Mittel'], ['hoch', 'Hoch']])}
-    ${rng('grass', 'Grasdichte', 0, 1, 0.05, pct)}${rng('view', 'Sichtweite', 0.5, 1.5, 0.05, pct)}${rng('effects', 'Partikel-Effekte', 0.2, 1, 0.1, pct)}
+    ${rng('grass', 'Grasdichte', 0, 1, 0.05, pct)}${rng('horizon', 'Fernsicht bei klarem Wetter', 10, 200, 10, v=>v+' km')}${rng('view', 'Detailreichweite', 0.5, 1.5, 0.05, pct)}${rng('effects', 'Partikel-Effekte', 0.2, 1, 0.1, pct)}
     ${rng('fov', 'Sichtfeld (FOV)', 35, 80, 1, v => v + '°')}${chk('shake', 'Kamera wackeln')}${chk('fps', 'FPS anzeigen')}
     <div class="k">Steuerung</div>${rng('sens', 'Maus-Empfindlichkeit', 0.3, 2.5, 0.1, pct)}${chk('invertY', 'Kamera hoch/runter umkehren')}${chk('sprintToggle', 'Rennen umschalten statt halten')}
     <div class="k">Spielregeln</div>${chk('hunger','Hunger aktivieren')}${sel('enemies', 'Feindliche Kreaturen', [['aus', 'Aus'], ['leicht', 'Leicht'], ['normal', 'Normal'], ['schwer', 'Schwer']])}
@@ -2540,7 +2561,7 @@ function renderGfx() {
     settings[k] = v;
     if (k === 'quality' && QUALITY[v]) Object.assign(settings, QUALITY[v]);
     else if (['res', 'shadowQ', 'grass', 'view', 'effects'].includes(k)) settings.quality = 'eigene';
-    applySettings(); if (el.tagName === 'SELECT' || k === 'quality') renderGfx(); else { const em = $('gfx').querySelector(`[data-v="${k}"]`); if (em) em.textContent = ({ grass: pct, view: pct, effects: pct, sens: pct, ui: pct, fov: x => x + '°' }[k] || String)(v); }
+    applySettings(); if (el.tagName === 'SELECT' || k === 'quality') renderGfx(); else { const em = $('gfx').querySelector(`[data-v="${k}"]`); if (em) em.textContent = ({ horizon: x => x+' km', grass: pct, view: pct, effects: pct, sens: pct, ui: pct, fov: x => x + '°' }[k] || String)(v); }
   });
 }
 function initMenus() {
@@ -2709,7 +2730,7 @@ function frame(dt, time, draw = true) {
       if (!coop.isGuest && !places?.kind && seasonInfo.winter > 0.4 && sky.rain > 0.6 && Math.random() < 0.012) { const roofs = world.buildings.filter(b => !b.broken && (b.def.hollow || b.def.roof&&b.unsupported));
         const b = roofs[Math.floor(Math.random() * roofs.length)]; if (b) { b.broken = true; hostEv({ a: 'broken', id: b.id }); toast(`❄️ Der Wintersturm hat das Dach von ${b.def.name} beschädigt! Deine Dorfbewohner kommen zum Reparieren.`, true); } } } });
     safe(() => {
-    if (!places.kind) { scene.fog.near=50;scene.fog.far=(14000-11000*sky.rain)*settings.view; }
+    if (!places.kind) { scene.fog.near=50;scene.fog.far=range14(settings.horizon,sky.rain); }
     });
     safe(() => {
     cullT -= dt; if (cullT <= 0) { cullT = 0.25; nature.cull(camera.position, 30 + 45 * settings.view, !!places.kind);
@@ -2822,7 +2843,7 @@ function frame(dt, time, draw = true) {
     mapT -= dt;
     if(mapT<=0 && !$('minimap').offsetWidth)mapT=.15;
     if (mapT<=0 && places.kind==='cave' && !$('minimap').classList.contains('hidden')) {mapT=.12;minimap.tunnels(player);}
-    if (mapT <= 0 && !places.kind && !$('minimap').classList.contains('hidden')) { mapT = 0.15; minimap.draw(0.15, { world, peers: friendList(), player: player.pos, face: player.face, villagers: villagers.list, capsule: CAPSULE, ruins: !coop.isGuest&&!state.ruinRecovered ? ruins:null,
+    if (mapT <= 0 && !places.kind && !$('minimap').classList.contains('hidden')) { mapT = 0.15; minimap.draw(0.15, { world, peers: friendList(), player: player.pos, face: player.face, villagers: villagers.list, capsule: state.journey.camp14?CAPSULE:null, ruins: !coop.isGuest&&!state.ruinRecovered ? ruins:null,
       peers: [...coop.peers.entries()].map(([id, p]) => ({ pos: p.pos, color: SUIT[Math.max(0, [...avatars.keys()].indexOf(id)) % SUIT.length] })) }); }
     });
     safe(() => {
@@ -2894,7 +2915,7 @@ function loop() {
     // weak computer: after 6 s below ~28 fps at the lowest resolution, turn on the power saver once
     saverT = elapsed < .3 && elapsed > 1 / 28 && next <= .61 ? saverT + elapsed : Math.max(0, saverT - elapsed * .5);
     if (saverT > 6 && !settings.saverDone) { settings.saverDone = true; Object.assign(settings, { shadowQ: 'aus', grass: Math.min(settings.grass, .25), view: Math.min(settings.view, .75), effects: Math.min(settings.effects, .5) }); applySettings();
-      toast('⚡ Sparmodus an: Schatten aus, weniger Gras und Sichtweite, damit es flüssig läuft. In den Einstellungen änderbar.'); }
+      toast('⚡ Sparmodus an: Schatten aus, weniger Gras und Detailreichweite, damit es flüssig läuft. In den Einstellungen änderbar.'); }
   }
   lastFrameSeconds=elapsed;frame(dt, time);
 }
@@ -2985,11 +3006,11 @@ async function boot() {
   journey=expedition(scene,world,state);
   if(journey.blocked(player.pos.x,player.pos.z))player.pos.set(109,height(109,-2.5),-2.5);
   accountMenu(save);loadPaint(settings.paint, () => applySuit());applySuit();social.week();
-  ruins=createRuins(world);
+
   $('loading').textContent = cloudReady() ? 'Lokale Sicherung und Cloud-Speicher' : (cloud.reason||'Cloud nicht erreichbar')+' · Spielstand auf diesem Gerät';
   $('play').disabled = false;
   renderInv(); renderGoal();
-  kit13=gear(player,scene,height,()=>running&&!places?.kind&&!photo&&!mode&&!player.vehicle,toast);
+  kit13=gear(player,scene,height,()=>running&&!places?.kind&&!photo&&!mode&&!player.vehicle,toast,()=>!!state.journey.camp14,()=>act({a:'camp14'}));
   const earthBack=document.createElement('button');earthBack.className='mbtn';earthBack.textContent='Erde · Startort wechseln';earthBack.onclick=()=>location.assign(location.pathname);$('play').after(earthBack);
   initMenus(); $('mHost').disabled = false; $('mJoinOpen').disabled = false;
   updateSlotBtn();

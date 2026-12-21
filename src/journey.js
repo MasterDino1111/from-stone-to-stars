@@ -74,11 +74,11 @@ export function vehicle(train){
  return bake(g);
 }
 export function expedition(scene,world,state){
- const outside=new T.Group(),cave=new T.Group();scene.add(outside,cave);
+ const outside=new T.Group(),cave=new T.Group();cave.visible=false;scene.add(outside,cave);
  const make=(parent,x,z)=>{
    const g=new T.Group();g.position.set(x,height(x,z),z);parent.add(g);return g;
  };
- const repairs=[];
+
  // Local vegetation shares two meshes per biome.
  for(const desert of [true,false]){
    const patch=new T.Group();
@@ -105,39 +105,6 @@ export function expedition(scene,world,state){
    trunks.count=count;leaves.count=k;patch.add(trunks,leaves);outside.add(patch);
  }
 
- for(const [x,z] of [[-94,-25],[-87,-29],[-84,-23]]){
-   const g=make(outside,x,z);
-   box(g,stone,0,-.54,0,3.4,1.85,3);
-   box(g,dark,0,1.26,-1.43,3,2.25,.2);
-   for(let j=0;j<5;j++)box(g,wood,0,.08*j,2.25-j*.16,1.14,.12,.19);
-   for(const side of [-1,1]){
-      box(g,dark,side,1.47,1.57,.68,.81,.05);
-      box(g,amber,side,1.47,1.6,.56,.7,.04);
-      box(g,dark,side,1.47,1.63,.05,.8,.04);
-      box(g,dark,side,1.47,1.63,.61,.05,.04);
-   }
-   for(const side of [-1,1]){
-     box(g,wood,1.48*side,1.26,0,.24,2.25,2.94);
-     box(g,wood,side*1.04,1.37,1.46,1.1,2,.18);
-     box(g,rust,side*.88,2.84,0,2.12,.22,3.5,-side*.53,side>0?'repaired':'');
-   }
-   repairs.push(g.getObjectByName('repaired'));bake(g);
- }
- for(const s of [-1,1]){
-   const g=make(outside,-89+s*.68,-24);
-   for(const side of [-1,1]){
-     box(g,s===1?rust:'#447999',.33*side,.98,0,.14,.49,.23,.15*side);
-     box(g,'#c99167',.37*side,.64,0,.13,.21,.18);
-     box(g,dark,.12*side,.08,.05,.19,.17,.31);
-   }
-   box(g,s>0?'#d48941':'#447999',0,1.84,0,.41,.17,.46);
-   box(g,amber,0,1.25,0,.55,.09,.38);
-   for(const i of [-1,1])box(g,dark,.12*i,.31,0,.17,.63,.19);
-   box(g,s===1?rust:'#447999',0,.94,0,.55,.68,.34);
-   box(g,'#c99167',0,1.49,0,.37,.41,.35);box(g,dark,0,1.72,0,.43,.14,.44);
-   for(const i of [-1,1])box(g,dark,.08*i,1.5,.18,.055,.06,.02);
-   bake(g);
- }
  const lab=make(cave,109,-5);
  box(lab,dark,0,.04,0,3.6,.22,3.6);
  for(const s of [-1,1]){
@@ -159,7 +126,7 @@ export function expedition(scene,world,state){
    for(const i of [-1,1])box(g,amber,.43*i,.38,0,.09,.81,.91);bake(g);
  }
  // The roof lifts out of the view when the camera enters the room.
- const falls=make(outside,98,-25.8);
+ const falls=make(outside,98,-25.8);falls.visible=false;
  const streams=[];
  for(let i=0;i<13;i++){
    const o=box(falls,mint,(i-6)*.39,4,0,.43,9,.21,0,'stream');
@@ -189,7 +156,7 @@ export function expedition(scene,world,state){
  }
  const penAnimals=new Map();
  const train=vehicle(true),boat=vehicle(false);scene.add(train,boat);train.visible=boat.visible=false;
- const camp=make(outside,3.5,2.5);
+ const camp=make(outside,3.5,2.5);camp.visible=false;
  for(const s of [-1,1])box(camp,wood,.56*s,.46,0,.064,.96,.06);
  box(camp,dark,0,.91,0,1.35,.05,.05);
  const roast=box(camp,'#b75e39',0,.91,0,.59,.29,.24,0,'roast');bake(camp);
@@ -248,13 +215,14 @@ export function expedition(scene,world,state){
  return {
  ride,travel,
  blocked(x,z){
+   if(!cave.visible)return false;
    const a=Math.abs(x-109),b=z+5;
    if(a>1.95||Math.abs(b)>1.95)return false;
    return a>1.48||b< -1.46||(b>1.46&&(a>.68||!(state.journey.step>=4)));
  },
  target(p,env){
    if(p.vehicle)return {key:'exit',text:fly(p.vehicle)||p.vehicle==='taucherboot'?'Aussteigen · Leertaste ↑ · Q ↓':'Aussteigen'};
-   if(env==='moon')return;
+   if(env!=='cave')return;
    const s=state.journey;
    for(const [key,x,z,name] of landmarks){
      if(Math.hypot(x-p.pos.x,z-p.pos.z)>(key==='dorf'?3:2.1))continue;
@@ -271,7 +239,7 @@ export function expedition(scene,world,state){
    gate.visible=screen.visible=false;
    if(s.step>=4)screen.visible=true;else gate.visible=true;
    for(const [key,g] of chests)g.visible=!s[key];
-   for(const o of repairs)o.visible=!!s.step;
+   camp.visible=!!s.camp14;
    if(outside.visible){
      refreshPools();
      school.forEach((f,i)=>{

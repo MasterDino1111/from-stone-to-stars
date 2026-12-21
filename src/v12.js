@@ -394,7 +394,7 @@ export function createV12(ctx) {
   const dive = { on: false, breath: 1, things: [] };
   function buildSea() {
     const R = rng(4242), cols = ['#ff6a8a', '#ffb040', '#a060ff', '#40e0c0', '#ff4040', '#f0f060'];
-    for (let k = 0; k < 1600 && dive.things.length < 60; k++) { const a = R() * 6.28, r = 40 + R() * 100, x = Math.cos(a) * r, z = Math.sin(a) * r, h = height(x, z);
+    for (let k = 0; k < 1600 && dive.things.length < 54; k++) { const a = R() * 6.28, r = 40 + R() * 100, x = Math.cos(a) * r, z = Math.sin(a) * r, h = height(x, z);
       if (h > -1.1 || h < -6) continue; const n = dive.things.length, type = n < 40 ? 'coral' : n < 54 ? 'clam' : 'chest', g = new THREE.Group(); g.position.set(x, h, z); g.rotation.y = R() * 6;
       if (type === 'coral') { const c = cols[n % cols.length]; for (let i = 0; i < 4; i++) { const b = mesh(new THREE.ConeGeometry(.08, .5 + R() * .6, 5), M(c, { e: c, ei: .3 }), (R() - .5) * .4, .3, (R() - .5) * .4); b.rotation.set((R() - .5) * .8, 0, (R() - .5) * .8); g.add(b); } }
       if (type === 'clam') { g.add(mesh(new THREE.SphereGeometry(.25, 8, 4, 0, 6.3, 0, 1.4).scale(1, .5, 1), M('#c8b8a8'), 0, .05, 0)); const top = mesh(new THREE.SphereGeometry(.25, 8, 4, 0, 6.3, 0, 1.4).scale(1, .5, 1), M('#d8c8b8'), 0, .1, -.1); top.rotation.x = -.6; g.add(top); g.add(mesh(new THREE.SphereGeometry(.06, 8, 6), M('#fff', { e: '#fff', ei: .4 }), 0, .1, 0)); }
@@ -404,8 +404,8 @@ export function createV12(ctx) {
   }
 
   // ================================================ build everything once the world is ready
-  try { buildVillage(); } catch (e) { console.warn('dorf', e); }
-  try { buildXmas(); } catch (e) { console.warn('xmas', e); }
+  if(Object.keys(S.berg).length)buildVillage();
+  if(S.xmas.deco||S.xmas.found.length)buildXmas();
   try { buildSea(); } catch (e) { console.warn('see', e); }
   function afterLoad() { refreshVillage(); refreshXmas(); for (const o of met.objs) o.g.removeFromParent(); met.objs = S.meteors.map(p => ({ p, g: meteorObj(p) }));
     for (const c of chests) c.g.removeFromParent(); chests.length = 0; if (S.chest) spawnChest(S.chest); makeCompanion(); for (const t of dive.things) t.g.visible = t.type === 'coral' || !S.dive.items.includes(t.i); }

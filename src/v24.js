@@ -271,9 +271,6 @@ export function createV24(ctx) {
       if (inIsland(x, z) && height0(x, z) > .8 && !out.some(p => Math.hypot(p[0] - x, p[1] - z) < R * .35)) out.push([Math.round(x), Math.round(z)]); }
     return out; })();
   const siteObjs = SITES.map(([x, z], i) => { const g = new THREE.Group(), M = c => new THREE.MeshStandardMaterial({ color: c, flatShading: true });
-    const pole = new THREE.Mesh(new THREE.CylinderGeometry(.05, .05, 2.4, 6), M('#6a4a30')); pole.position.y = 1.2; g.add(pole);
-    const flag = new THREE.Mesh(new THREE.BoxGeometry(.6, .35, .02), M('#e0b040')); flag.position.set(.32, 2.2, 0); g.add(flag);
-    for (let k = 0; k < 4; k++) { const rope = new THREE.Mesh(new THREE.BoxGeometry(3, .04, .04), M('#d8c8a0')); rope.position.set(0, .5, 0); rope.rotation.y = k * Math.PI / 2; rope.translateZ(1.5); g.add(rope); }
     const mound = new THREE.Mesh(new THREE.ConeGeometry(1.1, .5, 8), M('#8a6a4a')); mound.position.y = .2; mound.name = 'mound'; g.add(mound);
     g.position.set(x, height(x, z), z); scene.add(g); return g; });
   const dir = (x, z) => { const a = Math.atan2(z - player.pos.z, x - player.pos.x) * 180 / Math.PI; return ['Osten', 'Südosten', 'Süden', 'Südwesten', 'Westen', 'Nordwesten', 'Norden', 'Nordosten'][Math.round(((a + 360) % 360) / 45) % 8]; };
@@ -283,7 +280,7 @@ export function createV24(ctx) {
     if (tab === 'f') { const all = [...FOSSILS.map((n, i) => [i, n, '🦴']), ...RELICS.map((r, i) => [8 + i, r[0], '🏺'])];
       html = `<h2>🏛️ Museum</h2><p>${S.museum.length} von ${all.length} Stücken ausgestellt. Für jedes Stück gibt es 50 Münzen, für die ganze Sammlung 1000.</p><div class="v17list">${all.map(([i, n, ic]) => { const shown = S.museum.includes(i), have = i < 8 ? S.fossils[i] > 0 : S.arch.includes(i - 8);
         return `<div class="v17row"><div class="v17big">${shown ? ic : '❔'}</div><div class="i"><b>${shown || have ? n : '???'}</b><br><small>${shown ? 'ausgestellt' : have ? 'im Rucksack – jetzt ausstellen!' : i < 8 ? 'Tief graben (ab 6 m)' : 'Bei der Expedition finden'}</small></div><button data-give="${i}" ${shown || !have ? 'disabled' : ''}>${shown ? '✓' : 'Ausstellen'}</button></div>`; }).join('')}</div>`; }
-    if (tab === 'x') html = `<h2>📜 Expedition</h2><p>Auf den äusseren Inseln liegen fünf Grabungsstellen mit gelben Fahnen. Geh hin und grab mit E. Jedes Fundstück erzählt ein Stück Geschichte.</p><div class="v17list">${SITES.map(([x, z], i) => { const done = S.arch.includes(i);
+    if (tab === 'x') html = `<h2>📜 Expedition</h2><p>Achte auf Erdhügel in der Natur. Geh hin und grab mit E. Jedes Fundstück erzählt ein Stück Geschichte.</p><div class="v17list">${SITES.map(([x, z], i) => { const done = S.arch.includes(i);
       return `<div class="v17row"><div class="v17big">${done ? '🏺' : '🚩'}</div><div class="i"><b>${done ? RELICS[i][0] : `Grabungsstelle ${i + 1}`}</b><br><small>${done ? RELICS[i][1] : `${Math.round(Math.hypot(x - player.pos.x, z - player.pos.z))} m Richtung ${dir(x, z)}`}</small></div></div>`; }).join('')}</div>`;
     if (tab === 'r') { let rows = `<p>Dein Rekord: <b>${S.deepest} m</b></p>`;
       try { const { data } = await supabase.from('spieler').select('name,tiefe').order('tiefe', { ascending: false }).limit(20); if (data?.length) rows += `<div class="v17list">${data.map((r, i) => `<div class="v17row"><div class="v17big">${['🥇', '🥈', '🥉'][i] || i + 1}</div><div class="i"><b>${r.name || 'Spieler'}</b></div><b>${r.tiefe || 0} m</b></div>`).join('')}</div>`; else rows += '<p><small>Noch keine Freunde mit Tiefenrekord.</small></p>'; } catch { rows += '<p><small>Bestenliste gerade nicht erreichbar.</small></p>'; }

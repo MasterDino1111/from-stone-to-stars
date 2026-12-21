@@ -1,7 +1,7 @@
 {
   "name": "vom-stein-zu-den-sternen",
   "private": true,
-  "version": "13.0.0",
+  "version": "14.0.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -10,9 +10,11 @@
     "test": "node --test tests/*.test.js"
   },
   "dependencies": {
+    "@mapbox/vector-tile": "^2.0.4",
     "@supabase/supabase-js": "^2.45.0",
     "cannon-es": "^0.20.0",
     "meshoptimizer": "^0.22.0",
+    "pbf": "^4.0.1",
     "three": "0.160.0"
   },
   "devDependencies": {
