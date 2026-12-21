@@ -1,4 +1,8 @@
-# Vom Stein zu den Sternen · v15.2
+# Vom Stein zu den Sternen · v15.3
+
+## Prototypen
+
+Unter Forschung → Waffenschmiede findest du Puls-Pistole, Impulsgewehr, Panzer und Jet. Erforsche Jagd und Strom. Arbeite dann die vier Stufen ab. Die Handwaffen kannst du direkt ausrüsten. Nach der Prüfung baust du Fahrzeuge im Baumenü. E zum Einsteigen, F für den Energieimpuls gegen Wildtiere und Gegner. Im Jet steigst du mit der Leertaste und sinkst mit Q. Die Rezepte und die Impulstechnik sind erfunden.
 
 ## Tierwelt und Koop
 

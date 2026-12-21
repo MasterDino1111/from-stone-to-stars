@@ -1,5 +1,7 @@
 # Changelog
 
+- v15.3 – Vier fiktionale Projekte in der Waffenschmiede mit Entwurf, Teilefertigung, Montage und Prüfung. Panzer und Jet über Bauen → Fahrzeuge. E zum Einsteigen, F zum Feuern. Flug mit Leertaste und Q.
+
 - v15.2 – Expedition Tierwelt mit 190 Einträgen, Tierlexikon (Umschalt + I oder über die Höhenanzeige), lokalen Tiergruppen, Jagd, Jungtieren und saisonalen Wanderungen. Im Koop werden Boote, Skier, Tiere und Treffer gemeinsam angezeigt.
 
 - v15.1 – Küsten und Inseln aus Natural Earth 1:10 Mio., Klimafarben, Savanne, neue Tiermodelle und Paddelboot. Gewässerkarte im 32-km-Ausschnitt. Grand Canyon am Südrand mit lokalem Höhenraster, Gesteinsschichten, trockener Randvegetation und atmosphärischer Fernsicht. Stabile Nebelübergänge und vereinfachte Waldsilhouetten bis zur dreifachen Baumreichweite.

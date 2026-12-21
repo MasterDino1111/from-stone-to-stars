@@ -1,3 +1,5 @@
+import {holdPulse} from './pulse153.js';
+import {project as program153} from './arsenal153.js';
 import {choose,wound} from './hunt152.js';
 import {receiveLife,packLife,updateLegacy} from './pack152.js';
 import {canyonStart, rimPlants, clearRim} from './canyon151.js';
@@ -221,7 +223,11 @@ const settings = (() => { try { return { ...SET0, ...JSON.parse(localStorage.get
 if (!settings.name) settings.name = 'Astronaut ' + (10 + Math.floor(Math.random() * 90));
 let world, player, ruins, dirty = false;
 link120(coop);
-const unlocked = () => [...RESEARCH.filter(r => state.researched.includes(r.id)).flatMap(r => r.unlocks), ...Object.keys(state.kits || {}).filter(k => state.kits[k] > 0 && BUILDINGS[k])];
+const unlocked = () => [...RESEARCH.filter(r => state.researched.includes(r.id)).flatMap(r => r.unlocks), ...Object.keys(state.kits || {}).filter(k => state.kits[k] > 0 && BUILDINGS[k])].filter(canDeploy153);
+function canDeploy153(id){
+ if(id!=='jet'&&id!=='panzer'||state.creative)return true;
+ return available(state,weapons.findIndex(v=>v.vehicle===id));
+}
 const hasKit = t => (state.kits?.[t] || 0) > 0;
 
 function mulberry(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
@@ -592,6 +598,8 @@ function updatePlayer(dt) {
   }
   moreAnims(dt, moving, grounded, deep);
   kit13?.pose(dt);
+  player.gunIndex153=!player.vehicle&&!kit13?.active&&!player.emote&&!player.swimming&&available(state,equipped13)&&weapons[equipped13]?.pulse?equipped13:0;
+  holdPulse(player,player.gunIndex153);
   if(player.rest50){
     const o=player.rest50;
     if(o.shape===10){player.obj.rotation.set(0,o.a,-1.57,'YXZ');player.obj.position.set(o.x-.7*Math.cos(o.a),o.y+o.h+.48,o.z+.7*Math.sin(o.a));player.sleep50=true;}
@@ -898,9 +906,19 @@ function renderLuma() {
  $('smith13').classList.toggle('selected',smith);
  $('researchProgress').textContent=state.researched.length+' / '+RESEARCH.length+' erforscht';
  if(smith){
-  cards.innerHTML='<p class="guide13">Jagd und Verteidigung mit F. Ein passender Ofen in deiner Welt genügt. Die Gruppe teilt die geschmiedeten Waffen, jeder wählt selbst aus.</p>'+weapons.map((v,i)=>{
+  cards.innerHTML='<p class="guide13">Jagd und Verteidigung mit F. Prototypen benötigen vier Arbeitsschritte. Die passende Station muss in deiner Welt betriebsbereit sein. Die Gruppe teilt die geschmiedeten Waffen, jeder wählt selbst aus.</p>'+weapons.map((v,i)=>{
    if(!v.name.toLowerCase().includes(q))return '';
-   const owned=available(state,i),need=['jagd',v.tech].find(id=>!known(id));
+   const owned=available(state,i),need=!state.creative&&['jagd',v.tech].find(id=>!known(id));
+   if(v.pulse){
+    const {step,title,station,cost,reason}=program153(state,world,v);
+    const done=owned&&(v.vehicle||equipped13===i);
+    return `<article class="card"><small>${owned?'Geprüft':(step+1)+' / 4 · '+BUILDINGS[station].name}</small><h3>${v.name}</h3>
+    <p>${v.range} m · ${v.power} Schaden · ${v.cool} s Pause</p>
+    ${owned?v.vehicle?'<p>Bauen → Fahrzeuge · E einsteigen · F feuern</p>':'<p>F feuert einen Energieimpuls.</p>':
+    '<p>'+v.steps.map(([t],j)=>j<step?'✓ '+t:j===step?'<b>'+t+'</b>':t).join(' › ')+'</p><div class="cost">'+costs(cost)+'</div>'}
+    ${need?'<button class="need13" data-need="'+need+'">Zur Forschung · '+RESEARCH_NAMES[need]+'</button>':''}
+    <button data-w="${i}" data-step="${step}" ${owned?done?'disabled':'':reason?'disabled':''}>${owned?v.vehicle?'✓ Bauplan bereit':done?'✓ Ausgerüstet':'Ausrüsten':reason||title}</button></article>`;
+   }
    const reason=need?'Forschung fehlt':checkForge(state,world,i);
    const station=v.station?BUILDINGS[v.station].name:'Grundausrüstung';
    return `<article class="card"><small>${station}</small><h3>${v.name}</h3><p>${v.range} m Reichweite · ${v.power} Schaden · ${v.cool} s Pause</p>
@@ -910,7 +928,8 @@ function renderLuma() {
   }).join('');
   cards.querySelectorAll('[data-w]').forEach(b=>b.onclick=()=>{
    const i=+b.dataset.w;
-   if(!available(state,i))act({a:'forge13',i});
+   if(!available(state,i))act({a:'forge13',i,step:+b.dataset.step});
+   if(weapons[i].vehicle)return;
    if(available(state,i)){equipped13=i;toast(weapons[i].name+' ausgerüstet · F');renderLuma()}
   });
  }else{
@@ -1015,7 +1034,7 @@ function renderBar(){
  cats.scrollLeft=x;
  tools.innerHTML=remove?'<div class="rmhint">Gebäude anklicken, um die Hälfte des Materials zurückzubekommen. Esc beendet den Abriss.</div>':list.map((t,i)=>{
    const d=BUILDINGS[t],locked=!known.has(t),c=price(t),ok=canAfford(c);
-   const tech=RESEARCH_NAMES[unlockTech(t)?.id];
+   const tech=canDeploy153(t)?RESEARCH_NAMES[unlockTech(t)?.id]:'Waffenschmiede';
    return `<div class="part"><button class="tool ${sel===t?'on':''} ${locked?'locked':ok?'':'poor'}" data-t="${t}" title="${esc(d.desc)}"><em>${i<9&&!locked?i+1:''}</em><span class="bi">${BUILD_ICONS[t]||'⚙'}</span><b>${d.name}</b>${locked?`<span>🔒 ${tech} ↗</span>`:`<span class="cost">${materialCost(c)}</span>`}</button><button class="star" aria-label="${d.name} als Favorit" aria-pressed="${favorites.has(t)}" data-star="${t}">${favorites.has(t)?'★':'☆'}</button></div>`;
  }).join('')||`<div class="rmhint">${category===-1&&!favorites.size?'Markiere Bauteile mit ☆, um sie hier zu sammeln.':readyOnly?'Nichts baubar. Schalte den Filter aus, um fehlendes Material zu sehen.':'Kein Treffer. Suche nach einem anderen Bauteil oder Rohstoff.'}</div>`;
  tools.scrollLeft=y;
@@ -1043,7 +1062,7 @@ $('bar').onclick=e=>{
  }
  if(t){
    if(unlocked().includes(t))setMode('build',t);
-   else{$('researchSearch').value=BUILDINGS[t].name;$('researchFilter').value='all';toggleLuma(true);}
+   else{$('researchSearch').value=BUILDINGS[t].name;$('researchFilter').value=canDeploy153(t)?'all':'forge';toggleLuma(true);}
  }
  if(b.id==='ready'){readyOnly=!readyOnly;chooseFirst();}
  if(b.id==='removeBuild')removeOrBuild();
@@ -1131,6 +1150,7 @@ function buildHistory(redo){
  dirty=true;queueSave();renderInv();sendInv(true);toast(redo?'Wiederholt':'Platzierung rückgängig gemacht');
 }
 function tryPlace(x, z, r, quiet = false) {
+  if(!canDeploy153(sel)){toast('Zuerst den Prototyp in der Waffenschmiede prüfen.');return null}
   const d = BUILDINGS[sel], why = world.canPlace(sel, x, z);
   if (why) { if (!quiet) { toast(why, true); sound.error(); } return null; }
   const kit = hasKit(sel) && !coop.isGuest, myCost = kit ? {} : costFor(d.cost, 'build', jobOf(null));
@@ -1366,10 +1386,26 @@ function strike152(a,from){
  const remote=from&&coop.peers.get(from)?.pos;
  if(from&&!remote||remote?.env||!from&&places?.kind)return;
  const p=remote||player.pos,idx=a.weapon;
- if(idx!==-1&&(!Number.isInteger(idx)||!weapons[idx]||!available(state,idx)))return;
+ if(idx!==-1&&(!Number.isInteger(idx)||!weapons[idx]||!available(state,idx)&&!(state.creative&&weapons[idx].vehicle)))return;
  const tool=idx===-1?{range:2.45,power:1,cool:.45}:weapons[idx];
  const target=a.mob?mobs?.list.find(m=>m.net===a.mob):
   wildlife15.targets.find(v=>v.id===a.id)||herdNet.targets.find(v=>v.id===a.id);
+ if(tool.vehicle&&(remote||player).vehicle!==tool.vehicle)return;
+ const t=sky.time,key=from||'self';
+ if(t<(herdNet.cool.get(key)||0))return;
+ if(tool.pulse){
+  const face=(remote||player).face||0;
+  const start=[p.x,p.y+(tool.vehicle==='jet'?.53:1.36),p.z];
+  const end=target?.pos||target||{x:p.x+Math.cos(face)*tool.range,y:start[1],z:p.z-Math.sin(face)*tool.range};
+  const beam={a:'beam153',by:from||coop.id,start,end:[end.x,end.y+.32,end.z],idx};
+  if(Math.hypot(end.x-p.x,end.y-p.y,end.z-p.z)>tool.range+1.9)return;
+  for(let j=1;j<40;j++){
+   const point=start.map((c,i)=>c+(beam.end[i]-c)*j/40);
+   if(height(point[0],point[2])>point[1]){beam.end=point;beam.blocked=true;break}
+  }
+  herdNet.cool.set(key,t+tool.cool*.9);
+  drawBeam153(beam);hostEv(beam);if(beam.blocked)return;
+ }
  if(!target)return;
  const dest=target.pos||target;
  const d=Math.hypot(dest.x-p.x,dest.y-p.y,dest.z-p.z);
@@ -1378,9 +1414,7 @@ function strike152(a,from){
   const x=p.x+(dest.x-p.x)*i,z=p.z+(dest.z-p.z)*i;
   if(height(x,z)>p.y+1.45+(dest.y-p.y-.67)*i)return;
  }
- const t=sky.time,key=from||'self';
- if(t<(herdNet.cool.get(key)||0))return;
- herdNet.cool.set(key,t+tool.cool*.68);
+ if(!tool.pulse)herdNet.cool.set(key,t+tool.cool*.68);
  if(a.mob){mobs.damage(target,idx===-1?(state.researched.includes('eisen')?.4:.25):tool.power*.55,p);return}
  let loot;
  if(target.g)loot=wound(target.g,target.member,tool.power,t);
@@ -1417,8 +1451,8 @@ function applyAct(a, from) {
     toast('Lagerfeuer und Kapsel stehen am Startort.');return;
   }
   if(a.a==='forge13'){
-    const err=forge(state,world,a.i);
-    if(err){if(!from)toast(err,true);return}
+    const err=forge(state,world,a.i,a.step);
+    if(err){note(from,err,true);return}
     sound.jingle();dirty=true;renderInv();sendInv(true);queueSave();
     if(shown('luma'))renderLuma();
     return;
@@ -2422,7 +2456,19 @@ function applySync(p) {
   sky.rainTarget = p.rain; sky.weatherTimer = 1e9; world.floodLevel = p.flood || 0;
   const br = new Set(p.broken || []); for (const b of world.buildings) b.broken = br.has(b.id);
 }
+function drawBeam153(e){
+ const v=weapons[e.idx];if(!v?.pulse||dedicated37)return;
+ const shooter=e.by===coop.id?player:avatars.get(e.by);
+ if(shooter)shooter.fire153=performance.now();
+ const a=new THREE.Vector3(...e.start),b=new THREE.Vector3(...e.end);
+ const ray=new THREE.Mesh(new THREE.CylinderGeometry(.018,v.vehicle?.093:.042,a.distanceTo(b),6),new THREE.MeshBasicMaterial({color:v.color}));
+ ray.position.lerpVectors(a,b,.5);
+ ray.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),b.clone().sub(a).normalize());
+ scene.add(ray);particles.chips(...e.end,v.color,7);sound.pop(...e.start);
+ setTimeout(()=>{scene.remove(ray);ray.geometry.dispose();ray.material.dispose()},105);
+}
 function applyEv(e) {
+  if(e.a==='beam153')return drawBeam153(e);
   if(e.a==='life152'&&coop.isGuest)return receiveLife(herdNet,e,animals,wildlife15,mobs);
   if(e.a==='bite152'&&e.to===coop.id&&coop.isGuest)return bite152(null,Math.min(.3,e.n),e);
   if(e.a==='land34'&&Array.isArray(e.pts)&&e.pts.length>0&&e.pts.length<=72&&e.pts.every(t=>Array.isArray(t)&&t.length===3&&t.every(Number.isFinite)&&t.slice(0,2).every(n=>Number.isInteger(n)&&Math.abs(n)<=490)&&Math.abs(t[2])<100)){
@@ -2529,6 +2575,7 @@ function updateAvatars(dt) {
     if (q.suit && a.suit !== q.suit) { a.suit = q.suit; tintSuit(a.obj, q.suit);trim(a,q.suit); a.cj = undefined; }
     { const cj = JSON.stringify(p.cust || null); if (a.cj !== cj) { a.cj = cj; a.pu = undefined; try { applyCustom(a, p.cust); } catch {} } }
     { const pu = peerPaint.get(id) || ''; if (a.pu !== pu) { a.pu = pu; try { applyPaint(a, pu); } catch {} } }
+    holdPulse(a,q.vehicle||q.gear152?0:q.gun153);
     if(q.gear152&&!q.vehicle&&!q.env){
      if(!a.joints)a.joints=[joint(a.legL,-.43,-1),joint(a.legR,-.43,-1),joint(a.armL,-.29,1),joint(a.armR,-.29,1)];
      peerTravel(scene,a,q.gear152,dt);
@@ -2544,7 +2591,7 @@ function netTick(dt) {
   const inMotion=!!kit13?.active||player.speed>.01||player.swing>0||!player.onGround||player.vehicle||player.slide;
   coop.cust = settings.custom?.on ? settings.custom : null;
   posT -= dt; if (!dedicated37&&(posT <= 0||inMotion&&posT>.125)) { posT=inMotion ? .125 : .6; netPos({ name: settings.name, x: +player.pos.x.toFixed(2), y: +player.pos.y.toFixed(2), z: +player.pos.z.toFixed(2),
-    gear152:kit13?.packet||null,swim:!kit13?.float&&(!!v12?.diving||surface42(player.pos.x,player.pos.z)>player.pos.y-.35),safe:!!kit13?.float||state.creative||['friedlich','aus'].includes(settings.enemies),
+    gun153:player.gunIndex153,gear152:kit13?.packet||null,swim:!kit13?.float&&(!!v12?.diving||surface42(player.pos.x,player.pos.z)>player.pos.y-.35),safe:!!kit13?.float||state.creative||['friedlich','aus'].includes(settings.enemies),
     face: +player.face.toFixed(2), walk: +player.walk.toFixed(2), speed: +player.speed.toFixed(2), swing: +player.swing.toFixed(2), suit: suitHex(), vehicle:player.vehicle||null, garage:player.garage?.id, env: places?.kind || '' }); }
   if(coop.isHost&&coop.peers.size&&(herdNet.delay-=dt)<=0){
     herdNet.delay=.24;hostEv(packLife(animals,wildlife15,mobs,++herdNet.sent));
@@ -2584,7 +2631,7 @@ coop.on('left', p => { if(coop.isHost){market36.leave(p.id);publishMarket();bags
 coop.on('hello', p => { if (coop.peers.size > 4) return;publishMarket(); coop.send('snap', { to: p.from,name:dedicated37?'Stadtserver':settings.name, data: { ...snapshot(), wild152:undefined,inv:state.inv,profile:undefined, rain: sky.rainTarget, goals: state.goals } }); sendSync(true); });
 coop.on('act', p => { applyAct(p.a, p.from); sendInv(); });
 coop.on('ev', p => {
- if(['life152','bite152'].includes(p.e?.a)&&p.from!==coop.authority)return;
+ if(['life152','bite152','beam153'].includes(p.e?.a)&&p.from!==coop.authority)return;
  applyEv(p.e);
 });
 coop.on('inv', applyInv);
@@ -3219,16 +3266,23 @@ async function boot() {
       async stop(){if(rooms.code&&coop.isHost)await rooms.commit(true);running=false;coop.leave();}
     };
   }
-  window.__game = {avatars,get gear152(){return kit13},wildlife15, get mobs(){return mobs;}, get fluids(){return v24;}, showIntro, get v12() { return v12; }, get social(){return social;}, get v10() { return v10; }, simFrames, throwSpear, eatFood, get satiety(){return satiety}, get trader() { return trader; }, get villagers() { return villagers; }, get places() { return places; }, goMoon, emotes, doEmote, startRace, setPhoto, ach, get race() { return race; }, lightningStrike, get burning() { return burning; }, launch, renderGoal, coop, act, cam, state, get world() { return world; }, get player() { return player; }, give, setMode, toggleLuma, sky, get physics() { return physics; }, get animals() { return animals; }, particles, sound };
+  window.__game = {get expedition(){return journey},avatars,get gear152(){return kit13},wildlife15, get mobs(){return mobs;}, get fluids(){return v24;}, showIntro, get v12() { return v12; }, get social(){return social;}, get v10() { return v10; }, simFrames, throwSpear, eatFood, get satiety(){return satiety}, get trader() { return trader; }, get villagers() { return villagers; }, get places() { return places; }, goMoon, emotes, doEmote, startRace, setPhoto, ach, get race() { return race; }, lightningStrike, get burning() { return burning; }, launch, renderGoal, coop, act, cam, state, get world() { return world; }, get player() { return player; }, give, setMode, toggleLuma, sky, get physics() { return physics; }, get animals() { return animals; }, particles, sound };
 }
 // Survival and recreational movement. The world save retains fullness.
 let satiety=1, spearCooldown=0, hudTimer=0;
 const spears=[];
 function throwSpear(){
  if(!running||photo||places?.kind||mode||player.slide)return;
- if(!state.researched.includes('jagd'))return toast('Erforsche zuerst Speer und Grillstelle bei LUMA',true);
+ const mounted=weapons.find(v=>v.vehicle&&v.vehicle===player.vehicle);
+ if(!mounted&&!state.creative&&!state.researched.includes('jagd'))return toast('Erforsche zuerst Speer und Grillstelle bei LUMA',true);
  if(spearCooldown>0)return;
- const tool=weapons[available(state,equipped13)?equipped13:0];
+ const tool=mounted||weapons[available(state,equipped13)?equipped13:0];
+ if(tool.pulse){
+  spearCooldown=tool.cool;
+  const hit=mobs?.aim(player.pos,player.face,tool.range)||aim152(tool);
+  act({a:'strike152',id:hit?.wild,mob:hit?.mob?hit.net:0,weapon:weapons.indexOf(tool)});
+  return;
+ }
  spearCooldown=tool.cool;player.windup=.76;
  const hit=null;
  const start=player.pos.clone().add(new THREE.Vector3(0,1.1,0));

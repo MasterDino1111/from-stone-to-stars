@@ -1,5 +1,8 @@
+import {combatModel} from './arsenal153.js';
 import * as T from 'three';
 export const fleet={
+ panzer:['⛨','Panzer · Luchs',1.86,{stahl:14,motor:2,steuerung:1,platte:6},'#819570'],
+ jet:['✈','Jet · Falke',6.5,{aluminium:10,titan:4,motor:2,steuerung:2,scheibe:2},'#68e3ff'],
  velo:['🚲','Fahrrad',1.75,{rohrteil:2,zahnrad:2,leder:1},'#5de8b5'],
  moto:['🏍','Motorrad',2.7,{fahrwerk:1,reifen:2,leder:1},'#ef714a'],
  rover:['🚙','Elektroauto',2.45,{fahrwerk:1,reifen:4,polster:2,scheibe:2},'#5ed6d0'],
@@ -9,13 +12,14 @@ export const fleet={
  flieger:['✈','Flugzeug',4.3,{rotorblatt:2,motor:2,segel:4,aluminium:5,steuerung:1},'#91bdfa'],
  raumgleiter:['🚀','Raumgleiter',5,{triebwerk:2,hitzeschild:3,titan:4},'#c9abff']
 };
-export const fly=k=>['helikopter','flieger','raumgleiter'].includes(k);
+export const fly=k=>['jet','helikopter','flieger','raumgleiter'].includes(k);
 export const pads=Object.fromEntries(Object.entries(fleet).map(([id,[icon,name,,cost]])=>[id,[icon,name,cost,
  'Mit E einsteigen und aussteigen. '+(fly(id)?'Leertaste steigt, Q sinkt. ':id==='taucherboot'?'Auf dem Wasser bauen. Q taucht, Leertaste steigt. ':'')+(id==='laster'?'Umschalt + E öffnet den Laderaum. ':'')+(id==='velo'?'Fährt mit Muskelkraft.':'Start mit Strom am Stellplatz oder 1 Treibstoff.'),
  {kind:id==='laster'?'storage':'station',vehicle:true,walk:true,water:id==='taucherboot'}]]));
 export function chassis(id,box,bake){
  const g=new T.Group(),color=fleet[id][4],ink='#192e3d',metal='#b5ced6',glass='#417c91',air=fly(id),bike=id==='velo'||id==='moto',sub=id==='taucherboot',truck=id==='laster';
  const b=(...args)=>box(g,...args);
+ if(id==='panzer'||id==='jet'){combatModel(id,b);return bake(g)}
  const wheelMat=new T.MeshStandardMaterial({color:ink});
  function wheel(x,z,r){
    const m=new T.Mesh(new T.TorusGeometry(r,r*.26,6,14),wheelMat);m.position.set(x,r*1.26,z);g.add(m);

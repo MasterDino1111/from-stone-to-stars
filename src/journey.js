@@ -221,7 +221,7 @@ export function expedition(scene,world,state){
    return a>1.48||b< -1.46||(b>1.46&&(a>.68||!(state.journey.step>=4)));
  },
  target(p,env){
-   if(p.vehicle)return {key:'exit',text:fly(p.vehicle)||p.vehicle==='taucherboot'?'Aussteigen · Leertaste ↑ · Q ↓':'Aussteigen'};
+   if(p.vehicle)return {key:'exit',text:p.vehicle==='panzer'?'Aussteigen · F feuern':p.vehicle==='jet'?'Aussteigen · F feuern · Leertaste ↑ · Q ↓':fly(p.vehicle)||p.vehicle==='taucherboot'?'Aussteigen · Leertaste ↑ · Q ↓':'Aussteigen'};
    if(env!=='cave')return;
    const s=state.journey;
    for(const [key,x,z,name] of landmarks){
@@ -261,6 +261,14 @@ export function expedition(scene,world,state){
    train.visible=rail&&!active;boat.visible=p.vehicle==='bootshaus'&&!active;
    if(p.vehicle&&active){
      active.position.copy(p.pos);active.rotation.y=p.face;
+     if(p.vehicle==='jet'){
+       const angle=p.face-(active.userData.lastFace??p.face);
+       active.userData.lastFace=p.face;
+       active.rotation.order='YXZ';
+       active.rotation.x=T.MathUtils.damp(active.rotation.x,T.MathUtils.clamp(Math.sin(angle)*7,-.52,.52),6,dt);
+       active.rotation.z=T.MathUtils.damp(active.rotation.z,T.MathUtils.clamp((p.alt-(active.userData.lastAlt??p.alt))*.8,-.24,.24),7,dt);
+       active.userData.lastAlt=p.alt;
+     }
      if(wagon){const x=p.pos.x-2.1*Math.cos(p.face),z=p.pos.z+2.1*Math.sin(p.face);
        wagon.rotation.z=T.MathUtils.damp(wagon.rotation.z,T.MathUtils.clamp((p.pos.y-world.ground(x,z))/2.1,-.32,.32),9,dt);}
      p.obj.position.y=p.pos.y+.18;spin(active,dt);
