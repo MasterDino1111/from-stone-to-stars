@@ -291,6 +291,14 @@ export function buildTerrain() {
       float mask50=clamp((diffuseColor.g-.05)*7.,0.,1.);
       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.77,.86,.95),mask50*cover50*.91);`);
     drape(sh);if(canyonStart)strata(sh);
+    // Rain darkens porous ground. Only mapped water gets the glossy surface.
+    sh.fragmentShader=sh.fragmentShader.replace('#include <lights_physical_fragment>',`
+      float waterMask192 = smoothstep(.02, .98, amountB);
+      roughnessFactor = mix(roughnessFactor, .95 - .59 * wet120, waterMask192);
+      #include <lights_physical_fragment>
+      float gloss192 = mix(.14, 1., waterMask192);
+      material.specularColor *= gloss192;
+      material.specularF90 *= gloss192;`);
   };
   function paint(chunk,from=0,to=span+1){
    const g=chunk.geometry,p=g.attributes.position,col=g.attributes.color;

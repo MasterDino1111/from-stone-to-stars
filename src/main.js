@@ -2445,7 +2445,6 @@ function v6Tick(dt, t) {
   if(under){sky.rainLines.visible=false;seasons.snow.visible=false}
   water.material.uniforms.uIce.value = seasonInfo.winter;earth.snow=terrain.cover.value=state.journey.world50?.snow||0;
   terrain.wet120.value=THREE.MathUtils.damp(terrain.wet120.value,sky.rain*(1-seasonInfo.winter),sky.rain>.1?.28:.028,dt);
-  terrain.material.roughness=.95-.59*terrain.wet120.value;
   $('clock').dataset.season = seasons.name;
   const wev = wfx.update(dt, { rain: sky.rain, night: 1 - sky.day, hour: sky.hour, center: player.pos, camera });
   if (wev === 'star' && !places.kind) toast('Eine Sternschnuppe! Drück schnell Y und wünsch dir was.');

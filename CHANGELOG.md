@@ -1,5 +1,7 @@
 # Changelog
 
+- v19.2 – Gras und Erde bleiben bei Regen matt. Die Spiegelung auf Seen und Flüssen bleibt erhalten.
+
 - v19.1 – Fahrzeugwerkstatt mit Kostenübersicht, Materialprüfung und Rückfrage vor dem Verwerfen von Änderungen.
 
 - v19.0 – Fahrzeugwerkstatt mit interaktiver Teileauswahl für 26 Fahrzeugtypen, Anhänger, drei Bergbahnen und vier Reiseausrüstungen. Unterstützt bestehende Eigenbauten, fünf Zusatzformen, Farben, Oberflächen, Kopien und Rückgängig.
