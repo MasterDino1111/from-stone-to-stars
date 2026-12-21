@@ -1,4 +1,4 @@
-import {summit,bowl} from './caldera193.js';
+import {summit,bowl,barren193} from './caldera193.js';
 import {jungleTree} from './jungle162.js';
 import {fills,soilIndex} from './soil16.js';
 import {strata,canyonStart} from './canyon151.js';
@@ -136,7 +136,7 @@ export function sitesAt(x,z){
  if(!yields[zone])return list;
  for(let i=0;i<(city?9:jungle?32:zone==='Savanne'?3:swamp?15:6);i++){
    const dx=city?(i%3-1)*10:hash(x+i,z)*30-15,dz=city?(Math.floor(i/3)-1)*10:hash(z-i,x+1)*30-15;
-   const y=height(x+dx,z+dz);if(y<.3||barren(x+dx,z+dz)||freshwater(x+dx+1,z+dz)||freshwater(x+dx-1,z+dz)||freshwater(x+dx,z+dz+1)||freshwater(x+dx,z+dz-1))continue;
+   const y=height(x+dx,z+dz);if(y<.3||barren193(x+dx,z+dz)||barren(x+dx,z+dz)||freshwater(x+dx+1,z+dz)||freshwater(x+dx-1,z+dz)||freshwater(x+dx,z+dz+1)||freshwater(x+dx,z+dz-1))continue;
    const [name,item,n,delay]=yields[zone];
    list.push({i,dx,dz,y,x:x+dx,z:z+dz,id:[x,z,i].join('/'),zone,name,item,n,delay});
  }

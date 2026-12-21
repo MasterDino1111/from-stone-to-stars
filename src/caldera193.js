@@ -79,3 +79,9 @@ export function chamber193(scene,v){
   light.intensity=hot?135+20*Math.sin(3*t)+12*Math.sin(7*t):0;
  };
 }
+
+// Keep deterministic node indices for saves while excluding the hot summit.
+export function barren193(x,z){
+ const v=summit();
+ return !!v&&(x-v.x)**2+(z-v.z)**2<44**2;
+}

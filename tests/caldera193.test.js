@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {summit,bowl,feed193,roof193,hot193} from '../src/caldera193.js';
+import {summit,barren193,bowl,feed193,roof193,hot193} from '../src/caldera193.js';
 import {earth} from '../src/geo13.js';
 import {height} from '../src/terrain.js';
 import {magmaStep} from '../src/magma50.js';
@@ -11,6 +11,7 @@ test('Volcanic summit blends into terrain, with a dry gallery around molten rock
  for(const site of [[37.747,14.999],[35.3606,138.7274]]){
   earth.origin=site;earth.revision++;
   const v=summit(),{x,z,y}=v;
+  assert.ok(barren193(x-4,z+3));assert.ok(!barren193(x+65,z));
   assert.equal(bowl(v,x+62,z,2888),2888);
   assert.ok(height(x-32,z)>height(x,z)+14);
   assert.ok(roof193(x+9,z)-height(x+9,z)>5);

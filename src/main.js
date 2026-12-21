@@ -1,4 +1,4 @@
-import {summit,roof193} from './caldera193.js';
+import {summit,roof193,barren193} from './caldera193.js';
 import {ships} from './vehicles180.js';
 import {panel180} from './panel180.js';
 import {regionalTick} from './region180.js';
@@ -392,7 +392,7 @@ function genWorld() {
   };
   world.onDeliver = (b, t) => { if (b.def.toInv && !coop.isGuest && b.store[t] > 0) { b.store[t]--; give(t, 1); }
     if (t === 'kupfer') state.stats.kisteKupfer++; anims.push(pulse(b.obj, b.def.scale)); sound.thud(b.x + .5, b.y, b.z + .5); };
-  world.nodes.forEach((n, i) => { n.idx = i;n.map14=(canyonStart&&clearRim(n,height))||height(n.x+.5,n.z+.5)<.07||freshwater(n.x+.5,n.z+.5)||n.type==="baum"&&Math.hypot(n.x,n.z)>11&&(barren(n.x+.5,n.z+.5)||!vegetation(n.x,n.z,true));nodeCollider(n, true); });
+  world.nodes.forEach((n, i) => { n.idx = i;n.map14=barren193(n.x+.5,n.z+.5)||(canyonStart&&clearRim(n,height))||height(n.x+.5,n.z+.5)<.07||freshwater(n.x+.5,n.z+.5)||n.type==="baum"&&Math.hypot(n.x,n.z)>11&&(barren(n.x+.5,n.z+.5)||!vegetation(n.x,n.z,true));nodeCollider(n, true); });
   world.onDrop = (t, x, y, z, vx, vz) => coop.isGuest ? null : physics.spawn(t, { x, y, z }, { x: vx, y: 0.5, z: vz }, false);
   world.onLevel=b=>{
     const body=physics.statics.get('b'+b.id);
