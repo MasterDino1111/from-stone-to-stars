@@ -40,6 +40,7 @@ export const BUILDINGS = {
   grillstelle: { name: 'Grillstelle', size: 1, scale: 1, kind: 'crafter', input: { fleisch: 1, holz: 1 }, makes: 'braten', time: 5, cost: { stein: 8, holz: 4 }, desc: 'Brät 1 Fleisch mit 1 Holz zu einem Braten.' },
   steg: { name: 'Holzsteg', size: 1, scale: 1, kind: 'floor', cost: { holz: 3 }, desc: 'Plattform über Wasser: darüber laufen und Gebäude darauf platzieren.' },
   spielrutsche: { name: 'Rutschbahn', size: 3, scale: 1, kind: 'fun', shore: true, cost: { holz: 24, kupfer: 4, fell: 2 }, desc: 'Mit E zur Leiter und hinunterrutschen, auch ins Wasser.' },
+  wachturm: { name: 'Wachturm', size: 2, scale: 1, kind: 'custom', cost: { holz: 24, stein: 10, fell: 2 }, desc: 'Schiesst Pfeile auf feindliche Kreaturen in 16 m Umkreis und hält mit seinem Feuer die Umgebung sicher.' },
   trampolin: { name: 'Trampolin', size: 2, scale: 1, kind: 'fun', walk: true, cost: { holz: 8, fell: 4 }, desc: 'Hüpfe auf dem Trampolin. Halte Leertaste für einen besonders hohen Sprung.' },
 
   rutsche: { name: 'Holzrutsche', size: 1, scale: 1, kind: 'belt', speed: 1.1, top: 0.25, cost: { holz: 1 },
@@ -108,7 +109,7 @@ export const BUILDINGS = {
 };
 
 export const RESEARCH = [
-  { id: 'jagd', unlocks: ['gehege','grillstelle', 'bett', 'teppich', 'webteppich', 'polsterbett'], cost: { holz: 10, stein: 6 }, needs: [], fact: 'Archäologische Funde belegen, dass Holzspeere bereits in der Altsteinzeit genutzt wurden.', luma: 'Ein Speer und kontrolliertes Feuer helfen dir, Nahrung zu gewinnen. F wirft, H isst.' },
+  { id: 'jagd', unlocks: ['wachturm', 'gehege','grillstelle', 'bett', 'teppich', 'webteppich', 'polsterbett'], cost: { holz: 10, stein: 6 }, needs: [], fact: 'Archäologische Funde belegen, dass Holzspeere bereits in der Altsteinzeit genutzt wurden.', luma: 'Ein Speer und kontrolliertes Feuer helfen dir, Nahrung zu gewinnen. F wirft, H isst.' },
   { id: 'stege', unlocks: ['handelshafen', 'angel','kanal','bootshaus','bruecke','steg'], cost: { holz: 15, stein: 4 }, needs: ['rutsche'], fact: 'Prähistorische Pfahlbauten gab es auch an Schweizer Seen.', luma: 'Mit Holzplattformen erschliessen wir Gewässer und verbinden Ufer.' },
   { id: 'spielplatz', unlocks: ['spielrutsche', 'trampolin'], cost: { holz: 20, fell: 3, kupfer: 2 }, needs: ['jagd', 'lehmofen'], fact: 'Eine Rutschbahn verwandelt Lageenergie in Bewegungsenergie.', luma: 'Nicht nur Maschinen gehören zur Zivilisation. Bauen wir auch Orte zum Spielen!' },
 

@@ -1,5 +1,12 @@
 # Changelog
 
+- v12.2 – Feindliche Kreaturen
+  - Nachts kommen Kreaturen hervor: Schattenwölfe (schnell, im Rudel), Sumpfschleime (am Wasser, teilen sich beim Besiegen in zwei kleine), Nachtflatterer (fliegen und stürzen herab) und ab dem dritten Tag selten Steingolems (langsam, sehr stark). In Höhlen und tiefen Gruben lauern Höhlenkrabbler auch tagsüber.
+  - Bei Sonnenaufgang fliehen die Oberflächen-Kreaturen und verschwinden. Licht (Lagerfeuer, Fackeln, Laternen, Lampen), Häuser und Wachtürme halten sie fern.
+  - Lebensanzeige ❤️: Bisse ziehen Leben ab, nach ein paar ruhigen Sekunden heilt es von selbst (schneller, wenn du satt bist). Bei 0 wachst du am nächsten Bett oder bei der Kapsel auf – ohne etwas zu verlieren.
+  - Wehren: Speer (F) zielt automatisch auf Kreaturen vor dir, Faustschlag (V) im Nahkampf (stärker nach der Eisen-Forschung). Beute: Fell, Fleisch, Nahrung, Kristall, Eisen und Stein.
+  - Neues Gebäude Wachturm (Speer-Forschung, Gruppe Verteidigung): schiesst Pfeile auf Kreaturen in 16 m Umkreis.
+  - Einstellungen → Spielregeln: Feindliche Kreaturen aus, leicht, normal oder schwer. Im Kreativmodus greifen sie nicht an.
 - v12.1 – Flüssiger Mehrspieler und Sparmodus
   - Mitspieler fliegen nicht mehr raus: Erst nach 30 Sekunden ohne Lebenszeichen gilt jemand als weg (vorher 7 Sekunden – ein kurzer Ruckler oder ein Wechsel in ein anderes Fenster reichte). Jede Nachricht zählt als Lebenszeichen.
   - Grosse Nachrichten (Welt beim Beitreten, volle Abgleiche) werden in Teile zerlegt, damit der Server die Verbindung nicht wegen zu grosser Pakete trennt.
