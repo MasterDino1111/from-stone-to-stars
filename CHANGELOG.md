@@ -1,5 +1,7 @@
 # Changelog
 
+- v15.1 – Küsten und Inseln aus Natural Earth 1:10 Mio., Klimafarben, Savanne, neue Tiermodelle und Paddelboot. Gewässerkarte im 32-km-Ausschnitt. Grand Canyon am Südrand mit lokalem Höhenraster, Gesteinsschichten, trockener Randvegetation und atmosphärischer Fernsicht. Stabile Nebelübergänge und vereinfachte Waldsilhouetten bis zur dreifachen Baumreichweite.
+
 - v15.0 – Klimazonen, dynamischer Himmel, Wetter am Spielort, Ländergrenzen, Weltübersicht, Seegang, Tsunamis, Ätna und Extremwetter, Bootsausstieg, Unterwasserfauna, seitliche Tunnel und Gondelbahnen mit 13 zusätzlichen Bauteilen.
 
 - v14.2 – Skifahren mit Schwung

@@ -1,5 +1,5 @@
 import {gameBorders,borders} from './borders15.js';
-import {zone} from './climate15.js';
+import {zone,atlasTone} from './climate15.js';
 import { height, region, inIsland, islandCover } from './terrain.js';
 import {earth,snowline,local,relief} from './geo13.js';
 import {drawNatural} from './map14.js';
@@ -7,6 +7,7 @@ import './atlas100.css';
 
 const palette={Wüste:[224,179,109],Dschungel:[44,123,87],Moor:[110,133,79],Schneegebirge:[156,171,180],Vulkan:[115,77,72],Ruinenstadt:[157,143,123]};
 function colour(x,z,h){
+ if(earth.origin)return atlasTone(...local(x,z),h);
  if(h<.05){
    const depth=Math.min(1,(.05-h)/2.5);
    return [46-28*depth,156-88*depth,167-67*depth];
@@ -53,7 +54,7 @@ export function atlas100(world,player,items,capsule,nav,current,friends=()=>[]){
     const bg=document.createElement('canvas');bg.width=720;bg.height=360;
     const b=bg.getContext('2d'),img=b.createImageData(720,360);
     for(let i=0;i<earth.base.length;i++){
-     const t=earth.base[i],c=t<0?[15,60,84]:t>2900?[219,231,229]:t>1400?[175,155,114]:[76,139,94];
+     const t=earth.base[i],c=atlasTone(89.75-Math.floor(i/720)*.5,(i%720)*.5-179.75,t);
      img.data.set([...c,255],i*4);
     }
     b.putImageData(img,0,0);g.drawImage(bg,u(-180),v(90),360*k,180*k);

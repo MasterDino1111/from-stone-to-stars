@@ -1,3 +1,4 @@
+import {strata,canyonStart} from './canyon151.js';
 import {climate} from './climate15.js';
 import * as T from 'three';
 import {earth,local,stream,relief,snowline,panorama} from './geo13.js';
@@ -8,22 +9,30 @@ export const limit=(km=200)=>Math.max(10000,Math.min(MAX_RANGE,(Number(km)||200)
 export const range14=(km,rain)=>Math.min(limit(km),MAX_RANGE*Math.exp(-3.6*Math.max(0,Math.min(1,rain))));
 export const drop=d=>12742017.6*Math.sin(d/12742017.6)**2;
 export const ring=(i,n)=>i*5+201000*(i/n)**5;
+export function canyonRing(i,n){
+ const cut=Math.floor(n*.8);
+ return i<=cut?4*i+20000*(i/cut)**3:4*cut+20000+182000*((i-cut)/(n-cut))**2;
+}
 export const pause14=()=>new Promise(done=>setTimeout(done,0));
 
 // A polar mesh is denser near the player. The outermost ring covers the
 // camera offset and the distance walked while a new buffer is being built.
 export function landscape(scene,terrain){
- const segments=navigator.maxTouchPoints?224:384,rings=160;
+ const mobile=navigator.maxTouchPoints>0;
+ const segments=canyonStart?(mobile?360:640):mobile?224:384,rings=canyonStart?(mobile?220:320):160;
+ const radius=j=>canyonStart?canyonRing(j,rings):ring(j,rings);
  const g=new T.PlaneGeometry(1,1,segments,rings);
  const p=g.attributes.position,c=new T.BufferAttribute(new Float32Array(p.count*3),3);
  g.setAttribute('color',c);
- const mat=new T.MeshLambertMaterial({vertexColors:true,flatShading:true});
+ const mat=new T.MeshLambertMaterial({vertexColors:true,flatShading:!canyonStart});
  mat.onBeforeCompile=sh=>{
-  drape(sh);
+  drape(sh);if(canyonStart)strata(sh);
   sh.fragmentShader=sh.fragmentShader.replace('#include <fog_fragment>',`
    float distance14=length(vViewPosition);
    if(distance14>min(fogFar,200000.0))discard;
    float haze14=distance14/fogFar;
+   ${canyonStart?`vec3 dust=mix(fogColor,vec3(.70,.57,.66)*min(1.,length(fogColor)),.53);
+   gl_FragColor.rgb=mix(gl_FragColor.rgb,dust,.82*(1.-exp(-distance14*.000075)));`:''}
    gl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor,0.5*sqrt(haze14)+0.5*smoothstep(0.25,1.,haze14));`);
  };
  const mesh=new T.Mesh(g,mat);
@@ -40,15 +49,15 @@ export function landscape(scene,terrain){
    const line=snowline(local(ax,az)[0]);
    let start=performance.now(),k=0;
    for(let j=0;j<=rings;j++){
-    const d=ring(j,rings),bend=drop(d);
+    const d=radius(j),bend=drop(d);
     for(const [cx,cz] of trig){
      const a=ax+d*cx,b=az+d*cz;
      const [lat,lon]=local(a,b);
      const h=relief(lat,lon,true,true);
-     vertices[k]=a;vertices[k+1]=Math.max(-.28-45*Math.max(0,1-d/680),h-(d<72?30:1.25))-bend;vertices[k+2]=b;
+     vertices[k]=a;vertices[k+1]=Math.max(-.28-45*Math.max(0,1-d/680),h-(canyonStart?1.25+30*Math.max(0,1-d/115)**2:d<72?30:1.25))-bend;vertices[k+2]=b;
      color.set(h<.05?'#266080':h>line?'#edf7ff':h>line-750?'#898786':h<2?'#bcae91':climate(lat,lon).color);
      if(j>0&&h>line-750){
-      const slope=Math.abs(vertices[k+1]-vertices[k+1-3*(segments+1)])/(d-ring(j-1,rings));
+      const slope=Math.abs(vertices[k+1]-vertices[k+1-3*(segments+1)])/(d-radius(j-1));
       color.lerp(rock,T.MathUtils.clamp((slope-.35)*1.7,0,.96));
      }
      colors[k]=color.r;colors[k+1]=color.g;colors[k+2]=color.b;k+=3;

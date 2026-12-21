@@ -30,11 +30,11 @@ export class Sky {
     this.time = 8 / 24 * DAY_SECONDS; this.day = 1;
     this.rain = 0; this.rainTarget = 0; this.weatherTimer = 120; this.cloudiness = 0.3;
     this.flash = 0; this.nextThunder = 10;
-    this.uniforms = { zenith: { value: new THREE.Color() }, horizon: { value: new THREE.Color() }, sunDir: { value: new THREE.Vector3() },
+    this.uniforms = { veil:{value:0}, veilColor:{value:new THREE.Color()}, zenith: { value: new THREE.Color() }, horizon: { value: new THREE.Color() }, sunDir: { value: new THREE.Vector3() },
       moonDir: { value: new THREE.Vector3() }, night: { value: 0 }, sunColor: { value: new THREE.Color() }, time: { value: 0 }, cloud: { value: 0 } };
     const mat = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: this.uniforms,
       vertexShader: 'varying vec3 vD; void main(){ vD = normalize(position); vec4 p = projectionMatrix*modelViewMatrix*vec4(position,1.0); gl_Position = p.xyww; }',
-      fragmentShader: `uniform vec3 zenith, horizon, sunDir, moonDir, sunColor; uniform float night, time, cloud; varying vec3 vD;
+      fragmentShader: `uniform float veil; uniform vec3 veilColor; uniform vec3 zenith, horizon, sunDir, moonDir, sunColor; uniform float night, time, cloud; varying vec3 vD;
         float h(vec3 p){ return fract(sin(dot(p, vec3(12.9898,78.233,45.164)))*43758.5453); }
         void main(){
           vec3 d = normalize(vD); float y = max(d.y, -0.2);
@@ -52,7 +52,7 @@ export class Sky {
           col += vec3(.94,.23,.08)*pow(sd,6.)*exp(-abs(y)*7.)*exp(-abs(sunDir.y)*5.);
           col = mix(col, vec3(dot(col, vec3(0.33))) * 0.8, cloud * 0.55);
           if (d.y < 0.0) col = mix(col, horizon * 0.8, clamp(-d.y * 4.0, 0.0, 1.0));
-          gl_FragColor = vec4(col, 1.0);
+          gl_FragColor = vec4(mix(col,veilColor,veil*(1.-smoothstep(.02,.48,y))), 1.0);
         }` });
     this.dome = new THREE.Mesh(new THREE.SphereGeometry(400, 32, 16), mat); this.dome.renderOrder = -1; scene.add(this.dome);
 
@@ -124,7 +124,9 @@ export class Sky {
     this.hemi.color.copy(lerpKey(lightHour, 5)); this.hemi.groundColor.copy(lerpKey(lightHour, 6));
     this.hemi.intensity = lerpKey(lightHour, 7) * (1 - this.rain * 0.3) + this.flash;
     this.renderer.toneMappingExposure = lerpKey(lightHour, 8);
-    this.scene.fog.color.copy(hor); this.scene.fog.near = 40 - this.rain * 25; this.scene.fog.far = 150 - this.rain * 70;
+    this.scene.fog.color.copy(hor).lerp(grey,this.mist*.85);
+    U.veilColor.value.copy(this.scene.fog.color).convertLinearToSRGB();
+    U.veil.value=0;
     this.scene.background = hor;
     // clouds
     const cc = new THREE.Color('#ffffff').lerp(new THREE.Color('#5d636b'), this.rain).multiplyScalar(0.35 + 0.65 * this.day);

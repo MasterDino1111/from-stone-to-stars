@@ -31,14 +31,17 @@ export function gear(p,scene,height,allowed,toast,hasCamp,deploy,dive,diving,sur
   part(2,.9,.127,.28*s,.21,.09,.08,'#f36242',.63);
   for(const x of [-.48,.4])part(2,x,.21,.28*s,.08,.33,.08,'#855731');
   part(3,-.07,.02,.15*s,.64,.042,.22,'#ff8547');
-  part(4,0,.02,.49*s,2.36,.42,.23,'#f98d38');
-  part(4,1.19*s,.02,0,.24,.42,1.15,'#f98d38');
+  part(1,.14,.08,.145*s,.22,.09,.132,'#1b2c39');
+  part(2,0,.012,.28*s,1.76,.024,.064,'#b5c8ce');
+  part(2,-.69,.45,.28*s,.09,.32,.075,'#865731',.25);
  }
  for(let i=0;i<5;i++)part(2,0,.38,.135*(i-2),1.3,.095,.12,'#d9a771');
- part(4,0,-.08,0,2.2,.15,.84,'#394c53');part(4,0,.16,0,.4,.1,.84,'#ae8148');
+ kits[4].add(canoe());
+ for(const x of [-.73,0,.73])part(4,x,.12,0,.24,.065,x===0?.93:.76,'#bc8452');
  const paddle=part(4,.23,.62,0,.055,.055,2.3,'#dfbf7c');
  for(const s of [-1,1]){
-  const blade=part(4,0,0,s*1.08,.19,.064,.42,'#ee6335');paddle.add(blade);
+  const blade=new T.Mesh(new T.SphereGeometry(1,10,6),new T.MeshStandardMaterial({color:'#ed7d37'}));
+  blade.scale.set(.13,.034,.31);blade.position.z=s*1.13;paddle.add(blade);
  }
  button.onclick=()=>{
   if(!allowed())return;
@@ -177,4 +180,24 @@ export function gear(p,scene,height,allowed,toast,hasCamp,deploy,dive,diving,sur
   }
  };
  function terrainSnow(){return earth.snow>.2}
+}
+
+// Sweep a continuous open hull, with a raised bow, keel and contrasting gunwale.
+export function canoe(){
+ const pos=[],colors=[],c=new T.Color();
+ let prev;
+ for(let i=-10;i<=10;i++){
+  const u=i/10,w=.56*(1-.995*u*u),y=.16*u**4;
+  const row=[[-1,.24],[-1,.18],[-.95,.02],[-.65,-.18],[0,-.23],[.65,-.18],[.95,.02],[1,.18],[1,.24],[.88,.24],[.77,.04],[.54,-.095],[-.54,-.095],[-.77,.04],[-.88,.24],[-1,.24]].map(([a,b])=>[1.44*u,y+b,a*w]);
+  if(prev)for(let j=0;j<row.length-1;j++){
+   c.set(j===0||j===7||j===8||j===14?'#673c28':j===1||j===6?'#ffd785':j<8?'#c25025':'#a46c40');
+   for(const p of [prev[j],row[j],row[j+1],prev[j],row[j+1],prev[j+1]]){pos.push(...p);colors.push(c.r,c.g,c.b)}
+  }
+  prev=row;
+ }
+ const g=new T.BufferGeometry();
+ g.setAttribute('position',new T.Float32BufferAttribute(pos,3));
+ g.setAttribute('color',new T.Float32BufferAttribute(colors,3));g.computeVertexNormals();
+ const hull=new T.Mesh(g,new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,flatShading:true}));
+ hull.castShadow=hull.receiveShadow=true;return hull;
 }

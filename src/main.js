@@ -1,8 +1,10 @@
+import {canyonStart, rimPlants, clearRim} from './canyon151.js';
 import {stormEffects} from './storm15.js';
 import {waterMeshY,oceanOrigin,coast} from './swell15.js';
 import {fauna15} from './fauna15.js';
 import {alpineMenu,drawAlps,ride as ride15,station,obstacle15,covered15} from './alpine15.js';
 import {cellAt,planDrift,connectDrifts,drawDrifts,driftWall} from './tunnel15.js';
+import {regionalModels} from './trees151.js';
 import {vegetation} from './climate15.js';
 import {atCity,rise,storey,railing,liftPanel} from './storeys.js';
 import {offlineRoutes} from './offline.js';
@@ -42,9 +44,11 @@ import {dressingRoom} from './dressing.js';
 import {catalog,unlockTech} from './catalog.js';
 import {weapons,available,forge,checkForge} from './forge13.js';
 import {earth,snowline} from './geo13.js';
-import {barren,freshwater} from './map14.js';
+import {barren,freshwater,current151,channelDepth} from './map14.js';
 import {gear} from './travel13.js';
-import {landscape,limit,range14} from './horizon14.js';
+import {visibility} from './visibility151.js';
+const sight=visibility();
+import {landscape,limit} from './horizon14.js';
 import {baseHeight} from './terrain.js';
 import {pockets} from './team.js';
 import {faucet,protectedTile} from './home.js';
@@ -155,6 +159,7 @@ sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.04;
 scene.add(sun, sun.target);
 
 const { mesh: terrain } = buildTerrain();
+if(canyonStart)rimPlants(scene,height);
 const wildlife15=fauna15(scene);const horizon13=landscape(scene,terrain);let kit13;
 scene.add(terrain);
 const sky = new Sky(scene, renderer, sun, hemi);
@@ -351,7 +356,7 @@ function genWorld() {
   };
   world.onDeliver = (b, t) => { if (b.def.toInv && !coop.isGuest && b.store[t] > 0) { b.store[t]--; give(t, 1); }
     if (t === 'kupfer') state.stats.kisteKupfer++; anims.push(pulse(b.obj, b.def.scale)); sound.thud(b.x + .5, b.y, b.z + .5); };
-  world.nodes.forEach((n, i) => { n.idx = i;n.map14=height(n.x+.5,n.z+.5)<.07||freshwater(n.x+.5,n.z+.5)||n.type==="baum"&&Math.hypot(n.x,n.z)>11&&(barren(n.x+.5,n.z+.5)||!vegetation(n.x,n.z,true));nodeCollider(n, true); });
+  world.nodes.forEach((n, i) => { n.idx = i;n.map14=(canyonStart&&clearRim(n,height))||height(n.x+.5,n.z+.5)<.07||freshwater(n.x+.5,n.z+.5)||n.type==="baum"&&Math.hypot(n.x,n.z)>11&&(barren(n.x+.5,n.z+.5)||!vegetation(n.x,n.z,true));nodeCollider(n, true); });
   world.onDrop = (t, x, y, z, vx, vz) => coop.isGuest ? null : physics.spawn(t, { x, y, z }, { x: vx, y: 0.5, z: vz }, false);
   world.onLevel=b=>{
     const body=physics.statics.get('b'+b.id);
@@ -403,11 +408,11 @@ function genWorld() {
 
 // ------------------------------------------------------------------ player & camera
 const keys = {};
-const cam = { yaw: 1.58, pitch: 0.12, dist: 10 };
+const cam = canyonStart ? {yaw:-.20,pitch:.19,dist:5.6} : { yaw: 1.58, pitch: 0.12, dist: 10 };
 function makePlayer() {
   const o = models.clone('astronaut_rig'); scene.add(o);
   const part = n => o.getObjectByName(n);
-  player = { obj: o, pos: new THREE.Vector3(1.5, 0, 5.5), vy: 0, face: 0, coolUntil: 0, walk: 0, speed: 0, swing: 0, lastStep: 0,
+  player = { obj: o, pos: new THREE.Vector3(1.5, 0, 5.5), vy: 0, face: canyonStart?Math.PI/2+cam.yaw:0, coolUntil: 0, walk: 0, speed: 0, swing: 0, lastStep: 0,
     legL: part('astro_leg_l'), legR: part('astro_leg_r'), armL: part('astro_arm_l'), armR: part('astro_arm_r'), body: part('astro_body') };
   bindSuit(player);
   player.joints=[joint(player.legL,-.43,-1),joint(player.legR,-.43,-1),joint(player.armL,-.29,1),joint(player.armR,-.29,1)];
@@ -426,7 +431,7 @@ function zoomView(first) {
 // in water you swim at the surface (-0.2); in a dry pit you stand on its floor
 const frozen36=(x,z)=>ice(x,z,seasonInfo.winter);
 function surface42(x,z){
- if(freshwater(x,z)&&height(x,z)>.05)return height(x,z)+.06;
+ if(freshwater(x,z)&&height(x,z)>.05)return height(x,z)+.045;
  const local=v24?.surface(x,z),base=world?.waterAt(x,z)||0;
  if(local!==undefined)return local??-1e9;
  const h=height(x,z);
@@ -546,7 +551,7 @@ function updatePlayer(dt) {
   if (places?.kind === 'cave' || player.visY === undefined || !grounded || Math.abs(player.visY - player.pos.y) > 1) player.visY = player.pos.y; else player.visY += (player.pos.y - player.visY) * (-Math.expm1(-dt * (player.vehicle==="rover"?[12,5,20][state.journey.world50?.tuning?.spring||0]:12)));
   player.speed += ((moving ? 1 : 0) - player.speed) * (-Math.expm1(-dt * 10));
   const deck = player.vehicle||world.deckAt(player.pos.x,player.pos.z)||['bootshaus','angel'].includes(world.at(Math.floor(player.pos.x),Math.floor(player.pos.z))?.type);
-  const waterY=surface42(player.pos.x,player.pos.z),depth=waterY-height(player.pos.x,player.pos.z);
+  const waterY=surface42(player.pos.x,player.pos.z),depth=waterY-height(player.pos.x,player.pos.z)+(waterY>.05?channelDepth(player.pos.x,player.pos.z):0);
   if(!deck&&!places.kind&&!player.vehicle&&!player.jumped&&depth>.5&&player.pos.y<waterY+1.25){
     player.pos.y=waterY+(kit13?.float?.13:-.23);player.vy=0;player.visY=player.pos.y;
     player.obj.position.y=player.pos.y;
@@ -1836,7 +1841,7 @@ function updateFx(dt, time) {
   // ambience
   let trees = 0; for (const n of world.nodesNear('baum',player.pos.x,player.pos.z,21)) if (Math.abs(n.x - player.pos.x) < 14 && Math.abs(n.z - player.pos.z) < 14) trees++;
   const r = Math.hypot(player.pos.x, player.pos.z * 1.08);
-  sound.update(dt, { day: sky.day, rain: sky.rain, nearRiver: Math.max(0, riverDist(player.pos.x, player.pos.z) - 2), nearOcean: Math.max(0, R - 2 - r), altitude: Math.max(0, player.pos.y),
+  sound.update(dt, { day: sky.day, rain: sky.rain, nearRiver: Math.max(0, riverDist(player.pos.x, player.pos.z) - 2), nearOcean: earth.origin?Math.max(0,player.pos.y*5):Math.max(0, R - 2 - r), altitude: Math.max(0, player.pos.y),
     fireD, furnaceD, rattleD, treesNear: trees, wheelD });
   // wind gusts move grass and trees harder in storms
   wind.uFeet.value.set(player.pos.x,player.pos.z);wind.uTime.value += dt; wind.uStrength.value = .45 + Math.min(3,(sky.wind??10)*.034) + Math.sin(time * 0.13) * 0.3;
@@ -2093,7 +2098,7 @@ function v6Tick(dt, t) {
   terrain.wet120.value=THREE.MathUtils.damp(terrain.wet120.value,sky.rain*(1-seasonInfo.winter),sky.rain>.1?.28:.028,dt);
   terrain.material.roughness=.95-.59*terrain.wet120.value;
   $('clock').dataset.season = seasons.name;
-  const wev = wfx.update(dt, { rain: sky.rain, night: 1 - sky.day, hour: sky.hour, center: player.pos, camera, fog: places.kind ? null : scene.fog });
+  const wev = wfx.update(dt, { rain: sky.rain, night: 1 - sky.day, hour: sky.hour, center: player.pos, camera });
   if (wev === 'star' && !places.kind) toast('Eine Sternschnuppe! Drück schnell Y und wünsch dir was.');
   if (wev === 'rainbow' && !places.kind) { toast('Ein Regenbogen!'); ach.bump('rainbow'); }
   const tev = world.buildings.some(b=>b.type==='handelshafen'||b.type==='hafen')?trader.update(dt, t):null;
@@ -2764,7 +2769,7 @@ function frame(dt, time, draw = true) {
     const wave=six?.wave15;
     if(wave)waterU.uWave15.value.set(wave.x,wave.z,wave.dx,wave.dz);
     waterU.uSwell15.value.set(sky.time,Math.min(.56,.065+sky.wind*.004),wave?sky.time-wave.start:-1);
-    waterU.uTime.value = time; waterU.uRain.value = env.rain; waterU.fogColor.value.copy(scene.fog.color); waterU.fogNear.value = scene.fog.near; waterU.fogFar.value = scene.fog.far;
+    current151.value=time;waterU.uTime.value = time; waterU.uRain.value = env.rain; waterU.fogColor.value.copy(scene.fog.color); waterU.fogNear.value = scene.fog.near; waterU.fogFar.value = scene.fog.far;
     });
     safe(() => {
     placesLight();
@@ -2792,12 +2797,14 @@ function frame(dt, time, draw = true) {
         const b = roofs[Math.floor(Math.random() * roofs.length)]; if (b) { b.broken = true; hostEv({ a: 'broken', id: b.id }); toast(`❄️ Der Wintersturm hat das Dach von ${b.def.name} beschädigt! Deine Dorfbewohner kommen zum Reparieren.`, true); } } } });
     safe(() => {
     if (!places.kind&&!v12?.diving) { const mist=sky.mist||0;
-      scene.fog.near=50-47*mist;scene.fog.far=Math.min(range14(settings.horizon,sky.rain),200000*Math.exp(-8.35*mist));
+      scene.fog.near=50-42*mist;
+      scene.fog.far=sight(dt,settings.horizon,sky.rain,sky.front?.fog);
+      sky.uniforms.veil.value=1-THREE.MathUtils.smoothstep(scene.fog.far,230,1600);
       waterU.fogNear.value=scene.fog.near;waterU.fogFar.value=Math.min(scene.fog.far,860); }
     });
     safe(() => {
     cullT -= dt; if (cullT <= 0) { cullT = 0.25; nature.cull(camera.position, 30 + 45 * settings.view, !!places.kind);
-      cullResources(player.pos,!!places.kind,48+62*settings.view);
+      cullResources(player.pos,!!places.kind,48+62*settings.view,true);
       places.mountain.visible=false;
       for(const b of world.buildings)b.obj.visible=!places.kind&&b.obj.position.distanceToSquared(camera.position)<(40+50*settings.view)**2; }
     });
@@ -3002,7 +3009,7 @@ async function boot() {
   await loadModels();
   physics = new Physics(scene, models);
   physics.onSplash = (x, z, p) => { particles.splash(x, z, 12, 0.6 + p * 0.4); sound.splash(x, 0, z, 0.5 + p * 0.3); };
-  genWorld(); cullResources=distantModels(scene,world.nodes); makePlayer();
+  genWorld();regionalModels(world.nodes); cullResources=distantModels(scene,world.nodes); makePlayer();
   animals = new Animals(scene, nature.flowerSpots, particles, sound);
   villagers = new Villagers(scene, world); villagers.town=state;villagers.onSale=()=>{renderInv();v10?.renderMoney();dirty=true;queueSave();}; repairSigns = new RepairSigns(scene);
   villagers.onRepair = (v, b) => { const s = b.def.size; toast(`${v.name} hat ${b.def.name} repariert`); particles.sparks(b.x + s / 2, b.y + 1, b.z + s / 2, 12); particles.dust(b.x + s / 2, b.y + .3, b.z + s / 2, 10); sound.thunk?.(b.x + s / 2, b.y, b.z + s / 2); hostEv({ a: 'fixed', id: b.id }); };

@@ -1,17 +1,17 @@
 import {borders} from './borders15.js';
-import {climate} from './climate15.js';
+import {climate,atlasTone} from './climate15.js';
 import './password14.js';
 import {earth,coordinates,overview,relief,stream,wrap,quality,point} from './geo13.js';
 import {initCloud,loadGame,activeSlot,listSlots,useSlot} from './save.js';
 import './earth13.css';
 import {vectors,buildMap} from './map14.js';
-const spots=[['Matterhorn · Tal',45.975,7.683],['Gipfel',45.9763,7.6586],['Ätna · Sizilien',37.747,14.999],['Sahara',23.3,12.1],['Gobi',43.7,104],['Amazonas',-3,-61.2],['Grönland',72,-40],['Bern',46.948,7.4474],['Zürich',47.3769,8.5417],['Jungfraujoch',46.5475,7.985],['Everest',27.9881,86.925],['Fuji',35.3606,138.7274],['Grand Canyon',36.06,-112.14],['Kapstadt',-33.92,18.42],['Rio',-22.91,-43.17],['Sydney',-33.86,151.21]];
+const spots=[['Matterhorn · Tal',45.975,7.683],['Gipfel',45.9763,7.6586],['Ätna · Sizilien',37.747,14.999],['Sahara',23.3,12.1],['Serengeti',-2.33,34.83],['Namib',-24,15],['Kongo',-2,22],['Kreta',35.047652,24.980166],['Gobi',43.7,104],['Amazonas',-3,-61.2],['Grönland',72,-40],['Bern',46.948,7.4474],['Zürich',47.3769,8.5417],['Jungfraujoch',46.5475,7.985],['Everest',27.9881,86.925],['Fuji',35.3606,138.7274],['Grand Canyon · Südrand',36.06162,-112.10808],['Kapstadt',-33.92,18.42],['Rio',-22.91,-43.17],['Sydney',-33.86,151.21]];
 const root=document.createElement('div');
 root.id='atlas13';document.body.append(root);
-root.innerHTML=`<section><div class="atlasMap"><header>VOM STEIN ZU DEN STERNEN　 /　 15.0</header>
+root.innerHTML=`<section><div class="atlasMap"><header>VOM STEIN ZU DEN STERNEN　 /　 15.1</header>
 <canvas width="900" height="450" aria-label="Weltkarte, Startpunkt antippen"></canvas>
 <div class="tools"><button id="out13" aria-label="Verkleinern">−</button><button id="all13">Welt</button><button id="in13" aria-label="Vergrössern">+</button><label><input type="checkbox" id="borders15" checked> Ländergrenzen</label><span></span></div>
-<small>Karte antippen · Ziehen zum Verschieben · Rad zum Zoomen</small></div>
+<div class="legend151"><b>Wüste</b><b>Savanne</b><b>Regenwald</b><b>Steppe</b><b>Eis</b></div><small>Karte antippen · Ziehen zum Verschieben · Rad zum Zoomen</small></div>
 <aside><small>01　/　STARTORT</small><h1>Erde</h1>
 <form><label for="coord13">Breite, Länge oder Google-Kartenlink</label><div><input id="coord13" autocomplete="off"><button>Ort zeigen</button></div></form>
 <nav></nav><div class="links"><a target="_blank" rel="noreferrer">Google Maps ↗</a>　<a target="_blank" rel="noreferrer">Google Earth ↗</a></div>
@@ -25,12 +25,15 @@ function draw(){
  if(!earth.base||working)return;
  const w=map.width,h=map.height,m=360/w/zoom,img=ctx.createImageData(w,h);
  for(let j=0;j<h;j++){
-  let prev=0;
+  const heights=new Float32Array(w);
+  for(let i=0;i<w;i++)heights[i]=relief(center[0]+(h/2-j)*m,center[1]+(i-w/2)*m,zoom>=256);
+  const step=Math.min(12,Math.max(1,Math.round(zoom*.25)));
   for(let i=0;i<w;i++){
    const lat=center[0]+(h/2-j)*m,lon=center[1]+(i-w/2)*m;
-   const v=relief(lat,lon,zoom>=256),p=(j*w+i)*4;
-   const light=1+Math.max(-.27,Math.min(.27,(v-prev)/Math.max(30,1400/zoom)));prev=v;
-   const c=v<=0?[16,62+v*.005,77+v*.005]:Math.abs(lat)>70||v>3600?[206,225,219]:v>1400?[180,156,106]:v>600?[129,153,100]:[84,146,111];
+   const v=heights[i],p=(j*w+i)*4;
+   const slope=heights[Math.min(w-1,i+step)]-heights[Math.max(0,i-step)];
+   const light=1+(v<=0?.032:.14)*Math.tanh(slope/Math.max(45,step*2400/zoom));
+   const c=atlasTone(lat,lon,v);
    for(let k=0;k<3;k++)img.data[p+k]=c[k]*light;
    img.data[p+3]=255;
   }
@@ -40,7 +43,7 @@ function draw(){
  for(let y=0;y<h;y+=75){ctx.moveTo(0,y);ctx.lineTo(w,y)}ctx.stroke();
  if(q('#borders15').checked)borders(ctx,center,m*h/2,m*w/2,(lat,lon)=>[w/2+wrap(lon-center[1])/m,h/2-(lat-center[0])/m],w);
  const x=w/2+wrap(selected[1]-center[1])/m,y=h/2-(selected[0]-center[0])/m;
- ctx.beginPath();ctx.arc(x,y,13,0,2*Math.PI);ctx.lineWidth=3;ctx.strokeStyle='#fff';ctx.stroke();ctx.fillStyle='#ff904c';ctx.fill();ctx.lineWidth=1;
+ ctx.beginPath();ctx.arc(x,y,zoom>4?6:9,0,2*Math.PI);ctx.lineWidth=2;ctx.strokeStyle='#fff';ctx.stroke();ctx.fillStyle='#ff904cd8';ctx.fill();ctx.lineWidth=1;
  q('.tools span').textContent='× '+zoom+'　·　'+(zoom>=256?quality(...selected):'Übersicht');
 }
 function limit(){

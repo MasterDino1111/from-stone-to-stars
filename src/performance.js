@@ -65,10 +65,12 @@ export function distantModels(scene,nodes){
    b.mesh=inst(b.source.geometry,b.source.material,b.instances.length);
    const lod=b.source.geometry.userData.lod; if(lod)b.far=inst(lod,b.source.material,b.instances.length);
  }
- return (camera,hidden,range)=>{
+ let skyline;
+ return (camera,hidden,range,extended=false)=>{
+   if(extended)(skyline??=canopies(scene,nodes))(camera,hidden,range);
    for(const n of nodes){
      const d=n.obj.position.distanceToSquared(camera);
-     n.far=!hidden&&!n.map14&&!n.covered70&&d>17**2&&d<range**2&&n.amount>0&&!n.removed; n.lod=d>LOD**2;
+     n.far=!hidden&&!n.map14&&!n.covered70&&d>17**2&&d<range**2&&n.amount>0&&!n.removed; n.lod=d>(LOD+(extended&&n.lod?-3:0))**2;
      if(n.amount>0)n.obj.visible=!hidden&&!n.map14&&!n.covered70&&d<=17**2;
      n.obj.matrixWorldAutoUpdate=n.obj.visible;
    }
@@ -182,4 +184,54 @@ export class FactoryBatches {
    }
  }
  end(){for(const part of this.hidden)part.visible=true;this.hidden.length=0;}
+}
+
+// Vertex-coloured silhouettes. A whole belt of forest costs two draw calls.
+function canopies(scene,nodes){
+ const groups=[];
+ for(const model of ['kiefer','laubbaum','akazie']){
+  const trees=nodes.filter(n=>n.model===model);
+  if(!trees.length)continue;
+  const pine=model==='kiefer';
+  const parts=[];
+  function piece(geometry,x,y,z,tint){
+   const g=geometry.index?geometry.toNonIndexed():geometry;
+   g.translate(x,y,z);
+   const c=new THREE.Color(tint),a=new THREE.BufferAttribute(new Float32Array(g.attributes.position.count*3),3);
+   for(let k=0;k<a.count;k++)a.setXYZ(k,c.r,c.g,c.b);
+   g.setAttribute('color',a);parts.push(g);
+  }
+  piece(new THREE.CylinderGeometry(.09,.17,2,4),0,1,0,0x573728);
+  if(model==='akazie'){
+   piece(new THREE.IcosahedronGeometry(1).scale(2.25,.64,1.95),0,3,0,0x708039);
+   piece(new THREE.CylinderGeometry(.08,.13,1.5,4),0,2,0,0x573728);
+  }else if(pine){
+   piece(new THREE.ConeGeometry(1.12,2.7,7),0,2.15,0,0x234930);
+   piece(new THREE.ConeGeometry(.84,2.4,7),0,3.13,0,0x376439);
+  }else{
+   piece(new THREE.IcosahedronGeometry(1.23),-.36,2.35,0,0x406328);
+   piece(new THREE.IcosahedronGeometry(1.04),.58,2.56,.13,0x54772d);
+   piece(new THREE.IcosahedronGeometry(1.07),0,3.13,-.22,0x6a883c);
+  }
+  const mesh=new THREE.InstancedMesh(mergeGeometries(parts),new THREE.MeshLambertMaterial({flatShading:true,vertexColors:true}),trees.length);
+  mesh.visible=false;mesh.frustumCulled=false;scene.add(mesh);
+  groups.push({trees,mesh});
+ }
+ const matrix=new THREE.Matrix4();
+ return (p,hidden,r)=>{
+  for(const {trees,mesh} of groups){
+   let i=0;
+   if(!hidden)for(const n of trees){
+    if(n.map14||n.covered70||n.removed||n.amount<=0)continue;
+    const d=p.distanceTo(n.obj.position);
+    if(d<r||d>=3*r)continue;
+    n.obj.updateMatrix();matrix.copy(n.obj.matrix);
+    if(n.obj.parent)matrix.premultiply(n.obj.parent.matrixWorld);
+    // Sink progressively into the ground at the outer edge.
+    matrix.elements[13]-=5*n.obj.scale.y*THREE.MathUtils.smoothstep(d,2.45*r,3*r);
+    mesh.setMatrixAt(i++,matrix);
+   }
+   mesh.count=i;mesh.visible=i>0;if(i)mesh.instanceMatrix.needsUpdate=true;
+  }
+ };
 }

@@ -33,8 +33,10 @@ OpenMapTiles https://openmaptiles.org/
 Data © OpenStreetMap contributors, ODbL https://www.openstreetmap.org/copyright
 
 Country outlines, simplified for display, rounded to 0.001 degrees
-Natural Earth (public domain) 1:50m Admin 0 Countries
-https://www.naturalearthdata.com/downloads/50m-cultural-vectors/50m-admin-0-countries-2/
+Natural Earth (public domain), 1:10m Land, Minor Islands, Lakes (excluding reservoirs), Admin 0 Boundary Lines Land
+https://www.naturalearthdata.com/downloads/10m-physical-vectors/
+https://www.naturalearthdata.com/downloads/10m-cultural-vectors/
+https://github.com/nvkelso/natural-earth-vector/tree/master/geojson
 
 Köppen-Geiger climate map (Rubel et al., 2016) via kgcpy 1.1.8
 https://pypi.org/project/kgcpy/1.1.8/
@@ -71,3 +73,5 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 Optional current weather data from Open-Meteo https://open-meteo.com/ (CC BY 4.0 https://creativecommons.org/licenses/by/4.0/). Adjusted for in-game altitude and interpolated visually.
 Etna reference point, Smithsonian Global Volcanism Program https://volcano.si.edu/volcano.cfm?vn=211060
 Etna DEM tiles 13/4437/3167 and 10/554/395 courtesy Mapzen / AWS (see above).
+Grand Canyon · Mapzen Terrain Tiles / AWS Terrarium, zoom 10–14, rounded to metres. https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png
+colorado151.json · Water geometry from OpenFreeMap / OpenMapTiles 10/193/401 (20261214), © OpenStreetMap contributors, ODbL https://www.openstreetmap.org/copyright

@@ -1,3 +1,4 @@
+import {strata,canyonStart} from './canyon151.js';
 import {zone} from './climate15.js';
 import {drape,barren,freshwater} from './map14.js';
 import {earth,ground13,snowline} from './geo13.js';
@@ -121,6 +122,7 @@ function outer(x,z,r){
 }
 const yields={
  'Wüste':['Kaktus','wasserkanne',2,220],'Dschungel':['Tropenbaum','holz',5,320],
+ 'Savanne':['Akazie','holz',4,280],
  'Wald':['Baum','holz',4,300],
  'Moor':['Sumpfbaum','harz',3,420],'Vulkan':['Lavablock','obsidian',2,1800],
  'Schneegebirge':['Erzader','eisenerz',4,1800],'Ruinenstadt':['Ruine','platte',3,900]
@@ -129,7 +131,7 @@ export function sitesAt(x,z){
  if(Math.hypot(x,z*1.08)<530)return [];
  const zone=region(x,z),city=zone==='Ruinenstadt',jungle=zone==='Dschungel'||zone==='Wald',swamp=zone==='Moor',list=[];
  if(!yields[zone])return list;
- for(let i=0;i<(city?9:jungle?32:swamp?15:6);i++){
+ for(let i=0;i<(city?9:jungle?32:zone==='Savanne'?3:swamp?15:6);i++){
    const dx=city?(i%3-1)*10:hash(x+i,z)*30-15,dz=city?(Math.floor(i/3)-1)*10:hash(z-i,x+1)*30-15;
    const y=height(x+dx,z+dz);if(y<.3||barren(x+dx,z+dz)||freshwater(x+dx+1,z+dz)||freshwater(x+dx-1,z+dz)||freshwater(x+dx,z+dz+1)||freshwater(x+dx,z+dz-1))continue;
    const [name,item,n,delay]=yields[zone];
@@ -154,8 +156,8 @@ function scenery(chunk){
  const {x,z}=chunk.position;
  if(Math.hypot(x,z*1.08)<530)return;
  const zone=region(x,z),city=zone==='Ruinenstadt',jungle=zone==='Dschungel'||zone==='Wald',swamp=zone==='Moor';
- const geo=jungle||swamp?new THREE.DodecahedronGeometry(.64,0):new THREE.BoxGeometry(1,1,1),mat=new THREE.MeshStandardMaterial({flatShading:true});
- const shapes=new THREE.InstancedMesh(geo,mat,144),o=new THREE.Object3D(),c=new THREE.Color();
+ const geo=jungle||swamp||zone==='Savanne'||zone==='Wüste'||zone==='Schneegebirge'?new THREE.DodecahedronGeometry(.64,0):new THREE.BoxGeometry(1,1,1),mat=new THREE.MeshStandardMaterial({flatShading:true});
+ const shapes=new THREE.InstancedMesh(geo,mat,256),o=new THREE.Object3D(),c=new THREE.Color();
  let count=0;
  function part(dx,dz,y,w,h,d,color){
    o.position.set(dx,y+h/2,dz);o.scale.set(w,h,d);o.updateMatrix();
@@ -180,10 +182,24 @@ function scenery(chunk){
      part(dx,dz,y+h-1,3,1.4,3,swamp?'#647b42':'#206148');
      part(dx,dz,y+h,1.75,1.3,1.9,swamp?'#809b49':'#448e4d');
      part(dx+.72,dz+.45,y+h-.7,1.65,.87,1.7,swamp?'#869655':seed<.5?'#539347':'#2d8155');
+     for(const side of [-1,1]){
+       o.rotation.set(.09,seed*6,side*.65);
+       part(dx+side*.41,dz,y+h-1.9,.23,1.6,.24,'#684833');
+       o.rotation.set(.14,seed*6,0);
+       part(dx+side*.64,dz-side*.71,y+h-.75,1.8,1.36,1.75,side>0?'#507837':'#356438');
+     }
      if(swamp){
        for(const sign of [-1,1]){
          o.rotation.set(0,0,sign*.52);part(dx+sign*.33,dz,y-.32,.16,1.43,.24,'#594936');
        }
+     }
+   }else if(zone==='Savanne'){
+     part(dx,dz,y-.22,.41,3.4,.41,'#66492d');
+     for(const side of [-1,1]){
+       o.rotation.z=side*.82;
+       part(dx+side*.55,dz,y+1.75,.24,1.94,.24,'#60422d');
+       o.rotation.z=0;
+       part(dx+side*1.03,dz,y+3,3.76,.83,3.5,'#73813e');
      }
    }else if(zone==='Wüste'){
      o.rotation.set(0,0,0);part(dx,dz,y-.28,.41,h*.45,.42,'#6b964e');part(dx,dz,y+h*.2,1.45,.33,.35,'#6b964e');
@@ -260,7 +276,7 @@ export function buildTerrain() {
       diffuseColor.rgb*=1.-wet120*.22;
       float mask50=clamp((diffuseColor.g-.05)*7.,0.,1.);
       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.77,.86,.95),mask50*cover50*.91);`);
-    drape(sh);
+    drape(sh);if(canyonStart)strata(sh);
   };
   function paint(chunk,from=0,to=span+1){
    const g=chunk.geometry,p=g.attributes.position,col=g.attributes.color;

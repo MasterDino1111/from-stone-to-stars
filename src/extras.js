@@ -60,7 +60,7 @@ export class WeatherFx {
     this.bowT = 0; this.lastRain = 0; this.starT = 20; this.wishT = 0;
   }
   // returns 'star' when a shooting star starts
-  update(dt, { rain, night, hour, center, camera, fog }) {
+  update(dt, { rain, night, hour, center, camera }) {
     let ev = null;
     if (this.lastRain > 0.45 && rain < 0.15 && night < 0.3) { this.bowT = 40; ev = 'rainbow'; }
     this.lastRain = rain > 0.15 ? Math.max(this.lastRain, rain) : (this.bowT > 0 ? 0 : rain);
@@ -68,7 +68,7 @@ export class WeatherFx {
       this.bow.position.set(center.x, -5, center.z); this.bow.lookAt(camera.position.x, -5, camera.position.z); this.bow.position.addScaledVector(new THREE.Vector3(center.x - camera.position.x, 0, center.z - camera.position.z).normalize(), 70); this.bow.lookAt(camera.position.x, -5, camera.position.z); }
     else this.bow.visible = false;
     // morning mist between 5 and 8 o'clock
-    if (fog) { const m = hour > 4.5 && hour < 8.5 ? Math.sin((hour - 4.5) / 4 * Math.PI) : 0; fog.near = THREE.MathUtils.lerp(fog.near, fog.near * (1 - 0.8 * m), 1); fog.far = fog.far * (1 - 0.6 * m); }
+
     // shooting stars
     this.starT -= dt;
     if (night > 0.8 && this.starT <= 0) { this.starT = 25 + Math.random() * 40; this.sT = 1.2; ev = 'star'; this.wishT = 6;

@@ -160,7 +160,7 @@ export class Sound {
   update(dt, env) {
     if (!this.ctx || !this.enabled) return;
     const { day, rain, nearRiver, nearOcean, altitude, fireD, furnaceD, rattleD, treesNear, wheelD } = env;
-    this.loopLevel('wind', 0.05 + altitude * 0.012 + rain * 0.05);
+    this.loopLevel('wind', 0.05 + Math.min(0.09, altitude * 0.012) + rain * 0.05);
     this.loopLevel('ocean', 0.09 / (1 + (nearOcean / 9) ** 2), 1.5);
     this.loopLevel('river', 0.06 / (1 + (nearRiver / 3) ** 2), 1.0);
     this.babble += dt; if (this.babble > 0.4) { this.babble = 0; this.loops.river.f.frequency.setTargetAtTime(650 + Math.random() * 500, this.ctx.currentTime, 0.3); }

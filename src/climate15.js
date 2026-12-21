@@ -1,3 +1,5 @@
+import {surfaceKind} from './coast151.js';
+import {inCanyon} from './geo13.js';
 import zones from './zones15.js';
 import {earth,local,snowline} from './geo13.js';
 
@@ -44,6 +46,7 @@ export function vegetation(x,z,tree){
  if(!earth.origin)return true;
  const c=zone(x,z);
  const v=Math.sin(x*43.713+z*79.11)*7352.61;
+ if(inCanyon(...local(x,z)))return tree&&v-Math.floor(v)<.09;
  return v-Math.floor(v)<(tree?c.trees:c.grass);
 }
 export function weatherAt(p,day){
@@ -52,7 +55,7 @@ export function weatherAt(p,day){
  const season=day+(lat<0?6:0),summer=Math.cos((season-4.5)*Math.PI/6);
  const dry=c.code[1]==='s'?summer:c.code[1]==='w'||c.id===2?-summer:0;
  const ice=c.id===30||p.y>snowline(lat);
- return {rain:Math.min(.94,c.rain*(1-.83*dry)),cold:ice?1:c.cold,ice,season};
+ return {rain:inCanyon(lat,lon)?.13:Math.min(.94,c.rain*(1-.83*dry)),cold:ice?1:c.cold,ice,season};
 }
 
 // Sea-level temperatures approximate the seasonal cycle. Live temperatures
@@ -85,7 +88,7 @@ export function conditions(p,day,guest){
   }).catch(()=>{if(id===revision){sample=null;meteo.status='Offline · Klimasimulation'}}).finally(()=>busy=false);
  }
  const live=!guest&&distance<18000&&now-sample.time<1800000?sample:null;
- const temp=temperature(lat,p.y,w.season,live);
+ const temp=temperature(lat,p.y,w.season,live)+(!live&&inCanyon(lat,lon)?13:0);
  const snow=temp<=1||w.ice||p.y>=4000||!!live?.snow;
  return {...w,lat,live,temp,snow};
 }
@@ -122,4 +125,17 @@ export function forecast(wx,day,hour,rain,y){
  else if(y>1200)name='Kaiserwetter';
  else name=['Traumwetter','Prachtwetter','Bilderbuchwetter','Bombenwetter'][cycle%4];
  return {name,fog,cloud,speed,hail};
+}
+
+const swatches=profiles.map(c=>c&&[1,3,5].map(i=>parseInt(c.color.slice(i,i+2),16)));
+const ice151=[227,238,243],rim151=[188,113,72];
+export function atlasTone(lat,lon,h){
+ const id=climate(lat,lon).id;
+ const land=surfaceKind(lat,lon);
+ if(land===2)return [43,126,161];
+ if(!land){h=Math.min(0,h);return [15,Math.max(28,65+h*.005),Math.max(49,88+h*.005)]}
+ if(id===30||h>snowline(lat)&&id!==31&&id!==32)return ice151;
+ if(inCanyon(lat,lon))return rim151;
+ if(id===32)return [125,155,95];
+ return swatches[id];
 }

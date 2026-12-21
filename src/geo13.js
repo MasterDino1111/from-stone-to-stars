@@ -1,3 +1,4 @@
+import {surfaceKind} from './coast151.js';
 // Local east/south coordinates in metres, projected onto a spherical Earth.
 // Mercator is only used for DEM lookup, not as a game distance.
 const rad=Math.PI/180,R=6371008.8;
@@ -50,7 +51,24 @@ async function png(url,localFile){
 }
 export async function overview(){
  earth.base=await png('/relief13.txt',true);
+ earth.coasts=true;
 }
+export const inCanyon=(lat,lon)=>Math.abs(lat-36.105)<.16&&Math.abs(lon+112.11)<.28;
+const canyonTiles={
+ '10/192/401':'canyon10-192-401',
+ '10/193/401':'canyon10-193-401',
+ '11/386/803':'canyon11-386-803',
+ '12/772/1606':'canyon12-772-1606',
+ '12/772/1607':'canyon12-772-1607',
+ '13/1544/3214':'canyon13-1544-3214',
+ '13/1544/3215':'canyon13-1544-3215',
+ '13/1545/3214':'canyon13-1545-3214',
+ '13/1545/3215':'canyon13-1545-3215',
+ '14/3089/6429':'canyon14-3089-6429',
+ '14/3089/6430':'canyon14-3089-6430',
+ '14/3090/6429':'canyon14-3090-6429',
+ '14/3090/6430':'canyon14-3090-6430'
+};
 async function load(k,far=false){
  const tiles=far?earth.farTiles:earth.tiles;
  if(tiles.has(k)){
@@ -58,7 +76,7 @@ async function load(k,far=false){
  }
  if(requests.has(k))return requests.get(k);
  if(failed.get(k)>Date.now())return;
- const here={'13/4437/3167':'etna13','10/554/395':'etna10','12/2135/1457':'alps12','10/533/364':'alps10'}[k];
+ const here=canyonTiles[k]||{'13/4437/3167':'etna13','10/554/395':'etna10','12/2135/1457':'alps12','10/533/364':'alps10'}[k];
  const promise=png(here?'/'+here+'.txt':'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/'+k+'.png',!!here).then(data=>{
   if(data.length!==65536)throw Error('Kachelformat');
   tiles.set(k,data);
@@ -75,7 +93,8 @@ export async function stream(lat,lon){
   const n=2**z,x=Math.floor(u*n-.5),y=Math.floor(v*n-.5);
   for(let i=x;i<=x+1;i++)for(let j=y;j<=y+1;j++)if(j>=0&&j<n)keys.push(id(z,i,j));
  }
- await Promise.all(keys.map(k=>load(k)));
+ if(inCanyon(lat,lon))keys.push(...Object.keys(canyonTiles));
+ await Promise.all([...new Set(keys)].map(k=>load(k)));
 }
 // Load the two coarser DEM levels independently of the simulation's height cache.
 export async function panorama(lat,lon){
@@ -95,7 +114,9 @@ export function relief(lat,lon,detail=true,far=false){
  let h=sample(earth.base,720,360,(wrap(lon)+180)*2-.5,(90-lat)*2-.5,true);
  if(!detail||Math.abs(lat)>85.0511)return h;
  const [u,v]=mercator(lat,lon),zoom=level(lat);
- for(let z=zoom-(far?7:3);z<=zoom;z++){
+ let coverage=0;
+ const top=inCanyon(lat,lon)?14:zoom;
+ for(let z=zoom-(far?7:3);z<=top;z++){
   const tiles=z<zoom-3?earth.farTiles:earth.tiles;
   const n=2**z,x=u*n,y=v*n,i=Math.floor(x),j=Math.floor(y),data=tiles.get(id(z,i,j));
   if(!data)continue;
@@ -103,14 +124,21 @@ export function relief(lat,lon,detail=true,far=false){
   const gap=Math.min(tiles.has(id(z,i-1,j))?256:px,tiles.has(id(z,i+1,j))?256:255-px,
    tiles.has(id(z,i,j-1))?256:py,tiles.has(id(z,i,j+1))?256:255-py);
   const f=Math.max(0,Math.min(1,gap/32));
-  h+=(sample(data,256,256,px,py)-h)*f*f*(3-2*f);
+  const weight=f*f*(3-2*f);
+  h+=(sample(data,256,256,px,py)-h)*weight;
+  if(z>=zoom-2)coverage=Math.max(coverage,weight);
+ }
+ if(earth.coasts&&coverage<1){
+  const kind=surfaceKind(far?Math.round(lat*400)/400:lat,lon);
+  const corrected=kind===1?Math.max(2,h):kind===0?Math.min(-2,h):h;
+  h+=(corrected-h)*(1-coverage);
  }
  return h;
 }
 export function quality(lat,lon){
  if(Math.abs(lat)<85.0511){
   const [u,v]=mercator(lat,lon);
-  for(let z=level(lat);z>=level(lat)-3;z--){
+  for(let z=inCanyon(lat,lon)?14:level(lat);z>=level(lat)-3;z--){
    if(earth.tiles.has(id(z,Math.floor(u*2**z),Math.floor(v*2**z))))return 'Raster ~'+Math.round(40030228*Math.cos(lat*rad)/256/2**z)+' m';
   }
  }

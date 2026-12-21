@@ -1,3 +1,5 @@
+import {species,animal,bird} from './life151.js';
+import {local,earth} from './geo13.js';
 import * as T from 'three';
 import {height} from './terrain.js';
 import {freshwater} from './map14.js';
@@ -73,6 +75,23 @@ export function fauna15(scene){
  return (p,time,on,diving)=>{
   mesh.visible=on;if(!on||time-last<.04&&time>=last)return;last=time;mesh.count=0;
   const sea=height(p.x,p.z)<0;
+  if(earth.origin&&!diving){
+   const [lat,lon]=local(p.x,p.z),tropic=Math.abs(lat)<24&&lon< -30;
+   const cx=Math.round(p.x/80)*80,cz=Math.round(p.z/80)*80;
+   for(let i=0;i<12;i++){
+    const t=time*.22+i*.32,r=27+hash(i)*34;
+    const x=cx+r*Math.sin(t),z=cz+r*Math.cos(t),y=height(x,z);
+    start(x,Math.max(y+7,p.y+9+hash(i)*18+Math.sin(t)*2),z,t,sea?.61:tropic?.52:1.11);
+    bird(sea?'Möwe':tropic?'Ara':lon< -52&&lat>24?'Weisskopfseeadler':'Adler',time*4+i,part);
+   }
+   for(let i=0;i<55;i++){
+    const t=time*.18+i,x=Math.round(p.x/6)*6+Math.sin(t)*3+(i%8-4)*4,z=Math.round(p.z/6)*6+Math.cos(t)*3+(Math.floor(i/8)-3)*4;
+    if(!freshwater(x,z)||height(x,z)<.05)continue;
+    start(x,height(x,z)+.022,z,t,.65);
+    if(i%4===0)bird('Stockente',t,part);
+    else if(height(x+1,z)>.05){start(x,height(x,z)-.014,z,t,.245);fish(2,time*6+i)}
+   }
+  }
   if(sea){
    for(let i=0;i<65;i++){
     const k=i<54?i%3:i%4+3,seed=i<54?i%6:i;
@@ -105,10 +124,11 @@ export function fauna15(scene){
      const t=n+time*.09+m*.44,x=i*56+12+Math.sin(t)*9,z=j*56+12+Math.cos(t)*9;
      const y=height(x,z);
      if(y<.32||freshwater(x,z)||Math.abs(y-height(x+1,z))>.74||Math.abs(y-height(x,z+1))>.74)continue;
-     const k=habitat(zone(x,z),y);
-     if(m&&k==='Bär')continue;
-     start(x,y,z,t,(m===2?.68:1)*(k==='Polarfuchs'?.53:k==='Wolf'?.8:1));
-     herd(k,time*4+m*2);
+     const c=zone(x,z),base=habitat(c,y);
+     const k=earth.origin?species(...local(x,z),c.id,y,hash(n+15),base):base;
+     if(m&&['Bär','Puma','Jaguar','Tiger','Löwe'].includes(k))continue;
+     start(x,y,z,t,(m===2?.68:1)*(k==='Fennek'?.31:k==='Polarfuchs'?.53:k==='Wolf'?.8:1));
+     if(!animal(k,time*4+m*2,part))herd(k,time*4+m*2);
     }
    }
   }

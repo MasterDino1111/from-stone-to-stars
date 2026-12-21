@@ -1,3 +1,5 @@
+import {atlasTone} from './climate15.js';
+import {earth,local} from './geo13.js';
 import {drawNatural} from './map14.js';
 import {cells,doors} from './mountain.js';
 import { height, riverDist, R } from './terrain.js';
@@ -12,7 +14,8 @@ export class Minimap {
     for (let j = 0; j < this.S; j++) for (let i = 0; i < this.S; i++) {
       const [x, z] = this.toWorld(i, j), h = height(x, z), k = (j * this.S + i) * 4;
       let c;
-      if (h < -0.2) c = riverDist(x, z) < 3.5 ? [70, 140, 170] : [40, 100, 150];
+      if(earth.origin)c=atlasTone(...local(x,z),h);
+      else if (h < -0.2) c = riverDist(x, z) < 3.5 ? [70, 140, 170] : [40, 100, 150];
       else if (h < 0.05) c = [80, 160, 190];
       else if (h < 0.35) c = [222, 204, 152];
       else if (h > 3.6) c = [150, 146, 138];
