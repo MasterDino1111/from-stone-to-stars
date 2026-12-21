@@ -1,3 +1,5 @@
+import {fieldPanel194,pinAction,tide194,journal194,near194,strength194} from './expedition194.js';
+import {fieldEffects,riverBank} from './field194.js';
 import {summit,roof193,barren193} from './caldera193.js';
 import {ships} from './vehicles180.js';
 import {panel180} from './panel180.js';
@@ -36,7 +38,7 @@ import {fauna15} from './fauna15.js';
 import {alpineMenu,drawAlps,ride as ride15,station,obstacle15,covered15} from './alpine15.js';
 import {cellAt,planDrift,connectDrifts,drawDrifts,driftWall} from './tunnel15.js';
 import {regionalModels} from './trees151.js';
-import {vegetation} from './climate15.js';
+import {vegetation,zone} from './climate15.js';
 import {atCity,rise,storey,railing,liftPanel} from './storeys.js';
 import {offlineRoutes} from './offline.js';
 import {cockpit} from './gloves.js';
@@ -613,6 +615,9 @@ function updatePlayer(dt) {
   player.skiHeld=!!keys.Space;
   const ceiling=cap!=null&&player.pos.y<cap-.4?{y:cap-2}:!places?.kind&&world.slabAt(player.pos.x,player.pos.z);
   const belowCeiling=ceiling&&player.pos.y<ceiling.y-.36;
+  if(tools194.mode==='rope'&&!places?.kind&&!player.vehicle&&near194(state,player.pos,'rope194')){
+    player.vy=keys.Space?3.3:Math.max(-1,player.vy);
+  }
   player.vy -= (kit13?.skiing?9.81:places?.gravity ?? 16) * dt; player.pos.y += player.vy * dt;
   if(belowCeiling&&player.pos.y>ceiling.y-2.04){player.pos.y=ceiling.y-2.04;player.vy=Math.min(player.vy,0);}
   if (player.pos.y < ground) { if (player.vy < -6) landT = 0.25; player.pos.y = ground; player.vy = 0; player.jumped = false; }
@@ -782,12 +787,20 @@ function projectAction(a){
  dirty=true;renderInv();queueSave();sendInv(true);return msg;
 }
 const navigator35=compass();
+const radius194=Number(localStorage.getItem('vszs-radius194'));
+const tools194={radius:[40,75,112].includes(radius194)?radius194:112,mode:''};
+const fx194=fieldEffects(scene,tools194);
+const field194={journey:()=>state.journey,sky,pin:a=>act({...a,a:'pin194'}),open:openField194};
+function openField194(){
+ if(!running||places?.kind)return;
+ fieldPanel194({...field194,s:state,p:player.pos,tools:tools194,nav:navigator35,host:!coop.isGuest,atlas:openAtlas100,build:()=>$('alpine15').click(),view:fx194.view,toast});
+}
 function openAtlas100(){
  if(!running||photo||mode||document.querySelector('dialog[open]'))return;
  if(places.surface)return places.surface.panel();
  if(places.kind)return toast('Die Weltkarte ist auf der Erdoberfläche verfügbar.');
  for(const k in keys)keys[k]=false;
- atlas100(world,player,state.journey.world50?.items||[],CAPSULE,navigator35,minimap?.destination,friendList);
+ atlas100(world,player,state.journey.world50?.items||[],CAPSULE,navigator35,minimap?.destination,friendList,field194);
 }
 $('minimap').onclick=openAtlas100;
 $('minimap').title='Weltkarte öffnen (Umschalt + N)';
@@ -1727,6 +1740,10 @@ function applyAct(a, from) {
     const p=from?coop.peers.get(from)?.pos:player.pos;
     note(from,frontierAction(state,p,sky.time,a,world.drought));renderInv();dirty=true;return;
   }
+  if(a.a==='pin194'){
+    if(!pinAction(state.journey,a,!from))return note(from,'Route voll oder Punkt ungültig.',true);
+    dirty=true;queueSave();sendInv(true);note(from,'Gemeinsame Route aktualisiert.');return;
+  }
   if(a.a==='parts19'){
     const p=from?coop.peers.get(from)?.pos:player.pos;
     const v=p&&!p.env&&choices19(p).find(v=>v.key===a.key);
@@ -2201,7 +2218,7 @@ function updateFx(dt, time) {
   // ambience
   let trees = 0; for (const n of world.nodesNear('baum',player.pos.x,player.pos.z,21)) if (Math.abs(n.x - player.pos.x) < 14 && Math.abs(n.z - player.pos.z) < 14) trees++;
   const r = Math.hypot(player.pos.x, player.pos.z * 1.08);
-  sound.update(dt, { day: sky.day, rain: sky.rain, nearRiver: Math.max(0, riverDist(player.pos.x, player.pos.z) - 2), nearOcean: earth.origin?Math.max(0,player.pos.y*5):Math.max(0, R - 2 - r), altitude: Math.max(0, player.pos.y),
+  sound.update(dt, { day: sky.day, rain: sky.rain, biome:zone(player.pos.x,player.pos.z).id,nearRiver: earth.origin?(freshwater(player.pos.x,player.pos.z)?0:50):Math.max(0, riverDist(player.pos.x, player.pos.z) - 2), nearOcean: earth.origin?Math.max(0,player.pos.y*5):Math.max(0, R - 2 - r), altitude: Math.max(0, player.pos.y),
     fireD, furnaceD, rattleD, treesNear: trees, wheelD });
   // wind gusts move grass and trees harder in storms
   wind.uFeet.value.set(player.pos.x,player.pos.z);wind.uTime.value += dt; wind.uStrength.value = .45 + Math.min(3,(sky.wind??10)*.034) + Math.sin(time * 0.13) * 0.3;
@@ -2255,6 +2272,8 @@ function douse(i) { const f = burning.get(i); if (!f) return; f.fire.dispose(); 
   n?.obj.traverse(o => { if (o.isMesh && o.userData.matB) { o.material = o.userData.matB; delete o.userData.matB; } }); if (n) { particles.smoke(n.x + .5, height(n.x + .5, n.z + .5) + 1, n.z + .5, 0.2, 8); sound.splash(n.x + .5, 0, n.z + .5, 0.8); } }
 function burnOut(i, remote = false) {
   const n = world.nodes[i]; douse(i); if (!n || n.amount <= 0) return;
+  const scars=state.journey.scars194??=[];
+  scars.push({x:n.x+.5,z:n.z+.5,t:sky.time});if(scars.length>64)scars.shift();
   world.depleted.add(n);world.resourceVersion++;n.amount = 0; n.regrow = 90; world.onDeplete(n, false); if (!remote) hostEv({ a: 'burnout', i });
 }
 function updateFires(dt) {
@@ -2309,15 +2328,15 @@ function hostHazards(dt) {
   // Heavy rain erodes unbuilt banks, leaving foundations and existing excavations intact.
   if(sky.rain>.65&&(erosionTime+=dt)>8){
     erosionTime=0;
-    const z=Math.floor(Math.random()*123)-61;
-    const x=Math.round(-13+5*Math.sin(z/9)+2*Math.sin(z/4.3)+(Math.random()<.5?1.5:-1.5));
-    if(!world.buildings.some(b=>Math.hypot(b.x-x,b.z-z)<5)&&!world.nodeTiles.has(x+','+z)){
-      v10?.erosion(x,z);hostEv({a:'erosion',x,z});dirty=true;
+    const z0=Math.floor(Math.random()*123)-61;
+    const [x,z]=earth.origin?riverBank(player.pos):[Math.round(-13+5*Math.sin(z0/9)+2*Math.sin(z0/4.3)+(Math.random()<.5?1.5:-1.5)),z0];
+    if(Number.isFinite(x)&&!world.buildings.some(b=>Math.hypot(b.x-x,b.z-z)<5)&&!world.nodeTiles.has(x+','+z)){
+      v10?.erosion(x,z);if(earth.origin)v24?.release(x,z,.19);hostEv({a:'erosion',x,z});dirty=true;
     }
   }
   // flood: long heavy rain lets the river rise
   if (sky.rain > 0.8&&!sky.wx?.snow) floodHold += dt; else floodHold = Math.max(0, floodHold - dt * 2);
-  const target = sky.wind>=118?1.2:floodHold > 35 ? 0.42 : 0;
+  const target = sky.wind>=118?1.2:floodHold > 35 ? 0.42 : tide194(sky.time);
   world.floodLevel += (target - world.floodLevel) * Math.min(1, dt * 0.05);
   if (world.floodLevel > 0.15 && !floodWarned) { floodWarned = true; toast('Hochwasser! Gebäude am Fluss stehen still, bis das Wasser sinkt.', true); }
   if (world.floodLevel < 0.05) floodWarned = false;
@@ -2745,8 +2764,8 @@ function applyEv(e) {
     terraform(e.pts,v10,nature);world.rebuildReservoirs();return;
   }
   if(e.a==='pour60'&&coop.isGuest){v24?.remotePour(e.x,e.z,e.fluid);return;}
-  if(e.a==='eruption60'&&coop.isGuest){v24?.erupt();return;}
-  if(e.a==='erosion'){v10?.erosion(e.x,e.z);return;}
+  if(e.a==='eruption60'&&coop.isGuest){v24?.erupt(e.force);return;}
+  if(e.a==='erosion'){v10?.erosion(e.x,e.z);if(earth.origin)v24?.release(e.x,e.z,.19);return;}
   if(e.a==='refresh'&&e.to===coop.id)stamina=1;
   if (e.a === 'dig') { if (e.by !== coop.id) v10?.remoteDig(e);v10?.refreshTool16(); return; }
   if (e.a === 'harvest') {
@@ -3041,7 +3060,7 @@ function initMenus() {
   menu180=hub90(open50,pack100.show,openLaptop100,quick100,{
    state,world:()=>world,pos:()=>player.pos,known:unlocked,price,afford:canAfford,researchCost:c=>costFor(c,'research',jobOf(null)),
    stop:()=>{for(const k in keys)keys[k]=false},
-   actions:{garage19:()=>openGarage37(),atlas:openAtlas100,region:openRegion180,discover:()=>open170(),mobile:()=>document.dispatchEvent(new Event('allTouch180'))},
+   actions:{field194:openField194,garage19:()=>openGarage37(),atlas:openAtlas100,region:openRegion180,discover:()=>open170(),mobile:()=>document.dispatchEvent(new Event('allTouch180'))},
    go:t=>{navigator35.go(t);makePing(t.x,t.z,t.name,'#7cecd1');toast('Folge dem Pfeil. Am Ziel mit E sammeln.')},
    step:()=>{const j=STEPS.findIndex((s,k)=>!state.goals.includes(k)),i=j<0?STEPS.length-1:j;return {i,n:STEPS.length,s:STEPS[i]}},
    build:id=>{setMode(null);setMode('build',id)},
@@ -3289,12 +3308,14 @@ function frame(dt, time, draw = true) {
               });
             }
           }
+          if(!places.kind)journal194(state.journey,player.pos,Math.floor(sky.time/600)+1);
           tick60(state,world,player.pos,systemTick,sky,seasonInfo.winter,v24,events60);
           world.conveyor60=state.journey.world50.six;
           if(changed!==world.conveyor60.months){dirty=true;v10?.renderMoney();}
           if(world.conveyor60.hazards&&world.conveyor60.left>0){
-            for(const tree of world.nodesNear('baum',37,84,24)){
-              if(tree.amount>0&&v24?.heatAt(tree.x,tree.z)>.3)ignite(tree.idx);
+            const vent=summit(),force=strength194(world.conveyor60);
+            for(const tree of world.nodesNear('baum',vent?.x??37,vent?.z??84,vent?72:24)){
+              if(tree.amount>0&&(v24?.heatAt(tree.x,tree.z)>.3||vent&&force>1&&Math.hypot(tree.x-vent.x,tree.z-vent.z)<40+9*force&&Math.random()<.02))ignite(tree.idx);
             }
           }
         }
@@ -3319,6 +3340,7 @@ function frame(dt, time, draw = true) {
     field16(world,state,sky.time,player.pos);visualSystems(world,state,dt);drawRigs(world,state,dt);showTunnels(world,state);drawDrifts(world,state.journey);drawAlps(world,state.journey,sky.time);drawLife(world,state,dt,particles,seasonInfo.winter);drawDistrict(world,state,player.pos,dt);streetLife(world,state,player.pos,dt,time);draw50(world,state,player.pos,time,dt);liftPanel(world,player,places?.kind||photo||mode);
     if(draw&&!dedicated37)courier120(state,world,models,scene,places.kind);
     if(draw&&!dedicated37)(tyreTracks??=tracks90(scene))(player,state.journey.world50?.snow||0,!!places.kind);
+    fx194.update(dt,player,world,state,sky,particles,sound,places.kind,houseAt());
     if(!places.kind)snowSlide(world,player,dt,seasonInfo.winter,sky.rain,particles,toast);
     if (!coop.isGuest) countMade();
     });
@@ -3370,7 +3392,7 @@ function frame(dt, time, draw = true) {
     mapT -= dt;
     if(mapT<=0 && !$('minimap').offsetWidth)mapT=.15;
     if (mapT<=0 && places.kind==='cave' && !$('minimap').classList.contains('hidden')) {mapT=.12;minimap.tunnels(player);}
-    if (mapT <= 0 && !places.kind && !$('minimap').classList.contains('hidden')) { mapT = 0.08; minimap.draw(0.08, { terrain, fluids:v24, world, peers: friendList(), player: player.pos, face: player.face, villagers: villagers.list, capsule: state.journey.camp14?CAPSULE:null, ruins: !coop.isGuest&&!state.ruinRecovered ? ruins:null }); }
+    if (mapT <= 0 && !places.kind && !$('minimap').classList.contains('hidden')) { mapT = 0.08; minimap.draw(0.08, { radius:tools194.radius,route:state.journey.route194,terrain, fluids:v24, world, peers: friendList(), player: player.pos, face: player.face, villagers: villagers.list, capsule: state.journey.camp14?CAPSULE:null, ruins: !coop.isGuest&&!state.ruinRecovered ? ruins:null }); }
     });
     safe(() => {
     animals.shared16=coop.isHost;if(!coop.isGuest)animals.update(dt, time, player.pos, { day: sky.day, rain: sky.rain });
@@ -3422,7 +3444,7 @@ function frame(dt, time, draw = true) {
         }
       }
       if (!watch36 && water.visible && places && !places.kind&&!v12?.diving) safe(() => reflection.render(settings.reflect ?? 1, water.position.y + .02)); else waterU.uReflOn.value = 0;
-      renderer.render(scene,watch36?lens36:camera);if(running&&!watch36)drawRear(renderer,scene,player);
+      renderer.render(scene,watch36?lens36:running&&!places.kind?fx194.camera(camera,player.pos,sky.time):camera);if(running&&!watch36)drawRear(renderer,scene,player);
     }finally{factoryBatches.end();}
   });
 }

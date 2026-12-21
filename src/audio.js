@@ -163,7 +163,9 @@ export class Sound {
   update(dt, env) {
     if (!this.ctx || !this.enabled) return;
     const { day, rain, nearRiver, nearOcean, altitude, fireD, furnaceD, rattleD, treesNear, wheelD } = env;
-    this.loopLevel('wind', 0.05 + Math.min(0.09, altitude * 0.012) + rain * 0.05);
+    const dry=env.biome>=5&&env.biome<=8,tropical=env.biome<=3;
+    const wildlife=env.biome>=30||altitude>3200?0:dry?.16:tropical?1.7:1;
+    this.loopLevel('wind', (dry?.085:.05) + Math.min(0.09, altitude * 0.012) + rain * 0.05);
     this.loopLevel('ocean', 0.09 / (1 + (nearOcean / 9) ** 2), 1.5);
     this.loopLevel('river', 0.06 / (1 + (nearRiver / 3) ** 2), 1.0);
     this.babble += dt; if (this.babble > 0.4) { this.babble = 0; this.loops.river.f.frequency.setTargetAtTime(650 + Math.random() * 500, this.ctx.currentTime, 0.3); }
@@ -175,15 +177,15 @@ export class Sound {
     if (fireD < 12 && Math.random() < dt * 10) { const g = 0.3 / (1 + (fireD / 3) ** 2) * (0.3 + Math.random() ** 3 * 1.5); this.burst({ dur: 0.008 + Math.random() * 0.025, gain: g, filt: 'bandpass', freq: 1200 + Math.random() * 3500, q: 1.5, pan: Math.random() - 0.5 }); }
     if (wheelD < 15 && Math.random() < dt * 0.7) this.creak(this.listener.x + wheelD * 0.5, 0, this.listener.z);
     const T = this.timers;
-    const birdRate = day * (1 - rain * 0.8) * (0.3 + Math.min(1, treesNear / 8) * 1.2);
+    const birdRate = wildlife * day * (1 - rain * 0.8) * (0.3 + Math.min(1, treesNear / 8) * 1.2);
     T.bird -= dt * birdRate;
     if (T.bird <= 0) { T.bird = 2.5 + Math.random() * 5; this.bird(Math.random() * 1.6 - 0.8, 0.25 + Math.random() * 0.7); }
     const night = 1 - day;
-    T.cricket -= dt * night * (1 - rain);
+    T.cricket -= wildlife * dt * night * (1 - rain);
     if (T.cricket <= 0) { T.cricket = 0.6 + Math.random() * 1.4; this.cricket(Math.random() * 2 - 1, 0.4 + Math.random() * 0.6); }
-    T.owl -= dt * night;
+    T.owl -= wildlife * dt * night;
     if (T.owl <= 0) { T.owl = 14 + Math.random() * 25; this.owl(Math.random() * 2 - 1, 0.6); }
-    T.frog -= dt * night / (1 + (nearRiver / 8) ** 2);
+    T.frog -= wildlife * dt * night / (1 + (nearRiver / 8) ** 2);
     if (T.frog <= 0) { T.frog = 1.5 + Math.random() * 3; this.frog(Math.random() * 2 - 1, 0.6); }
     T.gull -= dt * day / (1 + (nearOcean / 15) ** 2);
     if (T.gull <= 0) { T.gull = 5 + Math.random() * 10; this.gull(Math.random() * 2 - 1, 0.7); }

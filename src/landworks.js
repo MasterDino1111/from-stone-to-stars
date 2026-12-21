@@ -35,7 +35,7 @@ export function galleryWall(w,x,z){
 export function snowSlide(w,p,dt,winter,rain,particles,toast){
  w.snowCooldown=Math.max(0,(w.snowCooldown||0)-dt);
  if(!w.slide){
-   if(w.snowCooldown||winter<.5||rain<.45||p.pos.y<4||p.vehicle)return;
+   if(w.snowCooldown||rain<(winter<.5?.85:.45)||p.pos.y<4||p.vehicle)return;
    w.snowCooldown=4;
    let at=null;
    for(let i=0;i<12;i++){
@@ -44,13 +44,13 @@ export function snowSlide(w,p,dt,winter,rain,particles,toast){
    }
    if(!at)return;
    w.slide=at;w.snowCooldown=65;at.t=0;at.dx=(p.pos.x-at.x)/8;at.dz=(p.pos.z-at.z)/8;
-   toast('Lawine! Weiche seitlich aus.',true);
+   at.rock=winter<.5;toast((at.rock?'Steinschlag':'Lawine')+'! Weiche seitlich aus.',true);
  }
  const a=w.slide;a.t+=dt;
  if(a.t>4){w.slide=null;return;}
  const v=Math.min(8,a.t*3.4);
  a.x+=dt*v*a.dx;a.z+=dt*v*a.dz;
  const h=height(a.x,a.z);a.y=h;
- for(const side of [-1,0,1])particles.dust(a.x+side*a.dz,h+.4,a.z-side*a.dx,4,'#e7f4ff');
+ for(const side of [-1,0,1])particles.dust(a.x+side*a.dz,h+.4,a.z-side*a.dx,4,a.rock?'#846348':'#e7f4ff');
  if(!p.vehicle&&Math.hypot(p.pos.x-a.x,p.pos.z-a.z)<2&&Math.abs(p.pos.y-h)<2)p.snowSlow=3;
 }

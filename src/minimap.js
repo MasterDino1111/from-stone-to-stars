@@ -1,3 +1,4 @@
+import {routeDraw} from './expedition194.js';
 import {drawNatural} from './map14.js';
 import {cells,doors} from './mountain.js';
 import {height} from './terrain.js';
@@ -74,8 +75,8 @@ export class Minimap {
     g.fillStyle='#37b6ec';g.fillRect(-11,13,4,4);g.fillRect(10,-15,4,4);
     g.restore();this.marker(player.face);
   }
-  draw(dt, { terrain,fluids,world,player,face,peers,villagers,capsule,ruins }) {
-    this.x=player.x;this.z=player.z;
+  draw(dt, { terrain,route,radius=112,fluids,world,player,face,peers,villagers,capsule,ruins }) {
+    this.span=radius*2;this.x=player.x;this.z=player.z;
     const g = this.g, S = this.S;
     g.clearRect(0, 0, S, S); g.save();
     g.beginPath(); g.arc(S / 2, S / 2, S / 2 - 1, 0, 7); g.clip();
@@ -89,6 +90,7 @@ export class Minimap {
     if (ruins) {const [x,y]=this.toMap(ruins.x,ruins.z);g.fillStyle="#94efe0";g.beginPath();g.moveTo(x,y-5);g.lineTo(x+4,y);g.lineTo(x,y+5);g.lineTo(x-4,y);g.closePath();g.fill();}
     if (capsule) { const [x, y] = this.toMap(capsule.x, capsule.z); g.fillStyle = '#ffffff'; g.beginPath(); g.arc(x, y, 3, 0, 7); g.fill(); }
     for (const v of villagers) { const [x, y] = this.toMap(v.pos.x, v.pos.z); g.fillStyle = '#ffe0a0'; g.fillRect(x - 1, y - 1, 2, 2); }
+    routeDraw(g,route,x=>this.toMap(x,0)[0],z=>this.toMap(0,z)[1],true);
     if(this.destination){
       const [x,y]=this.toMap(this.destination.x,this.destination.z);
       g.beginPath();g.arc(x,y,5,0,Math.PI*2);g.fillStyle='#78ffe1';g.fill();g.strokeStyle='#112834';g.lineWidth=2;g.stroke();

@@ -11,6 +11,7 @@ export function summit(){
   origin=earth.origin;revision=earth.revision;
   const v=crater15();
   cached=v?{...v,y:ground13(v.x,v.z)}:null;
+  if(cached?.y<30&&v.name==='Anak Krakatau')cached.y=35;
   if(cached?.y<30)cached=null;
  }
  return cached;

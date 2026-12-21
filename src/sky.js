@@ -30,17 +30,18 @@ export class Sky {
     this.time = 8 / 24 * DAY_SECONDS; this.day = 1;
     this.rain = 0; this.rainTarget = 0; this.weatherTimer = 120; this.cloudiness = 0.3;
     this.flash = 0; this.nextThunder = 10;
-    this.uniforms = { veil:{value:0}, veilColor:{value:new THREE.Color()}, zenith: { value: new THREE.Color() }, horizon: { value: new THREE.Color() }, sunDir: { value: new THREE.Vector3() },
+    this.uniforms = { polar194:{value:0},solar194:{value:0},ash194:{value:0},veil:{value:0}, veilColor:{value:new THREE.Color()}, zenith: { value: new THREE.Color() }, horizon: { value: new THREE.Color() }, sunDir: { value: new THREE.Vector3() },
       moonDir: { value: new THREE.Vector3() }, night: { value: 0 }, sunColor: { value: new THREE.Color() }, time: { value: 0 }, cloud: { value: 0 } };
     const mat = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: this.uniforms,
       vertexShader: 'varying vec3 vD; void main(){ vD = normalize(position); vec4 p = projectionMatrix*modelViewMatrix*vec4(position,1.0); gl_Position = p.xyww; }',
-      fragmentShader: `uniform float veil; uniform vec3 veilColor; uniform vec3 zenith, horizon, sunDir, moonDir, sunColor; uniform float night, time, cloud; varying vec3 vD;
+      fragmentShader: `uniform float polar194,solar194,ash194,veil; uniform vec3 veilColor; uniform vec3 zenith, horizon, sunDir, moonDir, sunColor; uniform float night, time, cloud; varying vec3 vD;
         float h(vec3 p){ return fract(sin(dot(p, vec3(12.9898,78.233,45.164)))*43758.5453); }
         void main(){
           vec3 d = normalize(vD); float y = max(d.y, -0.2);
           vec3 col = mix(horizon, zenith, pow(clamp(y,0.0,1.0), 0.55));
           float sd = max(dot(d, sunDir), 0.0);
           col += sunColor * (smoothstep(.99978,.9999,sd)*5. + pow(sd, 380.0) * 1.1 + pow(sd, 14.0) * 0.35) * (1.0 - night * 0.9) * (1.0 - cloud * .99);
+          col=mix(col,vec3(.018,.013,.025),solar194*smoothstep(.99964,.99972,sd));
           float md = max(dot(d, moonDir), 0.0);
           col += vec3(0.85,0.9,1.0) * (smoothstep(0.9994, 0.9997, md) * 1.2 + pow(md, 60.0) * 0.08) * night;
           vec3 sp = floor(d * 380.0); float s = h(sp);
@@ -58,10 +59,11 @@ export class Sky {
           }
           float arch = .44+.115*sin(6.*d.x+time*.11)+.06*sin(12.*d.z-time*.18);
           float curtain = exp(-abs(y-arch)*14.)*(.55+.4*sin(d.x*56.+d.z*29.+time*.8));
-          col += mix(vec3(.04,.83,.54),vec3(.40,.2,.92),smoothstep(arch-.03,arch+.09,y))*curtain*night*(1.-cloud)*smoothstep(.0,.6,-d.z);
+          col += mix(vec3(.04,.83,.54),vec3(.40,.2,.92),smoothstep(arch-.03,arch+.09,y))*curtain*polar194*night*(1.-cloud)*smoothstep(.0,.6,-d.z);
           col += vec3(.94,.23,.08)*pow(sd,6.)*exp(-abs(y)*7.)*exp(-abs(sunDir.y)*5.);
           col = mix(col, vec3(dot(col, vec3(0.33))) * 0.8, cloud * 0.55);
           if (d.y < 0.0) col = mix(col, horizon * 0.8, clamp(-d.y * 4.0, 0.0, 1.0));
+          col=mix(col,col*.16+vec3(.10,.071,.06),ash194);
           gl_FragColor = vec4(mix(col,veilColor,veil*(1.-smoothstep(.02,.48,y))), 1.0);
         }` });
     this.dome = new THREE.Mesh(new THREE.SphereGeometry(400, 32, 16), mat); this.dome.renderOrder = -1; scene.add(this.dome);
@@ -122,6 +124,9 @@ export class Sky {
     this.flash = Math.max(0, this.flash - dt * 3);
     const U = this.uniforms;
     U.zenith.value.copy(zen); U.horizon.value.copy(hor); U.sunDir.value.copy(sunDir); U.moonDir.value.copy(moonDir);
+    U.polar194.value=Math.min(1,Math.max(0,(Math.abs(wx.lat)-50)/14));
+    U.solar194.value=Math.max(0,1-Math.abs(this.time%4200-1500)/24);
+    U.ash194.value+=((event==='Ausbruch'?1:0)-U.ash194.value)*Math.min(1,dt*.35);
     U.night.value = night; U.sunColor.value.copy(sunC); U.time.value += dt; U.cloud.value = this.cloudiness;
     if (this.flash > 0) { U.zenith.value.lerp(new THREE.Color('#dfe8ff'), this.flash * 0.6); U.horizon.value.lerp(new THREE.Color('#dfe8ff'), this.flash * 0.6); }
     this.dome.position.copy(center);
@@ -131,6 +136,7 @@ export class Sky {
     this.sun.target.position.copy(center);
     this.sun.color.copy(sunC);
     this.sun.intensity = lerpKey(lightHour, 4) * (1 - this.cloudiness*(.72+.08*Math.sin(U.time.value*.23+center.x*.008+center.z*.013))) + this.flash * 3;
+    this.sun.intensity*=(1-.8*U.ash194.value)*(1-.88*U.solar194.value);
     this.hemi.color.copy(lerpKey(lightHour, 5)); this.hemi.groundColor.copy(lerpKey(lightHour, 6));
     this.hemi.intensity = lerpKey(lightHour, 7) * (1 - this.rain * 0.3) + this.flash;
     this.renderer.toneMappingExposure = lerpKey(lightHour, 8);

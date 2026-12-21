@@ -7,6 +7,12 @@ import {ITEMS} from './data.js';
 const metal='#334752',red='#d94d30',gold='#ffc65a',wood='#a16b42',oak='#d7a065',stone='#818785',light='#ffefbb';
 const lineType=k=>['lift','chair180','rack180'].includes(k);
 export const catalogue={
+ tent194:['Expeditionszelt',{segel:2,seil:2,holz:4}],
+ rope194:['Seilanker',{seil:2,eisen:1}],
+ weather194:['Wetterstation',{eisen:3,kupfer:2,steuerung:1}],
+ quake194:['Seismograf',{eisen:4,kupfer:3,steuerung:1}],
+ drone194:['Drohnenplatz',{rotorblatt:4,akkupack:1,steuerung:1}],
+ lab194:['Forschungsstation',{stahl:8,steuerung:2,glas:4,akkupack:1}],
  chair180:['Sessellift',{eisen:5,holz:3,seil:3}],
  rack180:['Zahnradbahn',{eisen:8,stahl:4,zahnrad:4}],
  lift:['Gondelstation',{eisen:8,holz:10,kupfer:3}],
@@ -28,6 +34,47 @@ function model(k){
  if(lineType(k))k="lift";
  const g=new T.Group(),part=(...a)=>box(g,...a);
  const beam=(x,z,h=2.6,c=wood)=>part(c,x,h/2,z,.16,h,.16);
+ if(k==='tent194'||k==='lab194'){
+  const lab=k==='lab194',cloth=lab?'#438779':'#db7227';
+  for(const side of [-1,1]){
+   const wall=part(cloth,side*(lab?1.55:1.04),lab?1.23:1.14,0,.1,lab?2.52:2.57,3.4);
+   if(!lab)wall.rotation.z=side*.4;
+   part(metal,side*.52,2.35,0,1.21,.12,3.54,side*-.23);
+   for(const end of [-1,1])part(metal,side*1.46,.25,end*1.62,.08,.62,.08);
+  }
+  if(lab){
+   part('#e0ece7',0,2.54,0,3.4,.15,3.6);
+   part('#1a3341',0,2.66,0,2.3,.12,1.64);
+   for(let x=-1;x<1.1;x+=.4)part('#739db1',x,2.74,0,.027,.01,1.6);
+   for(const s of [-1,1])part(cloth,s*1.09,1.23,1.64,.9,2.5,.12);
+   part(wood,0,.82,-1.13,2.2,.12,.67);for(const x of [-.86,.86])part(metal,x,.41,-1.13,.1,.82,.4);
+   part(metal,0,1.23,-1.22,1.32,.75,.16);part('#80d6ce',0,1.24,-1.12,1.16,.57,.04);
+   for(let i=0;i<11;i++)part('#2b575f',-.49+.096*i,1.18,-1.09,.048,.09+.24*Math.abs(Math.sin(i)),.025);
+  }else{
+   part(cloth,0,1.1,-1.63,1.28,2.2,.12);
+   part('#314d61',-.55,.12,-.26,.68,.2,1.92);part('#d9d7bb',-.55,.26,-.98,.57,.16,.35);
+   part(gold,0,2.1,0,.19,.25,.19);
+  }
+ }else if(k==='drone194'){
+  part(metal,0,.08,0,2,.16,2);
+  for(const s of [-1,1]){part(gold,s*.68,.17,0,.12,.02,1.48);part(gold,0,.17,s*.68,1.48,.02,.12)}
+  part('#e2eae4',0,.32,0,.48,.2,.37);
+  for(const x of [-.4,.4])for(const z of [-.4,.4]){part(metal,x/2,.32,z/2,.47,.05,.46);part('#222e34',x,.44,z,.49,.05,.13)}
+ }else if(k==='rope194'){
+  for(const x of [-.35,.35]){part(metal,x,.55,0,.11,1.14,.11);part(red,x,1.1,0,.16,.11,.16)}
+  for(let i=0;i<6;i++)part(gold,0,.51+i*.07,0,.94,.058,.22);
+ }else if(k==='weather194'||k==='quake194'){
+  part(stone,0,.17,0,1.19,.34,1.19);
+  part(metal,0,.68,0,.91,.76,.68);part('#92e7df',0,.71,.35,.7,.4,.04);
+  if(k==='weather194'){
+   part(light,0,1.95,0,.09,2.6,.09);
+   part(red,.39,2.68,0,.76,.35,.06);
+   for(const x of [-.43,.43]){part(metal,x/2,3.29,0,.49,.06,.06);part(light,x,3.33,0,.2,.18,.19)}
+  }else{
+   for(const x of [-.34,.34])part(light,x,1.52,0,.055,.98,.055);
+   part(metal,0,2,0,.81,.06,.08);part(gold,0,1.7,0,.04,.61,.04);part(red,0,1.41,0,.29,.28,.26);
+  }
+ }else
  if(['lift','shelter','pavilion','pergola'].includes(k)){
   const lift=k==='lift',h=lift?3.5:2.7,w=lift?2.45:1.56;
   for(const s of [-1,1])for(const t of [-1,1])beam(s*w,t*1.42,h,lift?metal:wood);
@@ -216,15 +263,17 @@ export function ride(p,t){
  if(r.a.k==='chair180'&&p.legL&&p.gondola15){p.legL.rotation.z=p.legR.rotation.z=1.25;p.armL.rotation.z=p.armR.rotation.z=1}
  p.vy=0;p.visY=p.pos.y;p.obj.position.copy(p.pos);p.obj.rotation.y=p.face;
 }
-function radius(k){return lineType(k)?2.5:['shelter','pavilion','pergola'].includes(k)?1.6:['light','marker','flag'].includes(k)?.36:1.1}
+function radius(k){return lineType(k)?2.5:['tent194','lab194','shelter','pavilion','pergola'].includes(k)?1.6:['light','marker','flag'].includes(k)?.36:1.1}
 function sites(j){return [...(j.alps||[]),...(j.base15?[j.base15]:[]),...(j.lifts||[]).flatMap(r=>[r.a,r.b])]}
 export function covered15(j,p){
- return sites(j).some(q=>['shelter','pavilion','lift'].includes(q.k)&&Math.hypot(q.x-p.x,q.z-p.z)<radius(q.k)&&p.y<q.y+2.7);
+ return sites(j).some(q=>['tent194','lab194','shelter','pavilion','lift'].includes(q.k)&&Math.hypot(q.x-p.x,q.z-p.z)<radius(q.k)&&p.y<q.y+2.7);
 }
 export function obstacle15(j,x,z){
  for(const q of j.alps||[]){
   const a=x-q.x,b=z-q.z,c=Math.cos(q.angle),s=Math.sin(q.angle);
   const u=Math.abs(a*c-b*s),v=a*s+b*c;
+  if(q.k==='tent194'&&u<1.6&&Math.abs(v)<1.6&&(u>.83||v< -1.3))return true;
+  if(q.k==='lab194'&&u<1.78&&Math.abs(v)<1.81&&(u>1.32||v<-.69||v>1.4&&u>.49))return true;
   if(q.k==='shelter'&&u<1.77&&Math.abs(v)<1.6&&(u>1.31||v< -1.15))return true;
   if(['wall','fence','rack','planter','table','bench'].includes(q.k)&&u<1.24&&Math.abs(v)<(q.k==='table'?1:.4))return true;
  }

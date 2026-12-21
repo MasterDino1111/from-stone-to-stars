@@ -1,4 +1,12 @@
-# Vom Stein zu den Sternen · v19.3
+# Vom Stein zu den Sternen · v19.4
+
+## Expedition
+
+Über LUMA → Unterwegs → Expedition oder Umschalt + F2 → Unterwegs findest du das Fernglas, den Minikartenradius und das Reisetagebuch der Spielleitung. Der Radius von 40, 75 oder 112 Metern bleibt auf diesem Gerät gespeichert. In der Karte eine Stelle anklicken und über „+ Punkt“ zur gemeinsamen Route hinzufügen. Alle können bis zu 24 Punkte zusammen setzen, die Spielleitung kann sie entfernen.
+
+Gehe zu Fuss auf freien Boden und wähle „Ausrüstung bauen“. Im Umkreis von 9 m aktivieren Wetterstation und Seismograf die Messwerte. Vom Drohnenplatz aus lässt sich die Umgebung aus der Luft ansehen. Die Forschungsstation vereint alle drei Funktionen. Beim Seilanker das Kletterseil einschalten und die Leertaste halten. Das Seil löst sich ausserhalb der Reichweite.
+
+Starte am Ätna, Fuji, Vesuv, Anak Krakatau oder Mauna Loa. Naturgefahren einschalten, um den Magmadruck steigen zu lassen. Das Radar zeigt simulierten Niederschlag in Blau und Gefahren in Orange und Rot. Die Gezeiten und die Bewegung von Eis, Gischt und Vegetation sind vereinfachte lokale Spielmodelle.
 
 ## Fahrzeugwerkstatt
 

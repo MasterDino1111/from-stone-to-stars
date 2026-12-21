@@ -434,7 +434,7 @@ export function createV10(ctx) {
     return vol;
   }
   function erosion(x,z){
-    if(!Number.isInteger(x)||!Number.isInteger(z)||Math.abs(z)>64||Math.abs(x)>23)return;
+    if(!Number.isInteger(x)||!Number.isInteger(z)||Math.abs(z)>=HALF_N-1||Math.abs(x)>=HALF_N-1)return;
     const i=(z+HALF_N)*DIGW+x+HALF_N;
     if(Math.abs(DIG[i])>.32)return;
     digState.on=true;DIG[i]-=.04;state.digDirty=true;

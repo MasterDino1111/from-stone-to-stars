@@ -1,3 +1,4 @@
+import {spring194} from './expedition194.js';
 import {summit,hot193,feed193,chamber193} from './caldera193.js';
 import {crater15} from './storm15.js';
 import {earth} from './geo13.js';
@@ -104,7 +105,13 @@ export function createV24(ctx) {
       magmaStep(L,H,lavaSrc,W,DIGW,ground,o=>sea(o)&&ground(o)<tide(),ctx.sky.rain||0,(o,depth,wet)=>{
         const x=gx(o),z=gz(o);
         if(wet){if(-DIG[o]>=55||heated(x,z))sealed.add(o);F.delete(o);}
-        if(depth>.008)basalt50.add(o);
+        if(depth>.008){
+          if(!basalt50.has(o)&&o%11===0&&S.journey){
+            const sites=S.journey.lava194??=[];
+            sites.push({x,z,t:ctx.sky.time});if(sites.length>48)sites.shift();
+          }
+          basalt50.add(o);
+        }
         digState.on=true;S.digDirty=true;DIG[o]+=depth;edits.add(o);
         x0=Math.min(x,x0);x1=Math.max(x,x1);z0=Math.min(z,z0);z1=Math.max(z,z1);
         if(wet&&Math.hypot(x-player.pos.x,z-player.pos.z)<25&&steam++<3){
@@ -366,7 +373,7 @@ export function createV24(ctx) {
       for (const b of w.buildings) {
         if (b.type === 'tiefbohrer') { if (b.broken || !w.hasElec(b)) continue; b.dt = (b.dt || 0) + 1; if (b.dt >= 7) { b.dt = 0; const k = drillPick(); if (!w.push(b, k)) { b.buf ||= []; if (b.buf.length < 20) b.buf.push(k); } } }
         if (b.type === 'wasserpumpe' && !b.broken) { if (b.wet === undefined || Math.random() < .05) b.wet = pumpWet(b); if (b.wet) { const [ox, oz] = w.outTile(b), o = idx(ox, oz); if (ground(o) < height0(ox, oz) - .3 || ground(o) < height(b.x + .5, b.z + .5) - .5) { W.set(o, (W.get(o) || 0) + .35); dirty = true; } } }
-        if (b.type === 'geothermie') { let hot = false; for (let x = -4; x <= 5 && !hot; x++) for (let z = -4; z <= 5 && !hot; z++) if ((L.get(idx(b.x + x, b.z + z)) || 0) > .05) hot = true; if (hot !== !!b.hot) { b.hot = hot; if (hot) toast('🌋 Das Erdwärme-Kraftwerk liefert Strom aus der Lava!'); } }
+        if (b.type === 'geothermie') { const spring=spring194();let hot = !!spring&&Math.hypot(spring.x-b.x,spring.z-b.z)<5; for (let x = -4; x <= 5 && !hot; x++) for (let z = -4; z <= 5 && !hot; z++) if ((L.get(idx(b.x + x, b.z + z)) || 0) > .05) hot = true; if (hot !== !!b.hot) { b.hot = hot; if (hot) toast('🌋 Das Erdwärme-Kraftwerk liefert Strom!'); } }
       } }
     for (const b of w.buildings) if (b.type === 'tiefbohrer' && w.hasElec(b)) { const d = b.obj.getObjectByName('drill'); if (d) d.rotation.y += dt * 6; }
     prompt0 = null;
@@ -377,7 +384,7 @@ export function createV24(ctx) {
       if (b.type === 'handelshafen') prompt0 = { t: 'E: Handelshafen', fn: () => harbour(b) };
       if (b.type === 'tiefbohrer' && b.buf?.length) prompt0 = { t: `E: ${b.buf.length} Mineralien abholen`, fn: () => { const c = {}; for (const k of b.buf) c[k] = (c[k] || 0) + 1; for (const [k, n] of Object.entries(c)) give(k, n); toast(`Abgeholt: ${Object.entries(c).map(([k, n]) => `${n} ${nm(k)}`).join(', ')}`); b.buf = []; } };
       if (b.type === 'wasserpumpe') prompt0 = { t: b.wet ? 'Wasserpumpe läuft' : 'Die Pumpe ist zu weit vom Wasser weg (max. 6 Felder)', fn: () => {} };
-      if (b.type === 'geothermie') prompt0 = { t: b.hot ? '🌋 Liefert Strom aus der Lava' : 'Braucht Lava bis 4 Felder daneben (ganz unten in einer 55-m-Grube)', fn: () => {} };
+      if (b.type === 'geothermie') prompt0 = { t: b.hot ? '🌋 Liefert Strom aus Erdwärme' : 'Braucht Lava oder eine heisse Quelle in 4 m Nähe', fn: () => {} };
     }
     SITES.forEach(([x, z], i) => { if (!S.arch.includes(i) && Math.hypot(x - player.pos.x, z - player.pos.z) < 2.5) prompt0 = { t: `E: Grabungsstelle ${i + 1} ausgraben`, fn: () => excavate(i) }; });
     if (prompt0 && !ctx.getMode()) { hint.textContent = prompt0.t; hint.classList.remove('hidden'); } else hint.classList.add('hidden');
@@ -402,10 +409,25 @@ export function createV24(ctx) {
   return {tick,key,afterLoad,surface,saveFluids,pour,remotePour,
     mapLava(plot){for(const [o,d] of L)if(d>.025)plot(gx(o),gz(o),H.get(o)??.86)},
     heatAt(x,z,y){const o=at(x,z);return (L.get(o)||0)>.008&&(y==null||y<ground(o)+L.get(o)+.35)?(H.get(o)||0):0;},
-    erupt(){
+    erupt(force=1){
       const vent=peak||crater15();if(!vent||height(vent.x,vent.z)<1)return;
-      ctx.hostEv({a:'eruption60'});ctx.markDirty();
+      force=Math.max(1,Math.min(3,Number(force)||1));ctx.hostEv({a:'eruption60',force});ctx.markDirty();
       if(peak){
+        // Shallow submarine fissures can grow above the tide through quenching.
+        if(force>=2&&peak.name==='Anak Krakatau'){
+          for(let r=70;r<=260;r+=5){
+            const x=peak.x+r,z=peak.z;
+            if(x>HALF_N-4)break;
+            const o=idx(x,z);
+            if(height0(x,z)>=0||height0(x,z)<-24)continue;
+            for(let a=-2;a<=2;a++)for(let b=-2;b<=2;b++){
+              const n=o+a+b*DIGW;
+              if(!sea(n)||a*a+b*b>5)continue;
+              L.set(n,(L.get(n)||0)+force*(.8-.1*(a*a+b*b)));H.set(n,1);
+            }
+            break;
+          }
+        }
         // A fissure opens on the lower flank. Use the existing flow solver.
         let best=Infinity,dx=0,dz=0;
         for(let i=0;i<24;i++){
@@ -415,11 +437,11 @@ export function createV24(ctx) {
         }
         if(best<Infinity)for(let i=-2;i<=2;i++){
           const k=idx(peak.x+dx+Math.round(i*dx/38),peak.z+dz+Math.round(i*dz/38));
-          L.set(k,(L.get(k)||0)+1.6);H.set(k,1);sealed.delete(k);
+          L.set(k,(L.get(k)||0)+1.6*force);H.set(k,1);sealed.delete(k);
         }
       }
       for(let z=vent.z-1;z<=vent.z+1;z++)for(let x=vent.x-1;x<=vent.x+1;x++){
-      const o=idx(x,z);L.set(o,(L.get(o)||0)+.78);H.set(o,1);sealed.delete(o);
+      const o=idx(x,z);L.set(o,(L.get(o)||0)+.78*force);H.set(o,1);sealed.delete(o);
     }dirty=true;},
 
     draw(x,z,n){

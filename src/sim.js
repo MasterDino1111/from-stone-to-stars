@@ -398,7 +398,7 @@ export class World {
       }
     }
   }
-  waterAt(x,z){return Math.max(this.floodLevel,this.pools?.get(key(Math.floor(x),Math.floor(z)))||0);}
+  waterAt(x,z){return Math.max(this.floodLevel,this.pools?.get(key(Math.floor(x),Math.floor(z)))??this.floodLevel);}
   // ---------------------------------------------------------------- simulation step
   step(dt, time) {
     this.meterTime=(this.meterTime||0)+dt;

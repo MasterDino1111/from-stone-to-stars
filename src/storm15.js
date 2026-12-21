@@ -2,7 +2,7 @@ import {earth} from './geo13.js';
 import {toGame} from './map14.js';
 import {zone} from './climate15.js';
 
-export const vents=[['Ätna',37.748,14.999],['Fuji',35.3606,138.7274]];
+export const vents=[['Ätna',37.748,14.999],['Vesuv',40.821,14.426],['Anak Krakatau',-6.1009,105.4233],['Mauna Loa',19.475,-155.608],['Fuji',35.3606,138.7274]];
 export const hazards=['Ausbruch','Seebeben','Erdrutsch','Tornado','Sandsturm','Schneesturm','Orkan','Hitzewelle','Hagelsturm'];
 export function crater15(origin=earth.origin){
  if(!origin)return;

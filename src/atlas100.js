@@ -1,3 +1,4 @@
+import {mountains,waypoint194,radar194,routeDraw,spring194} from './expedition194.js';
 import {gameBorders,borders} from './borders15.js';
 import {zone,atlasTone} from './climate15.js';
 import { height, region, inIsland, islandCover } from './terrain.js';
@@ -18,11 +19,11 @@ function colour(x,z,h){
  if(h<line&&[5,6,7,8].includes(id))return palette.Wüste;
  return h>line?[226,240,243]:h>line-700?[145,149,132]:[114,163,98];
 }
-export function atlas100(world,player,items,capsule,nav,current,friends=()=>[]){
+export function atlas100(world,player,items,capsule,nav,current,friends=()=>[],field){
  const dialog=document.createElement('dialog');dialog.id='atlas100';
- dialog.innerHTML=`<header><label><input type="checkbox" id="countries15" checked> Grenzen</label><select aria-label="Kartenebene"><option value="">Orte</option><option value="stadt">Siedlung</option><option value="baum">Holz</option><option value="fels">Stein</option><option value="erz">Kupfererz</option><option value="zinn">Zinn</option><option value="magnetit">Magnetit</option><option value="sand">Sand</option></select><button data-k="home">Heimat</button><button data-k="me">Mein Standort</button><button data-k="exit" aria-label="Schliessen">×</button></header>
+ dialog.innerHTML=`<header><label><input type="checkbox" id="countries15" checked> Grenzen</label><select aria-label="Kartenebene"><option value="">Orte</option><option value="contour">Höhenlinien</option><option value="radar">Wetterradar</option><option value="stadt">Siedlung</option><option value="baum">Holz</option><option value="fels">Stein</option><option value="erz">Kupfererz</option><option value="zinn">Zinn</option><option value="magnetit">Magnetit</option><option value="sand">Sand</option></select><button data-k="home">Heimat</button><button data-k="me">Mein Standort</button><button data-k="exit" aria-label="Schliessen">×</button></header>
  <section><canvas></canvas><aside><b>↑ N</b><button data-k="earth" title="Weltübersicht">🌍</button><button data-k="plus" aria-label="Vergrössern">+</button><button data-k="minus" aria-label="Verkleinern">−</button></aside><small></small></section>
- <footer><output></output><button data-k="clear">Ziel löschen</button><button data-k="go">Hinführen</button></footer>`;
+ <footer><button data-k="field">Expedition</button><button data-k="pin">+ Punkt</button><output></output><button data-k="clear">Ziel löschen</button><button data-k="go">Hinführen</button></footer>`;
  document.body.append(dialog);
  const q=s=>dialog.querySelector(s),canvas=q('canvas'),g=canvas.getContext('2d',{willReadFrequently:true}),select=q('select'),pos=player.pos;
  // live layer: friends move, so they are drawn on their own canvas above the map and refreshed often
@@ -34,12 +35,13 @@ export function atlas100(world,player,items,capsule,nav,current,friends=()=>[]){
      const t=f.name+(out?' ('+Math.round(Math.hypot(f.x-pos.x,f.z-pos.z))+' m)':'');lg.lineWidth=4;lg.strokeStyle='#123039';lg.strokeText(t,a,b-13);lg.fillStyle='#fff';lg.fillText(t,a,b-13);}
    const a=u(pos.x),b=v(pos.z);lg.beginPath();lg.arc(a,b,7,0,7);lg.fillStyle='#53fff0';lg.fill();lg.lineWidth=2;lg.strokeStyle='#122c38';lg.stroke();}
  const liveTimer=setInterval(()=>{if(!dialog.isConnected)return clearInterval(liveTimer);drawLive();},250);
- const pins=[{x:1.5,z:5.5,name:'Startort'},...(earth.detail?.names||[])];
+ const pins=[...mountains(),...[spring194()].filter(Boolean),{x:1.5,z:5.5,name:'Startort'},...(earth.detail?.names||[])];
  let x=pos.x,z=pos.z,span=270,target=current,frame,drag,labels=[];
  const dist=p=>Math.hypot(p.x-pos.x,p.z-pos.z);
  const scale=()=>Math.min(canvas.clientWidth,canvas.clientHeight)/span;
  function info(){
-   q('output').textContent=target?target.name+' · '+Math.round(dist(target))+' m · Höhe '+Math.round(height(target.x,target.z))+' m':'Auf die Karte tippen, um ein Ziel zu wählen';
+   q('[data-k=pin]').disabled=!target||!field;
+   q('output').textContent=select.value==='radar'&&field?'Blau · Niederschlag / Orange · Gefahr / '+Math.round(field.sky.wind||0)+' km/h':target?target.name+' · '+Math.round(dist(target))+' m · Höhe '+Math.round(height(target.x,target.z))+' m':'Auf die Karte tippen, um ein Ziel zu wählen';
    q('[data-k=go]').disabled=!target;
  }
  q('#countries15').onchange=render;
@@ -80,6 +82,11 @@ export function atlas100(world,player,items,capsule,nav,current,friends=()=>[]){
          const shade=Math.min(1.4,Math.max(.55,1+((i?t-last:0)+(j?t-prev[i]:0))*Math.min(1,s*k)*.57));
          const n=(j*W+i)*4;
          for(let c=0;c<3;c++)img.data[n+c]=rgb[c]*shade;
+         if(select.value==='contour'&&t>0){
+           const gap=span<500?5:span<3000?20:span<20000?100:500;
+           if(i&&Math.floor(last/gap)!==Math.floor(t/gap)||j&&Math.floor(prev[i]/gap)!==Math.floor(t/gap))
+             for(let c=0;c<3;c++)img.data[n+c]*=.47;
+         }
          img.data[n+3]=255;prev[i]=last=t;
        }
        if(performance.now()>until){j++;break;}
@@ -92,6 +99,9 @@ export function atlas100(world,player,items,capsule,nav,current,friends=()=>[]){
    }
    function overlay(){
      const mode=select.value;
+     if(mode==='radar'&&field)radar194(g,pos,field.journey().world50?.six,field.sky,u,v,s);
+     const points=field?.journey().route194||[];
+     routeDraw(g,points,u,v);
      labels=[];
      g.lineWidth=1;g.strokeStyle='#ffffff29';
      const unit=10**Math.floor(Math.log10(150/s));
@@ -117,7 +127,8 @@ export function atlas100(world,player,items,capsule,nav,current,friends=()=>[]){
        if(a<0||b<12||a>w||b>h||labels.some(l=>Math.abs(l.a-a)<85&&Math.abs(l.b-b)<20))return;
        labels.push({a,b,p});g.strokeStyle='#123039';g.strokeText(p.name,a,b);g.fillStyle='white';g.fillText(p.name,a,b);
      }
-     if(!mode){
+     for(const p of points){label(p);dot(p,5,'#ffad48')}
+     if(!mode||mode==='contour'||mode==='radar'){
        for(const p of pins){if(!Number.isFinite(p.x))continue;label(p);dot(p,5,'#ffcc6c');}
        if(!earth.origin&&span<6000)for(let i=Math.floor((x-w/s/2)/192);i<=(x+w/s/2)/192;i++)for(let j=Math.floor((z-h/s/2)/192);j<=(z+h/s/2)/192;j++){
          const a=i*192+96,b=j*192+96,name=region(a,b);
@@ -155,9 +166,16 @@ export function atlas100(world,player,items,capsule,nav,current,friends=()=>[]){
    target=fr?{x:fr.x,z:fr.z,name:fr.name}:(!select.value&&(labels.find(l=>Math.abs(l.a-a)<34&&Math.abs(l.b-5-b)<10)?.p||pins.find(p=>Math.hypot(p.x-X,p.z-Z)*s<10)))||{x:X,z:Z,name:(height(X,Z)<.05?'Meer':zone(X,Z).name)+' · Ziel'};
    info();render();
  };
- select.onchange=render;
+ select.onchange=()=>{info();render()};
+ let stamp=JSON.stringify(field?.journey().route194||[]);
+ const poll=setInterval(()=>{
+  const rev=JSON.stringify(field?.journey().route194||[]);
+  if(stamp!==rev||select.value==='radar'&&span<2000&&Math.floor(performance.now()/700)%6===0){stamp=rev;render()}
+ },700);
  dialog.onclick=e=>{
    switch(e.target.dataset.k){
+     case 'field':dialog.close();field?.open();return;
+     case 'pin':if(target&&field)waypoint194(target,field);return;
      case 'exit':return dialog.close();
      case 'go':if(target)nav.go(target);return dialog.close();
      case 'clear':target=null;nav.clear();info();break;
@@ -171,6 +189,6 @@ export function atlas100(world,player,items,capsule,nav,current,friends=()=>[]){
    render();
  };
  const resize=new ResizeObserver(render);
- dialog.onclose=()=>{resize.disconnect();cancelAnimationFrame(frame);dialog.remove();};
+ dialog.onclose=()=>{clearInterval(poll);resize.disconnect();cancelAnimationFrame(frame);dialog.remove();};
  dialog.showModal();resize.observe(canvas);info();render();
 }
