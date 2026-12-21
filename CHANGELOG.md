@@ -1,5 +1,10 @@
 # Changelog
 
+- v14.2 – Skifahren mit Schwung
+  - Ski und Schlitten fahren jetzt mit echtem Schwung: Die Schwerkraft zieht dich den Hang hinunter, Schnee-Reibung und Luftwiderstand bremsen, auf Gras bremst es stark. Loslassen heisst weitergleiten.
+  - Lenken mit A/D (oder Stick) zieht weiche Kurven, die Kurve kostet etwas Tempo. W stösst mit den Stöcken an, wenn du langsam bist. S (gegen die Fahrtrichtung) bremst im Schneepflug.
+  - Schnell über eine Kuppe: Du hebst ab statt am Hang zu kleben. Die Ski halten in der Luft ihren Winkel.
+  - Kein Bildschirm-Wackeln mehr beim Sprung von einer Klippe: Die Kamera folgt der Höhe weich, auch bei langen Stürzen.
 - v14.1 – Spiegelndes Wasser
   - Wasser spiegelt jetzt die Welt: Bäume, Häuser, Boote, Tiere und du selbst erscheinen gespiegelt und von den Wellen verzerrt. Dazu feinere Wellen, ein scharfer Sonnenglanz mit breitem Schimmer und funkelnde Lichtpunkte.
   - Neue Einstellung „Wasser-Spiegelungen“ (Aus, Normal, Hoch). Qualität Ultra hat jetzt Schatten in 4K und Spiegelungen in hoher Auflösung. Der Sparmodus schaltet Spiegelungen aus.

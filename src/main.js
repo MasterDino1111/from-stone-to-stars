@@ -519,7 +519,8 @@ function updatePlayer(dt) {
   if(belowCeiling&&player.pos.y>ceiling.y-2.04){player.pos.y=ceiling.y-2.04;player.vy=Math.min(player.vy,0);}
   if (player.pos.y < ground) { if (player.vy < -6) landT = 0.25; player.pos.y = ground; player.vy = 0; player.jumped = false; }
   // walking downhill: stay glued to the ground instead of hopping off every little edge
-  else if (player.onGround && !player.jumped && player.vy <= 0 && player.pos.y - ground < 0.5) { player.pos.y = ground; player.vy = 0; }
+  // fast on skis or the sledge: over a crest you take off instead of being pulled down onto the slope
+  else if (player.onGround && !player.jumped && player.vy <= 0 && player.pos.y - ground < 0.5 && !(kit13?.fast && player.pos.y - ground > 0.12)) { player.pos.y = ground; player.vy = 0; }
   if(places && places.kind!=='moon' && places.kind!=='planet'){
     const inside=cell(player.pos.x,player.pos.z)===1;
     if(inside && !places.kind){toast('Ostberg · Helle Wege auf der Karte führen in höhere Stollen, dunkle in die Tiefe.');setMode(null);}
@@ -616,7 +617,8 @@ function updatePlayer(dt) {
   headlamp.target.position.copy(headlamp.position).addScaledVector(fwd, 6).add(new THREE.Vector3(0, -1.4, 0));
   headlamp.intensity = places?.kind==='cave'?38:(1 - sky.day) * 30;
   // camera
-  player.camY = player.camY === undefined || Math.abs(player.camY - player.pos.y) > 3 ? player.pos.y : player.camY + (player.pos.y - player.camY) * Math.min(1, dt * 5);
+  // the camera height follows smoothly, faster when you fall far (cliff jumps), instead of snapping back and forth
+  { const dy = player.pos.y - (player.camY ?? player.pos.y); player.camY = player.camY === undefined || Math.abs(dy) > 40 ? player.pos.y : player.camY + dy * Math.min(1, dt * (Math.abs(dy) > 1.5 ? 9 : kit13?.active ? 7 : 5)); }
   const tgt = photo ? photoTgt.clone() : new THREE.Vector3(player.pos.x, player.camY + 1.3, player.pos.z);
   const off = new THREE.Vector3(Math.sin(cam.yaw) * Math.cos(cam.pitch), Math.sin(cam.pitch), Math.cos(cam.yaw) * Math.cos(cam.pitch)).multiplyScalar(first?1:places?.kind === 'cave' ? Math.min(cam.dist||4, 4) : cam.dist||6);
   const want = tgt.clone().add(off);

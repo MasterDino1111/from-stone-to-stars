@@ -6,7 +6,7 @@ export function gear(p,scene,height,allowed,toast,hasCamp,deploy){
  button.id='travel13';button.hidden=true;dialog.id='kit13';
  document.body.append(button,dialog);
  const names=['Zu Fuss','Ski','Schlitten','Schneeschuhe','Paddelboot'];
- let mode=height(p.pos.x,p.pos.z)<.05||freshwater(p.pos.x,p.pos.z)?4:0,speed=0,angle=0,last=0;
+ let mode=height(p.pos.x,p.pos.z)<.05||freshwater(p.pos.x,p.pos.z)?4:0,speed=0,angle=0,last=0,heading=null,tiltS=0;
  const group=new T.Group();scene.add(group);group.visible=false;
  const kits=names.map(()=>new T.Group());group.add(...kits);
  function part(i,x,y,z,l,h,w,color,tilt=0){
@@ -56,7 +56,7 @@ export function gear(p,scene,height,allowed,toast,hasCamp,deploy){
    const b=document.createElement('button');b.textContent=(mode===i?'✓ ':'')+label;
    b.onclick=()=>{
     if(i===4&&height(p.pos.x,p.pos.z)>.05&&!freshwater(p.pos.x,p.pos.z)){toast('Zum Paddeln zuerst ins Wasser gehen.');return}
-    mode=i;speed=0;last=0;dialog.close();
+    mode=i;speed=0;last=0;heading=null;dialog.close();
    };dialog.append(b);
   });
   if(!hasCamp()){
@@ -81,9 +81,10 @@ export function gear(p,scene,height,allowed,toast,hasCamp,deploy){
   move(dt,x,z,yaw,valid){
    const h=height(p.pos.x,p.pos.z),water=h<.05||freshwater(p.pos.x,p.pos.z);
    this.float=valid&&mode===4&&water;
-   if(!valid||!mode||dialog.open||water!==(mode===4)){this.active=false;speed=0;return 0}
+   if(!valid||!mode||dialog.open||water!==(mode===4)){this.active=false;speed=0;heading=null;this.fast=false;return 0}
    this.active=true;
    const input=Math.min(1,Math.hypot(x,z));
+   if(mode===1||mode===2)return this.glide(dt,x,z,yaw,h,input);
    if(input){
     const target=Math.atan2(x,-z)-yaw;
     const diff=target-angle;
@@ -96,13 +97,46 @@ export function gear(p,scene,height,allowed,toast,hasCamp,deploy){
    speed=T.MathUtils.damp(speed,input*target,input?1.7:3.6,dt);
    return speed<.05?0:speed;
   },
-  pose(){
+  // skis and sledge: real momentum. Gravity pulls you down the slope, snow friction and air drag slow you down,
+  // A/D (or the stick) carve the turn, W pushes with the poles when slow, S brakes (snowplough). Letting go keeps you gliding.
+  glide(dt,x,z,yaw,h,input){
+   const sk=mode===1,air=!p.onGround;
+   if(heading===null)heading=p.face!==undefined?Math.atan2(Math.cos(p.face),Math.sin(p.face)):0;
+   let fx=Math.sin(heading),fz=-Math.cos(heading);
+   const snow=h>=snowline(earth.origin[0])||terrainSnow();
+   if(!air){
+    const ahead=height(p.pos.x+fx*1.2,p.pos.z+fz*1.2),grade=(h-ahead)/1.2,slope=grade/Math.sqrt(1+grade*grade);
+    let acc=9.81*slope*(sk?.92:.85);
+    const mu=(snow?(sk?.05:.06):(sk?.32:.4))*9.81;acc-=Math.sign(speed)*mu;
+    acc-=.0032*speed*speed*Math.sign(speed);
+    let brake=false;
+    if(input){
+     const wx=x*Math.cos(yaw)+z*Math.sin(yaw),wz=-x*Math.sin(yaw)+z*Math.cos(yaw),want=Math.atan2(wx,-wz);
+     let d=want-heading;d=Math.atan2(Math.sin(d),Math.cos(d));
+     if(Math.abs(d)>2.3&&speed>.6){brake=true}
+     else{const rate=(sk?2.6:1.5)*(speed<2?1.6:1)/(1+speed*.025);heading+=Math.sign(d)*Math.min(Math.abs(d),rate*dt*input);
+      // carving costs a little speed, pushing with the poles helps when slow
+      acc-=Math.abs(d)*speed*.12;if(Math.abs(d)<.6&&speed<(sk?7:4))acc+=(sk?3.2:2)*input;}
+    }
+    if(brake)acc-=(sk?7.5:5)*Math.sign(speed)+speed*.3;
+    speed=Math.max(0,Math.min(38,speed+acc*dt));
+    if(speed<.08&&!input)speed=0;
+   }
+   this.fast=speed>7;
+   fx=Math.sin(heading);fz=-Math.cos(heading);
+   // the main loop turns this back into a world direction
+   this.x=fx*Math.cos(yaw)-fz*Math.sin(yaw);this.z=fx*Math.sin(yaw)+fz*Math.cos(yaw);
+   return speed<.05?0:speed;
+  },
+  pose(dt=.016){
    group.visible=!!this.active&&p.obj.visible&&allowed();
    if(!group.visible)return;
    kits.forEach((g,i)=>g.visible=i===mode);
    const {x,y,z}=p.pos,dx=Math.cos(p.face),dz=-Math.sin(p.face);
    const tilt=mode===4?0:Math.atan((height(x+dx,z+dz)-height(x-dx,z-dz))/2);
-   group.position.set(x,y+.018,z);group.rotation.set(0,p.face,tilt,'YXZ');
+   // smooth tilt; in the air the skis keep their angle instead of following the ground far below
+   if(p.onGround)tiltS+=(tilt-tiltS)*Math.min(1,dt*10);
+   group.position.set(x,y+.018,z);group.rotation.set(0,p.face,tiltS,'YXZ');
    if(mode===3)return;
    p.obj.position.y=y+(mode===2?-.42:mode===4?-.6:.075);
    p.legL.rotation.z=p.legR.rotation.z=mode===1?-.04:1.4;
