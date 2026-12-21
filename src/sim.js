@@ -73,6 +73,11 @@ export class World {
     if (n.amount <= 0) { this.saplings70.delete(n); n.regrow = 50; this.depleted.add(n);this.resourceVersion++;this.onDeplete(n,automatic); }
     return NODE_ITEM[n.type];
   }
+  // something was built where this tree/rock used to be: it must not grow back into the building
+  nodeBlocked(n) { const cx = Math.round(n.x), cz = Math.round(n.z);
+    for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) { const k = key(cx + dx, cz + dz), near = dx === 0 && dz === 0 || Math.hypot(cx + dx - n.x, cz + dz - n.z) < 1.05;
+      if (near && (this.tiles.has(k) || this.floors?.has(k) || this.slabs?.has(k) || this.stacks?.has(k))) return true; }
+    return false; }
   removeNode(n) { this.depleted.delete(n);this.resourceVersion++;n.removed = true; n.amount = 0; n.regrow = 1e12; n.obj.visible = false; this.nodeTiles.delete(key(n.x, n.z)); this.onDeplete(n, true); }
   nodesNear(type, cx, cz, r) {
     const found=[];
@@ -407,6 +412,7 @@ export class World {
     for(const n of this.depleted){
       if(n.removed||n.amount>0){this.depleted.delete(n);continue;}
       n.regrow-=dt;
+      if(n.regrow<=0&&this.nodeBlocked(n)){this.removeNode(n);continue;}
       if(n.regrow<=0){this.depleted.delete(n);this.resourceVersion++;n.amount=n.max;
         if(n.type==='baum')this.setTreeAge(n,0);
         this.onRegrow(n);}

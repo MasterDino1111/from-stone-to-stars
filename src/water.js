@@ -20,6 +20,7 @@ export function buildWater(skyUniforms) {
     uTime: { value: 0 }, uHeight: { value: tex }, uSpan: { value: SPAN }, uRain: { value: 0 }, uIce: { value: 0 }, uLight: { value: 1 },
     zenith: skyUniforms.zenith, horizon: skyUniforms.horizon, sunDir: skyUniforms.sunDir, sunColor: skyUniforms.sunColor, night: skyUniforms.night,
     fogColor: { value: new THREE.Color() }, fogNear: { value: 40 }, fogFar: { value: 150 },
+    uRefl: { value: null }, uReflOn: { value: 0 }, uReflMat: { value: new THREE.Matrix4() },
   };
   const mat = new THREE.ShaderMaterial({
     uniforms, transparent: true, depthWrite: false,side:THREE.DoubleSide,
@@ -28,6 +29,7 @@ export function buildWater(skyUniforms) {
         w.y += (sin(w.x * 0.35 + uTime * 0.9) * 0.04 + cos(w.z * 0.3 + uTime * 0.7) * 0.04) * smoothstep(${(R * 0.8).toFixed(1)}, ${(R * 1.2).toFixed(1)}, length(w.xz));
         vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
     fragmentShader: `
+      uniform sampler2D uRefl; uniform float uReflOn; uniform mat4 uReflMat;
       varying vec3 waterData; uniform float uTile,uFlood; uniform vec3 uWake; uniform sampler2D uPatch;
       uniform float uIce, uTime, uSpan, uRain, night, uLight, fogNear, fogFar; uniform sampler2D uHeight;
       uniform vec3 zenith, horizon, sunDir, sunColor, fogColor; varying vec3 vW;
@@ -37,6 +39,7 @@ export function buildWater(skyUniforms) {
       float waves(vec2 p, float flow){
         vec2 q = p + vec2(0.0, uTime * 1.6) * flow;
         float h = noise(q * 0.35 + uTime * 0.05) * 0.6 + noise(q * 0.9 - uTime * 0.12) * 0.3 + noise(q * 2.3 + vec2(uTime * 0.3, -uTime * 0.2)) * 0.12;
+        h += noise(p * 4.7 + vec2(-uTime * .45, uTime * .38)) * 0.06 + noise(p * 9.5 + vec2(uTime * .7, uTime * .5)) * 0.025;
         h += noise(p * 7.0 + uTime * 3.0) * 0.05 * uRain;
         return h; }
       void main(){
@@ -59,13 +62,17 @@ export function buildWater(skyUniforms) {
         float fres = 0.04 + 0.96 * pow(1.0 - max(dot(n, V), 0.0), 5.0);
         vec3 R = reflect(-V, n);
         vec3 sky = mix(horizon, zenith, pow(clamp(R.y, 0.0, 1.0), 0.55));
-        float spec = pow(max(dot(R, normalize(sunDir)), 0.0), 220.0) * (1.0 - uRain * 0.8);
+        if (uReflOn > 0.5) { vec4 rc = uReflMat * vec4(vW.x, vW.y, vW.z, 1.0); vec2 ruv = rc.xy / rc.w + n.xz * (0.035 * fade + 0.008);
+          if (ruv.x > 0.001 && ruv.x < 0.999 && ruv.y > 0.001 && ruv.y < 0.999) { vec3 rf = texture2D(uRefl, ruv).rgb; sky = mix(sky, rf, 0.92); } }
+        vec3 L = normalize(sunDir);
+        float spec = (pow(max(dot(R, L), 0.0), 420.0) * 2.2 + pow(max(dot(R, L), 0.0), 48.0) * 0.18) * (1.0 - uRain * 0.8) * (1.0 - night);
+        float glint = step(0.9965, noise(vW.xz * 6.0 + uTime * 1.7) * 0.5 + 0.5 + dot(R, L) * 0.004) * pow(max(dot(R, L), 0.0), 6.0) * (1.0 - night) * fade;
         vec3 shallow = vec3(0.28, 0.72, 0.70), deep = vec3(0.03, 0.22, 0.36), river = vec3(0.20, 0.50, 0.55);
         vec3 body = mix(shallow, deep, smoothstep(0.0, 3.5, depth)); body = mix(body, river, flow * 0.5);
         body *= (0.25 + 0.75 * (1.0 - night)) * uLight;
         float bands=sin(h0*13.+vW.x*.7+uTime*.42)*cos(h0*9.-vW.z*.9+uTime*.34);
         body+=vec3(.09,.16,.13)*smoothstep(.69,1.,bands)*fade*(1.-night)*(1.-smoothstep(.4,3.,depth));
-        vec3 col = mix(body, sky, fres * 0.85) + sunColor * spec * (0.4+1.15*fade);
+        vec3 col = mix(body, sky, clamp(fres * (uReflOn > 0.5 ? 1.0 : 0.85) + (uReflOn > 0.5 ? 0.12 : 0.0), 0.0, 1.0)) + sunColor * (spec * (0.4+1.15*fade) + glint * 1.6);
         float foamLine = (1.-smoothstep(0.0,.37,depth)) * (0.55 + 0.45 * sin(depth * 25.0 - uTime * 2.2 + noise(vW.xz * 0.8) * 4.0));
         float foam = clamp(foamLine * (0.6 + noise(vW.xz * 3.0 + uTime) * 0.8), 0.0, 1.0);
         foam += abs(wake)*.38 + (local?waterData.z*.5:0.) + flow * smoothstep(0.15, 0.6, noise(vW.xz * 1.5 + vec2(0.0, uTime * 2.0))) * 0.35;

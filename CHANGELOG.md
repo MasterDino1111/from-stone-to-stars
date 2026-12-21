@@ -1,5 +1,12 @@
 # Changelog
 
+- v14.1 – Spiegelndes Wasser
+  - Wasser spiegelt jetzt die Welt: Bäume, Häuser, Boote, Tiere und du selbst erscheinen gespiegelt und von den Wellen verzerrt. Dazu feinere Wellen, ein scharfer Sonnenglanz mit breitem Schimmer und funkelnde Lichtpunkte.
+  - Neue Einstellung „Wasser-Spiegelungen“ (Aus, Normal, Hoch). Qualität Ultra hat jetzt Schatten in 4K und Spiegelungen in hoher Auflösung. Der Sparmodus schaltet Spiegelungen aus.
+  - Tiere bleiben an Land: Hasen und Rehe laufen nicht mehr ins Wasser, und Tiere, die im Wasser stehen, werden an Land versetzt oder ausgeblendet.
+  - Gebaut auf einem gefällten Baum oder abgebauten Felsen: Er wächst dort nicht mehr nach.
+  - Weltkarte: viel weiter herauszoomen (bis 120 km), Massstab in km.
+  - Lebensanzeige sitzt jetzt mittig über der Hungerleiste und verdeckt die Tastenhilfe nicht mehr.
 - v14.0 – Unberührte Erde mit optionalem Lager, natürlichen Kartendetails, gekrümmtem Horizont und einstellbarer Fernsicht bis 200 km. Passwortanzeige für Spielkonten und E-Mail-Anmeldung.
 
 - v13.0 – Erde. Weltkarte und Start per Koordinaten, reales Höhenraster, Fernsicht, Ski, Schlitten, Schneeschuhe, Paddelboot, Forschungsfilter, Voraussetzungen und Waffenschmiede mit vier Jagdwaffen.

@@ -53,7 +53,7 @@ export function createMobs(ctx) {
   const ground = (x, z) => height(x, z);
   const lit = (x, z) => ctx.world.buildings.some(b => LIGHTS.test(b.type) && Math.hypot(b.x - x, b.z - z) < (b.type.includes('haus') ? 12 : 9));
   // HUD: hearts bar next to the hunger bar, red flash when hit
-  const hud = document.createElement('div'); hud.id = 'hpbar'; hud.className = 'panel hidden'; hud.style.cssText = 'position:fixed;left:14px;bottom:150px;display:flex;gap:6px;align-items:center;padding:6px 10px;z-index:5;font-weight:800';
+  const hud = document.createElement('div'); hud.id = 'hpbar'; hud.className = 'panel hidden'; hud.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:calc(78px * var(--ui, 1));display:flex;gap:6px;align-items:center;padding:6px 10px;z-index:5;font-weight:800';
   hud.innerHTML = '<span>❤️</span><div style="width:120px;height:10px;border-radius:6px;background:#0006;overflow:hidden"><div id="hpfill" style="height:100%;width:100%;background:linear-gradient(90deg,#ff3a4a,#ff8a6a);transition:width .2s"></div></div>';
   document.body.appendChild(hud);
   flash = document.createElement('div'); flash.style.cssText = 'position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,transparent 45%,rgba(200,0,0,.55));opacity:0;transition:opacity .25s;z-index:4'; document.body.appendChild(flash);

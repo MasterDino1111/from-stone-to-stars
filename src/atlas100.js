@@ -75,7 +75,7 @@ export function atlas100(world,player,items,capsule,nav,current,friends=()=>[]){
      g.fillStyle='#ffffff24';
      for(let a=u(Math.floor(x/step)*step)%(s*step);a<w;a+=step*s)g.fillRect(a,0,1,h);
      for(let b=v(Math.floor(z/step)*step)%(s*step);b<h;b+=step*s)g.fillRect(0,b,w,1);
-     q('small').textContent=step+' m';q('small').style.width=step*s+'px';
+     q('small').textContent=step>=1000?(step/1000)+' km':step+' m';q('small').style.width=step*s+'px';
      const square=(a,b,size,c)=>{g.fillStyle=c;g.fillRect(u(a)-size/2,v(b)-size/2,size,size);};
      if(!mode||mode==='stadt'){
        for(const o of items)square(o.x,o.z,Math.max(2,s),'#e4d7bf');
@@ -95,7 +95,7 @@ export function atlas100(world,player,items,capsule,nav,current,friends=()=>[]){
      }
      if(!mode){
        for(const p of pins){if(!Number.isFinite(p.x))continue;label(p);dot(p,5,'#ffcc6c');}
-       for(let i=Math.floor((x-w/s/2)/192);i<=(x+w/s/2)/192;i++)for(let j=Math.floor((z-h/s/2)/192);j<=(z+h/s/2)/192;j++){
+       if(span<6000)for(let i=Math.floor((x-w/s/2)/192);i<=(x+w/s/2)/192;i++)for(let j=Math.floor((z-h/s/2)/192);j<=(z+h/s/2)/192;j++){
          const a=i*192+96,b=j*192+96,name=region(a,b);
          if(name!=='Heimat'&&height(a,b)>.05)label({x:a,z:b,name});
        }
@@ -110,7 +110,7 @@ export function atlas100(world,player,items,capsule,nav,current,friends=()=>[]){
    overlay();frame=requestAnimationFrame(paint);
  }
  function zoom(f,a=0,b=0){
-   const old=scale();span=Math.min(1800,Math.max(35,span*f));
+   const old=scale();span=Math.min(120000,Math.max(35,span*f));
    x+=a*(1/old-1/scale());z+=b*(1/old-1/scale());render();
  }
  canvas.onwheel=e=>{e.preventDefault();zoom(e.deltaY>0?1.35:1/1.35,e.offsetX-canvas.clientWidth/2,e.offsetY-canvas.clientHeight/2);};

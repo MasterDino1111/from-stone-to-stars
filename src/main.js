@@ -111,6 +111,7 @@ import {Rooms} from './rooms.js';
 import { supabase,accountMenu, backups,restore120,cacheGame, cloudReady, initCloud, saveGame, loadGame, resetGame, listSlots, useSlot, renameSlot, deleteSlot, activeSlot, slotName } from './save.js';
 import { Sky } from './sky.js';
 import { buildWater } from './water.js';
+import { createReflection } from './reflect.js';
 import { wind, swayMaterial, buildGrass } from './nature.js';
 import { Fire } from './fire.js';
 import { MeilerFx } from './meiler.js';
@@ -152,6 +153,7 @@ const horizon13=landscape(scene,terrain);let kit13;
 scene.add(terrain);
 const sky = new Sky(scene, renderer, sun, hemi);
 const { mesh: water, uniforms: waterU } = buildWater(sky.uniforms);
+const reflection = createReflection(renderer, scene, camera, waterU, () => [water]);
 scene.add(water);
 const nature = buildGrass(scene);
 const particles = new Particles(scene);
@@ -2517,17 +2519,17 @@ async function backToMenu() {
   coop.leave(); const u = new URL(location.href); u.searchParams.delete('join');u.searchParams.delete('geo');u.searchParams.delete('recover'); location.href = u.toString();
 }
 const QUALITY = {
-  niedrig: { res: 0.6, shadowQ: 'aus', grass: 0.25, view: 0.7, effects: 0.5 },
-  mittel: { res: 1, shadowQ: 'mittel', grass: 0.6, view: 1, effects: 1 },
-  hoch: { res: 1.5, shadowQ: 'hoch', grass: 0.85, view: 1.2, effects: 1 },
-  ultra: { res: 2, shadowQ: 'hoch', grass: 1, view: 1.5, effects: 1 },
+  niedrig: { res: 0.6, shadowQ: 'aus', grass: 0.25, view: 0.7, effects: 0.5, reflect: 0 },
+  mittel: { res: 1, shadowQ: 'mittel', grass: 0.6, view: 1, effects: 1, reflect: 1 },
+  hoch: { res: 1.5, shadowQ: 'hoch', grass: 0.85, view: 1.2, effects: 1, reflect: 1 },
+  ultra: { res: 2, shadowQ: 'ultra', grass: 1, view: 1.5, effects: 1, reflect: 2 },
 };
 let lastShadow = '';
 function applySettings() {
   sound.volume = settings.vol; if (sound.master) sound.setEnabled(sound.enabled);
   settings.shadows = settings.shadowQ !== 'aus';
   renderer.setPixelRatio(Math.min(devicePixelRatio, settings.res)); renderer.setSize(innerWidth, innerHeight);
-  if (lastShadow !== settings.shadowQ) { lastShadow = settings.shadowQ; const sz = settings.shadowQ === 'hoch' ? 2048 : 1024; sun.shadow.mapSize.set(sz, sz); sun.shadow.map?.dispose(); sun.shadow.map = null; }
+  if (lastShadow !== settings.shadowQ) { lastShadow = settings.shadowQ; const sz = settings.shadowQ === 'ultra' ? 4096 : settings.shadowQ === 'hoch' ? 2048 : 1024; sun.shadow.mapSize.set(sz, sz); sun.shadow.radius = settings.shadowQ === 'ultra' ? 3 : 2; sun.shadow.map?.dispose(); sun.shadow.map = null; }
   nature.setDensity(settings.grass); camera.fov = settings.fov; camera.far = limit(settings.horizon); camera.updateProjectionMatrix();
   document.documentElement.style.setProperty('--ui', settings.ui); document.body.classList.toggle('nohints', !settings.hints);
   $('fps').classList.toggle('hidden', !settings.fps); $('minimap').classList.toggle('hidden', !settings.map);
@@ -2549,7 +2551,7 @@ function renderGfx() {
   $('gfx').innerHTML = `<div class="k">Grafik</div>
     ${sel('quality', 'Qualität (Voreinstellung)', [['niedrig', 'Niedrig (schnell)'], ['mittel', 'Mittel'], ['hoch', 'Hoch'], ['ultra', 'Ultra'], ['eigene', 'Eigene']])}
     ${chk('adaptive','Auflösung bei niedrigen FPS automatisch anpassen')}${sel('res', 'Auflösung', [[0.5, '50 %'], [0.6, '60 %'], [0.75, '75 %'], [1, '100 %'], [1.5, '150 %'], [2, 'Retina (200 %)']])}
-    ${sel('shadowQ', 'Schatten', [['aus', 'Aus'], ['mittel', 'Mittel'], ['hoch', 'Hoch']])}
+    ${sel('shadowQ', 'Schatten', [['aus', 'Aus'], ['mittel', 'Mittel'], ['hoch', 'Hoch'], ['ultra', 'Ultra (4K)']])}${sel('reflect', 'Wasser-Spiegelungen', [[0, 'Aus'], [1, 'Normal'], [2, 'Hoch']])}
     ${rng('grass', 'Grasdichte', 0, 1, 0.05, pct)}${rng('horizon', 'Fernsicht bei klarem Wetter', 10, 200, 10, v=>v+' km')}${rng('view', 'Detailreichweite', 0.5, 1.5, 0.05, pct)}${rng('effects', 'Partikel-Effekte', 0.2, 1, 0.1, pct)}
     ${rng('fov', 'Sichtfeld (FOV)', 35, 80, 1, v => v + '°')}${chk('shake', 'Kamera wackeln')}${chk('fps', 'FPS anzeigen')}
     <div class="k">Steuerung</div>${rng('sens', 'Maus-Empfindlichkeit', 0.3, 2.5, 0.1, pct)}${chk('invertY', 'Kamera hoch/runter umkehren')}${chk('sprintToggle', 'Rennen umschalten statt halten')}
@@ -2560,7 +2562,7 @@ function renderGfx() {
     const k = el.dataset.s; let v = el.type === 'checkbox' ? el.checked : el.tagName === 'SELECT' && !isNaN(+el.value) ? +el.value : el.type === 'range' ? +el.value : el.value;
     settings[k] = v;
     if (k === 'quality' && QUALITY[v]) Object.assign(settings, QUALITY[v]);
-    else if (['res', 'shadowQ', 'grass', 'view', 'effects'].includes(k)) settings.quality = 'eigene';
+    else if (['res', 'shadowQ', 'grass', 'view', 'effects', 'reflect'].includes(k)) settings.quality = 'eigene';
     applySettings(); if (el.tagName === 'SELECT' || k === 'quality') renderGfx(); else { const em = $('gfx').querySelector(`[data-v="${k}"]`); if (em) em.textContent = ({ horizon: x => x+' km', grass: pct, view: pct, effects: pct, sens: pct, ui: pct, fov: x => x + '°' }[k] || String)(v); }
   });
 }
@@ -2894,6 +2896,7 @@ function frame(dt, time, draw = true) {
           }else {lens36.position.set(b.x+.5,b.y+2.5,b.z+.5);lens36.lookAt(b.x+.5+x*6,b.y+.6,b.z+.5+z*6);}
         }
       }
+      if (!watch36 && water.visible && !places.kind) safe(() => reflection.render(settings.reflect ?? 1, water.position.y + .02)); else waterU.uReflOn.value = 0;
       renderer.render(scene,watch36?lens36:camera);if(running&&!watch36)drawRear(renderer,scene,player);
     }finally{factoryBatches.end();}
   });
@@ -2914,7 +2917,7 @@ function loop() {
     if(Math.abs(next-ratio)>.001)renderer.setPixelRatio(next);
     // weak computer: after 6 s below ~28 fps at the lowest resolution, turn on the power saver once
     saverT = elapsed < .3 && elapsed > 1 / 28 && next <= .61 ? saverT + elapsed : Math.max(0, saverT - elapsed * .5);
-    if (saverT > 6 && !settings.saverDone) { settings.saverDone = true; Object.assign(settings, { shadowQ: 'aus', grass: Math.min(settings.grass, .25), view: Math.min(settings.view, .75), effects: Math.min(settings.effects, .5) }); applySettings();
+    if (saverT > 6 && !settings.saverDone) { settings.saverDone = true; Object.assign(settings, { shadowQ: 'aus', reflect: 0, grass: Math.min(settings.grass, .25), view: Math.min(settings.view, .75), effects: Math.min(settings.effects, .5) }); applySettings();
       toast('⚡ Sparmodus an: Schatten aus, weniger Gras und Detailreichweite, damit es flüssig läuft. In den Einstellungen änderbar.'); }
   }
   lastFrameSeconds=elapsed;frame(dt, time);

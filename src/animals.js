@@ -92,7 +92,12 @@ export function fish() {
 }
 
 const free = (x, z) => !reserved(x,z) && inIsland(x, z) && !isWater(x, z) && height(x, z) > 0.4 && riverDist(x, z) > 3.2;
-function randomLand(cx = 0, cz = 0, r = 70) { for (let i = 0; i < 100; i++) { const x = cx + (Math.random() * 2 - 1) * r, z = cz + (Math.random() * 2 - 1) * r; if (free(x, z)) return new THREE.Vector3(x, height(x, z), z); } return new THREE.Vector3(cx, height(cx, cz), cz); }
+function randomLand(cx = 0, cz = 0, r = 70) { for (let i = 0; i < 100; i++) { const x = cx + (Math.random() * 2 - 1) * r, z = cz + (Math.random() * 2 - 1) * r; if (free(x, z)) return new THREE.Vector3(x, height(x, z), z); } return null; }
+const land = (cx, cz, r) => randomLand(cx, cz, r) || randomLand(cx, cz, r * 3) || null;
+// animals only live on land: an animal standing in water is moved to land nearby, or hidden until there is some
+function keepOnLand(a) { const o = a.o; if (!o.visible || !isWater(o.position.x, o.position.z) && height(o.position.x, o.position.z) > 0.2) return true;
+  const p = land(o.position.x, o.position.z, 25); if (p) { o.position.copy(p); a.target?.copy(p); if (a.home) a.home.copy(p); return true; } o.visible = false; a.respawn = 20; return false; }
+const dry = (x, z) => !isWater(x, z) && height(x, z) > 0.25;
 
 export class Animals {
   constructor(scene, flowerSpots, particles, sound) {
@@ -107,9 +112,9 @@ export class Animals {
     this.gulls = []; for (let i = 0; i < 6; i++) { const b = bird('#F2F2EE', 1.8); scene.add(b); this.gulls.push({ o: b, ang: Math.random() * 6.28, r: 88 + Math.random() * 16, h: 8 + Math.random() * 6, sp: 0.05 + Math.random() * 0.03, ph: Math.random() * 6 }); }
     this.butterflies = []; for (let i = 0; i < 28; i++) { const o = butterfly(); scene.add(o); const home = flowerSpots[i % Math.max(1, flowerSpots.length)] || new THREE.Vector3();
       this.butterflies.push({ o, home: home.clone(), pos: home.clone().add(new THREE.Vector3(0, 0.6, 0)), vel: new THREE.Vector3(), ph: Math.random() * 6 }); }
-    this.rabbits = []; for (let i = 0; i < 16; i++) { const o = rabbit(); scene.add(o); const p = randomLand(); o.position.copy(p);
+    this.rabbits = []; for (let i = 0; i < 16; i++) { const o = rabbit(); scene.add(o); const p = land(0, 0, 70) || new THREE.Vector3(); o.position.copy(p);
       this.rabbits.push({ o, home: p.clone(), target: p.clone(), hop: 0, rest: Math.random() * 3, flee: false }); }
-    this.deer = []; for (let i = 0; i < 7; i++) { const o = deer(i % 3 === 0); scene.add(o); const p = randomLand(-10, 10, 45); o.position.copy(p);
+    this.deer = []; for (let i = 0; i < 7; i++) { const o = deer(i % 3 === 0); scene.add(o); const p = land(-10, 10, 45) || new THREE.Vector3(); o.position.copy(p);
       if(i===2||i===5){o.scale.multiplyScalar(.65);o.position.copy(this.deer[i-1].o.position);o.position.x+=1;}
       this.deer.push({ o, home:o.position.clone(),maturity:i===2||i===5?0:1,forage:0,parent:i===2||i===5?this.deer[i-1]:null, target: p.clone(), rest: Math.random() * 5, speed: 0, walk: 0, graze: 0, call: 10 + Math.random() * 30 }); }
     this.fish = fish(); this.fish.visible = false; scene.add(this.fish); this.fishT = -1; this.nextFish = 5;
@@ -132,10 +137,11 @@ export class Animals {
   revive(a, dt) {
     if (a.o.visible) return true;
     a.respawn -= dt;
-    if (a.respawn <= 0) { const p = randomLand(); a.o.position.copy(p); a.target.copy(p); if (a.home) a.home.copy(p); a.hp = undefined; a.o.visible = true; }
+    if (a.respawn <= 0) { const p = land(this.near?.x || 0, this.near?.z || 0, 70); if (!p) { a.respawn = 15; return false; } a.o.position.copy(p); a.target.copy(p); if (a.home) a.home.copy(p); a.hp = undefined; a.o.visible = true; }
     return false;
   }
   update(dt, t, player, env) {
+    this.near = player;
     const day = env.day, rain = env.rain;
     // songbird flocks
     for (const f of this.flocks) {
@@ -182,7 +188,7 @@ export class Animals {
         else {
           const x=q.x+dx/len*dt*2.5,z=q.z+dz/len*dt*2.5;
           if(free(x,z)){q.set(x,height(x,z)+.04*Math.abs(Math.sin(t*10)),z);f.o.rotation.y=Math.atan2(-dz,dx);}
-          else {f.rest=8;q.copy(randomLand());}
+          else {f.rest=8;q.copy(land(q.x,q.z,40)||q);}
         }
       }
     }
@@ -200,19 +206,19 @@ export class Animals {
     }
     // rabbits: hop around, flee from the player
     for (const r of this.rabbits) {
-      if (!this.revive(r, dt)) continue;
+      if (!this.revive(r, dt) || !keepOnLand(r)) continue;
       if(r.young90){r.young90=Math.max(0,r.young90-dt);r.o.scale.setScalar(1-.52*r.young90/120);}
       const close=r.o.position.distanceToSquared(player)<36**2;
       r.o.children.forEach(o=>o.visible=close);
       if(!close)continue;
       const o = r.o, threat=f.rest<=0&&q.distanceToSquared(o.position)<14?q:player,d = Math.hypot(threat.x - o.position.x, threat.z - o.position.z);
       if (d < 4 && !r.flee) { r.flee = true; const away = new THREE.Vector3(o.position.x - threat.x, 0, o.position.z - threat.z).normalize().multiplyScalar(7);
-        const tgt = o.position.clone().add(away); if (free(tgt.x, tgt.z)) r.target.copy(tgt); else r.target.copy(randomLand(r.home.x, r.home.z, 8)); r.rest = 0; }
+        const tgt = o.position.clone().add(away); if (free(tgt.x, tgt.z)) r.target.copy(tgt); else r.target.copy(land(r.home.x, r.home.z, 8) || o.position); r.rest = 0; }
       if (r.rest > 0) { r.rest -= dt; o.userData.body.rotation.z = Math.sin(t * 9) * 0.04 + 0.1; continue; }
       const dx = r.target.x - o.position.x, dz = r.target.z - o.position.z, dist = Math.hypot(dx, dz);
-      if (dist < 0.3) { r.flee = false; r.rest = 1 + Math.random() * 4; r.target.copy(randomLand(r.home.x, r.home.z, 6)); o.position.y = height(o.position.x, o.position.z); continue; }
+      if (dist < 0.3) { r.flee = false; r.rest = 1 + Math.random() * 4; r.target.copy(land(r.home.x, r.home.z, 6) || o.position); o.position.y = height(o.position.x, o.position.z); continue; }
       const sp = r.flee ? 4.5 : 1.6; r.hop += dt * (r.flee ? 7 : 4);
-      o.position.x += dx / dist * sp * dt; o.position.z += dz / dist * sp * dt;
+      { const nx = o.position.x + dx / dist * sp * dt, nz = o.position.z + dz / dist * sp * dt; if (dry(nx, nz)) { o.position.x = nx; o.position.z = nz; } else { r.target.copy(land(r.home.x, r.home.z, 8) || o.position); r.flee = false; } }
       o.position.y = height(o.position.x, o.position.z) + Math.abs(Math.sin(r.hop * Math.PI)) * (r.flee ? 0.35 : 0.2);
       o.rotation.y = Math.atan2(-dz, dx); o.userData.body.rotation.z = Math.cos(r.hop * Math.PI) * 0.25;
     }
@@ -229,7 +235,7 @@ export class Animals {
     }
     // deer: graze, wander, run away
     for (const k of this.deer) {
-      if (!this.revive(k, dt)) continue;
+      if (!this.revive(k, dt) || !keepOnLand(k)) continue;
       if(k.maturity<1){
         k.maturity=Math.min(1,k.maturity+dt/180);
         k.o.scale.setScalar(.55+.45*k.maturity);
@@ -241,7 +247,7 @@ export class Animals {
       const o = k.o, d = Math.hypot(player.x - o.position.x, player.z - o.position.z);
       k.call -= dt; if (k.call < 0) { k.call = 25 + Math.random() * 40; this.sound?.deer(o.position.x, o.position.y, o.position.z); }
       if (d < 8 && k.speed < 3) { const away = new THREE.Vector3(o.position.x - player.x, 0, o.position.z - player.z).normalize().multiplyScalar(16);
-        const tgt = o.position.clone().add(away); k.target.copy(free(tgt.x, tgt.z) ? tgt : randomLand(-10, 10, 25)); k.rest = 0; k.speed = 5.5; }
+        const tgt = o.position.clone().add(away); k.target.copy(free(tgt.x, tgt.z) ? tgt : land(k.home.x, k.home.z, 25) || o.position); k.rest = 0; k.speed = 5.5; }
       if(k.parent?.o.visible&&d>8&&k.parent.o.position.distanceToSquared(o.position)>12){
         k.target.copy(k.parent.o.position);k.target.x+=.9;k.rest=0;k.speed=2.7;
       }
@@ -260,13 +266,13 @@ export class Animals {
           const patch=this.flowerSpots?.find(f=>Math.hypot(f.x-k.home.x,f.z-k.home.z)<17&&Math.hypot(f.x-o.position.x,f.z-o.position.z)>5&&free(f.x,f.z));
           if(herd&&Math.random()<.55)k.target.copy(herd.o.position);
           else if(patch)k.target.set(patch.x,height(patch.x,patch.z),patch.z);
-          else k.target.copy(randomLand(k.home.x,k.home.z,14));
+          else k.target.copy(land(k.home.x,k.home.z,14)||o.position);
           k.speed=1.2;
         }
         k.graze = Math.min(1, k.graze + dt); k.walk *= 0.9;
       } else {
         k.graze = Math.max(0, k.graze - dt * 2); const sp = k.speed;
-        o.position.x += dx / dist * sp * dt; o.position.z += dz / dist * sp * dt; k.walk += dt * sp * 2.6;
+        { const nx = o.position.x + dx / dist * sp * dt, nz = o.position.z + dz / dist * sp * dt; if (dry(nx, nz)) { o.position.x = nx; o.position.z = nz; } else { k.target.copy(land(k.home.x, k.home.z, 14) || o.position); k.speed = Math.min(k.speed, 1.5); } } k.walk += dt * sp * 2.6;
         let tr = Math.atan2(-dz, dx) - o.rotation.y; tr = Math.atan2(Math.sin(tr), Math.cos(tr)); o.rotation.y += tr * Math.min(1, dt * 5);
       }
       o.position.y = height(o.position.x, o.position.z) + (k.speed > 3 ? Math.abs(Math.sin(k.walk)) * 0.15 : 0);
