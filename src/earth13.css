@@ -43,3 +43,16 @@
 .secret14 button:hover,.secret14 button:focus-visible{background:#305450;color:#fff}
 .secret14 input::-ms-reveal{display:none}
 #kit13 details{margin:8px auto;font-size:14px;line-height:1.6}
+#alps15{width:min(620px,94vw);max-height:86dvh;overflow:auto;color:#edf8ef;background:#102630;border:1px solid #60918e;border-radius:18px;padding:18px;margin:auto}
+#alps15::backdrop{background:#031119a8}
+#alps15 header{display:flex;align-items:center;justify-content:space-between;font-size:21px}
+#alps15 p{margin:10px 0 16px;line-height:1.5;color:#c1dbde}
+#alps15 div{display:grid;grid-template-columns:repeat(auto-fit,minmax(172px,1fr));gap:8px}
+#alps15 button{border:1px solid #486869;background:#183c43;border-radius:10px;text-align:left;color:#fff;padding:12px;font-weight:bold;cursor:pointer}
+#alps15 button:hover{background:#276052}
+#alps15 small{display:block;margin-top:5px;color:#a7eac8;font-weight:400}
+#alps15 .missing small{color:#ffae92}
+#atlas13 #borders15,#atlas100 #countries15{width:auto;accent-color:#ffad59}
+#bar .buildRow{flex-wrap:wrap}
+#swim15{position:fixed;right:14px;top:calc(47% + 48px);background:#0b2935ed;color:#b1f8ec;border:1px solid #73cec5;border-radius:12px;padding:11px 15px;font-weight:700;z-index:7}
+@media(max-height:530px){#swim15{top:calc(28% + 46px);right:5px}}

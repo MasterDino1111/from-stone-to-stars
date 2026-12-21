@@ -1,3 +1,6 @@
+import {stormWeather} from './storm15.js';
+import {conditions,forecast,sunPosition} from './climate15.js';
+import {height} from './terrain.js';
 import * as THREE from 'three';
 
 // Day-night cycle, weather, sky dome, sun/moon, stars and clouds.
@@ -37,7 +40,7 @@ export class Sky {
           vec3 d = normalize(vD); float y = max(d.y, -0.2);
           vec3 col = mix(horizon, zenith, pow(clamp(y,0.0,1.0), 0.55));
           float sd = max(dot(d, sunDir), 0.0);
-          col += sunColor * (pow(sd, 600.0) * 6.0 + pow(sd, 12.0) * 0.35) * (1.0 - night * 0.9) * (1.0 - cloud * 0.7);
+          col += sunColor * (smoothstep(.99978,.9999,sd)*5. + pow(sd, 380.0) * 1.1 + pow(sd, 14.0) * 0.35) * (1.0 - night * 0.9) * (1.0 - cloud * .99);
           float md = max(dot(d, moonDir), 0.0);
           col += vec3(0.85,0.9,1.0) * (smoothstep(0.9994, 0.9997, md) * 1.2 + pow(md, 60.0) * 0.08) * night;
           vec3 sp = floor(d * 380.0); float s = h(sp);
@@ -62,7 +65,7 @@ export class Sky {
       for (let k = 0; k < n; k++) { const m = new THREE.Mesh(puff, this.cloudMat); const s = 3 + Math.random() * 4;
         m.scale.set(s * 1.3, s * 0.7, s); m.position.set((k - n / 2) * 4 + Math.random() * 2, Math.random() * 1.5, Math.random() * 4 - 2); m.castShadow = true; g.add(m); }
       g.position.set((Math.random() * 2 - 1) * 160, 38 + Math.random() * 14, (Math.random() * 2 - 1) * 160);
-      g.userData.speed = 0.6 + Math.random() * 0.8; this.clouds.add(g);
+      g.userData.alt=g.position.y;g.userData.speed = 0.6 + Math.random() * 0.8; this.clouds.add(g);
     }
     // rain streaks around the camera
     const N = 5000, pos = new Float32Array(N * 6);
@@ -75,32 +78,41 @@ export class Sky {
   get hour() { return (this.time / DAY_SECONDS * 24) % 24; }
   setHour(h) { this.time = h / 24 * DAY_SECONDS; }
 
-  update(dt, center, sound) {
+  update(dt, center, sound, guest=false, event=null) {
     this.time += dt; const h = this.hour;
-    const ang = (h - 6) / 24 * Math.PI * 2;               // sunrise at 6
-    const sunDir = new THREE.Vector3(Math.cos(ang), Math.sin(ang), 0.35).normalize();
+    const wx=this.wx=conditions(center,this.time/600,guest);
+    const sunDir = new THREE.Vector3(...sunPosition(wx.lat,h,this.time/600));
+    const solar=6+Math.asin(THREE.MathUtils.clamp(sunDir.y,-1,1))*12/Math.PI;
+    const lightHour=h<12?solar:24-solar;
     const moonDir = sunDir.clone().multiplyScalar(-1); moonDir.y = Math.abs(moonDir.y) * 0.9 + 0.1; moonDir.normalize();
     const night = THREE.MathUtils.smoothstep(-sunDir.y, -0.05, 0.18);
     this.day = 1 - night;
     // weather state machine
-    this.weatherTimer -= dt;
-    if (this.weatherTimer <= 0) {
+
+    if(wx.live){this.rainTarget=wx.live.rain;this.weatherTimer=0}
+    else this.weatherTimer -= dt;
+    if (!wx.live&&this.weatherTimer <= 0) {
       const r = Math.random();
-      this.rainTarget = r < 0.22 ? 1 : r < 0.32 ? 0.5 : 0;
+      this.rainTarget = r < wx.rain*.6 ? 1 : r < wx.rain ? 0.5 : 0;
       this.weatherTimer = this.rainTarget ? 70 + Math.random() * 80 : 150 + Math.random() * 200;
     }
-    this.rain += (this.rainTarget - this.rain) * Math.min(1, dt * 0.08);
-    this.cloudiness = 0.25 + this.rain * 0.7;
-    const zen = lerpKey(h, 1), hor = lerpKey(h, 2), sunC = lerpKey(h, 3);
-    const grey = new THREE.Color('#6b7480');
-    zen.lerp(grey.clone().multiplyScalar(0.6 + 0.4 * this.day), this.rain * 0.7);
-    hor.lerp(grey.clone().multiplyScalar(0.7 + 0.5 * this.day), this.rain * 0.7);
+    const front=this.front=forecast(wx,this.time/600,h,this.rain,center.y);
+    const forced=stormWeather(event,wx,front);
+    this.rain=THREE.MathUtils.damp(this.rain,forced??this.rainTarget,forced==null?.18:.82,dt);
+    this.cloudiness=THREE.MathUtils.damp(this.cloudiness,front.cloud,.27,dt);
+    this.wind=THREE.MathUtils.damp(this.wind??10,front.speed,.45,dt);
+    this.mist=THREE.MathUtils.damp(this.mist??0,front.fog?1:0,.22,dt);
+    const zen = lerpKey(lightHour, 1), hor = lerpKey(lightHour, 2), sunC = lerpKey(lightHour, 3);
+    const grey = new THREE.Color(event==='Sandsturm'?'#ce995f':event==='Schneesturm'?'#d4e2e7':'#6b7480');
+    if(event==='Hitzewelle')hor.lerp(new THREE.Color('#ffb060'),this.day*.62);
+    zen.lerp(grey.clone().multiplyScalar(0.6 + 0.4 * this.day), this.cloudiness*.73);
+    hor.lerp(grey.clone().multiplyScalar(0.7 + 0.5 * this.day), this.cloudiness*.73);
     // lightning
-    if (this.rain > 0.7) { this.nextThunder -= dt; if (this.nextThunder <= 0) { this.nextThunder = 8 + Math.random() * 20; this.flash = 1; this.onLightning?.(); setTimeout(() => sound?.thunder(0.6 + Math.random() * 0.4), 300 + Math.random() * 1500); } }
+    if (!wx.snow&&(front.hail||event==='Tornado'||(wx.live?wx.live.thunder:this.rain > 0.7))) { this.nextThunder -= dt; if (this.nextThunder <= 0) { this.nextThunder = 8 + Math.random() * 20; this.flash = 1; this.onLightning?.(); setTimeout(() => sound?.thunder(0.6 + Math.random() * 0.4), 300 + Math.random() * 1500); } }
     this.flash = Math.max(0, this.flash - dt * 3);
     const U = this.uniforms;
     U.zenith.value.copy(zen); U.horizon.value.copy(hor); U.sunDir.value.copy(sunDir); U.moonDir.value.copy(moonDir);
-    U.night.value = night; U.sunColor.value.copy(sunC); U.time.value += dt; U.cloud.value = this.rain * 0.85;
+    U.night.value = night; U.sunColor.value.copy(sunC); U.time.value += dt; U.cloud.value = this.cloudiness;
     if (this.flash > 0) { U.zenith.value.lerp(new THREE.Color('#dfe8ff'), this.flash * 0.6); U.horizon.value.lerp(new THREE.Color('#dfe8ff'), this.flash * 0.6); }
     this.dome.position.copy(center);
     // lights: sun by day, moon by night
@@ -108,32 +120,40 @@ export class Sky {
     this.sun.position.copy(center).addScaledVector(lightDir, 40);
     this.sun.target.position.copy(center);
     this.sun.color.copy(sunC);
-    this.sun.intensity = lerpKey(h, 4) * (1 - this.rain * 0.65) + this.flash * 3;
-    this.hemi.color.copy(lerpKey(h, 5)); this.hemi.groundColor.copy(lerpKey(h, 6));
-    this.hemi.intensity = lerpKey(h, 7) * (1 - this.rain * 0.3) + this.flash;
-    this.renderer.toneMappingExposure = lerpKey(h, 8);
+    this.sun.intensity = lerpKey(lightHour, 4) * (1 - this.cloudiness*.77) + this.flash * 3;
+    this.hemi.color.copy(lerpKey(lightHour, 5)); this.hemi.groundColor.copy(lerpKey(lightHour, 6));
+    this.hemi.intensity = lerpKey(lightHour, 7) * (1 - this.rain * 0.3) + this.flash;
+    this.renderer.toneMappingExposure = lerpKey(lightHour, 8);
     this.scene.fog.color.copy(hor); this.scene.fog.near = 40 - this.rain * 25; this.scene.fog.far = 150 - this.rain * 70;
     this.scene.background = hor;
     // clouds
     const cc = new THREE.Color('#ffffff').lerp(new THREE.Color('#5d636b'), this.rain).multiplyScalar(0.35 + 0.65 * this.day);
     this.cloudMat.color.copy(cc); this.cloudMat.emissive?.copy(sunC).multiplyScalar(0.08 * this.day);
-    this.clouds.children.forEach((g, i) => { g.position.x += g.userData.speed * dt * (1 + this.rain); if (g.position.x > center.x + 180) g.position.x = center.x - 180;
-      g.visible = i < 10 + this.cloudiness * 16; });
+    this.clouds.children.forEach((g, i) => { g.position.x += g.userData.speed * dt * (1 + this.wind*.07); if (g.position.x > center.x + 180) g.position.x = center.x - 180;
+      if(Math.abs(g.position.z-center.z)>180)g.position.z=center.z+((i*127)%330)-165;
+      if(Math.abs(g.position.x-center.x)>180)g.position.x=center.x+((i*83)%330)-165;
+      const {x,z}=g.position;
+      let top=Math.max(center.y,height(x,z));
+      for(const a of [-21,0,21])for(const b of [-10,10])top=Math.max(top,height(x+a,z+b));
+      g.position.y=Math.max(top+28,center.y+g.userData.alt+38,g.position.y-dt*6);
+      g.visible=i<Math.ceil(this.cloudiness*26);
+      g.scale.setScalar(Math.min(1,Math.max(.01,this.cloudiness*26-i))); });
     // rain
     const p = this.rainGeo.attributes.position.array, k = this.rain;
-    this.rainLines.material.opacity = k * 0.55; this.rainLines.visible = k > 0.02;
+    this.rainLines.material.color.set(front.hail?'#f6fcff':'#aac4dd');
+    this.rainLines.material.opacity = k * (front.hail?.95:.55); this.rainLines.visible = !wx.snow&&k > 0.02;
     if (this.rainLines.visible) {
-      this.rainData.forEach((r, i) => { r[1] -= r[3] * dt; if (r[1] < -2) { r[1] = 28; r[0] = Math.random() * 60 - 30; r[2] = Math.random() * 60 - 30; }
+      this.rainData.forEach((r, i) => { r[0]+=dt*this.wind*.105;if(r[0]>30)r[0]-=60;r[1] -= r[3] * dt; if (r[1] < -2) { r[1] = 28; r[0] = Math.random() * 60 - 30; r[2] = Math.random() * 60 - 30; }
         const x = center.x + r[0], y = center.y + r[1], z = center.z + r[2], j = i * 6;
-        p[j] = x; p[j + 1] = y; p[j + 2] = z; p[j + 3] = x + 0.08; p[j + 4] = y + 0.7; p[j + 5] = z; });
+        p[j] = x; p[j + 1] = y; p[j + 2] = z; p[j + 3] = x - (front.hail?.025:this.wind*.003); p[j + 4] = y + (front.hail?.1:.7); p[j + 5] = z; });
       this.rainGeo.attributes.position.needsUpdate = true;
     }
-    return { sunDir: lightDir, night, rain: this.rain };
+    return { sunDir: lightDir, night, rain: wx.snow?0:this.rain };
   }
 
   label() {
     const h = this.hour, hh = Math.floor(h), mm = Math.floor((h - hh) * 60 / 10) * 10;
-    const w = this.rain > 0.7 ? 'Gewitter' : this.rain > 0.35 ? 'Regen' : this.rain > 0.12 ? 'Bewölkt' : this.day > 0.5 ? 'Sonnig' : 'Klare Nacht';
-    return `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')} · ${w}`;
+    const w=this.day<.1&&this.rain<.03&&this.cloudiness<.24?'Klare Nacht':this.front?.name??'Heiter';
+    return `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')} · ${w} · ${Math.round(this.wx?.temp??0)} °C`;
   }
 }

@@ -1,3 +1,4 @@
+import {crater15,hazards,naturalHazard} from './storm15.js';
 import {ITEMS} from './data.js';
 import {inspect,cleanPlan} from './invent.js';
 import {spend} from './research36.js';
@@ -191,8 +192,9 @@ export function useUnit(s,p,o,target){
 }
 export function hazard(s,k){
  const c=civ(s);
- if(!s.creative||!['Ausbruch','Seebeben','Erdrutsch'].includes(k))return 'Nur im Kreativmodus.';
- c.event=k;c.left=18;return k+' ausgelöst';
+ if(!s.creative||!hazards.includes(k))return 'Nur im Kreativmodus.';
+ if(k==='Ausbruch'&&!crater15())return 'Wähle auf der Startkarte Ätna oder Fuji als Vulkanwelt.';
+ delete c.wave15;delete c.front15;c.event=k;c.left=18;return k+' ausgelöst';
 }
 export function tick60(s,w,p,dt,sky,winter,fluid,fx){
  const c=civ(s),v=lab(s);
@@ -222,14 +224,14 @@ export function tick60(s,w,p,dt,sky,winter,fluid,fx){
  structures(v,1);
  const cooler=units.some(t=>t.unit===10&&t.active&&t.powered&&distance(t,p)<5);
  const heater=units.some(t=>t.unit===4&&t.active&&t.powered&&distance(t,p)<5);
- c.temp=Math.round(19-26*winter-.12*p.y-6*sky.rain+6*Math.cos((sky.hour-14)*Math.PI/12)+(heater?15:0)-(cooler?9:0)+60*(fluid?.heatAt(p.x,p.z)||0));
+ c.temp=Math.round((sky.wx?.temp??(19-26*winter-.0065*p.y))-3*sky.rain+4*Math.cos((sky.hour-14)*Math.PI/12)+(heater?15:0)-(cooler?9:0)+60*(fluid?.heatAt(p.x,p.z)||0));
  c.wet=Math.max(0,Math.min(1,(c.wet||0)+(sky.rain>.2?.1:heater?-.18:-.025)));
- if(!c.left&&c.hazards&&v.clock>0&&Math.floor(v.clock)%420===0){c.left=18;c.event=['Ausbruch','Seebeben','Erdrutsch'][Math.floor(v.clock/420)%3];}
+ if(!c.left&&c.hazards&&v.clock>0&&Math.floor(v.clock)%420===0){c.left=18;c.event=naturalHazard(p,sky.wx,Math.floor(v.clock/420)-1);}
  if(c.left>0){
    if(c.left===18){report(c,c.event);fx?.warn(c.event);}
-   if(c.event==='Ausbruch'){fluid?.erupt();fx?.ash();}
+   if(c.event==='Ausbruch'&&crater15())fluid?.erupt();
    if(c.event==='Erdrutsch'&&c.left===18)fx?.slide();
-   if(c.event==='Seebeben'&&c.left===18)for(const b of s.journey.district?.sites||[])b.damage=Math.min(90,(b.damage||0)+4);
+   if(c.event==='Seebeben'&&c.left===18)for(const b of s.journey.district?.sites||[])if((b.y??p.y)<5)b.damage=Math.min(90,(b.damage||0)+4);
    c.left--;
  }
  for(const o of v.items){

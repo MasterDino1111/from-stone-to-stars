@@ -1,3 +1,9 @@
+import {stormEffects} from './storm15.js';
+import {waterMeshY,oceanOrigin,coast} from './swell15.js';
+import {fauna15} from './fauna15.js';
+import {alpineMenu,drawAlps,ride as ride15,station,obstacle15,covered15} from './alpine15.js';
+import {cellAt,planDrift,connectDrifts,drawDrifts,driftWall} from './tunnel15.js';
+import {vegetation} from './climate15.js';
 import {atCity,rise,storey,railing,liftPanel} from './storeys.js';
 import {offlineRoutes} from './offline.js';
 import {cockpit} from './gloves.js';
@@ -149,7 +155,7 @@ sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.04;
 scene.add(sun, sun.target);
 
 const { mesh: terrain } = buildTerrain();
-const horizon13=landscape(scene,terrain);let kit13;
+const wildlife15=fauna15(scene);const horizon13=landscape(scene,terrain);let kit13;
 scene.add(terrain);
 const sky = new Sky(scene, renderer, sun, hemi);
 const { mesh: water, uniforms: waterU } = buildWater(sky.uniforms);
@@ -345,7 +351,7 @@ function genWorld() {
   };
   world.onDeliver = (b, t) => { if (b.def.toInv && !coop.isGuest && b.store[t] > 0) { b.store[t]--; give(t, 1); }
     if (t === 'kupfer') state.stats.kisteKupfer++; anims.push(pulse(b.obj, b.def.scale)); sound.thud(b.x + .5, b.y, b.z + .5); };
-  world.nodes.forEach((n, i) => { n.idx = i;n.map14=freshwater(n.x+.5,n.z+.5)||n.type==="baum"&&Math.hypot(n.x,n.z)>11&&barren(n.x+.5,n.z+.5);nodeCollider(n, true); });
+  world.nodes.forEach((n, i) => { n.idx = i;n.map14=height(n.x+.5,n.z+.5)<.07||freshwater(n.x+.5,n.z+.5)||n.type==="baum"&&Math.hypot(n.x,n.z)>11&&(barren(n.x+.5,n.z+.5)||!vegetation(n.x,n.z,true));nodeCollider(n, true); });
   world.onDrop = (t, x, y, z, vx, vz) => coop.isGuest ? null : physics.spawn(t, { x, y, z }, { x: vx, y: 0.5, z: vz }, false);
   world.onLevel=b=>{
     const body=physics.statics.get('b'+b.id);
@@ -423,13 +429,17 @@ function surface42(x,z){
  if(freshwater(x,z)&&height(x,z)>.05)return height(x,z)+.06;
  const local=v24?.surface(x,z),base=world?.waterAt(x,z)||0;
  if(local!==undefined)return local??-1e9;
- return isWater(x,z)||base>0&&height(x,z)<base?base:-1e9;
+ const h=height(x,z);
+ if(h>7)return -1e9;
+ const sea=base+waterMeshY(x,z,sky.time,waterU.uSwell15.value.y,state.journey.world50?.six?.wave15);
+ return isWater(x,z)||sea>0&&h<sea?sea:-1e9;
 }
 const waterFloor=(x,z)=>surface42(x,z)+(frozen36(x,z)?.06:-.23);
 function blocked(x, z) {
   if (places?.kind==='moon'||places?.kind==='planet') return places.blocked(x,z);
   if(fly(player.vehicle)&&player.alt>3)return !inIsland(x,z);
   if(player.vehicle==='taucherboot')return surface42(x,z)-height(x,z)<.12||!inIsland(x,z);
+  if(!places?.kind&&(driftWall(state.journey,x,z,player.pos.y)||obstacle15(state.journey,x,z)))return true;
   if (solid50(state.journey.world50,x,z,player.pos.y)||!inIsland(x,z)||solid(x,z)||galleryWall(world,x,z)||journey?.blocked(x,z)) return true;
   const tx = Math.floor(x), tz = Math.floor(z);
   if(!player.vehicle&&railing(world,player.pos,x,z))return true;
@@ -440,6 +450,10 @@ function blocked(x, z) {
   return false;
 }
 function updatePlayer(dt) {
+  if(player.gondola15){
+    if(places.kind)player.gondola15=null;
+    else {ride15(player,sky.time);return}
+  }
   if(player.passenger){
     const q=coop.peers.get(player.passenger)?.pos;
     if(q?.vehicle&&![q.x,q.y,q.z,q.face].some(v=>!Number.isFinite(v))){
@@ -510,9 +524,9 @@ function updatePlayer(dt) {
   $('stamina').style.width = (stamina * 100) + '%'; $('staminaBox').classList.toggle('hidden', stamina > 0.99);
   if(player.vehicle==='bootshaus'&&surface42(player.pos.x,player.pos.z)<=height(player.pos.x,player.pos.z))journey.ride(player);
   const trampoline = !places?.kind && world.at(Math.floor(player.pos.x), Math.floor(player.pos.z))?.type === 'trampolin';
-  const ground = fly(player.vehicle)?Math.max(0,world.ground(player.pos.x,player.pos.z))+player.alt:player.vehicle==='taucherboot'?Math.max(world.ground(player.pos.x,player.pos.z),surface42(player.pos.x,player.pos.z)+player.alt-.22):player.vehicle==='bootshaus'?Math.max(world.ground(player.pos.x,player.pos.z),surface42(player.pos.x,player.pos.z))+.18:player.vehicle==='schiene'?world.ground(player.pos.x,player.pos.z)+.38:places?.kind ? Math.max(-.2,places.ground(player.pos.x, player.pos.z)) : Math.max(floor50(state.journey.world50,player.pos.x,player.pos.z,player.pos.y),houseAt() ? houseGround(houseAt(), player.pos.x, player.pos.z, player.pos.y) : world.surface(player.pos.x,player.pos.z,player.pos.y), trampoline ? world.at(Math.floor(player.pos.x), Math.floor(player.pos.z)).y + .4 : kit13?.float ? Math.max(.13,height(player.pos.x,player.pos.z)+.13) : waterFloor(player.pos.x, player.pos.z));
+  const ground = fly(player.vehicle)?Math.max(0,world.ground(player.pos.x,player.pos.z))+player.alt:player.vehicle==='taucherboot'?Math.max(world.ground(player.pos.x,player.pos.z),surface42(player.pos.x,player.pos.z)+player.alt-.22):player.vehicle==='bootshaus'?Math.max(world.ground(player.pos.x,player.pos.z),surface42(player.pos.x,player.pos.z))+.18:player.vehicle==='schiene'?world.ground(player.pos.x,player.pos.z)+.38:places?.kind ? Math.max(-.2,places.ground(player.pos.x, player.pos.z)) : Math.max(floor50(state.journey.world50,player.pos.x,player.pos.z,player.pos.y),houseAt() ? houseGround(houseAt(), player.pos.x, player.pos.z, player.pos.y) : world.surface(player.pos.x,player.pos.z,player.pos.y), trampoline ? world.at(Math.floor(player.pos.x), Math.floor(player.pos.z)).y + .4 : kit13?.float ? Math.max(surface42(player.pos.x,player.pos.z),height(player.pos.x,player.pos.z))+.13 : waterFloor(player.pos.x, player.pos.z));
   if (trampoline && player.pos.y <= ground + .12 && player.vy <= 0) { player.vy = keys.Space ? 13.2 : 8.4; player.onGround = false; player.jumped = true; if (keys.Space) ach.bump('bounce'); sound.step(player.pos.x, ground, player.pos.z, false); }
-  if (!player.vehicle && keys.Space && player.onGround) { player.vy = 5.5; player.onGround = false; player.jumped = true; }
+  if (!player.vehicle && !kit13?.float && keys.Space && player.onGround) { player.vy = 5.5; player.onGround = false; player.jumped = true; }
   const ceiling=!places?.kind&&world.slabAt(player.pos.x,player.pos.z);
   const belowCeiling=ceiling&&player.pos.y<ceiling.y-.36;
   player.vy -= (places?.gravity ?? 16) * dt; player.pos.y += player.vy * dt;
@@ -533,6 +547,10 @@ function updatePlayer(dt) {
   player.speed += ((moving ? 1 : 0) - player.speed) * (-Math.expm1(-dt * 10));
   const deck = player.vehicle||world.deckAt(player.pos.x,player.pos.z)||['bootshaus','angel'].includes(world.at(Math.floor(player.pos.x),Math.floor(player.pos.z))?.type);
   const waterY=surface42(player.pos.x,player.pos.z),depth=waterY-height(player.pos.x,player.pos.z);
+  if(!deck&&!places.kind&&!player.vehicle&&!player.jumped&&depth>.5&&player.pos.y<waterY+1.25){
+    player.pos.y=waterY+(kit13?.float?.13:-.23);player.vy=0;player.visY=player.pos.y;
+    player.obj.position.y=player.pos.y;
+  }
   const wet=!kit13?.float&&!places?.kind&&!deck&&!frozen36(player.pos.x,player.pos.z)&&depth>.025&&player.pos.y<waterY+.1;
   const deep=(wet&&depth>.5)||!!places?.surface?.water();
   player.swimming=deep;
@@ -607,7 +625,7 @@ function updatePlayer(dt) {
   if (grounded && player.vy === 0 && player.wasAir) { player.wasAir = false; sound.step(player.pos.x, player.pos.y, player.pos.z, wet); particles.dust(player.pos.x, player.pos.y, player.pos.z, 5); }
   if (!grounded) player.wasAir = true;
   // headlamp at night
-  const first=cam.dist===0&&!photo&&!camOverride;
+  const first=(cam.dist===0||!places?.kind&&cellAt(state.journey,player.pos)?.top>player.pos.y+1.4)&&!photo&&!camOverride;
   player.first70=first;
   player.clock120=sky.hour;player.food120=satiety;
   showGloves(first&&!player.passenger&&(!player.vehicle||player.vehicle==='rover'),player,dt,cam.pitch,state.journey.world50?.six);
@@ -929,6 +947,25 @@ function chooseFirst(){
  setMode('build',first||null);
 }
 function nextGroup(){pickGroup((category+1)%BUILD_GROUPS.length);}
+function saveAlps(){
+ dirty=true;renderInv();queueSave();sendInv(true);
+}
+function dig15(){
+ if(coop.isGuest||player.vehicle||places.kind||player.gondola15)return toast('Die Spielleitung gräbt zu Fuss auf der Erde.',true);
+ const j=state.journey;
+ const r=planDrift(j,player.pos,player.face,(x,z)=>v10.canDig(x,z)||world.slabAt(x,z)||world.deckAt(x,z)?'Räume den Tunnelbereich zuerst frei.':null);
+ if(r.error)return toast(r.error,true);
+ terraform(r.pts,v10,nature);state.digDirty=true;
+ (j.drifts??=[]).push(r.c);connectDrifts(j.drifts);
+ state.inv.stein=(state.inv.stein||0)+1;
+ state.stats.gegraben=(state.stats.gegraben||0)+1;
+ hostEv({a:'land34',pts:r.pts});saveAlps();toast('2 m gegraben · 1 Stein. Geh in den Gang und drehe dich zum Abzweigen.');
+}
+$('alpine15').onclick=()=>{
+ if(coop.isGuest||player.vehicle||player.gondola15||places.kind)return toast('Die Spielleitung baut zu Fuss auf der Erde.');
+ setMode(null);for(const k of Object.keys(keys))keys[k]=false;
+ alpineMenu(state,world,player,saveAlps,toast,dig15);
+};
 function setMode(m,s=null){
  if(m&&places?.kind)return toast('Bauen ist auf der Insel möglich.');
  if(!m){search.value='';readyOnly=false;category=0;search.blur();}
@@ -1127,6 +1164,7 @@ function findTarget() {
     const site=nearestSite(p,state.journey,sky.time);
     if(site)best={site,event:{text:frontierLabel(site,state.journey)}};
   }
+  if(!places.kind&&!player.vehicle&&!player.passenger)best=player.gondola15?{event:{text:sky.time<player.gondola15.depart?'Gondel · Warten abbrechen':'Gondelfahrt · Ausstieg am Ziel'}}:station(state.journey,p,sky.time)||best;
   target = best;
   const el = $('prompt');
   if (!best || mode) { el.classList.add('hidden'); return; }
@@ -1177,6 +1215,12 @@ function findTarget() {
   el.classList.remove('hidden');
 }
 function interact(t = target) {
+  if(player.gondola15){if(sky.time<player.gondola15.depart)player.gondola15=null;return}
+  if(t?.r?.ys&&t?.depart!=null){
+   const near=station(state.journey,player.pos,sky.time);
+   if(near){player.gondola15=near;player.rest50=null;player.speed=0;toast('Gondel · Fahrt beginnt in '+Math.ceil(near.depart-sky.time)+' s')}
+   return;
+  }
   if(!places?.kind&&!player.vehicle&&!mode&&state.journey.world50){
     if(player.rest50){player.rest50=null;player.emote=null;return;}
     const o=state.journey.world50.items.filter(a=>a.kind==='part'&&!a.ruin&&[4,5,6,8,9,10,12,14].includes(a.shape)&&distance(player.pos,a)<2.15&&Math.abs(player.pos.y-a.y)<2).sort((a,b)=>distance(player.pos,a)-distance(player.pos,b))[0];
@@ -1531,7 +1575,7 @@ addEventListener('keydown', e => {
   }
   if(e.code==='F2'&&!e.repeat){e.preventDefault();book30();return;}
   if (shown('pause')) { if (e.code === 'Escape') pause(false); return; }
-  if(e.code==="KeyE"&&(player.vehicle||player.passenger||(target?.building?.def.lab||target?.building?.def.studio)&&!mode)){if(!e.repeat)interact();return;}
+  if(e.code==="KeyE"&&(target?.r?.ys||player.gondola15||player.vehicle||player.passenger||(target?.building?.def.lab||target?.building?.def.studio)&&!mode)){if(!e.repeat)interact();return;}
   if (mobs?.key(e)) { e.preventDefault(); return; }
   if (v25?.key(e)) { e.preventDefault(); return; }
   if (v24?.key(e)) { e.preventDefault(); return; }
@@ -1795,7 +1839,7 @@ function updateFx(dt, time) {
   sound.update(dt, { day: sky.day, rain: sky.rain, nearRiver: Math.max(0, riverDist(player.pos.x, player.pos.z) - 2), nearOcean: Math.max(0, R - 2 - r), altitude: Math.max(0, player.pos.y),
     fireD, furnaceD, rattleD, treesNear: trees, wheelD });
   // wind gusts move grass and trees harder in storms
-  wind.uFeet.value.set(player.pos.x,player.pos.z);wind.uTime.value += dt; wind.uStrength.value = 0.8 + sky.rain * 1.6 + Math.sin(time * 0.13) * 0.3;
+  wind.uFeet.value.set(player.pos.x,player.pos.z);wind.uTime.value += dt; wind.uStrength.value = .45 + Math.min(3,(sky.wind??10)*.034) + Math.sin(time * 0.13) * 0.3;
   if (Math.random() < dt * (0.4 + sky.rain * 2)) { const a = Math.random() * 6.28, rr = 4 + Math.random() * 12; const x = player.pos.x + Math.cos(a) * rr, z = player.pos.z + Math.sin(a) * rr;
     if (inIsland(x, z)) particles.leaves(x, height(x, z) + 3 + Math.random() * 2, z, 1, Math.random() < 0.5 ? '#86B957' : '#C9A24E'); }
   if (sky.rain > 0.3 && Math.random() < dt * sky.rain * 40) { const x = player.pos.x + (Math.random() - .5) * 30, z = player.pos.z + (Math.random() - .5) * 30; if (height(x, z) < 0) particles.splash(x, z, 2, 0.25); }
@@ -1877,14 +1921,8 @@ function lightningStrike() {
   toast('Ein Blitz hat einen Baum getroffen! Lauf hin und drück E zum Löschen.', true);
 }
 const events60={
-  warn:t=>toast('⚠ '+t+' · höheres Gelände aufsuchen',true),
+  warn:t=>toast('⚠ Naturereignis · '+t,true),
   steam:o=>particles.smoke(o.x,o.y+1.5,o.z,.38),
-  ash:()=>{
-    const y=height(37,84)+3;
-    particles.emit('glow',12,{x:37,y,z:84},()=>({vx:Math.random()*7-3.5,vz:Math.random()*7-3.5,vy:9+Math.random()*8,g:10,life:3,size:.29,r:1,gg:.25,b:.025,ground:true}));
-    particles.smoke(37,y,84,.8,12);
-    particles.emit('soft',38,{},()=>({x:37+Math.random()*18-9,y:y+9+Math.random()*4,z:84+Math.random()*18-9,vx:1.5,vy:-2.4,vz:.4,g:.6,life:6,size:.072,r:.28,gg:.23,b:.2,a:.8}));
-  },
   slide:()=>{
     const {x,z}=player.pos;
     let best=.25,point;
@@ -1912,9 +1950,8 @@ function hostHazards(dt) {
     }
   }
   // flood: long heavy rain lets the river rise
-  if (sky.rain > 0.8) floodHold += dt; else floodHold = Math.max(0, floodHold - dt * 2);
-  const disaster=state.journey.world50?.six;
-  const target = disaster?.event==='Seebeben'&&disaster.left>0?2.5*Math.sin(Math.PI*disaster.left/18):floodHold > 35 ? 0.42 : 0;
+  if (sky.rain > 0.8&&!sky.wx?.snow) floodHold += dt; else floodHold = Math.max(0, floodHold - dt * 2);
+  const target = sky.wind>=118?1.2:floodHold > 35 ? 0.42 : 0;
   world.floodLevel += (target - world.floodLevel) * Math.min(1, dt * 0.05);
   if (world.floodLevel > 0.15 && !floodWarned) { floodWarned = true; toast('Hochwasser! Gebäude am Fluss stehen still, bis das Wasser sinkt.', true); }
   if (world.floodLevel < 0.05) floodWarned = false;
@@ -2050,6 +2087,8 @@ function moreAnims(dt, moving, grounded, wet) {
 function v6Tick(dt, t) {
   places.update(dt, t, camera);
   seasonInfo = seasons.update(dt, sky.time / 600, player.pos, sky.rain);
+  const under=places.kind||v12?.diving||covered15(state.journey,player.pos)||cellAt(state.journey,player.pos)||houseAt()||world.roofs?.has(Math.floor(player.pos.x)+','+Math.floor(player.pos.z))||player.gondola15;
+  if(under){sky.rainLines.visible=false;seasons.snow.visible=false}
   water.material.uniforms.uIce.value = seasonInfo.winter;earth.snow=terrain.cover.value=state.journey.world50?.snow||0;
   terrain.wet120.value=THREE.MathUtils.damp(terrain.wet120.value,sky.rain*(1-seasonInfo.winter),sky.rain>.1?.28:.028,dt);
   terrain.material.roughness=.95-.59*terrain.wet120.value;
@@ -2693,7 +2732,7 @@ function frame(dt, time, draw = true) {
   if(kit13)kit13.show(running&&!places?.kind&&!photo&&!mode&&!player.vehicle&&!shown('pause'));
   if(player&&!places?.kind){
     terrain.follow(player.pos.x,player.pos.z);horizon13(player.pos,true);
-    water.position.x=Math.round(player.pos.x/32)*32;water.position.z=Math.round(player.pos.z/32)*32;
+    water.position.x=oceanOrigin(player.pos.x);water.position.z=oceanOrigin(player.pos.z);
     const area=region(player.pos.x,player.pos.z);
     if(area!==player.area){if(player.area||area!=='Heimat')toast(area+' · '+Math.round(player.pos.x)+' / '+Math.round(player.pos.z));player.area=area;}
     if(grid.visible)grid.follow(player.pos.x,player.pos.z);
@@ -2706,7 +2745,25 @@ function frame(dt, time, draw = true) {
     }journey?.update(player,places.kind,time,dt);if(!dedicated37&&!orbitalView)updateSurvival(dt); ruins?.update(time,state.ruinRecovered);
     });
     safe(() => {
-    const env = sky.update(dt, player.pos, sound);
+    const six=state.journey.world50?.six;
+    const event=!places?.kind&&six?.left>0?six.event:null;
+    const env = sky.update(dt,player.pos,sound,coop.isGuest,event);
+    if(event){
+      if(!six.front15&&!coop.isGuest)six.front15={x:player.pos.x,z:player.pos.z,start:sky.time};
+      if((sky.nextEffect15??0)<=time){
+        stormEffects(six,player.pos,sky.time,height,particles);
+        sky.nextEffect15=time+.044;
+      }
+    }else if(six?.front15&&!six.left&&!coop.isGuest)delete six.front15;
+    if(six?.event==='Seebeben'&&six.left>0&&!six.wave15&&!coop.isGuest){
+      six.wave15={...coast(player.pos.x,player.pos.z,height),start:sky.time};
+      if(player.pos.y<15)toast('Seebeben · Tsunami! Zwei Wellen rollen auf die Küste zu.',true);
+      sendInv(true);
+    }
+    if(six?.wave15&&(!six.left||six.event!=='Seebeben')&&!coop.isGuest)delete six.wave15;
+    const wave=six?.wave15;
+    if(wave)waterU.uWave15.value.set(wave.x,wave.z,wave.dx,wave.dz);
+    waterU.uSwell15.value.set(sky.time,Math.min(.56,.065+sky.wind*.004),wave?sky.time-wave.start:-1);
     waterU.uTime.value = time; waterU.uRain.value = env.rain; waterU.fogColor.value.copy(scene.fog.color); waterU.fogNear.value = scene.fog.near; waterU.fogFar.value = scene.fog.far;
     });
     safe(() => {
@@ -2734,7 +2791,9 @@ function frame(dt, time, draw = true) {
       if (!coop.isGuest && !places?.kind && seasonInfo.winter > 0.4 && sky.rain > 0.6 && Math.random() < 0.012) { const roofs = world.buildings.filter(b => !b.broken && (b.def.hollow || b.def.roof&&b.unsupported));
         const b = roofs[Math.floor(Math.random() * roofs.length)]; if (b) { b.broken = true; hostEv({ a: 'broken', id: b.id }); toast(`❄️ Der Wintersturm hat das Dach von ${b.def.name} beschädigt! Deine Dorfbewohner kommen zum Reparieren.`, true); } } } });
     safe(() => {
-    if (!places.kind) { scene.fog.near=50;scene.fog.far=range14(settings.horizon,sky.rain); }
+    if (!places.kind&&!v12?.diving) { const mist=sky.mist||0;
+      scene.fog.near=50-47*mist;scene.fog.far=Math.min(range14(settings.horizon,sky.rain),200000*Math.exp(-8.35*mist));
+      waterU.fogNear.value=scene.fog.near;waterU.fogFar.value=Math.min(scene.fog.far,860); }
     });
     safe(() => {
     cullT -= dt; if (cullT <= 0) { cullT = 0.25; nature.cull(camera.position, 30 + 45 * settings.view, !!places.kind);
@@ -2802,7 +2861,7 @@ function frame(dt, time, draw = true) {
       }
       systemTick=0;
     }
-    visualSystems(world,state,dt);drawRigs(world,state,dt);showTunnels(world,state);drawLife(world,state,dt,particles,seasonInfo.winter);drawDistrict(world,state,player.pos,dt);streetLife(world,state,player.pos,dt,time);draw50(world,state,player.pos,time,dt);liftPanel(world,player,places?.kind||photo||mode);
+    visualSystems(world,state,dt);drawRigs(world,state,dt);showTunnels(world,state);drawDrifts(world,state.journey);drawAlps(world,state.journey,sky.time);drawLife(world,state,dt,particles,seasonInfo.winter);drawDistrict(world,state,player.pos,dt);streetLife(world,state,player.pos,dt,time);draw50(world,state,player.pos,time,dt);liftPanel(world,player,places?.kind||photo||mode);
     if(draw&&!dedicated37)courier120(state,world,models,scene,places.kind);
     if(draw&&!dedicated37)(tyreTracks??=tracks90(scene))(player,state.journey.world50?.snow||0,!!places.kind);
     if(!places.kind)snowSlide(world,player,dt,seasonInfo.winter,sky.rain,particles,toast);
@@ -2828,10 +2887,13 @@ function frame(dt, time, draw = true) {
     });
     safe(() => {
     v6Tick(dt, time);
+    wildlife15(player.pos,time,!places.kind,!!v12?.diving);
     });
     safe(() => {
-    water.position.y = world.floodLevel;waterU.uFlood.value=world.floodLevel;
-    waterU.uWake.value.set(player.pos.x,player.pos.z,player.swimming?player.speed:player.vehicle==='bootshaus'?player.speed:0);
+    water.position.y = world.floodLevel;
+    const afloat=kit13?.alignBoat();
+    waterU.uHull.value.set(player.pos.x,player.pos.z,player.face,afloat?1:0);waterU.uFlood.value=world.floodLevel;
+    waterU.uWake.value.set(player.pos.x,player.pos.z,player.swimming||kit13?.float?player.speed:player.vehicle==='bootshaus'?player.speed:0);
     });
     safe(() => {
     pfx.update(dt, time, { night: 1 - sky.day, particles });
@@ -2898,7 +2960,7 @@ function frame(dt, time, draw = true) {
           }else {lens36.position.set(b.x+.5,b.y+2.5,b.z+.5);lens36.lookAt(b.x+.5+x*6,b.y+.6,b.z+.5+z*6);}
         }
       }
-      if (!watch36 && water.visible && !places.kind) safe(() => reflection.render(settings.reflect ?? 1, water.position.y + .02)); else waterU.uReflOn.value = 0;
+      if (!watch36 && water.visible && places && !places.kind&&!v12?.diving) safe(() => reflection.render(settings.reflect ?? 1, water.position.y + .02)); else waterU.uReflOn.value = 0;
       renderer.render(scene,watch36?lens36:camera);if(running&&!watch36)drawRear(renderer,scene,player);
     }finally{factoryBatches.end();}
   });
@@ -2950,7 +3012,7 @@ async function boot() {
   pet.pos.copy(player.pos); applySuit();
   places = new Places(scene, { height, particles, sound, toast }); seasons = new Seasons(scene, TPL, terrain, sky, nature.grassMat); wfx = new WeatherFx(scene); trader = new Trader(scene, height);
   if (state.moon) Object.assign(places.base, state.moon), places.drawBase();
-  v10 = createV10({ scene, camera, player, state, give, toast, sound, particles, physics, nature, terrain, places, $, cv, models, coop,renderInv, get ach(){return ach;}, onPlanet:i=>social?.visitedPlanet(i),
+  v10 = createV10({ dig15,scene, camera, player, state, give, toast, sound, particles, physics, nature, terrain, places, $, cv, models, coop,renderInv, get ach(){return ach;}, onPlanet:i=>social?.visitedPlanet(i),
     keys, cam, get world() { return world; }, act: a => act(a), setMode: m => setMode(m), getMode: () => mode, fade, markDirty: () => { dirty = true; },
     spendItem: (k, n) => { if (coop.isGuest) coop.send('act', { a: { a: 'spend', k, n } }); state.inv[k] = Math.max(0, state.inv[k] - n); renderInv(); dirty = true; } });
   social = createSocial({ state, settings, toast, give, $, sound, get ach(){return ach;}, coop, away:()=>visiting||coop.isGuest, persist:()=>{dirty=true;queueSave();}, get world() { return world; }, earn: n => v10.earn(n), saveSettings: () => applySettings(),
@@ -2976,7 +3038,7 @@ async function boot() {
     player.pos.y=Math.max(world.surface(player.pos.x,player.pos.z,save.feetY??-Infinity),waterFloor(player.pos.x,player.pos.z));
     $('play').textContent = 'Weiterspielen';
   } else $('play').textContent = 'Spielen';
-  try { v12 = createV12({surface42, scene, camera, player, state, give, toast, sound, particles, places, $, coop, sky,
+  try { v12 = createV12({disembark:()=>kit13?.leave(),surface42, scene, camera, player, state, give, toast, sound, particles, places, $, coop, sky,
     get world() { return world; }, get v10() { return v10; }, get physics() { return physics; }, markDirty: () => { dirty = true; }, getMode: () => mode,
     earn: n => v10.earn(n), addSatiety: f => { satiety = Math.min(1, satiety + f); }, blocked: (x, z) => blocked(x, z),
     ground: (x, z) => places.kind ? places.ground(x, z) : Math.max(world.ground(x, z), waterFloor(x, z)),
@@ -3015,7 +3077,7 @@ async function boot() {
   $('loading').textContent = cloudReady() ? 'Lokale Sicherung und Cloud-Speicher' : (cloud.reason||'Cloud nicht erreichbar')+' · Spielstand auf diesem Gerät';
   $('play').disabled = false;
   renderInv(); renderGoal();
-  kit13=gear(player,scene,height,()=>running&&!places?.kind&&!photo&&!mode&&!player.vehicle,toast,()=>!!state.journey.camp14,()=>act({a:'camp14'}));
+  kit13=gear(player,scene,height,()=>running&&!places?.kind&&!photo&&!mode&&!player.vehicle,toast,()=>!!state.journey.camp14,()=>act({a:'camp14'}),()=>v12?.key({code:'KeyQ'}),()=>v12?.diving,surface42);
   const earthBack=document.createElement('button');earthBack.className='mbtn';earthBack.textContent='Erde · Startort wechseln';earthBack.onclick=()=>location.assign(location.pathname);$('play').after(earthBack);
   initMenus(); $('mHost').disabled = false; $('mJoinOpen').disabled = false;
   updateSlotBtn();

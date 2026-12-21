@@ -1,3 +1,4 @@
+import {hazards} from './storm15.js';
 import {civ,tech,level,trades,traits,patent,produce,trade,device,utilities,utilityNames,useUnit,hazard,order,recycle} from './civil60.js';
 import {city} from './town40.js';
 import {pathFor,transport} from './traffic41.js';
@@ -12,7 +13,7 @@ export function panels({s,p,w,v,page,plans,card,btn,field,label}){
  if(page===0){
    card('Naturgewalten · '+(c.temp??19)+' °C',c.left>0?c.event+' · '+c.left+' s':'Zusätzliche Ausbrüche, Beben, Hochwasser, Baumschäden und Einstürze sind optional. Lava bleibt heiss.');
    btn(c.hazards?'Naturgefahren ausschalten':'Naturgefahren einschalten',()=>{c.hazards=!c.hazards;if(!c.hazards)c.left=0;return c.hazards?'Gefahren aktiv':'Gefahren aus';});
-   if(s.creative)for(const k of ['Ausbruch','Seebeben','Erdrutsch'])btn(k,()=>hazard(s,k));
+   if(s.creative)for(const k of hazards)btn(k==='Seebeben'?'Seebeben · Tsunami':k,()=>hazard(s,k));
  }
  if(page===1){
    card('Bauunternehmen','250 Taler je Auftrag. Der Bautrupp bleibt am gewählten Ort. Beton braucht 60 Sekunden zum Aushärten.');

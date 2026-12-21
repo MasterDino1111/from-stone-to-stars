@@ -399,7 +399,7 @@ export function createV10(ctx) {
   function harvestBonus(k, pos) { const l = lvl('hacke'); if (l && Math.random() < .3 * l) { physics.spawn(k, { x: pos.x, y: pos.y + .4, z: pos.z }, { x: (Math.random() - .5) * 2, y: 4, z: (Math.random() - .5) * 2 }); particles.sparks?.(pos.x, pos.y + .3, pos.z, 4); } }
 
   // ================================================ TERRAFORMING
-  let tool = 0; const TOOLS = ['', 'Graben', 'Aufschütten', 'Ebnen'];
+  let tool = 0; const TOOLS = ['', 'Graben', 'Aufschütten', 'Ebnen', 'Seitwärts · zum Hang drehen und klicken'];
   const ring = new THREE.Mesh(new THREE.RingGeometry(.9, 1, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#ffd23a', transparent: true, opacity: .8, depthTest: false }));
   ring.renderOrder = 9; ring.visible = false; scene.add(ring);
   let hit = null, holding = false, holdT = 0, flatY = null;
@@ -440,10 +440,11 @@ export function createV10(ctx) {
     if (!inIsland(x,z)||Math.max(Math.abs(x),Math.abs(z))>HALF_N-5) return 'Graben ist nur auf den Heimatinseln möglich.';
     if (reserved(x, z)) return 'Der Fels des Ostbergs ist zu hart.';
     for (let dz = -2; dz <= 2; dz++) for (let dx = -2; dx <= 2; dx++) { const b = ctx.world.at(Math.floor(x) + dx, Math.floor(z) + dz); if (b && Math.hypot(dx, dz) < 2.6) return 'Zu nah an einem Gebäude'; }
-    for (const n of ctx.world.nodes) if (n.amount > 0 && Math.hypot(n.x + .5 - x, n.z + .5 - z) < 1.5) return 'Hier steht ein Baum oder Fels im Weg';
+    for (const n of ctx.world.nodes) if (!n.map14 && n.amount > 0 && Math.hypot(n.x + .5 - x, n.z + .5 - z) < 1.5) return 'Hier steht ein Baum oder Fels im Weg';
     return null;
   }
   function useTool() {
+    if(tool===4){holding=false;ctx.dig15();return}
     if (!hit || !tool) return;
     const why = canDig(hit.x, hit.z); if (why) { if (holdT <= 0) toast(why, true); holdT = .6; return; }
     const pw = lvl('schaufel');
@@ -482,6 +483,7 @@ export function createV10(ctx) {
     if (t) { ctx.setMode(null); hintEl.innerHTML = `🪏 Schaufel: <b>${TOOLS[t]}</b> · Linksklick halten · <kbd>K</kbd> wechseln · <kbd>Esc</kbd> beenden`; }
   }
   function cursor() {
+    if(tool===4){ring.visible=false;return}
     if (!tool) return;
     const rc = new THREE.Raycaster(); rc.setFromCamera(mouse, camera); const o = rc.ray.origin, d = rc.ray.direction; hit = null;
     for (let t = 1; t < 70; t += .3) { const x = o.x + d.x * t, y = o.y + d.y * t, z = o.z + d.z * t; if (y < height(x, z)) { hit = { x, z }; break; } }
@@ -711,7 +713,7 @@ export function createV10(ctx) {
   function key(e) {
     if (isOpen()) { if (e.code === 'Escape' || e.code === 'KeyL') { closeAll(); return true; } return true; }
     if (balloon) { if (e.code === 'KeyE') { balloon.phase = 'down'; toast('Landeanflug …'); return true; } if (e.code === 'KeyK' || e.code === 'KeyB') return true; }
-    if (e.code === 'KeyK') { if (places.kind) { toast('Graben geht nur auf der Insel.', true); return true; } setTool((tool + 1) % 4); if (tool === 1) toast('Schaufel: Klick und halte, um zu graben. K wechselt zu Aufschütten und Ebnen.'); return true; }
+    if (e.code === 'KeyK') { if (places.kind) { toast('Graben geht nur auf der Insel.', true); return true; } setTool((tool + 1) % 5); if (tool === 1) toast('Schaufel: Klick und halte, um zu graben. K wechselt zu Aufschütten, Ebnen und Seitwärts.'); return true; }
     if (e.code === 'Escape' && tool) { setTool(0); return true; }
     if (e.code === 'KeyL') { openShop(); return true; }
     if (e.code === 'KeyZ') { scan(); return true; }

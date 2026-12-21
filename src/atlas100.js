@@ -1,5 +1,7 @@
+import {gameBorders,borders} from './borders15.js';
+import {zone} from './climate15.js';
 import { height, region, inIsland, islandCover } from './terrain.js';
-import {earth,snowline} from './geo13.js';
+import {earth,snowline,local,relief} from './geo13.js';
 import {drawNatural} from './map14.js';
 import './atlas100.css';
 
@@ -11,18 +13,20 @@ function colour(x,z,h){
  }
  if(h<.36)return [236,211,151];
  const line=snowline(earth.origin?.[0]||0);
+ const id=zone(x,z).id;
+ if(h<line&&[5,6,7,8].includes(id))return palette.Wüste;
  return h>line?[226,240,243]:h>line-700?[145,149,132]:[114,163,98];
 }
 export function atlas100(world,player,items,capsule,nav,current,friends=()=>[]){
  const dialog=document.createElement('dialog');dialog.id='atlas100';
- dialog.innerHTML=`<header><strong>Weltkarte</strong><select aria-label="Kartenebene"><option value="">Orte</option><option value="stadt">Siedlung</option><option value="baum">Holz</option><option value="fels">Stein</option><option value="erz">Kupfererz</option><option value="zinn">Zinn</option><option value="magnetit">Magnetit</option><option value="sand">Sand</option></select><button data-k="home">Heimat</button><button data-k="me">Mein Standort</button><button data-k="exit" aria-label="Schliessen">×</button></header>
- <section><canvas></canvas><aside><b>↑ N</b><button data-k="plus" aria-label="Vergrössern">+</button><button data-k="minus" aria-label="Verkleinern">−</button></aside><small></small></section>
+ dialog.innerHTML=`<header><label><input type="checkbox" id="countries15" checked> Grenzen</label><select aria-label="Kartenebene"><option value="">Orte</option><option value="stadt">Siedlung</option><option value="baum">Holz</option><option value="fels">Stein</option><option value="erz">Kupfererz</option><option value="zinn">Zinn</option><option value="magnetit">Magnetit</option><option value="sand">Sand</option></select><button data-k="home">Heimat</button><button data-k="me">Mein Standort</button><button data-k="exit" aria-label="Schliessen">×</button></header>
+ <section><canvas></canvas><aside><b>↑ N</b><button data-k="earth" title="Weltübersicht">🌍</button><button data-k="plus" aria-label="Vergrössern">+</button><button data-k="minus" aria-label="Verkleinern">−</button></aside><small></small></section>
  <footer><output></output><button data-k="clear">Ziel löschen</button><button data-k="go">Hinführen</button></footer>`;
  document.body.append(dialog);
- const q=s=>dialog.querySelector(s),canvas=q('canvas'),g=canvas.getContext('2d'),select=q('select'),pos=player.pos;
+ const q=s=>dialog.querySelector(s),canvas=q('canvas'),g=canvas.getContext('2d',{willReadFrequently:true}),select=q('select'),pos=player.pos;
  // live layer: friends move, so they are drawn on their own canvas above the map and refreshed often
  const live=document.createElement('canvas');live.style.cssText='position:absolute;left:0;top:0;pointer-events:none';canvas.after(live);const lg=live.getContext('2d');
- function drawLive(){const w=canvas.clientWidth,h=canvas.clientHeight,s=scale(),r=Math.min(2,devicePixelRatio);if(!w||!h)return;live.style.left=canvas.offsetLeft+'px';live.style.top=canvas.offsetTop+'px';live.style.width=w+'px';live.style.height=h+'px';live.width=w*r;live.height=h*r;lg.setTransform(r,0,0,r,0,0);
+ function drawLive(){if(span>2000000)return;const w=canvas.clientWidth,h=canvas.clientHeight,s=scale(),r=Math.min(2,devicePixelRatio);if(!w||!h)return;live.style.left=canvas.offsetLeft+'px';live.style.top=canvas.offsetTop+'px';live.style.width=w+'px';live.style.height=h+'px';live.width=w*r;live.height=h*r;lg.setTransform(r,0,0,r,0,0);
    const u=a=>w/2+(a-x)*s,v=b=>h/2+(b-z)*s;lg.font='bold 13px system-ui';lg.textAlign='center';lg.lineJoin='round';
    for(const f of friends()){let a=u(f.x),b=v(f.z);const out=a<10||b<10||a>w-10||b>h-10;a=Math.max(10,Math.min(w-10,a));b=Math.max(10,Math.min(h-10,b));
      lg.beginPath();lg.arc(a,b,out?5:8,0,7);lg.fillStyle=f.color;lg.fill();lg.lineWidth=3;lg.strokeStyle='#fff';lg.stroke();
@@ -37,12 +41,31 @@ export function atlas100(world,player,items,capsule,nav,current,friends=()=>[]){
    q('output').textContent=target?target.name+' · '+Math.round(dist(target))+' m · Höhe '+Math.round(height(target.x,target.z))+' m':'Auf die Karte tippen, um ein Ziel zu wählen';
    q('[data-k=go]').disabled=!target;
  }
+ q('#countries15').onchange=render;
  function render(){
    cancelAnimationFrame(frame);
    const w=canvas.clientWidth,h=canvas.clientHeight,s=scale(),ratio=Math.min(2,devicePixelRatio);
    if(!w||!h)return;
+   live.hidden=span>2000000;
+   if(span>2000000){
+    canvas.width=w*ratio;canvas.height=h*ratio;g.scale(ratio,ratio);
+    const k=Math.min(w/360,h/180),u=lon=>w/2+lon*k,v=lat=>h/2-lat*k;
+    const bg=document.createElement('canvas');bg.width=720;bg.height=360;
+    const b=bg.getContext('2d'),img=b.createImageData(720,360);
+    for(let i=0;i<earth.base.length;i++){
+     const t=earth.base[i],c=t<0?[15,60,84]:t>2900?[219,231,229]:t>1400?[175,155,114]:[76,139,94];
+     img.data.set([...c,255],i*4);
+    }
+    b.putImageData(img,0,0);g.drawImage(bg,u(-180),v(90),360*k,180*k);
+    if(q('#countries15').checked)borders(g,[0,0],90,180,(a,b)=>[u(b),v(a)],w);
+    const [lat,lon]=local(pos.x,pos.z);
+    g.fillStyle='#ff9946';g.strokeStyle='#fff';g.lineWidth=2;g.beginPath();g.arc(u(lon),v(lat),6,0,7);g.fill();g.stroke();
+    q('small').textContent='Welt · + zum Spielgebiet';q('small').style.width='auto';
+    return;
+   }
    canvas.width=w*ratio;canvas.height=h*ratio;g.scale(ratio,ratio);
    const u=a=>w/2+(a-x)*s,v=b=>h/2+(b-z)*s;
+   const elevation=(x,z)=>span>120000?relief(...local(x,z),true,true):height(x,z);
    const bg=document.createElement('canvas'),k=Math.min(1,460/w,360/h);
    const W=bg.width=Math.ceil(w*k),H=bg.height=Math.ceil(h*k),ctx=bg.getContext('2d'),img=ctx.createImageData(W,H),prev=new Float32Array(W);
    let j=0;
@@ -52,7 +75,7 @@ export function atlas100(world,player,items,capsule,nav,current,friends=()=>[]){
        const b=z+((j+.5)/H-.5)*h/s;
        let last;
        for(let i=0;i<W;i++){
-         const a=x+((i+.5)/W-.5)*w/s,t=height(a,b),rgb=colour(a,b,t);
+         const a=x+((i+.5)/W-.5)*w/s,t=elevation(a,b),rgb=colour(a,b,t);
          const shade=Math.min(1.4,Math.max(.55,1+((i?t-last:0)+(j?t-prev[i]:0))*Math.min(1,s*k)*.57));
          const n=(j*W+i)*4;
          for(let c=0;c<3;c++)img.data[n+c]=rgb[c]*shade;
@@ -61,7 +84,7 @@ export function atlas100(world,player,items,capsule,nav,current,friends=()=>[]){
        if(performance.now()>until){j++;break;}
      }
      if(j<H){frame=requestAnimationFrame(paint);return;}
-     ctx.putImageData(img,0,0);g.drawImage(bg,0,0,w,h);drawNatural(g,u,v,s);overlay();drawLive();
+     ctx.putImageData(img,0,0);g.drawImage(bg,0,0,w,h);drawNatural(g,u,v,s);if(q("#countries15").checked)gameBorders(g,x,z,s,w,h,u,v);overlay();drawLive();
    }
    function dot(p,r,c){
      g.beginPath();g.arc(u(p.x),v(p.z),r,0,Math.PI*2);g.fillStyle=c;g.fill();g.strokeStyle='#122c38';g.lineWidth=2;g.stroke();
@@ -95,7 +118,7 @@ export function atlas100(world,player,items,capsule,nav,current,friends=()=>[]){
      }
      if(!mode){
        for(const p of pins){if(!Number.isFinite(p.x))continue;label(p);dot(p,5,'#ffcc6c');}
-       if(span<6000)for(let i=Math.floor((x-w/s/2)/192);i<=(x+w/s/2)/192;i++)for(let j=Math.floor((z-h/s/2)/192);j<=(z+h/s/2)/192;j++){
+       if(!earth.origin&&span<6000)for(let i=Math.floor((x-w/s/2)/192);i<=(x+w/s/2)/192;i++)for(let j=Math.floor((z-h/s/2)/192);j<=(z+h/s/2)/192;j++){
          const a=i*192+96,b=j*192+96,name=region(a,b);
          if(name!=='Heimat'&&height(a,b)>.05)label({x:a,z:b,name});
        }
@@ -105,16 +128,17 @@ export function atlas100(world,player,items,capsule,nav,current,friends=()=>[]){
    // Low resolution preview while the detailed relief is drawn in short batches.
    for(let b=0;b<h;b+=12)for(let a=0;a<w;a+=12){
      const X=x+(a-w/2)/s,Z=z+(b-h/2)/s;
-     g.fillStyle='rgb('+colour(X,Z,height(X,Z)).join(',')+')';g.fillRect(a,b,12,12);
+     g.fillStyle='rgb('+colour(X,Z,elevation(X,Z)).join(',')+')';g.fillRect(a,b,12,12);
    }
    overlay();frame=requestAnimationFrame(paint);
  }
  function zoom(f,a=0,b=0){
-   const old=scale();span=Math.min(120000,Math.max(35,span*f));
+   if(span>2000000){if(f<1){span=2000000;x=pos.x;z=pos.z;render()}return}
+   const old=scale();span=Math.min(4000000,Math.max(35,span*f));
    x+=a*(1/old-1/scale());z+=b*(1/old-1/scale());render();
  }
  canvas.onwheel=e=>{e.preventDefault();zoom(e.deltaY>0?1.35:1/1.35,e.offsetX-canvas.clientWidth/2,e.offsetY-canvas.clientHeight/2);};
- canvas.onpointerdown=e=>{if(e.isPrimary){canvas.setPointerCapture(e.pointerId);drag={x,z,a:e.clientX,b:e.clientY};}};
+ canvas.onpointerdown=e=>{if(span>2000000)return;if(e.isPrimary){canvas.setPointerCapture(e.pointerId);drag={x,z,a:e.clientX,b:e.clientY};}};
  canvas.onpointermove=e=>{
    if(!drag||!e.isPrimary)return;
    const dx=e.clientX-drag.a,dy=e.clientY-drag.b;
@@ -127,7 +151,7 @@ export function atlas100(world,player,items,capsule,nav,current,friends=()=>[]){
    const a=e.offsetX,b=e.offsetY,s=scale(),X=x+(a-canvas.clientWidth/2)/s,Z=z+(b-canvas.clientHeight/2)/s;
    if(!inIsland(X,Z))return;
    const fr=friends().find(f=>Math.hypot(f.x-X,f.z-Z)*s<14);
-   target=fr?{x:fr.x,z:fr.z,name:fr.name}:(!select.value&&(labels.find(l=>Math.abs(l.a-a)<34&&Math.abs(l.b-5-b)<10)?.p||pins.find(p=>Math.hypot(p.x-X,p.z-Z)*s<10)))||{x:X,z:Z,name:region(X,Z)+' · Ziel'};
+   target=fr?{x:fr.x,z:fr.z,name:fr.name}:(!select.value&&(labels.find(l=>Math.abs(l.a-a)<34&&Math.abs(l.b-5-b)<10)?.p||pins.find(p=>Math.hypot(p.x-X,p.z-Z)*s<10)))||{x:X,z:Z,name:(height(X,Z)<.05?'Meer':zone(X,Z).name)+' · Ziel'};
    info();render();
  };
  select.onchange=render;
@@ -136,6 +160,7 @@ export function atlas100(world,player,items,capsule,nav,current,friends=()=>[]){
      case 'exit':return dialog.close();
      case 'go':if(target)nav.go(target);return dialog.close();
      case 'clear':target=null;nav.clear();info();break;
+     case 'earth':span=4000000;break;
      case 'home':x=z=0;span=1100;break;
      case 'me':x=pos.x;z=pos.z;span=180;break;
      case 'plus':return zoom(.5);

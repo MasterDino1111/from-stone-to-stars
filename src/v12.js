@@ -395,7 +395,7 @@ export function createV12(ctx) {
   function buildSea() {
     const R = rng(4242), cols = ['#ff6a8a', '#ffb040', '#a060ff', '#40e0c0', '#ff4040', '#f0f060'];
     for (let k = 0; k < 1600 && dive.things.length < 54; k++) { const a = R() * 6.28, r = 40 + R() * 100, x = Math.cos(a) * r, z = Math.sin(a) * r, h = height(x, z);
-      if (h > -1.1 || h < -6) continue; const n = dive.things.length, type = n < 40 ? 'coral' : n < 54 ? 'clam' : 'chest', g = new THREE.Group(); g.position.set(x, h, z); g.rotation.y = R() * 6;
+      if (h > -1.1 || h < -18) continue; const n = dive.things.length, type = n < 40 ? 'coral' : n < 54 ? 'clam' : 'chest', g = new THREE.Group(); g.position.set(x, h, z); g.rotation.y = R() * 6;
       if (type === 'coral') { const c = cols[n % cols.length]; for (let i = 0; i < 4; i++) { const b = mesh(new THREE.ConeGeometry(.08, .5 + R() * .6, 5), M(c, { e: c, ei: .3 }), (R() - .5) * .4, .3, (R() - .5) * .4); b.rotation.set((R() - .5) * .8, 0, (R() - .5) * .8); g.add(b); } }
       if (type === 'clam') { g.add(mesh(new THREE.SphereGeometry(.25, 8, 4, 0, 6.3, 0, 1.4).scale(1, .5, 1), M('#c8b8a8'), 0, .05, 0)); const top = mesh(new THREE.SphereGeometry(.25, 8, 4, 0, 6.3, 0, 1.4).scale(1, .5, 1), M('#d8c8b8'), 0, .1, -.1); top.rotation.x = -.6; g.add(top); g.add(mesh(new THREE.SphereGeometry(.06, 8, 6), M('#fff', { e: '#fff', ei: .4 }), 0, .1, 0)); }
       if (type === 'chest') { g.add(mesh(new THREE.BoxGeometry(.7, .45, .5), M('#5a3a1a'), 0, .22, 0)); g.add(mesh(new THREE.BoxGeometry(.74, .06, .54), M('#b09040', { m: .6 }), 0, .44, 0)); g.rotation.z = .2; }
@@ -473,8 +473,8 @@ export function createV12(ctx) {
     const deep = island && ctx.surface42(P.x,P.z)-height(P.x,P.z)>1 && (P.y<ctx.surface42(P.x,P.z)+.25||dive.on);
     if (!deep && dive.on) stopDive();
     if (deep && !dive.on && !prompt) hint.innerHTML = '<kbd>Q</kbd> tauchen';
-    if (dive.on) { const g = height(P.x, P.z), ty = Math.max(g + .35, ctx.surface42(P.x,P.z)-7); dive.y += (ty - dive.y) * Math.min(1, dt * 2); dive.breath -= dt / 30;
-      player.obj.position.y = dive.y; camera.position.y += dive.y + .2 - (camera.position.y - (P.y - dive.y)) * 0 - P.y; camera.lookAt(P.x, dive.y + .8, P.z);
+    if (dive.on) { const g = height(P.x, P.z), ty = Math.max(g + .35, ctx.surface42(P.x,P.z)-18); dive.y += (ty - dive.y) * Math.min(1, dt * 2); dive.breath -= dt / 30;
+      player.obj.position.y = dive.y; camera.position.y=Math.max(height(camera.position.x,camera.position.z)+.55,Math.min(ctx.surface42(P.x,P.z)-.42,dive.y+1.68)); camera.lookAt(P.x, dive.y + .8, P.z);
       ctx.scene.fog.color.set('#145a7a'); ctx.scene.fog.near = 1; ctx.scene.fog.far = 22; under.classList.add('on'); breath.classList.remove('hidden'); breath.textContent = `🫧 Luft ${Math.max(0, Math.round(dive.breath * 100))}%`;
       if (Math.random() < dt * 6) particles.glow.spawn({ x: P.x + (Math.random() - .5) * .3, y: dive.y + 1.4, z: P.z + (Math.random() - .5) * .3, vx: 0, vy: 1.2, vz: 0, life: 1.4, size: .05, g: -.5, r: .8, gg: .95, b: 1, a: .8 });
       if (dive.breath <= 0) { toast('Luft ist alle! Du tauchst auf.', true); stopDive(); }
@@ -484,7 +484,7 @@ export function createV12(ctx) {
     hint.classList.toggle('hidden', !prompt && !(deep && !dive.on)); if (prompt) hint.innerHTML = `<kbd>E</kbd> ${esc(prompt.txt)}`;
     last.copy(P);
   }
-  function startDive() { dive.on = true; dive.breath = 1; dive.y = player.pos.y; toast('Du tauchst! Suche Muscheln mit Perlen und versunkene Kisten. Q: auftauchen.'); }
+  function startDive() { ctx.disembark?.();dive.on = true; dive.breath = 1; dive.y = player.pos.y; toast('Du tauchst! Erkunde Riffe und Fischschwärme. Q: auftauchen.'); }
   function stopDive() { dive.on = false; under.classList.remove('on'); breath.classList.add('hidden'); }
   function key(e) {
     if (document.querySelector('.v10m')) return false;

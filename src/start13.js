@@ -1,14 +1,16 @@
+import {borders} from './borders15.js';
+import {climate} from './climate15.js';
 import './password14.js';
 import {earth,coordinates,overview,relief,stream,wrap,quality,point} from './geo13.js';
 import {initCloud,loadGame,activeSlot,listSlots,useSlot} from './save.js';
 import './earth13.css';
 import {vectors,buildMap} from './map14.js';
-const spots=[['Matterhorn · Tal',45.975,7.683],['Gipfel',45.9763,7.6586],['Bern',46.948,7.4474],['Zürich',47.3769,8.5417],['Jungfraujoch',46.5475,7.985],['Everest',27.9881,86.925],['Fuji',35.3606,138.7274],['Grand Canyon',36.06,-112.14],['Kapstadt',-33.92,18.42],['Rio',-22.91,-43.17],['Sydney',-33.86,151.21]];
+const spots=[['Matterhorn · Tal',45.975,7.683],['Gipfel',45.9763,7.6586],['Ätna · Sizilien',37.747,14.999],['Sahara',23.3,12.1],['Gobi',43.7,104],['Amazonas',-3,-61.2],['Grönland',72,-40],['Bern',46.948,7.4474],['Zürich',47.3769,8.5417],['Jungfraujoch',46.5475,7.985],['Everest',27.9881,86.925],['Fuji',35.3606,138.7274],['Grand Canyon',36.06,-112.14],['Kapstadt',-33.92,18.42],['Rio',-22.91,-43.17],['Sydney',-33.86,151.21]];
 const root=document.createElement('div');
 root.id='atlas13';document.body.append(root);
-root.innerHTML=`<section><div class="atlasMap"><header>VOM STEIN ZU DEN STERNEN　 /　 14.0</header>
+root.innerHTML=`<section><div class="atlasMap"><header>VOM STEIN ZU DEN STERNEN　 /　 15.0</header>
 <canvas width="900" height="450" aria-label="Weltkarte, Startpunkt antippen"></canvas>
-<div class="tools"><button id="out13" aria-label="Verkleinern">−</button><button id="all13">Welt</button><button id="in13" aria-label="Vergrössern">+</button><span></span></div>
+<div class="tools"><button id="out13" aria-label="Verkleinern">−</button><button id="all13">Welt</button><button id="in13" aria-label="Vergrössern">+</button><label><input type="checkbox" id="borders15" checked> Ländergrenzen</label><span></span></div>
 <small>Karte antippen · Ziehen zum Verschieben · Rad zum Zoomen</small></div>
 <aside><small>01　/　STARTORT</small><h1>Erde</h1>
 <form><label for="coord13">Breite, Länge oder Google-Kartenlink</label><div><input id="coord13" autocomplete="off"><button>Ort zeigen</button></div></form>
@@ -16,8 +18,9 @@ root.innerHTML=`<section><div class="atlasMap"><header>VOM STEIN ZU DEN STERNEN�
 <output>Relief wird geladen …</output><button disabled id="go13">Hier starten →</button>
 <button id="resume13" hidden></button><div id="slot13"></div>
 <small>Kartendaten · OpenFreeMap © OpenMapTiles · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a><br>Höhen · <a href="/terrain-sources.txt" target="_blank">Mapzen / GMT SRTM15+ · Quellen</a></small></aside></section>`;
-const q=s=>root.querySelector(s),out=q('output'),go=q('#go13'),input=q('input'),map=q('canvas'),ctx=map.getContext('2d');
+const q=s=>root.querySelector(s),out=q('output'),go=q('#go13'),input=q('#coord13'),map=q('canvas'),ctx=map.getContext('2d',{willReadFrequently:true});
 let selected=spots[0].slice(1),center=[0,0],zoom=1,ready=false,working=false;
+q('#borders15').onchange=draw;
 function draw(){
  if(!earth.base||working)return;
  const w=map.width,h=map.height,m=360/w/zoom,img=ctx.createImageData(w,h);
@@ -35,6 +38,7 @@ function draw(){
  ctx.putImageData(img,0,0);ctx.strokeStyle='#e0fcff18';ctx.beginPath();
  for(let x=0;x<w;x+=75){ctx.moveTo(x,0);ctx.lineTo(x,h)}
  for(let y=0;y<h;y+=75){ctx.moveTo(0,y);ctx.lineTo(w,y)}ctx.stroke();
+ if(q('#borders15').checked)borders(ctx,center,m*h/2,m*w/2,(lat,lon)=>[w/2+wrap(lon-center[1])/m,h/2-(lat-center[0])/m],w);
  const x=w/2+wrap(selected[1]-center[1])/m,y=h/2-(selected[0]-center[0])/m;
  ctx.beginPath();ctx.arc(x,y,13,0,2*Math.PI);ctx.lineWidth=3;ctx.strokeStyle='#fff';ctx.stroke();ctx.fillStyle='#ff904c';ctx.fill();ctx.lineWidth=1;
  q('.tools span').textContent='× '+zoom+'　·　'+(zoom>=256?quality(...selected):'Übersicht');
@@ -49,7 +53,7 @@ function pick(pos,focus=false){
  input.value=pair;
  q('.links a').href='https://www.google.com/maps/search/?api=1&query='+pos.join(',');
  q('.links a+a').href='https://earth.google.com/web/search/'+pos.join(',');
- if(ready)out.textContent='Ausgewählt · '+pair;
+ if(ready)out.textContent=climate(...pos).name+' · '+climate(...pos).code+' · '+pair;
  draw();
 }
 function parse(){

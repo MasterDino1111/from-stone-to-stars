@@ -1,3 +1,4 @@
+import {climate} from './climate15.js';
 import * as T from 'three';
 import {earth,local,stream,relief,snowline,panorama} from './geo13.js';
 import {drape,details14} from './map14.js';
@@ -44,8 +45,8 @@ export function landscape(scene,terrain){
      const a=ax+d*cx,b=az+d*cz;
      const [lat,lon]=local(a,b);
      const h=relief(lat,lon,true,true);
-     vertices[k]=a;vertices[k+1]=Math.max(-.28,h-(d<72?20:1.25))-bend;vertices[k+2]=b;
-     color.set(h<.05?'#266080':h>line?'#edf7ff':h>line-750?'#898786':h<2?'#bcae91':'#688957');
+     vertices[k]=a;vertices[k+1]=Math.max(-.28-45*Math.max(0,1-d/680),h-(d<72?30:1.25))-bend;vertices[k+2]=b;
+     color.set(h<.05?'#266080':h>line?'#edf7ff':h>line-750?'#898786':h<2?'#bcae91':climate(lat,lon).color);
      if(j>0&&h>line-750){
       const slope=Math.abs(vertices[k+1]-vertices[k+1-3*(segments+1)])/(d-ring(j-1,rings));
       color.lerp(rock,T.MathUtils.clamp((slope-.35)*1.7,0,.96));

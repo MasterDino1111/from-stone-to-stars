@@ -1,3 +1,4 @@
+import {swellShader} from './swell15.js';
 import * as THREE from 'three';
 import { height, riverDist, N, R } from './terrain.js';
 
@@ -16,6 +17,7 @@ export function buildWater(skyUniforms) {
   const holes=new THREE.DataTexture(new Uint8Array(N*N),N,N,THREE.RedFormat);
   holes.needsUpdate=true;
   const uniforms = {
+    uHull:{value:new THREE.Vector4(0,0,0,0)},uWave15:{value:new THREE.Vector4()},uSwell15:{value:new THREE.Vector3()},
     uPatch:{value:holes},uTile:{value:0},uWake:{value:new THREE.Vector3()},uFlood:{value:0},
     uTime: { value: 0 }, uHeight: { value: tex }, uSpan: { value: SPAN }, uRain: { value: 0 }, uIce: { value: 0 }, uLight: { value: 1 },
     zenith: skyUniforms.zenith, horizon: skyUniforms.horizon, sunDir: skyUniforms.sunDir, sunColor: skyUniforms.sunColor, night: skyUniforms.night,
@@ -24,13 +26,13 @@ export function buildWater(skyUniforms) {
   };
   const mat = new THREE.ShaderMaterial({
     uniforms, transparent: true, depthWrite: false,side:THREE.DoubleSide,
-    vertexShader: `attribute vec3 hydro; varying vec3 waterData; varying vec3 vW; uniform float uIce; uniform float uTime;
+    vertexShader: swellShader+`uniform float uTile;attribute vec3 hydro; varying vec3 waterData; varying vec3 vW; uniform float uIce; uniform float uTime;
       void main(){ waterData=hydro; vec4 w = modelMatrix * vec4(position, 1.0);
-        w.y += (sin(w.x * 0.35 + uTime * 0.9) * 0.04 + cos(w.z * 0.3 + uTime * 0.7) * 0.04) * smoothstep(${(R * 0.8).toFixed(1)}, ${(R * 1.2).toFixed(1)}, length(w.xz));
+        if(uTile<.5)w.y+=sea15(w.xz);
         vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
     fragmentShader: `
       uniform sampler2D uRefl; uniform float uReflOn; uniform mat4 uReflMat;
-      varying vec3 waterData; uniform float uTile,uFlood; uniform vec3 uWake; uniform sampler2D uPatch;
+      varying vec3 waterData; uniform float uTile,uFlood; uniform vec4 uHull; uniform vec3 uWake; uniform sampler2D uPatch;
       uniform float uIce, uTime, uSpan, uRain, night, uLight, fogNear, fogFar; uniform sampler2D uHeight;
       uniform vec3 zenith, horizon, sunDir, sunColor, fogColor; varying vec3 vW;
       vec2 hash2(vec2 p){ p = vec2(dot(p, vec2(127.1,311.7)), dot(p, vec2(269.5,183.3))); return -1.0 + 2.0*fract(sin(p)*43758.5453); }
@@ -47,23 +49,33 @@ export function buildWater(skyUniforms) {
         float ground = (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) ? -6.0 : T.r;
         vec2 patchUV=vW.xz/${N.toFixed(1)}+.5;
         bool local=uTile>.5;
+        if(uHull.w>.5){
+          vec2 rel=vW.xz-uHull.xy;
+          vec2 bow=vec2(cos(uHull.z),-sin(uHull.z));
+          if(abs(dot(rel,bow))<1.1&&abs(dot(rel,vec2(-bow.y,bow.x)))<.41)discard;
+        }
         if(!local && max(abs(vW.x),abs(vW.z))<${(N/2).toFixed(1)} && texture2D(uPatch,patchUV).r>.5)discard;
-        if (!local && ground>uFlood+.1) discard;
+        if (!local && ground>vW.y+.1) discard;
         float flow=local?max(T.g,waterData.y):T.g;
-        float depth=local?waterData.x:max(.0,.02+uFlood-ground);
+        float depth=local?waterData.x:max(.0,.02+vW.y-ground);
         float dist=length(vW.xz-uWake.xy);
         float wake=uWake.z*exp(-dist*1.3)*sin(dist*12.-uTime*7.);
         float fade=1.-smoothstep(12.,65.,distance(vW,cameraPosition));
         float e = 0.08; float h0 = waves(vW.xz, flow);
         vec3 n = normalize(vec3(-(waves(vW.xz + vec2(e,0.0), flow) - h0) / e * 0.55, 1.0, -(waves(vW.xz + vec2(0.0,e), flow) - h0) / e * 0.55));
         n=normalize(mix(vec3(0.,1.,0.),n,.22+.78*fade)+vec3(vW.x-uWake.x,0.,vW.z-uWake.y)*wake*.48);
+        if(!local){
+          vec3 slope=normalize(cross(dFdx(vW),dFdy(vW)));
+          n=normalize(n+vec3(slope.x,0.,slope.z)*sign(slope.y)*.82);
+        }
         vec3 V = normalize(cameraPosition - vW);
         if(!gl_FrontFacing)n=-n;
         float fres = 0.04 + 0.96 * pow(1.0 - max(dot(n, V), 0.0), 5.0);
         vec3 R = reflect(-V, n);
         vec3 sky = mix(horizon, zenith, pow(clamp(R.y, 0.0, 1.0), 0.55));
         if (uReflOn > 0.5) { vec4 rc = uReflMat * vec4(vW.x, vW.y, vW.z, 1.0); vec2 ruv = rc.xy / rc.w + n.xz * (0.035 * fade + 0.008);
-          if (ruv.x > 0.001 && ruv.x < 0.999 && ruv.y > 0.001 && ruv.y < 0.999) { vec3 rf = texture2D(uRefl, ruv).rgb; sky = mix(sky, rf, 0.92); } }
+          if (ruv.x > 0.001 && ruv.x < 0.999 && ruv.y > 0.001 && ruv.y < 0.999) { vec3 rf = texture2D(uRefl, ruv).rgb; float edge=min(min(ruv.x,1.-ruv.x),min(ruv.y,1.-ruv.y));
+          sky = mix(sky, rf, .78*smoothstep(.002,.095,edge)); } }
         vec3 L = normalize(sunDir);
         float spec = (pow(max(dot(R, L), 0.0), 420.0) * 2.2 + pow(max(dot(R, L), 0.0), 48.0) * 0.18) * (1.0 - uRain * 0.8) * (1.0 - night);
         float glint = step(0.9965, noise(vW.xz * 6.0 + uTime * 1.7) * 0.5 + 0.5 + dot(R, L) * 0.004) * pow(max(dot(R, L), 0.0), 6.0) * (1.0 - night) * fade;
@@ -75,11 +87,14 @@ export function buildWater(skyUniforms) {
         vec3 col = mix(body, sky, clamp(fres * (uReflOn > 0.5 ? 1.0 : 0.85) + (uReflOn > 0.5 ? 0.12 : 0.0), 0.0, 1.0)) + sunColor * (spec * (0.4+1.15*fade) + glint * 1.6);
         float foamLine = (1.-smoothstep(0.0,.37,depth)) * (0.55 + 0.45 * sin(depth * 25.0 - uTime * 2.2 + noise(vW.xz * 0.8) * 4.0));
         float foam = clamp(foamLine * (0.6 + noise(vW.xz * 3.0 + uTime) * 0.8), 0.0, 1.0);
+        if(!local)foam+=smoothstep(.55,2.8,vW.y-uFlood)*(.3+.9*noise(vW.xz*1.7+uTime));
         foam += abs(wake)*.38 + (local?waterData.z*.5:0.) + flow * smoothstep(0.15, 0.6, noise(vW.xz * 1.5 + vec2(0.0, uTime * 2.0))) * 0.35;
         col = mix(col, vec3(0.95) * (0.35 + 0.65 * (1.0 - night)), clamp(foam, 0.0, 1.0) * 0.8);
         float alpha = mix(0.45, 0.94, smoothstep(0.0, 2.0, depth)); alpha = max(alpha, fres * 0.9); alpha = max(alpha, foam * 0.9);
         col = mix(col, vec3(0.86, 0.93, 0.99) * (0.35 + 0.65 * (1.0 - night)), uIce * (1.0-smoothstep(11.0,12.0,distance(vW.xz,vec2(-50.0,44.0))))); alpha = mix(alpha, 0.98, uIce * (1.0-smoothstep(11.0,12.0,distance(vW.xz,vec2(-50.0,44.0)))));
-        float fd = length(cameraPosition - vW); col = mix(col, fogColor, smoothstep(fogNear, fogFar, fd));
+        float fd = length(cameraPosition - vW);
+        if(!local)alpha*=1.-smoothstep(420.,715.,fd);
+        col = mix(col, fogColor, smoothstep(fogNear, fogFar, fd));
         gl_FragColor = vec4(col, alpha);
       }` });
   mat.forceSinglePass=true;mat.defaultAttributeValues.hydro=[0,0,0];

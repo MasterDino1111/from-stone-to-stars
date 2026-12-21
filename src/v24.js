@@ -1,3 +1,5 @@
+import {crater15} from './storm15.js';
+import {earth} from './geo13.js';
 import {magmaStep,magmaMaterial,crater,seedBasin,hotBasin} from './magma50.js';
 import {surfacePatch,samplePatch,validEdge,seaInflow} from './hydro42.js';
 import * as THREE from 'three';
@@ -123,7 +125,7 @@ export function createV24(ctx) {
   const wMat=new THREE.ShaderMaterial({uniforms:{...base.uniforms,uTile:{value:1}},
     vertexShader:base.vertexShader,fragmentShader:base.fragmentShader,side:THREE.DoubleSide,transparent:true,depthWrite:false});
   wMat.forceSinglePass=true;
-  const lMat=magmaMaterial(),volcano=crater(scene,lMat);
+  const lMat=magmaMaterial(),volcano=earth.origin?()=>false:crater(scene,lMat);
   const wMesh = surfMesh(wMat), lMesh = surfMesh(lMat); wMesh.renderOrder = 3; scene.add(wMesh, lMesh);
   let nearPool=null;
   let drawT=0,lastFlood=-1;
@@ -250,8 +252,8 @@ export function createV24(ctx) {
     }
     H.clear();sealed.clear();safe=null;for(const o of f?.sealed||[])sealed.add(o);W.clear(); F.clear(); L.clear(); lavaSrc.clear();wake.clear();edits.clear();dirty=waterDirty=true;
     for(let i=0;i<DIG.length;i++)if(DIG[i]){edits.add(i);wake.add(i);}
-    if(!f?.basin)seedBasin(L,H,idx,basalt50);
-    if (!f)return; for (let i = 0; i < (f.w || []).length; i += 2) W.set(f.w[i], f.w[i + 1] / 100); for (let i = 0; i < (f.l || []).length; i += 2) { L.set(f.l[i], f.l[i + 1] / 100); const o = f.l[i]; H.set(o,(f.heat?.[i/2]??860)/1000);if(-DIG[o]>=55&&!sealed.has(o))lavaSrc.add(o); } dirty = true; }
+    if(!earth.origin&&!f?.basin)seedBasin(L,H,idx,basalt50);
+    if (!f)return; for (let i = 0; i < (f.w || []).length; i += 2) W.set(f.w[i], f.w[i + 1] / 100); for (let i = 0; i < (f.l || []).length; i += 2) { if(earth.origin&&hotBasin(gx(f.l[i]),gz(f.l[i]))&&-DIG[f.l[i]]<55)continue; L.set(f.l[i], f.l[i + 1] / 100); const o = f.l[i]; H.set(o,(f.heat?.[i/2]??860)/1000);if(-DIG[o]>=55&&!sealed.has(o))lavaSrc.add(o); } dirty = true; }
 
   // ==================================================================== dig hook: fossils, depth record, fluids
   let recT = 0;
@@ -393,8 +395,11 @@ export function createV24(ctx) {
   }
   return {tick,key,afterLoad,surface,saveFluids,pour,remotePour,
     heatAt(x,z,y){const o=at(x,z);return (L.get(o)||0)>.008&&(y==null||y<ground(o)+L.get(o)+.35)?(H.get(o)||0):0;},
-    erupt(){ctx.hostEv({a:'eruption60'});ctx.markDirty();for(let z=83;z<=85;z++)for(let x=36;x<=38;x++){
-      const o=idx(x,z);L.set(o,(L.get(o)||0)+.25);H.set(o,1);sealed.delete(o);
+    erupt(){
+      const vent=crater15();if(!vent||height(vent.x,vent.z)<1)return;
+      ctx.hostEv({a:'eruption60'});ctx.markDirty();
+      for(let z=vent.z-1;z<=vent.z+1;z++)for(let x=vent.x-1;x<=vent.x+1;x++){
+      const o=idx(x,z);L.set(o,(L.get(o)||0)+.78);H.set(o,1);sealed.delete(o);
     }dirty=true;},
 
     draw(x,z,n){

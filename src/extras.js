@@ -21,13 +21,15 @@ export class Seasons {
   get name() { return SEASONS[this.idx] || SEASONS[0]; }
   // day: day counter (float). Returns { season, winter, growth }
   update(dt, day, center, rain) {
+    const wx=this.sky.wx;
+    day=wx?.season??day;
     const s = Math.floor(day / DAYS_PER_SEASON) % 4, f = (day / DAYS_PER_SEASON) % 1;
-    if (s !== this.idx || Math.random() < dt) { this.idx = s; this.apply(s, f); }
-    const winter = s === 3 ? Math.min(1, f * 6, (1 - f) * 6) : 0;
-    this.snow.visible = winter > 0.2 && rain > 0.1;
+    if (s !== this.idx || Math.random() < dt) { this.idx = s; this.apply(wx?.cold===0?1:s, f); }
+    const winter=wx?(wx.snow?1:0):s===3?Math.min(1,f*6,(1-f)*6):0;
+    this.snow.visible = winter > 0.2 && rain > 0.02;
     if (this.snow.visible) { const P = this.snow.geometry.attributes.position; this.snow.position.set(center.x, center.y, center.z);
       for (let i = 0; i < P.count; i++) { let y = P.getY(i) - dt * 1.2; if (y < -5) y += 20; P.setY(i, y); P.setX(i, P.getX(i) + Math.sin(y + i) * dt * 0.3); } P.needsUpdate = true; }
-    return { season: s, winter, growth: s === 3 ? 0.15 : s === 0 ? 1.2 : 1 };
+    return { season: s, winter, growth: winter ? 0.15 : s === 0 ? 1.2 : 1 };
   }
   apply(s, f) {
     const ease = Math.min(1, f * 4);

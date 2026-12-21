@@ -1,4 +1,5 @@
-import {drape} from './map14.js';
+import {zone} from './climate15.js';
+import {drape,barren,freshwater} from './map14.js';
 import {earth,ground13,snowline} from './geo13.js';
 import {cell,relief} from './mountain.js';
 import * as THREE from 'three';
@@ -67,7 +68,11 @@ export function digAt(x, z) {
 export function height(x, z) { return digState.on ? height0(x, z) + digAt(x, z) : height0(x, z); }
 export const HALF_N = HALF;
 export function height0(x,z){
- if(earth.origin)return ground13(x,z);
+ if(earth.origin){
+  const h=ground13(x,z);
+  if(h<.05&&h> -5)return -5-3.7*vnoise(x/17,z/17)-1.9*vnoise(x/4,z/4);
+  return h;
+ }
  let h=baseHeight(x,z);
  // Keep the resource seed independent of the newer terrain features.
  if(z>64&&z<104&&x>17&&x<57){
@@ -88,7 +93,14 @@ export function height0(x,z){
 }
 // Chunked outer world. Original resource, digging and settlement coordinates stay stable.
 export function region(x,z){
- if(earth.origin)return Math.hypot(x,z)<530?"Heimat":height(x,z)>snowline(earth.origin[0])-700?"Schneegebirge":Math.abs(earth.origin[0])<20?"Dschungel":"Wald";
+ if(earth.origin){
+  const h=height(x,z);
+  if(h<.05)return 'Meer';
+  if(Math.hypot(x,z)<530)return 'Heimat';
+  const c=zone(x,z);
+  if(h>snowline(earth.origin[0])-700||c.id===30||c.id===31)return 'Schneegebirge';
+  return [7,8].includes(c.id)?'Wüste':c.id<3?'Dschungel':c.id<7?c.name:'Wald';
+ }
  if(Math.hypot(x,z*1.08)<526)return 'Heimat';
  const i=Math.floor(x/192),j=Math.floor(z/192);
  return ['Wüste','Dschungel','Schneegebirge','Moor','Vulkan','Ruinenstadt'][Math.floor(hash(i+83,j-12)*6)];
@@ -119,7 +131,7 @@ export function sitesAt(x,z){
  if(!yields[zone])return list;
  for(let i=0;i<(city?9:jungle?32:swamp?15:6);i++){
    const dx=city?(i%3-1)*10:hash(x+i,z)*30-15,dz=city?(Math.floor(i/3)-1)*10:hash(z-i,x+1)*30-15;
-   const y=height(x+dx,z+dz);if(y<.3)continue;
+   const y=height(x+dx,z+dz);if(y<.3||barren(x+dx,z+dz)||freshwater(x+dx+1,z+dz)||freshwater(x+dx-1,z+dz)||freshwater(x+dx,z+dz+1)||freshwater(x+dx,z+dz-1))continue;
    const [name,item,n,delay]=yields[zone];
    list.push({i,dx,dz,y,x:x+dx,z:z+dz,id:[x,z,i].join('/'),zone,name,item,n,delay});
  }
@@ -142,7 +154,7 @@ function scenery(chunk){
  const {x,z}=chunk.position;
  if(Math.hypot(x,z*1.08)<530)return;
  const zone=region(x,z),city=zone==='Ruinenstadt',jungle=zone==='Dschungel'||zone==='Wald',swamp=zone==='Moor';
- const geo=new THREE.BoxGeometry(1,1,1),mat=new THREE.MeshStandardMaterial({flatShading:true});
+ const geo=jungle||swamp?new THREE.DodecahedronGeometry(.64,0):new THREE.BoxGeometry(1,1,1),mat=new THREE.MeshStandardMaterial({flatShading:true});
  const shapes=new THREE.InstancedMesh(geo,mat,144),o=new THREE.Object3D(),c=new THREE.Color();
  let count=0;
  function part(dx,dz,y,w,h,d,color){
@@ -260,7 +272,7 @@ export function buildTerrain() {
     const cover=islandCover(xs,zs);
     if(earth.origin){
       const line=snowline(earth.origin[0]);
-      c.set(hy<=0?'#bfae88':hy>line?(slope>.8?'#8b909a':'#edf7ff'):hy<1?'#e7d39e':hy>line-700||slope>.65?'#928e86':hy>line-1100?'#9da76e':'#7eaa5d');
+      c.set(hy<=0?'#bfae88':hy>line?(slope>.8?'#8b909a':'#edf7ff'):hy<1?'#e7d39e':hy>line-700||slope>.65?'#928e86':hy>line-1100?'#9da76e':zone(xs,zs).color);
     }else if (cell(xs,zs)) c.set('#66594e');
     else if (hy < -0.2) c.copy(riverDist(xs, zs) < 3.5 ? C.bed : C.deep);
     else if (hy < 0.35) c.copy(C.sand);
@@ -367,7 +379,7 @@ export function buildTerrain() {
     for(const chunk of live.values()){
       const shapes=chunk.userData.scenery;
       for(const site of chunk.userData.sites||[]){
-        const hide=journey.harvests?.[site.id]>time;
+        const hide=journey.harvests?.[site.id]>time||barren(site.x,site.z)||height(site.x,site.z)<.28;
         if(hide===!!site.hidden)continue;
         if(hide)site.hidden=[];
         for(let i=site.first;i<site.end;i++){

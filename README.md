@@ -1,4 +1,15 @@
-# Vom Stein zu den Sternen · v14.0
+# Vom Stein zu den Sternen · v15.0
+
+## Klima, Wasser und Berge
+
+- Auf der Startkarte und in der Weltkarte (Umschalt + N) lassen sich vereinfachte Ländergrenzen einblenden. Die Weltkugel öffnet die Übersicht. Mit + kehrst du ins Spielgebiet zurück. Die begehbare Welt pro Spielstand bleibt begrenzt.
+- Die Klimakarte unterscheidet 31 Landklassen nach Köppen-Geiger. Mehrere Klassen nutzen ähnliche Vegetation und Wetterprofile. Die Höhe, Tageszeit und Jahreszeit beeinflussen Wetter und Sonnenstand. Wetterlagen und Naturgefahren sind Spielsimulationen.
+- Über die Höhenanzeige oder Umschalt + G lässt sich das Wetter von Open-Meteo zuschalten. Bei aktiver Option fragt der Browser für den auf zwei Nachkommastellen gerundeten Spielort Temperatur, Niederschlag, Bewölkung, Wettercode und Wind ab. Bei Ausfällen läuft die Simulation weiter. Im Koop gibt die Spielleitung den Niederschlag vor. Die Spielzeit läuft weiterhin beschleunigt.
+- Im Baumenü (B) findest du unter „Gondeln & mehr“ die Stationen und 13 weitere Bauteile. Platziere zwei Stationen auf freiem Boden mit 12 bis 600 Metern Abstand. Mit E wartest du auf die nächste Kabine oder steigst ein. Sie hält acht Sekunden und setzt dich automatisch am Ziel ab. Die Spielleitung baut und entfernt die Anlagen.
+- Drücke viermal K und klicke zum waagrechten Graben in Blickrichtung oder verwende den Eintrag im Gondelmenü. Beginne am Hang, geh in den Gang und drehe dich für Abzweigungen. Das Grabgebiet umfasst rund 500 Meter um den Start. Die Tunnel bestehen aus bis zu 256 ausgehobenen Abschnitten mit modellierten Wänden und Decken.
+- Mit E oder „Aussteigen“ verstaust du das Paddelboot. Q oder „Tauchen“ startet einen Tauchgang mit bis zu 30 Sekunden Luft und maximal 18 Metern Tiefe. Auf der Reise findest du Fischschwärme, Haie, Delfine, Rochen, Schildkröten und in flachen Meeresregionen Korallen und Tang. Die neuen Tiere sind animierte Umgebungstiere.
+- Als Startorte für simulierte Vulkanausbrüche stehen Ätna und Fuji zur Wahl. Der Ätna-Start liegt etwa 110 Meter südlich des Vulkankraters. Echte Ausbruchsmeldungen werden nicht abgerufen. Weitere Ereignisse umfassen Tornados, Orkane, Sand-, Schnee- und Hagelstürme sowie Hitzewellen. Im Kreativmodus lassen sie sich gezielt auslösen.
+- Im Weltlabor (F10) kannst du unter Naturgewalten Gefahren einschalten oder im Kreativmodus ein Seebeben auslösen. Die beiden Wellen sind ein zeitlich verkürzter Spieleffekt. Flache Meeresböden werden ergänzt, wo das Höhenmodell keine Wassertiefe abbildet.
 
 ## Erde
 

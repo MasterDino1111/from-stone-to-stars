@@ -58,7 +58,7 @@ async function load(k,far=false){
  }
  if(requests.has(k))return requests.get(k);
  if(failed.get(k)>Date.now())return;
- const here={'12/2135/1457':'alps12','10/533/364':'alps10'}[k];
+ const here={'13/4437/3167':'etna13','10/554/395':'etna10','12/2135/1457':'alps12','10/533/364':'alps10'}[k];
  const promise=png(here?'/'+here+'.txt':'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/'+k+'.png',!!here).then(data=>{
   if(data.length!==65536)throw Error('Kachelformat');
   tiles.set(k,data);
@@ -125,6 +125,8 @@ function vertex(x,z){
  let h=cache.get(key);
  if(h===undefined){
   h=relief(...local(x*6,z*6));
+  // DEM water is often encoded at exactly sea level. Keep its bed below waves.
+  if(h<.05)h=Math.min(-2.8,h);
   if(cache.size>480000)cache.clear();
   cache.set(key,h);
  }

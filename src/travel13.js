@@ -1,13 +1,22 @@
+import {flotation} from './swell15.js';
+import {climate,meteo,switchWeather} from './climate15.js';
 import * as T from 'three';
 import {freshwater} from './map14.js';
 import {earth,local,quality,snowline} from './geo13.js';
-export function gear(p,scene,height,allowed,toast,hasCamp,deploy){
+export function gear(p,scene,height,allowed,toast,hasCamp,deploy,dive,diving,surface){
  const button=document.createElement('button'),dialog=document.createElement('dialog');
  button.id='travel13';button.hidden=true;dialog.id='kit13';
  document.body.append(button,dialog);
+ const swim=document.createElement('button');swim.id='swim15';swim.hidden=true;document.body.append(swim);
+ function leave(){
+  if(mode!==4)return false;
+  mode=0;last=0;speed=0;heading=null;group.visible=false;
+  toast('Ausgestiegen · Q zum Tauchen. Über die Höhenanzeige wieder einsteigen.');return true;
+ }
+ swim.onclick=()=>{if(!leave())dive()};
  const names=['Zu Fuss','Ski','Schlitten','Schneeschuhe','Paddelboot'];
  let mode=height(p.pos.x,p.pos.z)<.05||freshwater(p.pos.x,p.pos.z)?4:0,speed=0,angle=0,last=0,heading=null,tiltS=0;
- const group=new T.Group();scene.add(group);group.visible=false;
+ const group=new T.Group();group.name="Reiseausrüstung";scene.add(group);group.visible=false;
  const kits=names.map(()=>new T.Group());group.add(...kits);
  function part(i,x,y,z,l,h,w,color,tilt=0){
   const m=new T.Mesh(new T.BoxGeometry(l,h,w),new T.MeshStandardMaterial({color,roughness:.55}));
@@ -22,8 +31,8 @@ export function gear(p,scene,height,allowed,toast,hasCamp,deploy){
   part(2,.9,.127,.28*s,.21,.09,.08,'#f36242',.63);
   for(const x of [-.48,.4])part(2,x,.21,.28*s,.08,.33,.08,'#855731');
   part(3,-.07,.02,.15*s,.64,.042,.22,'#ff8547');
-  part(4,0,.02,.49*s,2.36,.32,.23,'#f98d38');
-  part(4,1.19*s,.02,0,.24,.32,1.15,'#f98d38');
+  part(4,0,.02,.49*s,2.36,.42,.23,'#f98d38');
+  part(4,1.19*s,.02,0,.24,.42,1.15,'#f98d38');
  }
  for(let i=0;i<5;i++)part(2,0,.38,.135*(i-2),1.3,.095,.12,'#d9a771');
  part(4,0,-.08,0,2.2,.15,.84,'#394c53');part(4,0,.16,0,.4,.1,.84,'#ae8148');
@@ -35,6 +44,13 @@ export function gear(p,scene,height,allowed,toast,hasCamp,deploy){
   if(!allowed())return;
   const loc=local(p.pos.x,p.pos.z);
   dialog.innerHTML='<h2>Unterwegs</h2><p>'+loc.map(v=>v.toFixed(5)).join(', ')+' · '+quality(...loc)+'</p><p>Mit WASD oder dem Stick anschieben und lenken. Loslassen zum Bremsen. Ski und Schlitten gleiten bergab schneller. Schneeschuhe helfen bergauf.</p>';
+  const c=climate(...loc),wx=document.createElement('button');
+  wx.textContent=(meteo.on?'✓ ':'')+'Aktuelles Wetter · '+meteo.status;
+  wx.onclick=()=>{switchWeather();dialog.close()};
+  const desc=document.createElement('p');
+  desc.textContent=c.name+' ('+c.code+') · Beim Einschalten wird der gerundete Spielort an Open-Meteo gesendet. Im Koop bestimmt die Spielleitung den Niederschlag.';
+  const credit=document.createElement('a');credit.href='https://open-meteo.com/';credit.target='_blank';credit.textContent='Wetterdaten von Open-Meteo ↗';
+  dialog.append(desc,wx,credit);
   const area=earth.detail;
   if(area){
    const status=document.createElement('p');
@@ -56,6 +72,7 @@ export function gear(p,scene,height,allowed,toast,hasCamp,deploy){
    const b=document.createElement('button');b.textContent=(mode===i?'✓ ':'')+label;
    b.onclick=()=>{
     if(i===4&&height(p.pos.x,p.pos.z)>.05&&!freshwater(p.pos.x,p.pos.z)){toast('Zum Paddeln zuerst ins Wasser gehen.');return}
+    if(diving())dive();
     mode=i;speed=0;last=0;heading=null;dialog.close();
    };dialog.append(b);
   });
@@ -70,11 +87,16 @@ export function gear(p,scene,height,allowed,toast,hasCamp,deploy){
   const a=document.createElement('a');a.href='https://www.google.com/maps/search/?api=1&query='+loc.join(',');a.target='_blank';a.rel='noreferrer';a.textContent='Auf Google Maps ansehen ↗';dialog.append(document.createElement('br'),a);dialog.showModal();
  };
  addEventListener('keydown',e=>{
+  if(e.code==='KeyE'&&!e.repeat&&mode===4&&!swim.hidden&&allowed()&&!document.querySelector('dialog[open]')){e.preventDefault();e.stopImmediatePropagation();leave();return}
   if(e.shiftKey&&e.code==='KeyG'&&!e.repeat&&!button.hidden){e.preventDefault();e.stopImmediatePropagation();dialog.open?dialog.close():button.click()}
  },true);
  dialog.onkeydown=e=>{if(e.code!=='KeyG')e.stopPropagation()};
  return {
+  leave,
   show(on){
+   swim.hidden=!on||!(this.float||diving()||p.swimming&&height(p.pos.x,p.pos.z)<-1);
+   const label=this.float?'Aussteigen':diving()?'Auftauchen':'Tauchen';
+   if(swim.textContent!==label)swim.textContent=label;
    button.hidden=!on;if(!on)group.visible=false;
    if(on&&performance.now()>last){last=performance.now()+250;button.textContent=names[mode]+' ▾ · '+Math.round(p.pos.y)+' m';button.title='Ausrüstung (Shift + G) · '+Math.round(speed*3.6)+' km/h'}
   },
@@ -128,6 +150,16 @@ export function gear(p,scene,height,allowed,toast,hasCamp,deploy){
    this.x=fx*Math.cos(yaw)-fz*Math.sin(yaw);this.z=fx*Math.sin(yaw)+fz*Math.cos(yaw);
    return speed<.05?0:speed;
   },
+  alignBoat(){
+   if(!group.visible||mode!==4||!this.float||p.gondola15||diving())return false;
+   const {x,z}=p.pos;
+   const h=flotation(x,z,p.face,surface);
+   if(h.y< -50)return false;
+   group.position.set(x,h.y,z);group.rotation.set(h.roll,p.face,h.pitch,'YXZ');
+   p.obj.position.y=h.y-.58;
+   p.pos.y=p.visY=h.y;p.vy=0;
+   return true;
+  },
   pose(dt=.016){
    group.visible=!!this.active&&p.obj.visible&&allowed();
    if(!group.visible)return;
@@ -136,7 +168,7 @@ export function gear(p,scene,height,allowed,toast,hasCamp,deploy){
    const tilt=mode===4?0:Math.atan((height(x+dx,z+dz)-height(x-dx,z-dz))/2);
    // smooth tilt; in the air the skis keep their angle instead of following the ground far below
    if(p.onGround)tiltS+=(tilt-tiltS)*Math.min(1,dt*10);
-   group.position.set(x,y+.018,z);group.rotation.set(0,p.face,tiltS,'YXZ');
+   group.position.set(x,y+.018,z);group.rotation.set(0,p.face,mode===4?0:tiltS,'YXZ');
    if(mode===3)return;
    p.obj.position.y=y+(mode===2?-.42:mode===4?-.6:.075);
    p.legL.rotation.z=p.legR.rotation.z=mode===1?-.04:1.4;

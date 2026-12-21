@@ -1,5 +1,7 @@
 # Changelog
 
+- v15.0 – Klimazonen, dynamischer Himmel, Wetter am Spielort, Ländergrenzen, Weltübersicht, Seegang, Tsunamis, Ätna und Extremwetter, Bootsausstieg, Unterwasserfauna, seitliche Tunnel und Gondelbahnen mit 13 zusätzlichen Bauteilen.
+
 - v14.2 – Skifahren mit Schwung
   - Ski und Schlitten fahren jetzt mit echtem Schwung: Die Schwerkraft zieht dich den Hang hinunter, Schnee-Reibung und Luftwiderstand bremsen, auf Gras bremst es stark. Loslassen heisst weitergleiten.
   - Lenken mit A/D (oder Stick) zieht weiche Kurven, die Kurve kostet etwas Tempo. W stösst mit den Stöcken an, wenn du langsam bist. S (gegen die Fahrtrichtung) bremst im Schneepflug.

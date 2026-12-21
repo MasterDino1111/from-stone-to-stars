@@ -1,3 +1,4 @@
+import {freshwater} from './map14.js';
 import {fox} from './scenery36.js';
 import {detail} from './craft.js';
 import {reserved} from './mountain.js';
@@ -91,13 +92,13 @@ export function fish() {
   return g;
 }
 
-const free = (x, z) => !reserved(x,z) && inIsland(x, z) && !isWater(x, z) && height(x, z) > 0.4 && riverDist(x, z) > 3.2;
+const free = (x, z) => !reserved(x,z) && inIsland(x, z) && !freshwater(x,z) && !isWater(x, z) && height(x, z) > 0.4 && riverDist(x, z) > 3.2;
 function randomLand(cx = 0, cz = 0, r = 70) { for (let i = 0; i < 100; i++) { const x = cx + (Math.random() * 2 - 1) * r, z = cz + (Math.random() * 2 - 1) * r; if (free(x, z)) return new THREE.Vector3(x, height(x, z), z); } return null; }
 const land = (cx, cz, r) => randomLand(cx, cz, r) || randomLand(cx, cz, r * 3) || null;
 // animals only live on land: an animal standing in water is moved to land nearby, or hidden until there is some
-function keepOnLand(a) { const o = a.o; if (!o.visible || !isWater(o.position.x, o.position.z) && height(o.position.x, o.position.z) > 0.2) return true;
+function keepOnLand(a) { const o = a.o; if (!o.visible || !freshwater(o.position.x,o.position.z)&&!isWater(o.position.x, o.position.z) && height(o.position.x, o.position.z) > 0.2) return true;
   const p = land(o.position.x, o.position.z, 25); if (p) { o.position.copy(p); a.target?.copy(p); if (a.home) a.home.copy(p); return true; } o.visible = false; a.respawn = 20; return false; }
-const dry = (x, z) => !isWater(x, z) && height(x, z) > 0.25;
+const dry = (x, z) => !freshwater(x,z) && !isWater(x, z) && height(x, z) > 0.25;
 
 export class Animals {
   constructor(scene, flowerSpots, particles, sound) {
@@ -179,6 +180,8 @@ export class Animals {
       const o=fox();this.scene.add(o);o.position.copy(this.rabbits[0].home);this.predator={o,rest:12};
     }
     const f=this.predator,q=f.o.position;
+    f.o.visible=free(q.x,q.z);
+    if(!f.o.visible&&this.rabbits.some(a=>a.o.visible))q.copy(this.rabbits.find(a=>a.o.visible).o.position);
     f.rest-=dt;
     if(f.rest<=0){
       const prey=this.rabbits.filter(r=>r.o.visible).sort((a,b)=>q.distanceToSquared(a.o.position)-q.distanceToSquared(b.o.position))[0];
