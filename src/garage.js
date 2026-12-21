@@ -1,3 +1,4 @@
+import {ships} from './vehicles180.js';
 import {airframe as frame,aircraft,road} from './airfield162.js';
 import * as T from 'three';
 import {freeStats,freeModel,freeUI} from './free37.js';
@@ -11,7 +12,7 @@ const parts=[
  ['▰','polster','#d67855',2]
 ];
 const center=31;
-export const supported=[...aircraft,...road,'laster','jet','raumgleiter','taucherboot','panzer','rover','flieger','bootshaus','helikopter','schiene'];
+export const supported=[...ships,...aircraft,...road,'laster','jet','raumgleiter','taucherboot','panzer','rover','flieger','bootshaus','helikopter','schiene'];
 
 function component(type,i){
  if(type==='schiene'&&i===2)return 'zahnrad';type=frame(type);

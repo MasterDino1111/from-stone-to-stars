@@ -1,11 +1,12 @@
+import {vehicles180,road180,ships} from './vehicles180.js';
 import {utilityCars,devices,heavy} from './build170.js';
 // Shared by the vehicle editor, free construction mode and flight controls.
 export const aircraft=['cargo162','doppel162','rettung162'];
-export const road=[...heavy,'bus162','quad162','schlepper162'];
+export const road=[...road180,...heavy,'bus162','quad162','schlepper162'];
 export const airframe=t=>['helikopter','jet','raumgleiter',...aircraft].includes(t)?'flieger':
- ['schiene','laster','panzer',...road].includes(t)?'rover':t==='taucherboot'?'bootshaus':t;
+ ['schiene','laster','panzer',...road].includes(t)?'rover':t==='taucherboot'||ships.includes(t)?'bootshaus':t;
 export const vehicles={
- ...utilityCars,
+ ...vehicles180,...utilityCars,
  cargo162:['✈','Frachtflugzeug',4.8,{aluminium:10,motor:2,steuerung:1,platte:6},'#d9dfec'],
  doppel162:['✈','Doppeldecker',3.7,{holz:9,segel:4,motor:1,rotorblatt:2},'#df4438'],
  rettung162:['✚','Rettungshelikopter',3.6,{rotorblatt:4,motor:2,scheibe:3,akkupack:1},'#ffb535'],

@@ -5,7 +5,7 @@ const rear=new T.PerspectiveCamera(43,3,.18,80),mirror=new T.Vector2();
 let carLight,noise,volume,unit,ui;
 function control(){
  ui=document.createElement('div');ui.id='cab40';ui.hidden=true;
- ui.innerHTML=['◀','Licht','Rückblick','▶','Bremse'].map((n,i)=>'<button data-i="'+i+'">'+n+'</button>').join('');
+ ui.innerHTML=['◀','Licht','Rückblick','▶','Bremse','Automatik','−','+'].map((n,i)=>'<button data-i="'+i+'">'+n+'</button>').join('');
  const brake=ui.children[4];
  brake.style.touchAction='none';
  brake.onpointerdown=e=>{
@@ -19,6 +19,9 @@ function control(){
  ui.onclick=e=>{
    const i=+e.target.dataset.i;
    if(i===0||i===3)unit.signal=unit.signal===i?null:i;
+   if(i===5)unit.manual=unit.manual?0:1;
+   if(i===6||i===7)unit.manual=Math.max(1,Math.min(5,(unit.manual||1)+(i===6?-1:1)));
+   ui.children[5].textContent=unit.manual?'Gang '+unit.manual:'Automatik';
    if(i===1)unit.light=!unit.light;
    if(i===2)unit.rear=!unit.rear;
    for(const [k,b] of [...ui.children].entries())b.classList.toggle('on',k===unit.signal||k===1&&unit.light||k===2&&unit.rear);
@@ -62,7 +65,7 @@ export function drive40(scene,s,p,dt,t,sound,guest,hidden){
  const fleet=city(s.journey.district).fleet;
  const f=fleet[p.garage.id]??={charge:100,wear:0};
  const tuning=s.journey.world50?.tuning,ratio=[1,.83,1.18][tuning?.gear||0],damping=[1,.6,1.2][tuning?.spring||0];
- const gear=Math.min(5,1+Math.floor(p.speed*4/ratio));
+ const gear=unit.manual||Math.min(5,1+Math.floor(p.speed*4/ratio));
  p.dash50=' · G'+gear+' · '+Math.round(f.charge)+'% ⚡ · '+Math.round(100-f.wear)+'% 🛠';
  if(!guest){
    f.temp=Math.max(18,(f.temp||20)+dt*(p.speed*(p.sprint?5:2.6)*ratio-((f.temp||20)-18)*.045));
@@ -97,7 +100,10 @@ export function drive40(scene,s,p,dt,t,sound,guest,hidden){
    p.lastY50=p.pos.y;
    f.charge=Math.max(0,f.charge-dt*p.speed*.14);f.wear=Math.min(100,f.wear+dt*p.speed*.025);
  }
- return (f.flat?.32:1)*(f.temp>98?.52:1)*(f.charge<=0 ? .45 : 1)*(1-f.wear*.003)*(p.speed<.6?1/ratio:ratio)*(tuning?.tyre===1?.94:1);
+ const mud=p.mud180&&tuning?.tyre!==1;
+ if(mud)p.dash50+=' · Schlamm';
+ const factor=unit.manual?[0,.34,.54,.74,.92,1.12][gear]:1;
+ return factor*(mud?(gear>2?.31:.73):1)*(f.flat?.32:1)*(f.temp>98?.52:1)*(f.charge<=0 ? .45 : 1)*(1-f.wear*.003)*(p.speed<.6?1/ratio:ratio)*(tuning?.tyre===1?.94:1);
 }
 export function drawRear(renderer,scene,p){
  if(!unit?.rear||ui?.hidden||p?.vehicle!=='rover')return;

@@ -66,7 +66,7 @@ export class PlayerFx {
     const f = this.prints[this.pi++ % this.prints.length], off = side ? 0.1 : -0.1;
     f.m.position.set(x + Math.sin(face) * off, y + 0.015, z + Math.cos(face) * off); f.m.rotation.y = face - Math.PI / 2; f.t = 10;
   }
-  update(dt, t, { night, particles }) {
+  update(dt, t, { night, temp, particles }) {
     this.toolT = Math.max(0, this.toolT - dt);
     for (const [k, m] of Object.entries(this.tools)) m.visible = this.toolT > 0 && k === this.tool;
     this.back.visible = !(this.toolT > 0 && this.tool === 'axe');
@@ -75,7 +75,7 @@ export class PlayerFx {
     for (const f of this.prints) if (f.t > 0) { f.t -= dt; f.m.material.opacity = Math.min(0.45, f.t / 10 * 0.6); }
     // breath vapour when it's cold at night
     this.breathT -= dt;
-    if (night > 0.6 && this.breathT <= 0) { this.breathT = 2.8 + Math.random(); const p = this.p, fwd = [Math.cos(p.face), -Math.sin(p.face)];
+    if ((temp==null?night>.6:temp<4) && this.breathT <= 0) { this.breathT = 2.8 + Math.random(); const p = this.p, fwd = [Math.cos(p.face), -Math.sin(p.face)];
       for (let i = 0; i < 3; i++) particles.soft.spawn({ x: p.pos.x + fwd[0] * 0.3, y: p.pos.y + 1.55, z: p.pos.z + fwd[1] * 0.3, vx: fwd[0] * 0.3 + (Math.random() - .5) * 0.1, vy: 0.15, vz: fwd[1] * 0.3,
         life: 1.4, size: 0.08, grow: 0.22, drag: 1.2, r: 0.92, gg: 0.95, b: 1, a: 0.28 }); }
   }

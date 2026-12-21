@@ -14,7 +14,7 @@ export function crater15(origin=earth.origin){
 export function naturalHazard(p,wx,i){
  const climate=zone(p.x,p.z);
  const dry=climate.id>=5&&climate.id<=8;
- const options=wx?.snow?['Schneesturm','Orkan','Erdrutsch']:dry?['Sandsturm','Hitzewelle','Tornado']:['Hagelsturm','Orkan','Tornado','Erdrutsch'];
+ const options=wx?.snow?['Schneesturm','Orkan','Erdrutsch']:dry?['Sandsturm','Hitzewelle','Tornado']:['Hagelsturm','Orkan','Tornado','Erdrutsch','Erdbeben'];
  if(p.y<12)options.unshift('Seebeben');
  if(crater15())options.unshift('Ausbruch');
  return options[i%options.length];

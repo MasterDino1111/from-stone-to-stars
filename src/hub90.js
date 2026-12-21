@@ -1,54 +1,21 @@
+import {guide180} from './guide180.js';
 import './hub90.css';
-const groups=[
- ['Bauen & Technik','laptop100open btnBuild open37 studioOpen lab90 book30 projectOpen'],
- ['Wissen & Welt','life36open academyOpen btnLuma btnBook btnJournal btnStars btnMoon orbit90'],
- ['Spiel & Freunde','btnFriends btnGames btnSave btnSound quick100 hide100 btnMenu']
-];
 const $=id=>document.getElementById(id);
 const norm=s=>s.toLocaleLowerCase('de').normalize('NFD').replace(/[\u0300-\u036f]/g,'');
-export function hub90(openLab,openBag,laptop,quick){
+export function hub90(openLab,openBag,laptop,quick,ctx){
  const dock=$('menuBtns');
  const add=(id,t,fn)=>{const b=document.createElement('button');b.id=id;b.textContent=t;b.onclick=fn;dock.append(b);};
  add('lab90','Weltlabor',()=>openLab(false));
  add('orbit90','Raumstation',()=>openLab(true));
- const modal=document.createElement('dialog');modal.id='hub90';
- modal.innerHTML='<header><h2></h2><button aria-label="Schliessen">✕</button></header><input type="search" aria-label="Suchen"><main></main>';
- document.body.append(modal);
- const input=modal.querySelector('input'),list=modal.querySelector('main');
- modal.querySelector('button').onclick=()=>modal.close();
- modal.onclick=e=>{if(e.target===modal)modal.close();};
- modal.onkeydown=e=>{
-   e.stopPropagation();
-   if(e.key==='Enter'&&e.target===input)list.querySelector('button')?.click();
- };
- function show(){
-   modal.querySelector('h2').textContent='Übersicht';
-   input.value='';input.placeholder='Menü oder Funktion suchen …';
-   const draw=()=>{
-     list.replaceChildren();
-     const q=norm(input.value.trim());
-     for(const [name,ids] of groups){
-       const section=document.createElement('section'),h=document.createElement('h3');h.textContent=name;
-       for(const el of ids.split(' ').map($)){
-         if(!el||!norm([name,el.textContent,el.dataset.ware].join(' ')).includes(q))continue;
-         const b=document.createElement('button');
-         b.textContent=el.textContent;
-         b.title=el.title;b.onclick=()=>{modal.close();el.click();};
-         section.append(b);
-       }
-       if(section.childElementCount)list.append(h,section);
-     }
-     if(!list.childElementCount)list.textContent=q?'Keine Treffer': 'Dein Rucksack ist leer.';
-   };
-   input.oninput=draw;draw();modal.showModal();input.focus();
- }
+ const show=guide180(ctx);
  add('bag90','Rucksack',openBag);
  add('laptop100open','◈ Laptop',laptop);
  add('quick100','Schnellmenü',quick);
  add('hide100','HUD umschalten',()=>document.body.classList.toggle('quiet100'));
  const back=document.createElement('button');back.id='restore100';back.textContent='☰';back.title='HUD anzeigen';back.onclick=()=>document.body.classList.remove('quiet100');document.body.append(back);
- add('all90','☰ Übersicht',()=>show(false));
+ add('all90','☰ LUMA · Menü',()=>show(false));
  $('goal').classList.add('mini');
+ return show;
 }
 export function filter90(area){
  const search=document.createElement('input');search.type='search';search.placeholder='Funktion suchen …';search.id='search90';

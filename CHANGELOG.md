@@ -1,5 +1,7 @@
 # Changelog
 
+- v18.0 – LUMA-Menü mit Suche und Bauhilfe, Versorgung und Wahlen, Frachtaufträge, Funk und Koop-Rettung, Segelboot, Kreuzfahrtschiff, Wohnmobil, Abschleppwagen, Sessellift und Zahnradbahn.
+
 - v17.0 – Lebendige Erde mit gemeinsamer 3D-Grube, vier Nutzfahrzeugen, Flugsteuerung, drei Maschinenplänen, Haushaltsgeräten, Bau- und Lieferaufträgen, Baumernte, Lianen, Tiersuche nach Wasser, Spuren und nächtlicher Milchstrasse.
 
 - v16.2 – Abflug mit sechs zusätzlichen Fahrzeugen, Flugplatzbau, gemeinsamen Linienflügen, interaktiver Einrichtung, fünf kurzen Büchern sowie tropischen Bäumen mit vereinfachten Fernmodellen.

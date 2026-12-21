@@ -1,3 +1,4 @@
+import {ships,road180,vessel,truck180} from './vehicles180.js';
 import {heavy,heavyModel} from './build170.js';
 import {vehicles,aircraft} from './airfield162.js';
 import {combatModel} from './arsenal153.js';
@@ -17,17 +18,19 @@ export const fleet={
 };
 export const fly=k=>[...aircraft,'jet','helikopter','flieger','raumgleiter'].includes(k);
 export const pads=Object.fromEntries(Object.entries(fleet).map(([id,[icon,name,,cost]])=>[id,[icon,name,cost,
- 'Mit E einsteigen und aussteigen. '+(fly(id)?'Leertaste steigt, Q sinkt. ':id==='taucherboot'?'Auf dem Wasser bauen. Q taucht, Leertaste steigt. ':'')+(id==='laster'?'Umschalt + E öffnet den Laderaum. ':'')+(id==='velo'?'Fährt mit Muskelkraft.':'Start mit Strom am Stellplatz oder 1 Treibstoff.'),
- {kind:id==='laster'?'storage':'station',vehicle:true,walk:true,water:id==='taucherboot'}]]));
+ 'Mit E einsteigen und aussteigen. '+(fly(id)?'Leertaste steigt, Q sinkt. ':id==='taucherboot'?'Auf dem Wasser bauen. Q taucht, Leertaste steigt. ':'')+(id==='laster'?'Umschalt + E öffnet den Laderaum. ':'')+(id==='segel180'?'Nutzt den Wind.':id==='velo'?'Fährt mit Muskelkraft.':'Start mit Strom am Stellplatz oder 1 Treibstoff.'),
+ {kind:id==='laster'?'storage':'station',vehicle:true,walk:true,water:id==='taucherboot'||ships.includes(id)}]]));
 export function chassis(id,box,bake){
  const g=new T.Group(),color=fleet[id][4],ink='#192e3d',metal='#b5ced6',glass='#417c91',air=fly(id),bike=id==='velo'||id==='moto',sub=id==='taucherboot',truck=id==='laster';
  const b=(...args)=>box(g,...args);
  if(id==='panzer'||id==='jet'){combatModel(id,b);return bake(g)}
  const wheelMat=new T.MeshStandardMaterial({color:ink});
  function wheel(x,z,r){
-   const m=new T.Mesh(new T.TorusGeometry(r,r*.26,6,14),wheelMat);m.position.set(x,r*1.26,z);g.add(m);
-   b(metal,x,r*1.26,z,.15,.15,.18);
+   const m=new T.Mesh(new T.TorusGeometry(r,r*.26,6,14),wheelMat);m.position.set(x,r*1.26,z);m.name='axle180';m.userData.rest=r*1.26;g.add(m);
+   const rim=new T.Mesh(new T.BoxGeometry(r*1.6,.078,.155),new T.MeshStandardMaterial({color:metal}));m.add(rim);
  }
+ if(ships.includes(id)){vessel(id,b);return bake(g)}
+ if(road180.includes(id)){truck180(id,b,wheel);return bake(g)}
  if(bike){
    for(const s of [-1,1]){wheel(.58*s,0,.27);b(color,s*.32,.52,0,.71,.085,.09,-s*.58);}
    b(ink,-.12,.72,0,.49,.12,.27);b(metal,.43,.84,0,.06,.63,.07,.32);
@@ -57,6 +60,13 @@ export function chassis(id,box,bake){
        else for(const s of [-1,1])b('#79fff7',-1.25,.57,.38*s,.4,.24,.27);
      }
    }
+ }
+ if(id==='rover'){
+  const steering=new T.Mesh(new T.TorusGeometry(.19,.024,6,20),wheelMat);
+  steering.position.set(.39,.99,0);steering.rotation.y=1.18;steering.name='steering180';g.add(steering);
+  steering.add(new T.Mesh(new T.BoxGeometry(.36,.032,.037),wheelMat));
+  b(ink,.41,.78,.13,.14,.035,.105,0,'pedal180');
+  b(metal,1.2,.53,0,.075,.14,.96,0,'bumper180');
  }
  if(heavy.includes(id))heavyModel(id,b);
  if(id==='doppel162'){

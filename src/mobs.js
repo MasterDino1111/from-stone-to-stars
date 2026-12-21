@@ -98,9 +98,11 @@ export function createMobs(ctx) {
     }
   }
   function hurtPlayer(n, from) {
-    if (!diff() || S.creative || ctx.safe?.()) return; S.hp = Math.max(0, S.hp - n * diff()); hurtT = 6; flash.style.opacity = '1'; setTimeout(() => flash.style.opacity = '0', 180); sound.error?.();
+    if (player.down180 || !diff() || S.creative || ctx.safe?.()) return; S.hp = Math.max(0, S.hp - n * diff()); hurtT = 6; flash.style.opacity = '1'; setTimeout(() => flash.style.opacity = '0', 180); sound.error?.();
     const dx = player.pos.x - from.x, dz = player.pos.z - from.z, d = Math.hypot(dx, dz) || 1; player.pos.x += dx / d * .8; player.pos.z += dz / d * .8; if (player.onGround) player.vy = 4;
-    if (S.hp <= 0) die();
+    if(S.hp<=0&&ctx.rescue?.()){
+      player.down180=45;S.hp=.01;toast('Notruf · Freunde haben 45 Sekunden, um dich zu retten.',true);
+    }else if(S.hp<=0)die();
   }
   function die() {
     toast('💀 Du wurdest besiegt! Du wachst an deinem Schlafplatz auf.', true);
@@ -116,6 +118,11 @@ export function createMobs(ctx) {
   }
 
   function tick(dt) {
+    if(player.down180){
+      player.down180=Math.max(0,player.down180-dt);
+      if(!player.down180){player.carrier180=null;player.obj.rotation.z=0;die();return}
+      hurtT=6;
+    }
     const off = (!ctx.guest?.()&&diff() === 0) || ctx.places?.kind; punchCd -= dt;
     hud.classList.toggle('hidden', !!off || !ctx.running() || !!ctx.mode());
     if (off) { for (const m of [...mobs]) remove(m); return; }

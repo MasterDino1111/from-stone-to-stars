@@ -5,7 +5,10 @@ import {freshwater} from './map14.js';
 import {ITEMS} from './data.js';
 
 const metal='#334752',red='#d94d30',gold='#ffc65a',wood='#a16b42',oak='#d7a065',stone='#818785',light='#ffefbb';
+const lineType=k=>['lift','chair180','rack180'].includes(k);
 export const catalogue={
+ chair180:['Sessellift',{eisen:5,holz:3,seil:3}],
+ rack180:['Zahnradbahn',{eisen:8,stahl:4,zahnrad:4}],
  lift:['Gondelstation',{eisen:8,holz:10,kupfer:3}],
  shelter:['Schutzhütte',{holz:12,stein:4}],
  pavilion:['Pavillon',{holz:8}],
@@ -22,6 +25,7 @@ export const catalogue={
  flag:['Gipfelfahne',{eisen:1,holz:2}]
 };
 function model(k){
+ if(lineType(k))k="lift";
  const g=new T.Group(),part=(...a)=>box(g,...a);
  const beam=(x,z,h=2.6,c=wood)=>part(c,x,h/2,z,.16,h,.16);
  if(['lift','shelter','pavilion','pergola'].includes(k)){
@@ -80,11 +84,22 @@ function model(k){
  }
  return bake(g);
 }
-function cabin(color){
+function cabin(color,kind){
  const g=new T.Group();
+ if(kind==='chair180'){
+  box(g,color,0,.49,0,1.48,.13,.62);box(g,metal,0,.77,-.29,1.48,.59,.1);
+  for(const s of [-1,1])box(g,metal,.72*s,1.56,0,.07,2.17,.07);
+  box(g,metal,0,2.66,0,1.55,.13,.12);box(g,metal,0,.93,.39,1.47,.07,.09);
+  box(g,metal,0,.73,.19,.055,.42,.055);
+  return bake(g);
+ }
+ if(kind==='rack180'){
+  box(g,metal,0,-.11,0,1.78,.21,2.64);
+  for(const sign of [-1,1])for(const end of [-1,1])box(g,metal,.56*sign,-.19,end*.68,.16,.18,.47);
+ }
  box(g,metal,0,-.08,0,1.84,.16,1.75);
  box(g,color,0,2.22,0,1.94,.2,1.87);
- box(g,metal,0,2.48,0,.16,.48,.16);
+ if(kind!=='rack180')box(g,metal,0,2.48,0,.16,.48,.16);
  for(const a of [-1,1]){
   box(g,color,a*.86,.38,0,.13,.8,1.72);
   box(g,color,0,.32,a*.84,1.7,.67,.12);
@@ -97,16 +112,23 @@ function cabin(color){
 export function route(a,b,ground=height){
  const d=Math.hypot(b.x-a.x,b.z-a.z);
  if(d<12||d>600)return {error:'Stationen müssen 12 bis 600 m auseinanderliegen.'};
+ const rail=a.k==='rack180';
+ if(rail&&Math.abs(b.y-a.y)>d*.48)return {error:'Für die Zahnradbahn ist die Strecke zu steil.'};
  const n=Math.ceil(d/2),ys=[];
  for(let i=0;i<=n;i++){
   const f=i/n,h=ground(a.x+(b.x-a.x)*f,a.z+(b.z-a.z)*f);
+  if(rail&&i>0&&i<n){
+   if(h<0||Math.abs(h+.2-ys[i-1])>d/n*.48)return {error:'Die Bahn braucht durchgehend flaches Land. Versetze die zweite Station.'};
+   ys.push(h+.2);continue;
+  }
   ys.push(i===0?a.y+.2:i===n?b.y+.2:Math.max(h,0)+Math.min(8,1.45*Math.min(i,n-i)));
  }
  for(let i=1;i<=n;i++)ys[i]=Math.max(ys[i],ys[i-1]-2.6);
  for(let i=n-1;i>=0;i--)ys[i]=Math.max(ys[i],ys[i+1]-2.6);
  if(ys[0]>a.y+.21||ys[n]>b.y+.21)return {error:'Zu steil. Versetze die Station vom Hang weg.'};
+ if(rail&&Math.abs(ys[n]-ys[n-1])>d/n*.48)return {error:'Die Zufahrt ist zu steil.'};
  const length=Math.hypot(d,b.y-a.y);
- return {a,b,ys,d,angle:Math.atan2(b.x-a.x,b.z-a.z),duration:Math.max(6,length/7)};
+ return {a,b,ys,d,angle:Math.atan2(b.x-a.x,b.z-a.z),duration:Math.max(6,length/(rail?5:a.k==='chair180'?3.5:7))};
 }
 export function timetable(r,t){
  const half=r.duration+8,phase=t%(half*2),q=phase%half;
@@ -124,10 +146,26 @@ function railway(r,root){
  }
  const cars=[];
  for(const side of [-1,1]){
+  const rail=r.a.k==='rack180';
+  if(rail){
+   for(const shift of [-.54,0,.54]){
+    const line=r.ys.map((_,i)=>location(r,i/(r.ys.length-1),side*1.21+shift).add(new T.Vector3(0,-.14,0)));
+    set.add(new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(line),line.length*2,shift?.045:.076,5,false),cable));
+   }
+   const sleepers=new T.Group();set.add(sleepers);
+   for(let i=0;i<r.d;i+=.84){
+    const p=location(r,i/r.d,side*1.21);
+    box(sleepers,wood,p.x,p.y-.186,p.z,1.65,.105,.22);
+    sleepers.children.at(-1).rotation.y=r.angle;
+   }
+   bake(sleepers);
+  }else{
   const points=r.ys.map((_,i)=>location(r,i/(r.ys.length-1),side*1.21).add(new T.Vector3(0,2.72,0)));
   set.add(new T.Mesh(new T.TubeGeometry(new T.CurvePath().copy(Object.assign(new T.CurvePath(),{curves:points.slice(1).map((p,i)=>new T.LineCurve3(points[i],p))})),points.length*2,.047,5,false),cable));
-  const car=cabin(side<0?red:'#22889b');set.add(car);car.rotation.y=r.angle;cars.push(car);
+  }
+  const car=cabin(side<0?red:'#22889b',r.a.k);set.add(car);car.rotation.y=r.angle;cars.push(car);
  }
+ if(r.a.k==='rack180')return cars;
  const poles=new T.Group();set.add(poles);
  for(let i=13;i<r.ys.length-5;i+=13){
   const p=location(r,i/(r.ys.length-1)),y=height(p.x,p.z);
@@ -160,7 +198,8 @@ export function station(j,p,t){
   const base=end?r.b:r.a;
   if(Math.hypot(p.x-base.x,p.z-base.z,p.y-base.y)>3.6)continue;
   const {wait,depart}=timetable(r,t);
-  return {r,end,depart,event:{text:wait?'Gondel anfordern · '+Math.ceil(wait)+' s':'Gondel einsteigen'}};
+  const name=r.a.k==='chair180'?'Sessellift':r.a.k==='rack180'?'Zahnradbahn':'Gondel';
+  return {r,end,depart,event:{text:wait?name+' anfordern · '+Math.ceil(wait)+' s':name+' einsteigen'}};
  }
 }
 export function ride(p,t){
@@ -171,9 +210,10 @@ export function ride(p,t){
   const {u}=timetable(r,t),side=(timetable(r,depart+.001).u>.5)!==!!end?1.21:-1.21;
   p.pos.copy(location(r,side>0?1-u:u,side));p.face=r.angle-Math.PI/2+end*Math.PI;
  }
+ if(r.a.k==='chair180'&&p.legL&&p.gondola15){p.legL.rotation.z=p.legR.rotation.z=1.25;p.armL.rotation.z=p.armR.rotation.z=1}
  p.vy=0;p.visY=p.pos.y;p.obj.position.copy(p.pos);p.obj.rotation.y=p.face;
 }
-function radius(k){return k==='lift'?2.5:['shelter','pavilion','pergola'].includes(k)?1.6:['light','marker','flag'].includes(k)?.36:1.1}
+function radius(k){return lineType(k)?2.5:['shelter','pavilion','pergola'].includes(k)?1.6:['light','marker','flag'].includes(k)?.36:1.1}
 function sites(j){return [...(j.alps||[]),...(j.base15?[j.base15]:[]),...(j.lifts||[]).flatMap(r=>[r.a,r.b])]}
 export function covered15(j,p){
  return sites(j).some(q=>['shelter','pavilion','lift'].includes(q.k)&&Math.hypot(q.x-p.x,q.z-p.z)<radius(q.k)&&p.y<q.y+2.7);
@@ -194,13 +234,14 @@ export function construct(state,w,p,k){
   if(!nearest||nearest.d>4)return 'Gehe näher an das Bauteil.';
   const q=nearest.o;
   if(q===base)delete j.base15;
-  else if(q.k==='lift')j.lifts=j.lifts.filter(r=>q!==r.a&&q!==r.b);
+  else if(lineType(q.k))j.lifts=j.lifts.filter(r=>q!==r.a&&q!==r.b);
   else j.alps.splice(j.alps.indexOf(q),1);
   j.rev15=(j.rev15||0)+1;
   return;
  }
  if(!Object.hasOwn(catalogue,k))return 'Unbekanntes Bauteil.';
- const lift=k==='lift',r=radius(k),d=lift?0:r+1.35;
+ if(lineType(k)&&base&&base.k!==k)return 'Zuerst die angefangene Strecke fertigstellen.';
+ const lift=lineType(k),r=radius(k),d=lift?0:r+1.35;
  const x=Math.round(p.pos.x+d*Math.cos(p.face)),z=Math.round(p.pos.z-d*Math.sin(p.face)),y=height(x,z);
  const q={k,x,z,y,angle:p.face-Math.PI/2};
  if((j.alps?.length||0)>=180&&!lift||lift&&(j.lifts?.length||0)>=12)return 'Baulimit erreicht.';
@@ -225,7 +266,7 @@ export function construct(state,w,p,k){
 export function alpineMenu(state,w,p,save,toast,dig){
  const dlg=document.createElement('dialog');dlg.id='alps15';
  const base=state.journey.base15;
- dlg.innerHTML='<header><strong>Bergbau & Ausflugsziele</strong><button type="button" aria-label="Schliessen">×</button></header><p>Gondelstation am Standort bauen. Dann 12–600 m weiter die zweite setzen. Mit E einsteigen. Andere Teile entstehen vor dir.</p><div></div>';
+ dlg.innerHTML='<header><strong>Bergbau & Ausflugsziele</strong><button type="button" aria-label="Schliessen">×</button></header><p>Station am Standort setzen. Dann 12–600 m weiter dieselbe Bahn erneut wählen. Mit E einsteigen. Andere Teile entstehen vor dir.</p><div></div>';
  document.body.append(dlg);dlg.onclose=()=>dlg.remove();
  dlg.querySelector('button').onclick=()=>dlg.close();
  dlg.onkeydown=e=>e.stopPropagation();
@@ -237,11 +278,11 @@ export function alpineMenu(state,w,p,save,toast,dig){
  button('Seitwärts graben','2 m in Blickrichtung · auch mit 4 × K',()=>{dlg.close();dig()});
  for(const [k,[name,cost]] of Object.entries(catalogue)){
   const text=Object.entries(cost).map(([id,n])=>n+' '+(ITEMS[id]?.name||id)).join(' · ');
-  const label=k==='lift'&&base?'Zweite Station · '+Math.round(Math.hypot(base.x-p.pos.x,base.z-p.pos.z))+' m':name;
+  const label=lineType(k)&&base?.k===k?'Zweite Station · '+Math.round(Math.hypot(base.x-p.pos.x,base.z-p.pos.z))+' m':name;
   const b=button(label,state.creative?'Kreativmodus':text,()=>{
    const error=construct(state,w,p,k);dlg.close();
    if(error)return toast(error,true);
-   save();toast(k==='lift'?(base?'Gondel fährt · mit E einsteigen':'Erste Station steht. Zweiten Standort wählen.') :name+' gebaut.');
+   save();toast(lineType(k)?(base?'Bahn fährt · mit E einsteigen':'Erste Station steht. Zweiten Standort wählen.') :name+' gebaut.');
   });
   if(!state.creative&&Object.entries(cost).some(([id,n])=>!(state.inv[id]>=n)))b.className='missing';
  }

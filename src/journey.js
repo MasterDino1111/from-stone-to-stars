@@ -285,6 +285,18 @@ export function expedition(scene,world,state){
        }
        active.userData.mud.children.forEach((m,i)=>m.visible=i<(p.grime60||0)*.26);
      }
+     if(!p.design)for(const o of active.children){
+       if(o.name==='axle180'){
+        const x=p.pos.x+o.position.x*Math.cos(p.face)+o.position.z*Math.sin(p.face);
+        const z=p.pos.z-o.position.x*Math.sin(p.face)+o.position.z*Math.cos(p.face);
+        const rise=T.MathUtils.clamp(world.ground(x,z)-p.pos.y,-.13,.13);
+        o.position.y=T.MathUtils.damp(o.position.y,o.userData.rest+rise,13,dt);
+        o.rotation.z-=dt*p.speed*15;
+       }
+       if(o.name==='steering180')o.rotation.z=p.steer60||0;
+       if(o.name==='pedal180')o.rotation.z=p.brake120?-.6:.12;
+       if(o.name==='bumper180')o.rotation.y=Math.min(.26,(state.journey.district?.soc?.fleet?.[p.garage?.id]?.wear||0)*.003);
+     }
      if(p.design)for(const wheel of active.children)if(wheel.name==='wheel')wheel.rotation.z-=dt*p.speed*p.factor*18;
    }else if(p.loan70){
      p.obj.position.y=p.pos.y+.12;

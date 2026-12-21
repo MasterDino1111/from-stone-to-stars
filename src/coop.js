@@ -96,6 +96,6 @@ export class Coop {
     if (ev === 'pos') { const q = this.touch(p.from, p.name); q.pos = p; return; }
     if (this.isHost && ev === 'act') { this.emit('act', p); return; }
     if (this.isGuest && ['ev', 'inv', 'sync', 'deny','market36'].includes(ev)) { this.emit(ev, p); return; }
-    if (['helm120','chat', 'ping', 'emote', 'race', 'rtc', 'treasure', 'trader', 'paint'].includes(ev)) { this.emit(ev, p); return; }
+    if (['rescue180','helm120','chat', 'ping', 'emote', 'race', 'rtc', 'treasure', 'trader', 'paint'].includes(ev)) { this.emit(ev, p); return; }
   }
 }

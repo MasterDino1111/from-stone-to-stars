@@ -411,7 +411,7 @@ export class World {
     }
     for(const n of this.depleted){
       if(n.removed||n.amount>0){this.depleted.delete(n);continue;}
-      n.regrow-=dt;
+      n.regrow-=dt*(this.green180||1);
       if(n.regrow<=0&&this.nodeBlocked(n)){this.removeNode(n);continue;}
       if(n.regrow<=0){this.depleted.delete(n);this.resourceVersion++;n.amount=n.max;
         if(n.type==='baum')this.setTreeAge(n,0);
@@ -419,8 +419,8 @@ export class World {
     }
     for (const b of this.buildings) {
       const d = b.def;
-      b.flooded = !d.water && d.kind !== 'belt' && b.y < (this.pools?.size?this.waterAt(b.x,b.z):this.floodLevel) - 0.02;
-      const halt = b.stop16 || b.labStop || b.paused || b.broken || b.flooded || (d.elec && !this.hasElec(b)), vb = this.boost.get(b.id), bdt = dt * (d.automatic ? this.boost16||1 : 1) * (this.civicBoost||1) * (vb ? vb + Math.min(3, happy) * 0.05 : 1) * (eng.get(b.id) || 1) * (b.type === 'feld' ? (b.soil??1)*(this.growth??1)*(this.buildings.some(c=>(c.type==='kanal'&&!c.broken&&Math.hypot(c.x-b.x,c.z-b.z)<=6)||(c.type==='bewaesserung'&&c.wet&&!c.broken&&Math.hypot(c.x-b.x,c.z-b.z)<=5))?2:(this.drought?.25:1)) : 1);
+      b.flooded = !d.water && (!!b.wave180|| d.kind !== 'belt' && b.y < (this.pools?.size?this.waterAt(b.x,b.z):this.floodLevel) - 0.02);
+      const halt = b.stop16 || b.labStop || b.paused || b.broken || b.flooded || (d.elec && !this.hasElec(b)), vb = this.boost.get(b.id), bdt = dt * (this.factor180||1) * (d.automatic ? this.boost16||1 : 1) * (this.civicBoost||1) * (vb ? vb + Math.min(3, happy) * 0.05 : 1) * (eng.get(b.id) || 1) * (b.type === 'feld' ? (b.soil??1)*(this.growth??1)*(this.buildings.some(c=>(c.type==='kanal'&&!c.broken&&Math.hypot(c.x-b.x,c.z-b.z)<=6)||(c.type==='bewaesserung'&&c.wet&&!c.broken&&Math.hypot(c.x-b.x,c.z-b.z)<=5))?2:(this.drought?.25:1)) : 1);
       if(d.special){industrialStep(this,b,dt,halt);continue;}
       if(d.reserve||d.dispatch||d.bot||d.kind==='service'){
         runLogistics(this,b,dt,halt);continue;
@@ -467,7 +467,7 @@ export class World {
     for (const b of this.buildings) {
       if (b.def.kind !== 'belt' || !b.item) continue;
       const d=b.def,dir=d.cross?(b.item.dir??b.rot):d.turn?(b.rot+1)%4:b.rot,[dx,dz]=DIRS[dir];
-      if(b.paused||b.labStop){b.stuck=true;continue;}
+      if(b.paused||b.labStop||b.broken||b.wave180){b.stuck=true;continue;}
       let speed = d.speed*(b.rate??1);
       if(this.conveyor60){
         const c=this.conveyor60;

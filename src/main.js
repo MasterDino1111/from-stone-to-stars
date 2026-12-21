@@ -1,3 +1,12 @@
+import {ships} from './vehicles180.js';
+import {panel180} from './panel180.js';
+import {regionalTick} from './region180.js';
+const radio180={channel:0};
+let menu180;
+function openRegion180(){
+ for(const k in keys)keys[k]=false;
+ panel180(state,world,coop,t=>navigator35.go(t),()=>{dirty=true;renderInv();v10.renderMoney();queueSave();sendInv(true)},radio180);
+}
 import {person as passenger170} from './villagers.js';
 import {boarding,swing,nature as localNature} from './nature170.js';
 import {patch170,tick170} from './life170.js';
@@ -469,6 +478,7 @@ const waterFloor=(x,z)=>surface42(x,z)+(frozen36(x,z)?.06:-.23);
 function blocked(x, z) {
   if (places?.kind==='moon'||places?.kind==='planet') return places.blocked(x,z);
   if(fly(player.vehicle)&&player.alt>3)return !inIsland(x,z);
+  if(ships.includes(player.vehicle))return surface42(x,z)<=height(x,z)||!inIsland(x,z);
   if(player.vehicle==='taucherboot')return surface42(x,z)-height(x,z)<.12||!inIsland(x,z);
   if(!places?.kind&&(driftWall(state.journey,x,z,player.pos.y)||obstacle15(state.journey,x,z)))return true;
   if (solid50(state.journey.world50,x,z,player.pos.y)||!inIsland(x,z)||solid(x,z)||galleryWall(world,x,z)||journey?.blocked(x,z)) return true;
@@ -487,6 +497,23 @@ function blocked(x, z) {
   return false;
 }
 function updatePlayer(dt) {
+  if(player.tow180){
+    const q=coop.peers.get(player.tow180)?.pos;
+    if(q?.vehicle==='tow180'&&['rover','camper180','laster','moto'].includes(player.vehicle)&&Number.isFinite(q.face+q.x+q.z)&&Math.hypot(q.x-player.pos.x,q.z-player.pos.z)<15){
+     const x=q.x-5*Math.cos(q.face),z=q.z+5*Math.sin(q.face);
+     if(!blocked(x,z)){
+      player.pos.set(x,world.ground(x,z),z);player.visY=player.pos.y;player.face=q.face;
+      player.obj.position.copy(player.pos);player.obj.rotation.y=q.face;player.vy=0;return;
+     }
+    }
+    player.tow180=null;toast('Abschleppseil gelöst.');
+  }
+  if(player.down180){
+    const v=coop.peers.get(player.carrier180)?.pos;
+    if(v&&!v.env&&!v.down180&&!v.vehicle&&Number.isFinite(v.x+v.y+v.z)&&Math.hypot(v.x-player.pos.x,v.z-player.pos.z)<5)player.pos.set(v.x,v.y+.8,v.z);
+    else player.carrier180=null;
+    player.speed=0;player.vy=0;player.obj.position.copy(player.pos);player.obj.rotation.z=1.45;player.visY=player.pos.y;return;
+  }
   if(player.vine170&&!places?.kind){swing(player,keys,dt,height);return}
   if(player.gondola15){
     if(places.kind)player.gondola15=null;
@@ -566,7 +593,7 @@ function updatePlayer(dt) {
   $('stamina').style.width = (stamina * 100) + '%'; $('staminaBox').classList.toggle('hidden', stamina > 0.99);
   if(player.vehicle==='bootshaus'&&surface42(player.pos.x,player.pos.z)<=height(player.pos.x,player.pos.z))journey.ride(player);
   const trampoline = !places?.kind && world.at(Math.floor(player.pos.x), Math.floor(player.pos.z))?.type === 'trampolin';
-  const ground = fly(player.vehicle)?Math.max(0,world.ground(player.pos.x,player.pos.z))+player.alt:player.vehicle==='taucherboot'?Math.max(world.ground(player.pos.x,player.pos.z),surface42(player.pos.x,player.pos.z)+player.alt-.22):player.vehicle==='bootshaus'?Math.max(world.ground(player.pos.x,player.pos.z),surface42(player.pos.x,player.pos.z))+.18:player.vehicle==='schiene'?world.ground(player.pos.x,player.pos.z)+.38:places?.kind ? Math.max(-.2,places.ground(player.pos.x, player.pos.z)) : Math.max(floor50(state.journey.world50,player.pos.x,player.pos.z,player.pos.y),houseAt() ? houseGround(houseAt(), player.pos.x, player.pos.z, player.pos.y) : world.surface(player.pos.x,player.pos.z,player.pos.y), trampoline ? world.at(Math.floor(player.pos.x), Math.floor(player.pos.z)).y + .4 : kit13?.float ? Math.max(surface42(player.pos.x,player.pos.z),height(player.pos.x,player.pos.z))+.13 : waterFloor(player.pos.x, player.pos.z));
+  const ground = fly(player.vehicle)?Math.max(0,world.ground(player.pos.x,player.pos.z))+player.alt:player.vehicle==='taucherboot'?Math.max(world.ground(player.pos.x,player.pos.z),surface42(player.pos.x,player.pos.z)+player.alt-.22):ships.includes(player.vehicle)?Math.max(height(player.pos.x,player.pos.z),surface42(player.pos.x,player.pos.z))+.06:player.vehicle==='bootshaus'?Math.max(world.ground(player.pos.x,player.pos.z),surface42(player.pos.x,player.pos.z))+.18:player.vehicle==='schiene'?world.ground(player.pos.x,player.pos.z)+.38:places?.kind ? Math.max(-.2,places.ground(player.pos.x, player.pos.z)) : Math.max(floor50(state.journey.world50,player.pos.x,player.pos.z,player.pos.y),houseAt() ? houseGround(houseAt(), player.pos.x, player.pos.z, player.pos.y) : world.surface(player.pos.x,player.pos.z,player.pos.y), trampoline ? world.at(Math.floor(player.pos.x), Math.floor(player.pos.z)).y + .4 : kit13?.float ? Math.max(surface42(player.pos.x,player.pos.z),height(player.pos.x,player.pos.z))+.13 : waterFloor(player.pos.x, player.pos.z));
   if (trampoline && player.pos.y <= ground + .12 && player.vy <= 0) { player.vy = keys.Space ? 13.2 : 8.4; player.onGround = false; player.jumped = true; if (keys.Space) ach.bump('bounce'); sound.step(player.pos.x, ground, player.pos.z, false); }
   if(kit13?.skiing&&player.onGround&&kit13.launch&&!keys.Space){player.vy=kit13.launch;player.onGround=false;player.jumped=true}
   if (!player.vehicle && !kit13?.float && keys.Space && player.onGround&&(!kit13?.skiing||!player.skiHeld)) { player.vy = kit13?.skiing?3.9+kit13.slopeVy:5.5; player.onGround = false; player.jumped = true; }
@@ -1275,13 +1302,26 @@ function findTarget() {
   else if(player.vine170)best={event:{text:'Liane loslassen'}};
   else if(!player.vehicle&&!places?.kind)for(const [id,peer] of coop.peers){
     const q=peer.pos;
-    if(q&&!q.env&&['schiene','bus162','cargo162','doppel162','rettung162','rover','laster','helikopter','flieger','raumgleiter','taucherboot','bootshaus'].includes(q.vehicle)&&Math.hypot(q.x-p.x,q.z-p.z,q.y-p.y)<2.6){best={rideWith:id,event:{text:'Mitfahren'}};break;}
+    if(q&&!q.env&&['liner180','camper180','segel180','schiene','bus162','cargo162','doppel162','rettung162','rover','laster','helikopter','flieger','raumgleiter','taucherboot','bootshaus'].includes(q.vehicle)&&Math.hypot(q.x-p.x,q.z-p.z,q.y-p.y)<2.6){best={rideWith:id,event:{text:'Mitfahren'}};break;}
   }
   if(!best&&!places?.kind&&!player.vehicle&&player.area!=='Heimat'){
     const site=nearestSite(p,state.journey,sky.time);
     if(site)best={site,event:{text:frontierLabel(site,state.journey)}};
   }
   if(!places.kind&&!player.vehicle&&!player.passenger)best=player.gondola15?{event:{text:sky.time<player.gondola15.depart?'Gondel · Warten abbrechen':'Gondelfahrt · Ausstieg am Ziel'}}:station(state.journey,p,sky.time)||best;
+  if(!mode&&!places.kind&&!player.vehicle&&!player.passenger)for(const [id,peer] of coop.peers){
+   const q=peer.pos;
+   if(q?.down180&&!q.env&&Math.hypot(p.x-q.x,p.z-q.z,p.y-q.y)<3){
+    best={rescue:id,event:{text:'Helfen · Umschalt + E zum Tragen'}};break;
+   }
+  }
+  if(player.down180)best={event:{text:'Notruf aktiv · '+Math.ceil(player.down180)+' s'}};
+  if(player.tow180)best={event:{text:'Seil lösen'}};
+  else if(['rover','camper180','laster','moto'].includes(player.vehicle))for(const [id,v] of coop.peers){
+   if(v.pos?.vehicle==='tow180'&&Math.hypot(p.x-v.pos.x,p.z-v.pos.z,p.y-v.pos.y)<7){
+    best={tow:id,event:{text:'Abschleppen lassen · Umschalt + E aussteigen'}};break;
+   }
+  }
   target = best;
   const el = $('prompt');
   if (!best || mode) { el.classList.add('hidden'); return; }
@@ -1333,6 +1373,10 @@ function findTarget() {
   el.classList.remove('hidden');
 }
 function interact(t = target) {
+  if(player.down180)return;
+  if(player.tow180){player.tow180=null;return}
+  if(t?.tow&&!keys.ShiftLeft&&!keys.ShiftRight){player.tow180=t.tow;return}
+  if(t?.rescue){coop.send('rescue180',{to:t.rescue,carry:!!(keys.ShiftLeft||keys.ShiftRight)});return}
   if(player.vine170){player.vine170=null;player.vy=1;return}
   if(player.gondola15){if(sky.time<player.gondola15.depart)player.gondola15=null;return}
   if(t?.r?.ys&&t?.depart!=null){
@@ -1376,7 +1420,7 @@ function interact(t = target) {
     if(special.def.vehicle){
       const serviceState=state.journey.life170?.cars?.[special.id];
       if(!state.creative&&serviceState&&(serviceState.fuel<=0||serviceState.wear>=100))return toast('Wartung nötig · Umschalt + U → Fuhrpark',true);
-      if(special.type!=='velo'&&!world.hasElec(special)&&!state.creative){
+      if(special.type!=='segel180'&&special.type!=='velo'&&!world.hasElec(special)&&!state.creative){
         if(pump162(state,world,special))act({a:'pump162',id:special.id});
         else if(!state.inv.treibstoff)return toast('Zum Start Strom am Stellplatz oder 1 Treibstoff bereitstellen',true);
         else act({a:'spend',k:'treibstoff',n:1});
@@ -1785,6 +1829,7 @@ addEventListener('keydown', e => {
   if (e.target?.tagName === 'INPUT' || e.target?.tagName==='SELECT') { if(e.code==='Escape'&&shown('luma'))toggleLuma(false); return; }
   if(e.code==='KeyM'&&e.shiftKey&&!e.repeat){e.preventDefault();openMine16();return}
   if(e.code==='KeyI'&&e.shiftKey&&!e.repeat&&running&&!mode&&!photo&&!document.querySelector('dialog[open]')){e.preventDefault();openAnimals();return}
+  if(e.code==='F2'&&e.shiftKey&&running&&!photo&&!mode&&!e.repeat){e.preventDefault();menu180();return}
   if(e.code==='KeyU'&&e.shiftKey&&running&&!photo&&!e.repeat){e.preventDefault();open170();return}
   if(e.code==='Space'&&running&&player?.passenger){if(!e.repeat)player.seated170=!player.seated170;return}
   if(e.code==='KeyF'&&running&&!photo&&player?.vehicle==='bagger170'){
@@ -2501,7 +2546,7 @@ function startRace(local) {
 }
 function extrasTick(dt, t) {
   boarding(scene,world,player,state,sky,!places?.kind,passenger170);
-  localNature(scene,world,player,sky,dt,height,freshwater,particles,!places?.kind,state.journey.life170?.trees);
+  localNature(scene,world,player,sky,dt,height,freshwater,particles,!places?.kind,state.journey.life170?.trees,state.journey.region180?.wave);
   if(sound.echo){
    const wet=places?.kind==='cave'||!!document.getElementById('desk162')?.querySelector('canvas');
    if(sound.wasWet!==wet){sound.wasWet=wet;sound.echo.gain.setTargetAtTime(wet?.25:0,sound.ctx.currentTime,.1)}
@@ -2722,6 +2767,8 @@ function updateAvatars(dt) {
     }
     if(a.ride&&q.vehicle&&fleet[q.vehicle])spin(a.ride,dt);
     if(q.vehicle)a.legL.rotation.z=a.legR.rotation.z=1.3;
+    if(a.obj&&q.down180)a.obj.rotation.z=1.43;else if(a.obj&&a.down180)a.obj.rotation.z=0;
+    a.down180=q.down180;
     if (q.speed > 0.2 && a.emote) emotes.stop(a);
     if (a.emote) a.obj.position.y += emotes.apply(a, dt, clock.elapsedTime);
     if (q.suit && a.suit !== q.suit) { a.suit = q.suit; tintSuit(a.obj, q.suit);trim(a,q.suit); a.cj = undefined; }
@@ -2743,7 +2790,7 @@ function netTick(dt) {
   const inMotion=!!kit13?.active||player.speed>.01||player.swing>0||!player.onGround||player.vehicle||player.slide;
   coop.cust = settings.custom?.on ? settings.custom : null;
   posT -= dt; if (!dedicated37&&(posT <= 0||inMotion&&posT>.125)) { posT=inMotion ? .125 : .6; netPos({ name: settings.name, x: +player.pos.x.toFixed(2), y: +player.pos.y.toFixed(2), z: +player.pos.z.toFixed(2),
-    gun153:player.gunIndex153,gear152:kit13?.packet||null,swim:!kit13?.float&&(!!v12?.diving||surface42(player.pos.x,player.pos.z)>player.pos.y-.35),safe:!!kit13?.float||state.creative||['friedlich','aus'].includes(settings.enemies),
+    down180:!!player.down180,gun153:player.gunIndex153,gear152:kit13?.packet||null,swim:!kit13?.float&&(!!v12?.diving||surface42(player.pos.x,player.pos.z)>player.pos.y-.35),safe:!!kit13?.float||state.creative||['friedlich','aus'].includes(settings.enemies),
     face: +player.face.toFixed(2), walk: +player.walk.toFixed(2), speed: +player.speed.toFixed(2), swing: +player.swing.toFixed(2), suit: suitHex(), vehicle:player.vehicle||null, garage:player.garage?.id, alt:player.alt||0, env: places?.kind || '' }); }
   if(coop.isHost&&coop.peers.size&&(herdNet.delay-=dt)<=0){
     herdNet.delay=.24;hostEv(packLife(animals,wildlife15,mobs,++herdNet.sent));
@@ -2789,7 +2836,13 @@ coop.on('ev', p => {
 coop.on('inv', applyInv);
 coop.on('sync', applySync);
 coop.on('deny', p => { if (p.to === coop.id) { toast(p.msg, p.bad); if (p.bad) sound.error(); } });
-coop.on('chat', p => chatLine(p.name, p.text));
+coop.on('rescue180',q=>{
+ const peer=coop.peers.get(q.from)?.pos;
+ if(!peer||peer.env||peer.vehicle||peer.down180||q.to!==coop.id||!player.down180||places.kind||!(Math.hypot(peer.x-player.pos.x,peer.y-player.pos.y,peer.z-player.pos.z)<3.5))return;
+ if(q.carry){player.carrier180=player.carrier180===q.from?null:q.from;return}
+ state.hp=.42;player.down180=0;player.obj.rotation.z=0;player.carrier180=null;toast('Gerettet!');
+});
+coop.on('chat', p => {if(!p.channel||radio180.channel===p.channel)chatLine(p.name,p.text)});
 coop.on('emote', p => { const a = avatars.get(p.from); if (a) emotes.play(a, p.id);
   if (p.id === 'highfive' && player.emote?.id === 'highfive' && a && a.obj.position.distanceTo(player.obj.position) < 3) highFive(a); });
 coop.on('rtc', p => voice.onSignal(p));
@@ -2904,9 +2957,18 @@ function initMenus() {
  for(const b of document.querySelectorAll('[data-section]'))b.onclick=()=>showSection(b.dataset.section);
   pack100=backpack100(state,ITEMS,ITEM_ICONS,book30,()=>{for(const k in keys)keys[k]=false;},()=>openDesk162(null),()=>open170());
   const ring=wheel100();quick100=()=>{for(const k in keys)keys[k]=false;ring();};
-  hub90(open50,pack100.show,openLaptop100,quick100);
+  menu180=hub90(open50,pack100.show,openLaptop100,quick100,{
+   state,world:()=>world,pos:()=>player.pos,known:unlocked,price,afford:canAfford,researchCost:c=>costFor(c,'research',jobOf(null)),
+   stop:()=>{for(const k in keys)keys[k]=false},
+   actions:{atlas:openAtlas100,region:openRegion180,discover:()=>open170(),mobile:()=>document.dispatchEvent(new Event('allTouch180'))},
+   go:t=>{navigator35.go(t);makePing(t.x,t.z,t.name,'#7cecd1');toast('Folge dem Pfeil. Am Ziel mit E sammeln.')},
+   step:()=>{const j=STEPS.findIndex((s,k)=>!state.goals.includes(k)),i=j<0?STEPS.length-1:j;return {i,n:STEPS.length,s:STEPS[i]}},
+   build:id=>{setMode(null);setMode('build',id)},
+   research:q=>{$('researchSearch').value=q;$('researchFilter').value='all';toggleLuma(true);$('cards').scrollTop=0}
+  });
   grab100(cv,camera,player,physics,()=>running&&!photo&&!mode&&!bp&&!places.kind&&!player.vehicle);
-  $('goal').onclick=()=> $('goal').classList.toggle('mini');
+  $('goal').onclick=()=>{if(!mode&&!document.querySelector('dialog[open]'))menu180();else $('goal').classList.toggle('mini')};
+  $('goal').title='Anleitung zum Ziel öffnen';
   $('researchSearch').oninput=renderLuma; $('researchFilter').onchange=renderLuma;
   renderGfx();
   $('setName').value = settings.name; $('setVol').value = Math.round(settings.vol * 100);
@@ -2971,7 +3033,7 @@ function initMenus() {
   if ($('btnFriends')) $('btnFriends').onclick = () => social?.open();
   $('chatIn').onkeydown = e => {
     e.stopPropagation();
-    if (e.key === 'Enter') { const t = e.target.value.trim(); if (t) { chatLine(settings.name, t); coop.send('chat', { name: settings.name, text: t.slice(0, 200) }); } e.target.value = ''; e.target.blur(); closeM('chat'); }
+    if (e.key === 'Enter') { const t = e.target.value.trim(); if (t) { chatLine(settings.name, t); coop.send('chat', { channel:radio180.channel,name: settings.name, text: t.slice(0, 200) }); } e.target.value = ''; e.target.blur(); closeM('chat'); }
     if (e.key === 'Escape') { e.target.blur(); closeM('chat'); }
   };
   const j = new URLSearchParams(location.search).get('join');
@@ -3033,7 +3095,9 @@ function frame(dt, time, draw = true) {
   if (running) {
     safe(() => {
     if(!dedicated37){
+      player.mud180=sky.rain>.52&&!sky.wx?.snow&&!world.street60?.cells.has(Math.floor(player.pos.x)+','+Math.floor(player.pos.z))&&!world.deckAt(player.pos.x,player.pos.z);
       player.eff40=drive40(scene,state,player,dt,time,sound,coop.isGuest,photo||places.kind);
+      if(player.vehicle==='segel180')player.eff40=.55+Math.min(1,wind.uStrength.value)*(.42+.35*Math.cos(player.face+wind.uTime.value*.026));
       if(!orbitalView)updatePlayer(dt);
     }journey?.update(player,places.kind,time,dt);if(!dedicated37&&!orbitalView)updateSurvival(dt); ruins?.update(time,state.ruinRecovered);
     });
@@ -3118,6 +3182,10 @@ function frame(dt, time, draw = true) {
         }
       }
       if(!coop.isGuest){
+        regionalTick(state,world,systemTick,(b,broken)=>{
+         hostEv({a:broken?'broken':'fixed',id:b.id});dirty=true;
+         toast(b.def.name+(broken?' beschädigt':' repariert')+' · LUMA → Meine Welt',broken);
+        });
         if(tick16(state,world,systemTick,sky.rain)){
          v10.renderMoney();dirty=true;queueSave();sendInv(true);
         }
@@ -3205,10 +3273,10 @@ function frame(dt, time, draw = true) {
     }
     while(count152<4)waterU.uFriends152.value[count152++].w=0;
     waterU.uHull.value.set(player.pos.x,player.pos.z,player.face,afloat?1:0);waterU.uFlood.value=world.floodLevel;
-    waterU.uWake.value.set(player.pos.x,player.pos.z,player.swimming||kit13?.float?player.speed:player.vehicle==='bootshaus'?player.speed:0);
+    waterU.uWake.value.set(player.pos.x,player.pos.z,player.swimming||kit13?.float?player.speed:(player.vehicle==='bootshaus'||ships.includes(player.vehicle))?player.speed:0);
     });
     safe(() => {
-    pfx.update(dt, time, { night: 1 - sky.day, particles });
+    pfx.update(dt, time, { night: 1 - sky.day, temp:sky.wx?.temp, particles });
     });
     safe(() => {
     extrasTick(dt, time);
@@ -3375,7 +3443,7 @@ async function boot() {
     earn: n => v10.earn(n), markDirty: () => { dirty = true; }, setCamOverride: f => { camOverride = f; },
     spendItem: (k, n) => { if (coop.isGuest) coop.send('act', { a: { a: 'spend', k, n } }); state.inv[k] = Math.max(0, state.inv[k] - n); renderInv(); dirty = true; } });
     $('btnBook').onclick = () => v22.book('hb'); $('btnMoon').onclick = () => v22.moon(); }).catch(reportErr);
-  import('./mobs.js').then(m => { TPL.wachturm ||= m.towerModel(); mobs = m.createMobs({guest:()=>coop.isGuest,bite:bite152,strike:(id,n)=>act({a:'strike152',mob:id,weapon:-1}),
+  import('./mobs.js').then(m => { TPL.wachturm ||= m.towerModel(); mobs = m.createMobs({rescue:()=>coop.active&&coop.peers.size>0&&!player.vehicle&&!player.passenger&&!player.vine170&&!places.kind,guest:()=>coop.isGuest,bite:bite152,strike:(id,n)=>act({a:'strike152',mob:id,weapon:-1}),
     nearest(pos){
      let p=player.pos,d=dedicated37?Infinity:p.distanceTo(pos);
      if(coop.isHost)for(const [peer,v] of coop.peers){

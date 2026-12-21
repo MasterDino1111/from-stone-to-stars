@@ -54,7 +54,9 @@ export function setupTouch({keys,cam,press,zoom,book}){
    slots.clear();area.replaceChildren();
  }
  function close(){restore();panel.close();}
- function show(page){
+ document.addEventListener('allTouch180',()=>show('menu',true));
+ function show(page,full=false){
+   if(page==='menu'&&!full&&get('all90')){close();get('all90').click();return;}
    if(page==='bag'){close();get('bag90').click();return;}
    restore();area.dataset.page=page;
    panel.querySelectorAll('[data-pageid]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.pageid===page));

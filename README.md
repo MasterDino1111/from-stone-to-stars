@@ -1,4 +1,12 @@
-# Vom Stein zu den Sternen · v17.0
+# Vom Stein zu den Sternen · v18.0
+
+## Schnellstart mit LUMA
+
+Öffne das LUMA-Menü über das aktuelle Ziel oder mit Umschalt + F2. Suche unter Bauen nach einem Gebäude. LUMA zeigt fehlendes Material und den nächsten Forschungsschritt. Auf dem Handy führt die Menütaste zur gleichen Übersicht.
+
+Unter „Meine Welt“ findest du die Versorgung, Abstimmungen, Handel und Funk. Im Koop kannst du in der Nähe eines verletzten Mitspielers mit E helfen oder ihn mit Umschalt + E tragen. Dafür bleiben 45 Sekunden.
+
+Sessellift und Zahnradbahn brauchen je zwei Stationen. Neue Handelssiedlungen und interstellare Lieferungen werden wirtschaftlich simuliert. Sie erzeugen keine begehbaren Städte oder neuen Sternsysteme.
 
 ## Lebendige Erde
 

@@ -31,3 +31,28 @@ body:not(.touch) #goal.mini h3{display:block;font-size:14px;margin:2px 0}
 body.quiet100:not(.building-mode)>:is(#inv,#hint,#goal,#money,#minimap,#clock,#v22city,#v22drought,#menuBtns,#vitals,#coop,#radio){display:none!important}
 #restore100{display:none}
 body.quiet100:not(.building-mode):not(.photo):not(.touch) #restore100{display:block;position:fixed;right:12px;bottom:14px;border-radius:50%;width:42px;height:42px;color:white;background:#102731aa;border:1px solid #8bded0}
+#hub90{width:min(690px,95vw);max-height:90dvh;background:#0c222b;color:#f4f9fa;padding:20px;box-sizing:border-box}
+#hub90[open]{display:flex;flex-direction:column}
+#hub90 main{overflow:auto;overscroll-behavior:contain;min-height:0;padding:2px}
+#hub90 small{color:#99e6cc;font:700 12px Nunito,sans-serif;letter-spacing:.08em}
+#hub90 input{box-sizing:border-box;font-size:16px;flex-shrink:0}
+#hub90 nav{display:flex;gap:5px;overflow:auto;flex-shrink:0;margin-bottom:12px}
+#hub90 nav button{flex:1;text-align:center;padding:9px 6px;font-size:14px}
+#hub90 nav [aria-pressed=true],#hub90 .primary{background:#a0f1cf;color:#0a312d;font-weight:800}
+#hub90 article{padding:17px;border:1px solid #539b90;border-radius:16px;background:linear-gradient(115deg,#163e46,#112b37);margin:4px 0 14px}
+#hub90 article h2{margin:6px 0}
+#hub90 p{margin:6px 0 12px;line-height:1.4;color:#d6e8ee}
+#hub90 progress{display:block;accent-color:#92ebcb;width:100%;height:8px;margin-bottom:12px}
+#hub90 article button{margin:4px 5px 2px 0}
+#hub90 section{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+#hub90 section button{font-weight:800;overflow-wrap:anywhere;padding:13px;min-height:50px}
+#hub90 span{display:block;font-size:13px;line-height:1.35;color:#bdd4dc;font-weight:500;margin-top:4px}
+#hub90 .missing{color:#ffc697;padding:4px 0}
+#hub90 .ok{color:#96e6cb;padding:4px 0}
+@media(max-width:580px),(max-height:480px){#hub90{padding:10px;max-height:94dvh}#hub90 nav button{font-size:12px;padding:8px 5px}#hub90 input{margin:5px 0;padding:8px}#hub90 nav{margin-bottom:4px}#hub90 section button{padding:9px}#hub90 header button{padding:7px 13px}}
+@media(max-width:580px){#hub90 section{grid-template-columns:repeat(2,minmax(0,1fr))}}
+#rain180{position:fixed;inset:0;pointer-events:none;z-index:2}
+#rain180 i{position:absolute;width:7px;height:10px;box-shadow:inset 1px 2px 2px #ffffff8c,1px 2px 1px #06243944;border-radius:52% 48% 50% 50%;animation:bead180 linear infinite}
+@keyframes bead180{0%,100%{opacity:0}20%,72%{opacity:.83}60%{transform:translateY(7px)}100%{transform:translateY(105px) scaleY(1.6)}}
+@media(prefers-reduced-motion:reduce){#rain180{display:none}}
+@media(max-width:620px){body #cab40{white-space:normal;width:min(310px,67vw);text-align:center}body #cab40 button{padding:6px}}

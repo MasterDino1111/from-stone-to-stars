@@ -1,3 +1,4 @@
+import {month180} from './region180.js';
 import {crater15,hazards,naturalHazard} from './storm15.js';
 import {ITEMS} from './data.js';
 import {inspect,cleanPlan} from './invent.js';
@@ -102,6 +103,7 @@ export function advanceMonth(s){
    const employer=firms.find(t=>t.fund>=1100);
    if(employer){employer.fund-=120;f.cash+=120;f.job=employer.name;}
  }
+ month180(s,c,people);
  c.unemployed=people.filter(f=>!f.job&&f.age<65).length;
  if(c.autoSpace&&c.tech>=36&&c.dividend>=60&&s.money>=60){
    s.money-=60;c.fund+=60;

@@ -1,6 +1,6 @@
 import * as T from 'three';
 const obj=new T.Object3D(),tint=new T.Color(),up=new T.Vector3(0,1,0);
-let pool,line,clock=0,next=0,last,prints=[],rapids=[];
+let drops,pool,line,clock=0,next=0,last,prints=[],rapids=[];
 export function swing(p,keys,dt,ground){
  const v=p.vine170;
  if(!v)return;
@@ -15,12 +15,22 @@ export function swing(p,keys,dt,ground){
  p.armL.rotation.z=p.armR.rotation.z=2.85-v.angle*.38;
  p.legL.rotation.z=p.legR.rotation.z=v.angle*.56;
 }
-export function nature(scene,w,p,sky,dt,ground,fresh,particles,enabled,trees){
+export function nature(scene,w,p,sky,dt,ground,fresh,particles,enabled,trees,wave){
  if(!pool){
   pool=new T.InstancedMesh(new T.IcosahedronGeometry(1),new T.MeshStandardMaterial({roughness:.68}),680);
   line=new T.Mesh(new T.CylinderGeometry(.023,.03,1,6),new T.MeshLambertMaterial({color:0x637534}));
   pool.count=0;pool.frustumCulled=false;scene.add(pool,line);
  }
+ if(!drops&&p.first70&&sky.rain>.15){
+  drops=document.createElement('div');drops.id='rain180';
+  for(let i=0;i<25;i++){
+   const bead=document.createElement('i');
+   bead.style.cssText='left:'+((i*59)%101)+'%;top:'+((i*41)%98)+'%;animation-delay:-'+(i%9*.4)+'s;animation-duration:'+(2+i%5)+'s';
+   drops.append(bead);
+  }
+  document.body.append(drops);
+ }
+ if(drops)drops.hidden=!(enabled&&p.first70&&sky.rain>.15&&!sky.wx?.snow&&!p.swimming&&!w.roofs?.has(Math.floor(p.pos.x)+','+Math.floor(p.pos.z)));
  pool.visible=enabled;line.visible=enabled&&!!p.vine170;
  if(!enabled){p.vine170=null;return}
  const v=p.vine170;
@@ -37,13 +47,18 @@ export function nature(scene,w,p,sky,dt,ground,fresh,particles,enabled,trees){
   pool.setMatrixAt(pool.count,obj.matrix);pool.setColorAt(pool.count++,tint.set(col));
  }
  const {x,y,z}=p.pos;
+ if(wave)for(let i=0;i<52;i++){
+  const a=i*2.4,u=wave.x+wave.radius*Math.cos(a),v=wave.z+wave.radius*Math.sin(a);
+  const h=ground(u,v);
+  if(h<=wave.y+1.8)piece(i%4?0x579ab0:0xb1dce6,u,h+.15,v,1.55,.5,1.63,a);
+ }
  if(!p.vehicle&&p.onGround&&p.speed>.3&&(!last||last.distanceTo(p.pos)>.58)&&Math.abs(y-ground(x,z))<.13&&y>0){
   const d=prints.length%2?.11:-.11,px=x+d*Math.sin(p.face),pz=z+d*Math.cos(p.face);
   prints.push({x:px,y:ground(px,pz)+.017,z:pz,face:p.face,t:clock});
   last=p.pos.clone();
  }
  prints=prints.filter(a=>clock-a.t<16).slice(-70);
- for(const a of prints)piece(sky.front?.snow?0xb4c3d3:sky.rain>.2?0x493827:0x767447,a.x,a.y,a.z,.145,.014,.063,a.face);
+ for(const a of prints)piece(sky.wx?.snow?0xb4c3d3:sky.rain>.2?0x493827:0x767447,a.x,a.y,a.z,.145,.014,.063,a.face);
  for(const n of w.nodesNear('baum',x,z,22)){
   const u=n.x+.5,j=n.z+.5,h=n.obj.position.y,r=n.obj.scale.y;
   if(r<.36||!n.obj.visible)continue;
@@ -58,6 +73,14 @@ export function nature(scene,w,p,sky,dt,ground,fresh,particles,enabled,trees){
   }
   }
   if(!n.tropical)continue;
+  if(sky.day<.35){
+   for(let j=0;j<3;j++){
+    const u=n.x-.26+j*.17,z=n.z+.1+j*.14,y=ground(u,z);
+    piece(0xabcabd,u,y+.11,z,.035,.13,.035);
+    piece(0x3ae9ca,u,y+.24,z,.122,.07,.12);
+   }
+   if(n.idx%3===1)particles.emit('glow',1,{x:u+Math.sin(clock+n.idx),y:h+1+.3*Math.cos(clock),z:j},()=>({vx:.15,vz:.11,vy:.12,g:0,life:1.1,size:.08,r:.6,gg:1,b:.3}));
+  }
   const px=u+1.26,pz=j+.8,py=ground(px,pz);
   for(let i=0;i<8;i++){
    const a=i*.785;
@@ -66,7 +89,7 @@ export function nature(scene,w,p,sky,dt,ground,fresh,particles,enabled,trees){
   if(n.idx%3===0)for(let i=0;i<4;i++)piece(0xe977c1,px+.09*Math.cos(i*1.57),py+.51,pz+.09*Math.sin(i*1.57),.1,.06,.065,i*1.57);
   else for(let i=0;i<5;i++)piece(0x859b32,px,py+.25+i*.47,pz,.087,.29,.087);
  }
- if(sky.rain>.32&&!sky.front?.snow)for(let i=0;i<24;i++){
+ if(sky.rain>.32&&!sky.wx?.snow)for(let i=0;i<24;i++){
   const px=Math.floor(x/24)*24+(i*7%29)-3,pz=Math.floor(z/24)*24+(i*11%31)-4,py=ground(px,pz);
   if(py>.1&&Math.abs(py-ground(px+.6,pz))<.03&&Math.abs(py-ground(px,pz+.4))<.03&&!w.at(px,pz))
    piece(0x699099,px,py+.014,pz,.74,.022,.44,i);

@@ -50,7 +50,7 @@ export function syncHomes(d){
  for(const b of d.sites)if(b.res!=null&&!b.families)b.families=[{...tenant(b.res),owner:true}];
 }
 export const cost=(b,k)=>[350,450,600,2400,1400,0,0,(b.damage||0)*30,1800*(1+(b.floors||0)),0,250,900][k];
-export const salePrice=(c,k)=>Math.max(1,Math.round(goods[k][1]*(c.prices[k]??1)));
+export const salePrice=(c,k)=>Math.max(1,Math.round(goods[k][1]*(c.prices[k]??1)*(1+(c.shortage180||0))));
 export function manageTown(s,w,a){
  const d=s.journey.district,c=city(d),b=d.sites.find(o=>o.id===a.id),i=a.i;
  syncHomes(d);
