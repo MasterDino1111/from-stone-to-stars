@@ -71,7 +71,7 @@ export function createMobs(ctx) {
     const nightNow = night(), cave = Math.hypot(x - 96, z) < 30;
     const opts = [];
     if (deep || cave) opts.push('krabbler', 'krabbler');
-    if (nightNow && !water) opts.push('wolf', 'wolf', 'fledermaus');
+    if (nightNow && !water && h<1800) opts.push('wolf', 'wolf', 'fledermaus');
     if (nightNow && (water || h < .6)) opts.push('schleim', 'schleim');
     if (nightNow && !water && (ctx.day?.() || 0) >= 3 && Math.random() < .12) opts.push('golem');
     if (!opts.length || (water && !opts.includes('schleim'))) return null;

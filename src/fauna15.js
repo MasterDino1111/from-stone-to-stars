@@ -30,7 +30,7 @@ export function fauna15(scene){
   mesh.setMatrixAt(mesh.count,obj.matrix);mesh.setColorAt(mesh.count++,color.set(c));
  }
  function start(x,y,z,yaw=0,size=1){
-  root.position.set(x,y,z);root.rotation.y=yaw;root.scale.setScalar(size);root.updateMatrix();
+  root.position.set(x,y,z);root.rotation.set(0,yaw,0);root.scale.setScalar(size);root.updateMatrix();
  }
  const sim=ecology((x,z)=>{
   const y=height(x,z),[lat,lon]=local(x,z);
@@ -72,7 +72,12 @@ export function fauna15(scene){
      targets.push({x,y,z,id:'w'+g.id+':'+ids[j].id,member:ids[j].id,g,name:a.name});
      if(!on||g.dist>92||mesh.count>2690)continue;
      start(x,y,z,g.angle,scale);
-     if(rest&&!fly){root.scale.y*=.62;root.updateMatrix()}
+     if(!fly&&!swim){
+      const breath=Math.sin(time*2.8+hash(g.id)*6);
+      root.scale.y*=(rest?.62:1)+.013*breath;
+      root.rotation.z=g.activity==="Frisst"?-.12-.06*breath:0;
+      root.updateMatrix();
+     }
      model(a,rest?0:fly||swim?time*(fly?4:6)+hash(g.id)*6:stride,part);
      const d=Math.hypot(x-p.x,y-p.y,z-p.z);
      if(!listed&&d<85){

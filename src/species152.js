@@ -230,7 +230,8 @@ export function biome(lat,lon,id,h){
  if(lat< -60)return 'tundra';
  if(lat>=67)return 'arc';
  if(lat>57)return 'taiga';
- if(lat< -33&&lon>165)return 'isles';
+ if(lat< -33&&(lon>165||lon< -175))return 'isles';
+ if(lat>32&&lon>=-10&&lon<35&&id>=9&&id<=17)return h>=1550?'alp':'eur';
  if(lat< -10&&lon>=112&&lon<156)return 'aus';
  if(lon< -30){
   if(lat<23)return lat< -24||lon< -70&&h>1700?'andes':'ama';

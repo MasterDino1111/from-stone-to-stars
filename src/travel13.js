@@ -201,7 +201,9 @@ export function gear(p,scene,height,allowed,toast,hasCamp,deploy,dive,diving,sur
    motion.air=T.MathUtils.damp(motion.air,p.onGround?0:1,10,dt);
    motion.land=wasAir&&p.onGround?1:motion.land*Math.exp(-dt*8);
    wasAir=!p.onGround;
-   if(mode!==4){motion.tilt=tiltS;motion.roll=0}
+   if(mode!==4){motion.tilt=tiltS;
+    if(mode!==1)motion.roll=0;
+    else if(p.onGround)motion.roll=T.MathUtils.damp(motion.roll,Math.atan2(height(x+dz,z-dx)-height(x-dz,z+dx),2*Math.cos(tiltS)),10,dt)}
    travelPose(rig,p,mode,motion);
   }
  };
@@ -238,9 +240,9 @@ export function travelRig(){
  let skiParent;const runners=[],poles=[];
  for(const s of [-1,1]){
   skiParent=new T.Group();kits[1].add(skiParent);runners.push(skiParent);
-  part(1,0,.03,.145*s,1.85,.055,.12,'#176088');
-  part(1,.99,.09,.145*s,.2,.055,.12,'#ff673a',.55);
-  part(1,.52,.063,.145*s,.34,.014,.12,'#f9b33d');
+  part(1,0,.03,0,1.85,.055,.12,'#176088');
+  part(1,.99,.09,0,.2,.055,.12,'#ff673a',.55);
+  part(1,.52,.063,0,.34,.014,.12,'#f9b33d');
   const pole=new T.Group();kits[1].add(pole);poles.push(pole);
   const runner=skiParent;skiParent=pole;
   part(1,0,-.53,0,.027,1.29,.027,'#344552');
@@ -250,7 +252,8 @@ export function travelRig(){
   part(2,.9,.127,.28*s,.21,.09,.08,'#f36242',.63);
   for(const x of [-.48,.4])part(2,x,.21,.28*s,.08,.33,.08,'#855731');
   part(3,-.07,.02,.15*s,.64,.042,.22,'#ff8547');
-  part(1,.14,.08,.145*s,.22,.09,.132,'#1b2c39');
+  part(1,0,.071,0,.33,.03,.155,'#1b2c39');
+  for(const end of [-1,1])part(1,end*.151,.113,0,.044,.065,.158,'#ed763f');
   part(2,0,.012,.28*s,1.76,.024,.064,'#b5c8ce');
   part(2,-.69,.45,.28*s,.09,.32,.075,'#865731',.25);
  }
@@ -284,23 +287,60 @@ export function travelPose(rig,p,mode,m){
   return;
  }
  const tuck=Math.min(1,.14+.54*v+.31*stop+.48*air+.58*land+.18*Math.abs(bank));
- p.obj.position.y=p.pos.y+.062-.137*tuck*tuck;
- p.body.rotation.set(.38*bank,-.21*bank,tilt*.55-.58*tuck+.07*push*stroke,'YXZ');
- group.rotation.set(0,p.face,tilt,'YXZ');
+ group.position.copy(p.pos);
+ group.rotation.set(roll,p.face,tilt,'YZX');
+ p.obj.position.copy(p.pos);p.obj.rotation.y=p.face;
+ if(p.hipHeight)p.body.position.y=p.hipHeight;
+ const frame=rig.frame??=new T.Quaternion();
+ frame.copy(p.obj.quaternion).invert().multiply(group.quaternion);
+ p.body.rotation.set(.38*bank,-.12*bank,-.58*tuck+.07*push*stroke,'YXZ');
+ p.body.quaternion.premultiply(frame);
+ const invBody=(rig.invBody??=new T.Quaternion()).copy(p.body.quaternion).invert().multiply(frame);
+ group.updateWorldMatrix(true,false);
+ const intoKit=(rig.intoKit??=new T.Matrix4()).copy(group.matrixWorld).invert();
+ const tmp=rig.tmp??=new T.Vector3();
+ const rot=rig.rot??=new T.Quaternion();
  for(let i=0;i<2;i++){
   const s=i?1:-1,swing=Math.sin(phase+s*.22)*push;
   const leg=i?p.legR:p.legL,arm=i?p.armR:p.armL;
-  const flex=.92*tuck+.16*s*bank;
-  leg.rotation.z=.58*tuck+.51*flex-.47*tilt+.07*s*bank;
-  arm.rotation.z=.32+.39*tuck+.74*swing-.19*s*bank;
-  arm.rotation.x=-s*(.22+.48*air+.23*stop+.16*Math.abs(bank));
-  p.joints?.[i](flex);p.joints?.[i+2](.4+.53*tuck+.16*swing);
-  runners[i].rotation.set(.31*bank,s*(.16*stop-.05*air),air*(.08+.055*s));
-  runners[i].position.set(.108*bank*s,.058*s*air,s*(.095*stop+.044*air));
-  const pole=poles[i];
-  pole.position.set(.24+.33*swing+.135*tuck,1.03-.19*tuck+.17*swing,s*(.44+.17*air+.11*stop));
+  const flex=.19+.72*tuck+.14*s*bank,elbow=.4+.53*tuck+.16*swing;
+  arm.rotation.set(-s*(.22+.48*air+.23*stop+.16*Math.abs(bank)),0,.32+.39*tuck+.74*swing-.19*s*bank);
+  p.joints?.[i](flex);p.joints?.[i+2](elbow);
+  const ski=runners[i],pole=poles[i];
+  ski.rotation.set(.18*bank,s*(.13*stop-.035*air),air*(.08+.055*s));
+  // Cancel the knee rotation at the sole, keeping the boot parallel to the binding.
+  const bend=contact(tmp,.05,-.9,0,-.43,-flex);
+  rot.setFromAxisAngle(axisZ,-bend);
+  leg.quaternion.copy(invBody).multiply(ski.quaternion).multiply(rot);
+  leg.updateWorldMatrix(true,false);
+  ski.position.copy(tmp).applyMatrix4(leg.matrixWorld).applyMatrix4(intoKit);
+  // Custom suit proportions can skew the sole. Align the ski normal with its actual plane.
+  const normal=rig.normal??=new T.Vector3(),up=rig.up??=new T.Vector3();
+  const mat=rig.mat??=new T.Matrix3();
+  mat.getNormalMatrix(leg.matrixWorld);
+  normal.set(-Math.sin(bend),Math.cos(bend),0).applyNormalMatrix(mat).transformDirection(intoKit);
+  up.set(0,1,0).applyQuaternion(ski.quaternion);
+  if(leg.parent)ski.quaternion.premultiply(rot.setFromUnitVectors(up,normal));
+  ski.position.sub(tmp.set(0,.086,0).applyQuaternion(ski.quaternion));
+  arm.updateWorldMatrix(true,false);
+  contact(pole.position,.083,-.547,.034*s,-.29,elbow);
+  pole.position.applyMatrix4(arm.matrixWorld).applyMatrix4(intoKit);
   pole.rotation.set(-s*(.12+.25*air),0,-.36-.64*tuck+.61*swing-.19*bank*s);
  }
+ // Centre the skier over the snow without moving the physical player or the camera.
+ tmp.copy(runners[0].position).add(runners[1].position).multiplyScalar(-.5);
+ tmp.y+=.015;
+ for(const o of [...runners,...poles])o.position.add(tmp);
+ p.obj.position.add(tmp.applyQuaternion(group.quaternion));
+}
+
+const axisZ=new T.Vector3(0,0,1);
+// Same linear interpolation between the two authored morph targets as joint() on the GPU.
+function contact(out,x,y,z,pivot,angle){
+ const a=Math.trunc(angle/.6)*.6,b=a+Math.sign(angle)*.6,t=Math.abs(angle-a)/.6;
+ const c=(1-t)*Math.cos(a)+t*Math.cos(b),s=(1-t)*Math.sin(a)+t*Math.sin(b);
+ out.set(c*x-s*(y-pivot),pivot+s*x+c*(y-pivot),z);
+ return Math.atan2(s,c);
 }
 export function peerTravel(scene,a,data,dt){
  if(!Array.isArray(data)||data.length!==10||!data.every(Number.isFinite)||![1,2,3,4].includes(data[0]))return;

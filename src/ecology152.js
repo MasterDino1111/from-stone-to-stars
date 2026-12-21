@@ -1,3 +1,4 @@
+import {suitable} from './habitat161.js';
 import {earth} from './geo13.js';
 import {chase,members} from './hunt152.js';
 import {catalog,byPlace,biome} from './species152.js';
@@ -40,7 +41,9 @@ export function step(groups,t,dt,canMove,events,players=[]){
   }
   const nocturnal=['owl','fox','lynx','badger','Fennek','hedgehog'].includes(a.shape);
   const night=t%600<135||t%600>485;
-  const resting=!water&&night!==nocturnal&&hash(g.id+Math.floor(t/42))<.85;
+  const resting=!water&&night!==nocturnal&&hash(g.id+Math.floor((t+hash(g.id)*11)/11))<.57;
+  const startled=!hunter&&!air&&!water&&players.find(p=>!p.env&&Math.abs(p.y-g.y)<6&&distance(g,p)<8+a.size*2);
+  if(startled){g.flee=t+2.2;g.away=heading(startled,g)}
   let aim=g.angle,speed=0;
   const dest=migrate(g,t),far=distance(g,dest);
   const person=chase(g,t,players);
@@ -51,6 +54,8 @@ export function step(groups,t,dt,canMove,events,players=[]){
    if(d<1.25+a.size*.59&&Math.abs(person.y-(water?g.depth:g.y))<2.35&&!(g.cool>t)){
     g.cool=t+2.4;person.hit?.(Math.min(.26,.07+a.size*.067),g);
    }
+  }else if(g.flee>t){
+   aim=g.away;speed=3.4+Math.min(2,a.size);g.activity='Flucht';
   }else if(threat){
    aim=heading(threat,g);speed=3.6;g.activity='Flucht';
    }else if(neighbour){
@@ -63,7 +68,8 @@ export function step(groups,t,dt,canMove,events,players=[]){
     if(!target.n)target.next=t+240;
     g.energy=1;events('Jagd',g,target);
    }
-  }else if(!hunter&&g.energy<.78&&g.forage>.15&&!air){
+  }else if(!hunter&&g.energy<.78&&g.forage>.15&&!air&&(t+hash(g.id)*9)%9<2.4){
+   aim+=Math.sin(t+g.id)*.35;speed=water?.62:.23;
    g.activity=water?'Nahrungssuche':'Frisst';g.energy+=dt*.023;g.forage-=dt*.015;
   }else if(far>13){
    aim=heading(g,dest);speed=air?4.5:1.2;g.activity='Wanderung';
@@ -94,7 +100,14 @@ export function step(groups,t,dt,canMove,events,players=[]){
   g.speed=speed;
   const x=g.x+speed*dt*Math.cos(g.angle),z=g.z-speed*dt*Math.sin(g.angle);
   if(speed&&canMove(a,x,z,g)){g.x=x;g.z=z;g.phase+=speed*dt*3.4}
-  else if(speed){g.angle+=1.5;g.speed=0}
+  else if(speed){
+   g.speed=0;
+   for(const delta of [1.2,-1.2,2.9]){
+    const u=g.x+Math.cos(g.angle+delta)*speed*dt,v=g.z-Math.sin(g.angle+delta)*speed*dt;
+    if(!canMove(a,u,v,g))continue;
+    g.x=u;g.z=v;g.angle+=delta;g.speed=speed;g.phase+=speed*dt*3.4;break;
+   }
+  }
  }
 }
 export function ecology(sample){
@@ -103,16 +116,22 @@ export function ecology(sample){
  function events(label,g,b){
   log.unshift({time:clock,label,name:g.a.name,prey:b?.a.name});log.length=Math.min(14,log.length);
  }
+ function validHome(a,g){
+  const s=sample(g.homeX,g.homeZ);
+  return suitable(a,s)&&(s.wet||s.y<0||biome(s.lat,s.lon,s.id,s.y)===a.place);
+ }
  function seed(i,j,t){
   const id=i*999983+j,r=hash(id),x=i*32+4+hash(id+2)*24,z=j*32+4+hash(id+3)*24;
   const site=sample(x,z),where=site.wet?'lake':site.y<.05?Math.abs(site.lat)<26&&r<.72?'reef':'ocean':biome(site.lat,site.lon,site.id,site.y);
-  const pool=byPlace[where];
+  const pool=byPlace[where].filter(a=>suitable(a,site));
+  if(!pool.length)return null;
   const a=pool[Math.floor(hash(id+87+site.lat*.03)*pool.length)];
   return createGroup(id,a,x,z,t);
  }
  function canMove(a,x,z,g){
-  if(airborne(a))return true;
   const s=sample(x,z);
+  if(!suitable(a,s))return false;
+  if(airborne(a))return true;
   if(a.place==='lake')return s.wet;
   if(aquatic(a))return s.y< -Math.max(.65,a.size*.65);
   return !s.wet&&s.y>.05&&Math.abs(s.y-sample(g.x,g.z).y)<1.3;
@@ -127,7 +146,9 @@ export function ecology(sample){
     const k=i+','+j;
     if(used.has(k))continue;
     used.add(k);
-    const base=groups.get(k)||seed(i,j,t),count=Math.min(4,base.a.count);
+    const base=groups.get(k)||seed(i,j,t);
+    if(!base)continue;
+    const count=Math.min(4,base.a.count);
     for(let slot=0;slot<count+(count>1?1:0);slot++){
      const key=slot?k+':'+slot:k;
      let g=groups.get(key);
@@ -160,7 +181,7 @@ export function ecology(sample){
   for(const a of catalog)if(data.seen?.[a.name])seen[a.name]=data.seen[a.name];
   for(const [k,g] of (data.groups||[]).slice(-160)){
    const a=catalog.find(a=>a.name===g.a);
-   if(a&&Number.isFinite(g.x+g.z+g.angle+g.phase+g.energy+g.n))groups.set(k,{...g,a,n:clamp(g.n,0,12)});
+   if(a&&Number.isFinite(g.x+g.z+g.angle+g.phase+g.energy+g.n)&&suitable(a,sample(g.x,g.z))&&validHome(a,g))groups.set(k,{...g,a,n:clamp(g.n,0,12)});
   }
   log.splice(0,log.length,...(data.log||[]).slice(0,14));
  }

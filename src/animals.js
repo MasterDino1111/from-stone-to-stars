@@ -1,3 +1,11 @@
+import {earth,local} from './geo13.js';
+import {zone} from './climate15.js';
+import {woodland} from './habitat161.js';
+function woods(x,z){
+ if(!earth.origin)return true;
+ const [lat,lon]=local(x,z);
+ return woodland({lat,lon,id:zone(x,z).id,y:height(x,z)});
+}
 import {freshwater} from './map14.js';
 import {fox} from './scenery36.js';
 import {detail} from './craft.js';
@@ -92,7 +100,7 @@ export function fish() {
   return g;
 }
 
-const free = (x, z) => !reserved(x,z) && inIsland(x, z) && !freshwater(x,z) && !isWater(x, z) && height(x, z) > 0.4 && riverDist(x, z) > 3.2;
+const free = (x, z) => woods(x,z) && !reserved(x,z) && inIsland(x, z) && !freshwater(x,z) && !isWater(x, z) && height(x, z) > 0.4 && riverDist(x, z) > 3.2;
 function randomLand(cx = 0, cz = 0, r = 70) { for (let i = 0; i < 100; i++) { const x = cx + (Math.random() * 2 - 1) * r, z = cz + (Math.random() * 2 - 1) * r; if (free(x, z)) return new THREE.Vector3(x, height(x, z), z); } return null; }
 const land = (cx, cz, r) => randomLand(cx, cz, r) || randomLand(cx, cz, r * 3) || null;
 // animals only live on land: an animal standing in water is moved to land nearby, or hidden until there is some
@@ -112,6 +120,7 @@ export function meadow16(i,flowers,used,valid){
 }
 export class Animals {
   constructor(scene, flowerSpots, particles, sound) {
+    this.woods=woods(1.5,5.5);
     this.scene = scene; this.particles = particles; this.sound = sound; this.flowerSpots = flowerSpots;
     this.flocks = [];
     for (let f = 0; f < 3; f++) {
@@ -125,11 +134,12 @@ export class Animals {
       if(!home){o.visible=false;this.butterflies.push({o,inactive:true});continue}
       o.position.copy(home);o.position.y+=.6;
       this.butterflies.push({ o, home: home.clone(), pos: home.clone().add(new THREE.Vector3(0, 0.6, 0)), vel: new THREE.Vector3(), ph: Math.random() * 6 }); }
-    this.rabbits = []; for (let i = 0; i < 16; i++) { const o = rabbit(); scene.add(o); const p = land(0, 0, 70) || new THREE.Vector3(); o.position.copy(p);
+    this.rabbits = []; for (let i = 0; i < 16; i++) { const o = rabbit(); scene.add(o); const p = this.woods&&land(0, 0, 70) || new THREE.Vector3(); o.position.copy(p);
       this.rabbits.push({ o, home: p.clone(), target: p.clone(), hop: 0, rest: Math.random() * 3, flee: false }); }
-    this.deer = []; for (let i = 0; i < 7; i++) { const o = deer(i % 3 === 0); scene.add(o); const p = land(-10, 10, 45) || new THREE.Vector3(); o.position.copy(p);
+    this.deer = []; for (let i = 0; i < 7; i++) { const o = deer(i % 3 === 0); scene.add(o); const p = this.woods&&land(-10, 10, 45) || new THREE.Vector3(); o.position.copy(p);
       if(i===2||i===5){o.scale.multiplyScalar(.65);o.position.copy(this.deer[i-1].o.position);o.position.x+=1;}
-      this.deer.push({ o, home:o.position.clone(),maturity:i===2||i===5?0:1,forage:0,parent:i===2||i===5?this.deer[i-1]:null, target: p.clone(), rest: Math.random() * 5, speed: 0, walk: 0, graze: 0, call: 10 + Math.random() * 30 }); }
+      this.deer.push({ o, home:o.position.clone(),maturity:i===2||i===5?0:1,forage:0,parent:i===2||i===5?this.deer[i-1]:null, target: p.clone(), rest: Math.random() * 1.8, speed: 0, walk: 0, graze: 0, call: 10 + Math.random() * 30 }); }
+    if(!this.woods)for(const a of [...this.rabbits,...this.deer])a.o.visible=false;
     this.fish = fish(); this.fish.visible = false; scene.add(this.fish); this.fishT = -1; this.nextFish = 5;
   }
 
@@ -148,6 +158,7 @@ export class Animals {
     return { pos: a.o.position.clone(), killed, deer };
   }
   revive(a, dt) {
+    if(this.woods===false)return false;
     if (a.o.visible) return true;
     a.respawn -= dt;
     if (a.respawn <= 0) { const p = land(this.near?.x || 0, this.near?.z || 0, 70); if (!p) { a.respawn = 15; return false; } a.o.position.copy(p); a.target.copy(p); if (a.home) a.home.copy(p); a.hp = undefined; a.o.visible = true; }
@@ -155,7 +166,7 @@ export class Animals {
   }
   ensureFox(){
     if(!this.predator){
-      const o=fox();this.scene.add(o);o.position.copy(this.rabbits[0].home);this.predator={o,rest:12};
+      const o=fox();this.scene.add(o);o.position.copy(this.rabbits[0].home);o.visible=this.woods;this.predator={o,rest:2};
     }
   }
   update(dt, t, player, env) {
@@ -165,7 +176,7 @@ export class Animals {
     for (const f of this.flocks) {
       f.ang += f.speed * dt; const c = f.center, cx = Math.cos(f.ang) * f.r, cz = Math.sin(f.ang * 1.3) * f.r;
       for (const b of f.birds) {
-        b.o.visible = day > 0.25 && rain < 0.6&&(this.shared16||Math.hypot(c.x+cx-player.x,c.z+cz-player.z)<55);
+        b.o.visible = height(c.x+cx,c.z+cz)<2200 && day > 0.25 && rain < 0.6&&(this.shared16||Math.hypot(c.x+cx-player.x,c.z+cz-player.z)<55);
         const x=c.x+cx+b.off.x*3+Math.sin(t*.7+b.ph)*2.5,z=c.z+cz+b.off.z*3+Math.cos(t*.6+b.ph)*2.5;
         const y=Math.max(0,height(x,z))+c.y+b.off.y+Math.sin(t+b.ph)*.8;
         const dir = new THREE.Vector3(x - b.o.position.x, y - b.o.position.y, z - b.o.position.z);
@@ -175,7 +186,7 @@ export class Animals {
       }
     }
     for (const g of this.gulls) {
-      g.ang += g.sp * dt; g.o.visible = day > 0.2 && rain < 0.8;
+      g.ang += g.sp * dt; g.o.visible = height(g.o.position.x,g.o.position.z)<250 && day > 0.2 && rain < 0.8;
       const x = Math.cos(g.ang) * g.r, z = Math.sin(g.ang) * g.r * 1.1, y = g.h + Math.sin(t * 0.4 + g.ph) * 1.5;
       g.o.position.set(x, y+Math.max(0,height(x,z)), z); g.o.rotation.y = -g.ang - Math.PI / 2; g.o.rotation.x = 0.25;
       const fl = Math.sin(t * 0.6 + g.ph) > 0.4 ? Math.sin(t * 7 + g.ph) * 0.6 : 0.12; g.o.userData.wings[0].rotation.x = fl; g.o.userData.wings[1].rotation.x = -fl;
@@ -183,7 +194,7 @@ export class Animals {
     // butterflies
     for (const b of this.butterflies) {
       if(b.inactive){b.o.visible=false;continue}
-      b.o.visible = day > 0.4 && rain < 0.3&&(b.pos.distanceToSquared(player)<28**2||this.shared16);
+      b.o.visible = b.home.y<2050 && day > 0.4 && rain < 0.3&&(b.pos.distanceToSquared(player)<28**2||this.shared16);
       const toHome = b.home.clone().add(new THREE.Vector3(0, 0.7, 0)).sub(b.pos);
       b.vel.add(new THREE.Vector3((Math.random() - 0.5) * 6, (Math.random() - 0.5) * 4, (Math.random() - 0.5) * 6).multiplyScalar(dt)).addScaledVector(toHome, dt * 0.5).multiplyScalar(0.97);
       b.vel.clampLength(0, 1.2); b.pos.addScaledVector(b.vel, dt); b.pos.y = Math.max(b.pos.y, height(b.pos.x, b.pos.z) + 0.25);
@@ -193,13 +204,19 @@ export class Animals {
     // fireflies at night near trees and the river
     if (day < 0.4 && rain < 0.5 && Math.random() < dt * 25) {
       const a = Math.random() * 6.28, r = 3 + Math.random() * 14, x = player.x + Math.cos(a) * r, z = player.z + Math.sin(a) * r;
-      if (inIsland(x, z)) this.particles.firefly(x, height(x, z) + 0.4 + Math.random() * 1.4, z);
+      if (inIsland(x, z)&&woods(x,z)) this.particles.firefly(x, height(x, z) + 0.4 + Math.random() * 1.4, z);
     }
     this.ensureFox();
     const f=this.predator,q=f.o.position;
     f.o.visible=free(q.x,q.z);
     if(!f.o.visible&&this.rabbits.some(a=>a.o.visible))q.copy(this.rabbits.find(a=>a.o.visible).o.position);
     f.rest-=dt;
+    if(f.rest>0&&f.o.visible){
+      f.angle??=0;f.angle+=dt*(.38+.4*Math.sin(t));
+      const x=q.x+dt*.65*Math.cos(f.angle),z=q.z-dt*.65*Math.sin(f.angle);
+      if(free(x,z)){q.set(x,height(x,z)+.025*Math.abs(Math.sin(t*6)),z);f.o.rotation.y=f.angle}
+      else f.angle+=1.7;
+    }
     if(f.rest<=0&&!f.o.userData.down152){
       const prey=this.rabbits.filter(r=>r.o.visible).sort((a,b)=>q.distanceToSquared(a.o.position)-q.distanceToSquared(b.o.position))[0];
       if(prey){
@@ -230,7 +247,7 @@ export class Animals {
       if(r.young90){r.young90=Math.max(0,r.young90-dt);r.o.scale.setScalar(1-.52*r.young90/120);}
       const close=r.o.position.distanceToSquared(player)<36**2;
       r.o.children.forEach(o=>o.visible=close);
-      if(!close)continue;
+      if(!close&&!this.shared16)continue;
       const o = r.o, threat=f.rest<=0&&q.distanceToSquared(o.position)<14?q:player,d = Math.hypot(threat.x - o.position.x, threat.z - o.position.z);
       if (d < 4 && !r.flee) { r.flee = true; const away = new THREE.Vector3(o.position.x - threat.x, 0, o.position.z - threat.z).normalize().multiplyScalar(7);
         const tgt = o.position.clone().add(away); if (free(tgt.x, tgt.z)) r.target.copy(tgt); else r.target.copy(land(r.home.x, r.home.z, 8) || o.position); r.rest = 0; }
@@ -238,7 +255,7 @@ export class Animals {
       const dx = r.target.x - o.position.x, dz = r.target.z - o.position.z, dist = Math.hypot(dx, dz);
       if (dist < 0.3) { r.flee = false; r.rest = 1 + Math.random() * 4; r.target.copy(land(r.home.x, r.home.z, 6) || o.position); o.position.y = height(o.position.x, o.position.z); continue; }
       const sp = r.flee ? 4.5 : 1.6; r.hop += dt * (r.flee ? 7 : 4);
-      { const nx = o.position.x + dx / dist * sp * dt, nz = o.position.z + dz / dist * sp * dt; if (dry(nx, nz)) { o.position.x = nx; o.position.z = nz; } else { r.target.copy(land(r.home.x, r.home.z, 8) || o.position); r.flee = false; } }
+      { const nx = o.position.x + dx / dist * sp * dt, nz = o.position.z + dz / dist * sp * dt; if (dry(nx, nz)&&woods(nx,nz)) { o.position.x = nx; o.position.z = nz; } else { r.target.copy(land(r.home.x, r.home.z, 8) || o.position); r.flee = false; } }
       o.position.y = height(o.position.x, o.position.z) + Math.abs(Math.sin(r.hop * Math.PI)) * (r.flee ? 0.35 : 0.2);
       o.rotation.y = Math.atan2(-dz, dx); o.userData.body.rotation.z = Math.cos(r.hop * Math.PI) * 0.25;
     }
@@ -263,7 +280,7 @@ export class Animals {
       }
       const close=k.o.position.distanceToSquared(player)<50**2;
       k.o.children.forEach(o=>o.visible=close);
-      if(!close)continue;
+      if(!close&&!this.shared16)continue;
       const o = k.o, d = Math.hypot(player.x - o.position.x, player.z - o.position.z);
       k.call -= dt; if (k.call < 0) { k.call = 25 + Math.random() * 40; this.sound?.deer(o.position.x, o.position.y, o.position.z); }
       if (d < 8 && k.speed < 3) { const away = new THREE.Vector3(o.position.x - player.x, 0, o.position.z - player.z).normalize().multiplyScalar(16);
@@ -273,7 +290,7 @@ export class Animals {
       }
       const dx = k.target.x - o.position.x, dz = k.target.z - o.position.z, dist = Math.hypot(dx, dz);
       if (k.rest > 0 || dist < 0.5) {
-        if (dist < 0.5 && k.rest <= 0) { k.rest = 4 + Math.random() * 8; k.speed = 0; }
+        if (dist < 0.5 && k.rest <= 0) { k.rest = 1 + Math.random() * 2.5; k.speed = 0; }
         // Resting on a depleted grazing patch no longer counts as feeding.
         const id=Math.floor(o.position.x/10)+','+Math.floor(o.position.z/10);
         const meadows=this.meadows120??=new Map(),patch=meadows.get(id)||{food:30,last:t};
@@ -292,7 +309,7 @@ export class Animals {
         k.graze = Math.min(1, k.graze + dt); k.walk *= 0.9;
       } else {
         k.graze = Math.max(0, k.graze - dt * 2); const sp = k.speed;
-        { const nx = o.position.x + dx / dist * sp * dt, nz = o.position.z + dz / dist * sp * dt; if (dry(nx, nz)) { o.position.x = nx; o.position.z = nz; } else { k.target.copy(land(k.home.x, k.home.z, 14) || o.position); k.speed = Math.min(k.speed, 1.5); } } k.walk += dt * sp * 2.6;
+        { const nx = o.position.x + dx / dist * sp * dt, nz = o.position.z + dz / dist * sp * dt; if (dry(nx, nz)&&woods(nx,nz)) { o.position.x = nx; o.position.z = nz; } else { k.target.copy(land(k.home.x, k.home.z, 14) || o.position); k.speed = Math.min(k.speed, 1.5); } } k.walk += dt * sp * 2.6;
         let tr = Math.atan2(-dz, dx) - o.rotation.y; tr = Math.atan2(Math.sin(tr), Math.cos(tr)); o.rotation.y += tr * Math.min(1, dt * 5);
       }
       o.position.y = height(o.position.x, o.position.z) + (k.speed > 3 ? Math.abs(Math.sin(k.walk)) * 0.15 : 0);

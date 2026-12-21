@@ -1,4 +1,4 @@
-# Vom Stein zu den Sternen · v16.0
+# Vom Stein zu den Sternen · v16.0.1
 
 ## Schnee und Bergbau
 

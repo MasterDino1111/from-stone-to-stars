@@ -605,8 +605,9 @@ function updatePlayer(dt) {
     // idle: now and then check the wrist display
     if (!wet && player.idle > 8 && (player.idle % 12) < 2) { player.armL.rotation.z = 1.3; player.armL.rotation.x = 0.9; }
   }
+  player.legL.rotation.x=player.legL.rotation.y=player.legR.rotation.x=player.legR.rotation.y=0;
   moreAnims(dt, moving, grounded, deep);
-  kit13?.pose(dt);
+  if(!kit13?.skiing)kit13?.pose(dt);
   player.gunIndex153=!player.vehicle&&!kit13?.active&&!player.emote&&!player.swimming&&available(state,equipped13)&&weapons[equipped13]?.pulse?equipped13:0;
   holdPulse(player,player.gunIndex153);
   if(player.rest50){
@@ -644,6 +645,7 @@ function updatePlayer(dt) {
     };
     foot(player.legL,1);foot(player.legR,-1);
   }else if(player.legL)player.legL.scale.y=player.legR.scale.y=1;
+  if(kit13?.skiing)kit13.pose(dt);
   const stepIdx = Math.floor(player.walk / Math.PI);
   if (moving && grounded && !kit13?.active && !deep && stepIdx !== player.lastStep) {
     if(!coop.isGuest&&state.journey.world50?.six){const c=civ(state);c.dirt=Math.min(1,(c.dirt||0)+(sky.rain>.2?.015:.002));} player.lastStep = stepIdx; sound.step(player.pos.x, player.pos.y, player.pos.z, wet);
@@ -2615,7 +2617,10 @@ function updateAvatars(dt) {
   for (const [id, p] of coop.peers) {
     if (!p.pos) continue; const a = avatarFor(id, p.name), q = p.pos;
     a.obj.visible=(q.env||'')===(places?.kind||'')&&Math.hypot(q.x-player.pos.x,q.z-player.pos.z)<100;
-    if(a.travel)a.travel.group.visible=false;
+    if(a.travel){
+      a.travel.group.visible=false;
+      a.legL.rotation.set(0,0,0);a.legR.rotation.set(0,0,0);
+    }
     if(!a.obj.visible)continue;
     if (a.name !== p.name) { a.obj.remove(a.tag); a.tag = nameTag(p.name); a.obj.add(a.tag); a.name = p.name; }
     const t = (a.target??=new THREE.Vector3()).set(q.x, q.y, q.z); if (a.pos.distanceTo(t) > 6) a.pos.copy(t); else a.pos.lerp(t, (-Math.expm1(-dt * 10)));
