@@ -22,7 +22,7 @@ export function studio19({model,name,base,state,save,classic,back}){
  <nav id="modes19"><button>Position</button><button>Grösse</button><button>Drehen</button></nav><div id="fields19"></div>
  <nav><button id="dup19">Kopieren</button><button id="mirror19">Spiegeln</button><button id="del19">Entfernen</button></nav>
  <div class="line19"><select id="shape19"></select><button id="add19">+ Hinzufügen</button></div>
- <p>Position in cm ab Original, Grösse in % und Winkel in Grad. Werte gelten im jeweiligen Bauteilrahmen. Optische Änderungen lassen Antrieb und Fahrphysik unverändert.</p></aside></section>
+ <p id="bill19"></p><p>Position in cm ab Original, Grösse in % und Winkel in Grad. Werte gelten im jeweiligen Bauteilrahmen. Optische Änderungen lassen Antrieb und Fahrphysik unverändert.</p></aside></section>
  <footer><button id="old19">Grundbau ändern</button><span></span><button id="apply19">Montieren ✓</button></footer>`;
  const $=s=>modal.querySelector(s);
  $('strong').textContent=name;
@@ -30,7 +30,9 @@ export function studio19({model,name,base,state,save,classic,back}){
  const original=meshes(model),n=original.length,existing=decode(base,n)||[];
  const seed=Array.from({length:n},(_,i)=>blank(i));
  for(const r of existing)if(r[12]===1)seed.push(r);else seed[r[0]]=r;
- let data=seed,index=Math.max(0,seed.findIndex(r=>r[12]!==2)),mode=0,solo=false,shown,parts;
+ const initial=JSON.stringify(seed);
+ const discard=()=>JSON.stringify(data)===initial||confirm('Ungespeicherte Änderungen verwerfen? Mit Abbrechen bleibst du in der Werkstatt.');
+ let data=JSON.parse(initial),index=Math.max(0,seed.findIndex(r=>r[12]!==2)),mode=0,solo=false,shown,parts;
  const undo=[],redo=[],snapshot=()=>JSON.stringify([data,index]);
  function mark(){undo.push(snapshot());if(undo.length>60)undo.shift();redo.length=0}
  function step(from,to){if(!from.length)return;to.push(snapshot());[data,index]=JSON.parse(from.pop());draw()}
@@ -83,9 +85,12 @@ export function studio19({model,name,base,state,save,classic,back}){
  };
  const current=()=>data[index];
  function status(){
-  const added=Math.max(0,data.length-seed.length),missing=!state.creative&&added>(state.inv.leichtbau||0);
+  const added=Math.max(0,data.length-seed.length),stock=state.inv?.leichtbau||0;
+  const missing=!state.creative&&added>stock;
+  $('#bill19').textContent=(data.length-n)+' / 100 Zusatzteile'+(state.creative?' · Kreativmodus':' · '+ITEMS.leichtbau.name+' · Bedarf '+added+' · Vorrat '+stock+' · Entfernte Teile werden nicht erstattet.');
+  $('footer span').style.color=missing?'#ffb5ad':'';
   const empty=data.every(r=>r[12]===2);
-  $('footer span').textContent=empty?'Mindestens ein Teil behalten':state.creative?'Kreativmodus':added?added+' × '+ITEMS.leichtbau.name+(missing?' fehlt':''):'Keine Kosten';
+  $('footer span').textContent=empty?'Mindestens ein Teil behalten':state.creative?'Kreativmodus':missing?(added-stock)+' × '+ITEMS.leichtbau.name+' fehlt':added?added+' × '+ITEMS.leichtbau.name:'Keine Kosten';
   $('#apply19').disabled=missing||empty;
   $('#undo19').disabled=!undo.length;$('#redo19').disabled=!redo.length;
   for(const id of ['dup','mirror','add'])$('#'+id+'19').disabled=data.length>=n+100;
@@ -147,9 +152,11 @@ export function studio19({model,name,base,state,save,classic,back}){
   const rows=data.filter((r,i)=>i>=n||JSON.stringify(r)!==JSON.stringify(blank(i)));
   save(rows.length?JSON.stringify(rows):'');modal.close();
  });
- button('close',()=>modal.close());button('back',()=>{modal.close();back()});
+ button('close',()=>{if(discard())modal.close()});
+ button('back',()=>{if(discard()){modal.close();back()}});
+ modal.oncancel=e=>{if(!discard())e.preventDefault()};
  $('#old19').hidden=!classic;
- button('old',()=>{if(!base||confirm('Ein neuer Grundbau ersetzt bei der Montage die Detailänderungen. Weiter?')){modal.close();classic()}});
+ button('old',()=>{if(discard()&&(!base||confirm('Ein neuer Grundbau ersetzt bei der Montage die Detailänderungen. Weiter?'))){modal.close();classic()}});
  modal.onkeydown=e=>e.stopPropagation();
  modal.onclose=()=>{observer.disconnect();controls.dispose();release();outline.geometry.dispose();outline.material.dispose();renderer.dispose();renderer.forceContextLoss();modal.remove()};
  draw();frame();

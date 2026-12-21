@@ -1,5 +1,7 @@
 # Changelog
 
+- v19.1 – Fahrzeugwerkstatt mit Kostenübersicht, Materialprüfung und Rückfrage vor dem Verwerfen von Änderungen.
+
 - v19.0 – Fahrzeugwerkstatt mit interaktiver Teileauswahl für 26 Fahrzeugtypen, Anhänger, drei Bergbahnen und vier Reiseausrüstungen. Unterstützt bestehende Eigenbauten, fünf Zusatzformen, Farben, Oberflächen, Kopien und Rückgängig.
 
 - v18.0 – LUMA-Menü mit Suche und Bauhilfe, Versorgung und Wahlen, Frachtaufträge, Funk und Koop-Rettung, Segelboot, Kreuzfahrtschiff, Wohnmobil, Abschleppwagen, Sessellift und Zahnradbahn.
