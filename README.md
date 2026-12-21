@@ -1,4 +1,12 @@
-# Vom Stein zu den Sternen · v18.0
+# Vom Stein zu den Sternen · v19.0
+
+## Fahrzeugwerkstatt
+
+Drücke F3 oder wähle im LUMA-Menü unter „Unterwegs“ die Fahrzeugwerkstatt. Fahrzeuge stehen bis 4 m Entfernung zur Auswahl, rund um einen Hangar bis 16 m. Gehe für eine Bergbahn an eine ihrer Stationen. Ski, Schlitten, Schneeschuhe und Paddelboot sind überall im Freien verfügbar. Die Reiseausrüstung hat jeweils ein gemeinsames Design pro Welt.
+
+Tippe ein Teil in der 3D-Ansicht an oder wähle es in der Liste. „Einzeln“ zeigt auch verdeckte Bauteile. Position, Skalierung und Winkel gelten im lokalen Koordinatensystem des Teils. „Montieren“ speichert den Entwurf. Bis zu 100 zusätzliche Formen und Kopien sind möglich. Ausserhalb des Kreativmodus kostet jedes zusätzliche Teil eine Einheit Leichtbau. Entfernte Teile werden nicht erstattet.
+
+Der Detail-Editor verändert das Aussehen. Für den technischen Grundbau gibt es weiterhin den Raster- und den freien Fahrzeugbau. Wird ein neuer Grundbau montiert, entfallen die bisherigen optischen Anpassungen.
 
 ## Schnellstart mit LUMA
 

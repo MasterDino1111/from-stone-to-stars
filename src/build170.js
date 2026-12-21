@@ -62,11 +62,11 @@ export function animateHeavy(g,p,v,dt){
  if(!heavy.includes(p.vehicle))return;
  const lift=g.userData.lift170=((g.userData.lift170||0)*Math.exp(-4*dt)+(v?.cargo?1:0)*(1-Math.exp(-4*dt)));
  for(const side of [-1,1]){
-  const fork=g.getObjectByName('fork'+side);if(fork)fork.position.y=.2+lift;
+  const fork=g.getObjectByName('fork'+side);if(fork)fork.position.y=(fork.userData.home19?.[0]??.2)+lift;
  }
  const hook=g.getObjectByName('hook'),rope=g.getObjectByName('rope');
- if(hook&&rope){hook.position.y=1.54+lift;rope.position.y=3+lift*.5;rope.scale.y=1-lift/2.82}
+ if(hook&&rope){hook.position.y=(hook.userData.home19?.[0]??1.54)+lift;rope.position.y=(rope.userData.home19?.[0]??3)+lift*.5;rope.scale.y=(rope.userData.home19?.[1]??1)*(1-lift/2.82)}
  const bucket=g.getObjectByName('bucket');
  p.scoop=Math.max((p.scoop||0)-dt,0);
- if(bucket)bucket.rotation.z=-.21+Math.sin(p.scoop*Math.PI)*1.4;
+ if(bucket)bucket.rotation.z=(bucket.userData.home19?.[4]??-.21)+Math.sin(p.scoop*Math.PI)*1.4;
 }

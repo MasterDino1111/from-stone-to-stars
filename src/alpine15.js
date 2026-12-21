@@ -84,14 +84,15 @@ function model(k){
  }
  return bake(g);
 }
-function cabin(color,kind){
+export function liftModel19(kind,color=red){return cabin(color,kind,true)}
+function cabin(color,kind,raw=false){
  const g=new T.Group();
  if(kind==='chair180'){
   box(g,color,0,.49,0,1.48,.13,.62);box(g,metal,0,.77,-.29,1.48,.59,.1);
   for(const s of [-1,1])box(g,metal,.72*s,1.56,0,.07,2.17,.07);
   box(g,metal,0,2.66,0,1.55,.13,.12);box(g,metal,0,.93,.39,1.47,.07,.09);
   box(g,metal,0,.73,.19,.055,.42,.055);
-  return bake(g);
+  return raw?g:bake(g);
  }
  if(kind==='rack180'){
   box(g,metal,0,-.11,0,1.78,.21,2.64);
@@ -106,7 +107,7 @@ function cabin(color,kind){
   box(g,light,0,.65,a*.86,1.7,.07,.13);
   for(const b of [-1,1])box(g,metal,a*.83,1.43,b*.79,.1,1.52,.1);
  }
- return bake(g);
+ return raw?g:bake(g);
 }
 // Twin cabins stay on opposite tracks. The profile is fixed at construction.
 export function route(a,b,ground=height){
@@ -139,7 +140,9 @@ export function location(r,f,side=0){
  const {a,b,ys,angle}=r,v=f*(ys.length-1),i=Math.floor(v);
  return new T.Vector3(a.x+(b.x-a.x)*f+side*Math.cos(angle),ys[i]+((ys[i+1]??ys[i])-ys[i])*(v-i),a.z+(b.z-a.z)*f-side*Math.sin(angle));
 }
-function railway(r,root){
+import {dress} from './parts19.js';
+export const liftKey19=r=>'lift:'+r.a.k+':'+r.a.x+':'+r.a.z;
+function railway(r,root,code){
  const set=new T.Group();root.add(set);
  for(const p of [r.a,r.b]){
   const g=model('lift');g.position.copy(p);g.rotation.y=r.angle;set.add(g);
@@ -163,7 +166,7 @@ function railway(r,root){
   const points=r.ys.map((_,i)=>location(r,i/(r.ys.length-1),side*1.21).add(new T.Vector3(0,2.72,0)));
   set.add(new T.Mesh(new T.TubeGeometry(new T.CurvePath().copy(Object.assign(new T.CurvePath(),{curves:points.slice(1).map((p,i)=>new T.LineCurve3(points[i],p))})),points.length*2,.047,5,false),cable));
   }
-  const car=cabin(side<0?red:'#22889b',r.a.k);set.add(car);car.rotation.y=r.angle;cars.push(car);
+  const car=dress(cabin(side<0?red:'#22889b',r.a.k,!!code),code);set.add(car);car.rotation.y=r.angle;cars.push(car);
  }
  if(r.a.k==='rack180')return cars;
  const poles=new T.Group();set.add(poles);
@@ -186,7 +189,7 @@ export function drawAlps(w,j,t){
   for(const p of j.base15?[...nodes,j.base15]:nodes){
    const g=model(p.k);g.position.copy(p);g.rotation.y=p.angle;root.add(g);
   }
-  w.cars=routes.map(r=>railway(r,root));
+  w.cars=routes.map(r=>railway(r,root,j.details19?.[liftKey19(r)]));
  }
  routes.forEach((r,i)=>{
   const {u}=timetable(r,t);
@@ -234,7 +237,7 @@ export function construct(state,w,p,k){
   if(!nearest||nearest.d>4)return 'Gehe näher an das Bauteil.';
   const q=nearest.o;
   if(q===base)delete j.base15;
-  else if(lineType(q.k))j.lifts=j.lifts.filter(r=>q!==r.a&&q!==r.b);
+  else if(lineType(q.k))j.lifts=j.lifts.filter(r=>{if(q!==r.a&&q!==r.b)return true;if(j.details19)delete j.details19[liftKey19(r)];return false});
   else j.alps.splice(j.alps.indexOf(q),1);
   j.rev15=(j.rev15||0)+1;
   return;

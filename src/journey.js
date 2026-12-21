@@ -1,3 +1,4 @@
+import {dress} from './parts19.js';
 import {animateHeavy} from './build170.js';
 import * as T from 'three';
 import {trailer} from './scenery36.js';
@@ -46,7 +47,15 @@ export function resolveJourney(s,key,id,inv){
 
 const wood='#98613a',stone='#68727b',rust='#b54d39',light='#c4d3d0',mint='#59eee1',amber='#ffbd42',dark='#253141';
 export function carModel(id){return chassis(id,box,bake);}
-export function vehicle(train){
+export function raw19(type,design){
+ return (design&&customCar(design,type))||(fleet[type]?chassis(type,box,g=>g):vehicle(type==='schiene',true));
+}
+export function detailed19(type,design,code){
+ const g=dress(raw19(type,design),code);
+ g.userData.factor??=fleet[type]?.[2]??(type==='schiene'?2:1.55);
+ return g;
+}
+export function vehicle(train,raw=false){
  const g=new T.Group();
  box(g,train?dark:wood,0,.1,0,1.65,.21,.82);
  for(const side of [-1,1]){
@@ -72,7 +81,7 @@ export function vehicle(train){
    for(const x of [-.51,0,.51])box(g,'#d79f63',x,.37,0,.22,.067,.796);
    for(const s of [-1,1])box(g,amber,0,.5,s*.42,1.686,.048,.097);
  }
- return bake(g);
+ return raw?g:bake(g);
 }
 export function expedition(scene,world,state){
  const outside=new T.Group(),cave=new T.Group();cave.visible=false;scene.add(outside,cave);
@@ -167,14 +176,20 @@ export function expedition(scene,world,state){
    if(p.vehicle){
      engine?.dispose();engine=null;
      if(wagon){wagon.removeFromParent();wagon.traverse(o=>o.geometry?.dispose());wagon=null;}
-     if(active){active.visible=false;if(p.design)scene.remove(active);active=null;}
-     p.design=null;p.factor=null;
+     if(active){active.visible=false;if(p.design||p.detail19)scene.remove(active);active=null;}
+     p.detail19=null;p.design=null;p.factor=null;
      const parked=p.garage?.obj.getObjectByName('parked');if(parked)parked.visible=true;
      if(world.loan70?.driver===p){world.loan70=null;p.loan70=null;}
      p.vehicle=null;p.garage=null;cart=null;p.alt=0;return;
    }
    p.vehicle=b.type;
-   if(['schiene','bootshaus'].includes(b.type)&&state.journey.designs?.[b.id]){
+   p.detail19=state.journey.details19?.[b.id];
+   if(p.detail19){
+     p.garage=b;p.alt=0;p.design=state.journey.designs?.[b.id];
+     active=detailed19(b.type,p.design,p.detail19);
+     const parked=b.obj.getObjectByName('parked');if(parked)parked.visible=false;
+     scene.add(active);p.factor=active.userData.factor;
+   }else if(['schiene','bootshaus'].includes(b.type)&&state.journey.designs?.[b.id]){
      p.garage=b;p.design=state.journey.designs[b.id];active=customCar(p.design,b.type);
      if(active){scene.add(active);p.factor=active.userData.factor;}
    }else if(fleet[b.type]){
@@ -188,7 +203,7 @@ export function expedition(scene,world,state){
      active.visible=true;
    }
    if(active&&b.type==='rover'&&state.journey.trailers?.[b.id]){
-     wagon=trailer(state.journey.trailers[b.id]);active.add(wagon);
+     wagon=trailer(state.journey.trailers[b.id],state.journey.details19?.['wagon'+b.id]);active.add(wagon);
    }
    const d=mount(state,b);
    if(active&&p.design&&d){
@@ -286,6 +301,7 @@ export function expedition(scene,world,state){
        active.userData.mud.children.forEach((m,i)=>m.visible=i<(p.grime60||0)*.26);
      }
      if(!p.design)for(const o of active.children){
+       const home=o.userData.home19;
        if(o.name==='axle180'){
         const x=p.pos.x+o.position.x*Math.cos(p.face)+o.position.z*Math.sin(p.face);
         const z=p.pos.z-o.position.x*Math.sin(p.face)+o.position.z*Math.cos(p.face);
@@ -293,9 +309,9 @@ export function expedition(scene,world,state){
         o.position.y=T.MathUtils.damp(o.position.y,o.userData.rest+rise,13,dt);
         o.rotation.z-=dt*p.speed*15;
        }
-       if(o.name==='steering180')o.rotation.z=p.steer60||0;
-       if(o.name==='pedal180')o.rotation.z=p.brake120?-.6:.12;
-       if(o.name==='bumper180')o.rotation.y=Math.min(.26,(state.journey.district?.soc?.fleet?.[p.garage?.id]?.wear||0)*.003);
+       if(o.name==='steering180')o.rotation.z=(home?.[4]||0)+(p.steer60||0);
+       if(o.name==='pedal180')o.rotation.z=(home?.[4]||0)+(p.brake120?-.6:.12);
+       if(o.name==='bumper180')o.rotation.y=(home?.[3]||0)+Math.min(.26,(state.journey.district?.soc?.fleet?.[p.garage?.id]?.wear||0)*.003);
      }
      if(p.design)for(const wheel of active.children)if(wheel.name==='wheel')wheel.rotation.z-=dt*p.speed*p.factor*18;
    }else if(p.loan70){

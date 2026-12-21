@@ -12,7 +12,7 @@ const parts=[
  ['▰','polster','#d67855',2]
 ];
 const center=31;
-export const supported=[...ships,...aircraft,...road,'laster','jet','raumgleiter','taucherboot','panzer','rover','flieger','bootshaus','helikopter','schiene'];
+export const supported=[...ships,...aircraft,...road,'velo','moto','laster','jet','raumgleiter','taucherboot','panzer','rover','flieger','bootshaus','helikopter','schiene'];
 
 function component(type,i){
  if(type==='schiene'&&i===2)return 'zahnrad';type=frame(type);

@@ -48,7 +48,8 @@ export function drawLife(w,s,dt,particles,winter){
  for(;n<pool.trees.length;n++)pool.trees[n].visible=false;
  for(;l<pool.lights.length;l++)pool.lights[l].visible=false;
 }
-export function trailer(cargo){
+import {dress} from './parts19.js';
+export function trailer(cargo,code,raw=false){
  const g=new T.Group();
  box(g,'#566475',-1.4,.28,0,1.6,.1,.1);
  box(g,'#74543d',-2.1,.34,0,1.45,.11,1.04);
@@ -58,8 +59,10 @@ export function trailer(cargo){
    const wheel=new T.Mesh(new T.CylinderGeometry(.29,.29,.16,12),new T.MeshStandardMaterial({color:'#262734'}));
    wheel.rotation.x=Math.PI/2;wheel.position.set(-2.1,.29,.59*side);g.add(wheel);
  }
+ if(raw)return g;
+ dress(g,code);
  for(let i=0;i<(cargo.n||0)/5;i++)box(g,'#d99c57',-2.4+.6*(i%2),.6+.36*Math.floor(i/2),0,.56,.34,.78);
- return bake(g);
+ return code?g:bake(g);
 }
 export function fox(){
  const g=new T.Group(),red='#d3612e';

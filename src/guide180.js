@@ -4,11 +4,12 @@ import {unlockTech} from './catalog.js';
 const norm=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/([aou])e/g,'$1');
 const groups={
  Start:['btnBuild','bag90','btnLuma','atlas','discover','region','btnFriends','btnSave','btnMenu'],
- Bauen:['btnBuild','alpine15','open37','studioOpen','book30','projectOpen','laptop100open','lab90','region'],
+ Bauen:['btnBuild','garage19','alpine15','open37','studioOpen','book30','projectOpen','laptop100open','lab90','region'],
  Forschen:['btnLuma','life36open','academyOpen','btnBook','btnJournal','btnStars','btnMoon','orbit90','mines16'],
- Unterwegs:['atlas','discover','region','btnFriends','btnGames','quick100','bag90','btnSound','hide100','btnSave','btnMenu','mobile']
+ Unterwegs:['garage19','atlas','discover','region','btnFriends','btnGames','quick100','bag90','btnSound','hide100','btnSave','btnMenu','mobile']
 };
 const labels={
+ garage19:'Fahrzeugwerkstatt|Auto, Boot, Flugzeug, Ski und mehr umbauen · F3',
  btnBuild:'Bauen|Bauteil wählen und platzieren',bag90:'Rucksack|Was habe ich dabei?',btnLuma:'Forschen|Neue Baupläne freischalten',atlas:'Karte|Ort suchen und Route setzen',discover:'Entdecken|Ernten, Firma und Fuhrpark',region:'Meine Welt|Versorgung, Notfälle und Politik',btnFriends:'Freunde|Gemeinsam spielen',btnSave:'Speichern|Spielstand sichern',btnMenu:'Pause|Einstellungen und Hauptmenü',
  alpine15:'Bergbahnen|Gondel, Sessellift, Zahnradbahn und Tunnel',open37:'Stadt bauen|Häuser, Schulen und Berufe',studioOpen:'Maschinen bauen|Teile, Steuerung und Programme',book30:'Rezepte|Wie stelle ich etwas her?',projectOpen:'Projekte|Grundstücke und Fahrzeuge',laptop100open:'Laptop|Industrie, Handel und Computer',lab90:'Weltlabor|Eigene Konstruktionen und Raumfahrt',life36open:'Technik|Forschungsprojekte',academyOpen:'Akademie|Experimente und Aufgaben',btnBook:'Handbuch|Spielregeln nachlesen',btnJournal:'Reisetagebuch|Fortschritt und Entdeckungen',btnStars:'Sternenbuch|Den Himmel erkunden',btnMoon:'Mond|Reise zum Mond',orbit90:'Raumstation|Module im Orbit',mines16:'Bergbau|Stollen und Lagerstätten',mobile:'Alle Touch-Tasten|Werkzeuge und Kurzbefehle'
 };

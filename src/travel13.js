@@ -1,3 +1,4 @@
+import {dress} from './parts19.js';
 import {carve16,slope16,tracks16} from './carve16.js';
 import {flotation} from './swell15.js';
 import {climate,meteo,switchWeather} from './climate15.js';
@@ -18,7 +19,7 @@ export function gear(p,scene,height,allowed,toast,hasCamp,deploy,dive,diving,sur
  const names=['Zu Fuss','Ski','Schlitten','Schneeschuhe','Paddelboot'];
  let mode=height(p.pos.x,p.pos.z)<.05||freshwater(p.pos.x,p.pos.z)?4:0,speed=0,angle=0,last=0,heading=null,tiltS=0;
  const carve={speed:0,edge:0,heading:0},trail=tracks16(scene,height);
- const rig=travelRig(),{group,kits,paddle}=rig;scene.add(group);
+ let rig=travelRig(),{group,kits}=rig;scene.add(group);
  const motion={speed:0,turn:0,stop:0,air:0,land:0,phase:0,tilt:0,roll:0,push:0};
  let wasAir=false,turn=0,stopping=false;
  button.onclick=()=>{
@@ -76,6 +77,10 @@ export function gear(p,scene,height,allowed,toast,hasCamp,deploy,dive,diving,sur
  dialog.onkeydown=e=>{if(e.code!=='KeyG')e.stopPropagation()};
  return {
   leave,
+  style19(styles){
+   if(!changed19(rig,styles))return;
+   group.removeFromParent();rig=travelRig(styles);({group,kits}=rig);scene.add(group);
+  },
   get packet(){
    if(!this.active||!mode||p.gondola15||diving())return null;
    return [mode,...['speed','turn','stop','air','land','phase','tilt','roll','push'].map(k=>Math.round(motion[k]*100)/100)];
@@ -230,7 +235,8 @@ export function canoe(){
  hull.castShadow=hull.receiveShadow=true;return hull;
 }
 
-export function travelRig(){
+function changed19(rig,styles){return rig.kits.some((g,i)=>g.userData.style19!==styles?.['gear'+i])}
+export function travelRig(styles){
  const group=new T.Group();group.name="Reiseausrüstung";group.visible=false;
  const kits=[0,1,2,3,4].map(()=>new T.Group());group.add(...kits);
  function part(i,x,y,z,l,h,w,color,tilt=0){
@@ -265,6 +271,7 @@ export function travelRig(){
   const blade=new T.Mesh(new T.SphereGeometry(1,10,6),new T.MeshStandardMaterial({color:'#ed7d37'}));
   blade.scale.set(.13,.034,.31);blade.position.z=s*1.13;paddle.add(blade);
  }
+ kits.forEach((k,i)=>{k.userData.style19=styles?.['gear'+i];dress(k,k.userData.style19)});
  return {group,kits,paddle,runners,poles};
 }
 
@@ -281,8 +288,9 @@ export function travelPose(rig,p,mode,m){
   p.body.rotation.set(roll*.64,mode===4?.18*stroke:0,tilt-.19);
   p.armL.rotation.z=.69+.34*stroke;p.armR.rotation.z=.69-.34*stroke;
   p.armL.rotation.x=-.25;p.armR.rotation.x=.25;
-  paddle.rotation.set(.47*stroke,.31*Math.cos(phase),0);
-  paddle.position.set(.28+.18*Math.cos(phase*2),.64-.08*stroke**2,0);
+  const home=paddle.userData.home19;
+  paddle.rotation.set(.47*stroke+(home?.[2]||0),.31*Math.cos(phase)+(home?.[3]||0),home?.[4]||0);
+  paddle.position.set(.28+.18*Math.cos(phase*2),.64-.08*stroke**2,0);if(home)paddle.position.add(paddle.userData.offset19);
   for(const bend of p.joints||[])bend(.43);
   return;
  }
@@ -342,9 +350,9 @@ function contact(out,x,y,z,pivot,angle){
  out.set(c*x-s*(y-pivot),pivot+s*x+c*(y-pivot),z);
  return Math.atan2(s,c);
 }
-export function peerTravel(scene,a,data,dt){
+export function peerTravel(scene,a,data,dt,styles){
  if(!Array.isArray(data)||data.length!==10||!data.every(Number.isFinite)||![1,2,3,4].includes(data[0]))return;
- if(!a.travel){a.travel=travelRig();scene.add(a.travel.group)}
+ if(!a.travel||changed19(a.travel,styles)){a.travel?.group.removeFromParent();a.travel=travelRig(styles);scene.add(a.travel.group)}
  const rig=a.travel,mode=data[0],f=1-Math.exp(-dt*16);
  const m=a.motion152??={};
  for(const [i,k] of ['speed','turn','stop','air','land','phase','tilt','roll','push'].entries()){

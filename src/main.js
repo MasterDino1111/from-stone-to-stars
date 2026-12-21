@@ -555,6 +555,7 @@ function updatePlayer(dt) {
     fx=Math.abs(player.rollX)>.015?player.rollX:0;fz=Math.abs(player.rollZ)>.015?player.rollZ:0;
     [fx,fz]=drive170(state,player,keys,dt,cam.yaw,fx,fz);
   }else player.rollX=player.rollZ=0;
+  kit13?.style19(state.journey.details19);
   const gearSpeed=kit13?.move(dt,fx,fz,cam.yaw,!places?.kind&&!photo&&!player.vehicle&&!player.emote)||0;
   if(gearSpeed){fx=kit13.x;fz=kit13.z}
   else if(kit13?.active){fx=fz=0}
@@ -819,16 +820,72 @@ $('open37').onclick=()=>{
 };
 function openDesk162(b){
  for(const k in keys)keys[k]=false;
- panel162(b,{s:state,w:world,p:player,sky,act,garage:v=>garage(v,state,act),map:openAtlas100,sit:()=>{
+ panel162(b,{s:state,w:world,p:player,sky,act,garage:v=>openGarage37(v),map:openAtlas100,sit:()=>{
   player.pos.set(b.x+.5,b.y+.45,b.z+.5);player.rest50={shape:8,h:.46};doEmote('sit');
  }});
 }
-function openGarage37(){
- const dist=b=>Math.hypot(b.x+.5-player.pos.x,b.z+.5-player.pos.z);
- const b=world.buildings.filter(b=>supported.includes(b.type)&&dist(b)<4).sort((a,b)=>dist(a)-dist(b))[0];
- if(!b||player.vehicle||places?.kind)return toast('Neben ein Fahrzeug mit F3-Fahrzeugbau stellen.');
+import {trailer as wagon19} from './scenery36.js';
+import {raw19,detailed19} from './journey.js';
+import {travelRig} from './travel13.js';
+import {liftModel19,liftKey19} from './alpine15.js';
+import {install19} from './parts19.js';
+import {studio19} from './studio19.js';
+import './studio19.css';
+const kits19=['','Ski','Schlitten','Schneeschuhe','Paddelboot'];
+function choices19(p){
+ const dist=o=>Math.hypot(p.x-o.x,p.z-o.z);
+ const result=[];
+ const bays=world.buildings.filter(o=>o.type==='hangar162'&&!o.broken&&dist({x:o.x+3,z:o.z+3})<6.5);
+ for(const b of world.buildings){
+  if(!supported.includes(b.type))continue;
+  const d=dist({x:b.x+.5,z:b.z+.5});
+  if(d>=4&&!bays.some(o=>Math.hypot(o.x+2.5-b.x,o.z+2.5-b.z)<=16))continue;
+  const design=state.journey.designs?.[b.id]||'';
+  if(b.type==='rover'&&state.journey.trailers?.[b.id])result.push({key:'wagon'+b.id,d,name:'Anhänger',make:()=>wagon19({},null,true)});
+  result.push({key:String(b.id),b,d,design,name:b.def.name,make:()=>raw19(b.type,design)});
+ }
+ for(const r of state.journey.lifts||[]){
+  const d=Math.min(dist(r.a),dist(r.b));if(d>=4)continue;
+  result.push({key:liftKey19(r),d,lift:true,name:r.a.k==='chair180'?'Sessellift':r.a.k==='rack180'?'Zahnradbahn':'Gondel',make:()=>liftModel19(r.a.k)});
+ }
+ result.sort((a,b)=>a.d-b.d);
+ for(let i=1;i<=4;i++)result.push({key:'gear'+i,name:kits19[i],make:()=>{
+  const rig=travelRig();
+  if(i===1)for(let k=0;k<2;k++){rig.runners[k].position.z=k?.19:-.19;rig.poles[k].position.set(.25,1.2,k?.42:-.42)}
+  return rig.kits[i];
+ }});
+ return result;
+}
+function openGarage37(target){
+ if(player.vehicle||places?.kind)return toast('Zum Umbauen im Freien aussteigen.');
  for(const k in keys)keys[k]=false;
- garage(b,state,act);
+ const list=choices19(player.pos);
+ const show=v=>{
+  const base=state.journey.details19?.[v.key]||'';
+  studio19({model:v.make(),state,base,name:v.name,back:()=>openGarage37(),
+   classic:v.b?()=>garage(v.b,state,act):null,
+   save:code=>act({a:'parts19',key:v.key,base,code,design:v.design})});
+ };
+ const near=list.find(v=>v.b&&v.b===target);
+ if(near)return show(near);
+ const menu=document.createElement('dialog');menu.id='garage';menu.className='choose19';
+ menu.innerHTML='<h2>Fahrzeugwerkstatt</h2><p>Stell dich neben dein Fahrzeug oder an eine Bergstation. Im Hangar erreichst du auch Fahrzeuge im Umkreis von 16 m.</p>';
+ for(const v of list){
+  if(v.key==='gear1')menu.insertAdjacentHTML('beforeend','<h3>Reiseausrüstung</h3><p>Diese Designs gelten für alle in dieser Welt.</p>');
+  const btn=document.createElement('button');btn.textContent=v.name+(v.d!=null?' · '+v.d.toFixed(1)+' m':'')+'  ›';
+  btn.onclick=()=>{menu.close();show(v)};menu.append(btn);
+ }
+ const close=document.createElement('button');close.textContent='Schliessen';close.onclick=()=>menu.close();menu.append(close);
+ menu.onclose=()=>menu.remove();menu.onkeydown=e=>e.stopPropagation();document.body.append(menu);menu.showModal();
+}
+function parked19(b){
+ const code=state.journey.details19?.[b.id],design=state.journey.designs?.[b.id];
+ if(b.obj.userData.parts19===code&&b.obj.userData.design19===design)return;
+ const old=b.obj.getObjectByName('parked');if(!old)return;
+ const next=code||design?detailed19(b.type,design,code):carModel(b.type);
+ next.name='parked';next.position.copy(old.position);next.visible=old.visible;next.scale.setScalar(.36);
+ old.parent.add(next);old.removeFromParent();
+ b.obj.userData.parts19=code;b.obj.userData.design19=design;
 }
 $('life36open').onclick=()=>{
  if(!running||document.getElementById('life36'))return;
@@ -1658,12 +1715,19 @@ function applyAct(a, from) {
     const p=from?coop.peers.get(from)?.pos:player.pos;
     note(from,frontierAction(state,p,sky.time,a,world.drought));renderInv();dirty=true;return;
   }
+  if(a.a==='parts19'){
+    const p=from?coop.peers.get(from)?.pos:player.pos;
+    const v=p&&!p.env&&choices19(p).find(v=>v.key===a.key);
+    if(!v||v.design!==a.design||!install19(state,v.key,v.make(),a.base,a.code))return note(from,'Umbau nicht möglich. Material, Entfernung und aktuellen Entwurf prüfen.',true);
+    if(v.lift)state.journey.rev15=(state.journey.rev15||0)+1;
+    dirty=true;renderInv();queueSave();note(from,'Umbau gespeichert · '+v.name);return;
+  }
   if(a.a==='design'){
     const b=world.byId(a.id),p=from?coop.peers.get(from)?.pos:player.pos;
     if(b&&mount(state,b))return note(from,"Vor dem Umbau den Zusatzantrieb unter F8 ausbauen.",true);
     const bay=b&&p&&world.buildings.some(o=>o.type==='hangar162'&&!o.broken&&Math.hypot(o.x+3-p.x,o.z+3-p.z)<6.5&&Math.hypot(o.x+3-b.x-.5,o.z+3-b.z-.5)<=16);
     if(!b||!p||(!bay&&!(Math.hypot(p.x-b.x-.5,p.z-b.z-.5)<4))||!fitPlan(state,b,a.code,a.base))return note(from,'Teile fehlen, Aufbau ungültig oder Zelle im Team geändert. Öffne F3 erneut.',true);
-    dirty=true;renderInv();note(from,'Aufbau montiert · Mit E losfahren');return;
+    if(state.journey.details19)delete state.journey.details19[b.id];dirty=true;renderInv();note(from,'Aufbau montiert · Mit E losfahren');return;
   }
   if(from){
     const target=world.byId(a.id);
@@ -2077,6 +2141,7 @@ function updateFx(dt, time) {
   const underRoof=!places?.kind&&cam.dist!==0&&!!pt&&player.pos.y<pt.y+WALL_H;
   for (const b of world.buildings) {
     const s = b.def.size, cx = b.x + s / 2, cz = b.z + s / 2, d = Math.hypot(player.pos.x - cx, player.pos.z - cz);
+    if(b.def.vehicle&&d<55)parked19(b);
     if (ROOFS.has(b.type) || b.type === 'giebel') { const show = !(underRoof && d < 14); const o = b.obj.getObjectByName(b.type === 'giebel' ? 'gtop' : 'roof'); if (o && o.visible !== show) o.visible = show; }
     if(b.def.light&&!b.broken&&d<14){
       const [c,h,power]=b.def.light,fire=b.def.base==='fackel'||b.type==='fackel';
@@ -2755,12 +2820,18 @@ function updateAvatars(dt) {
     const sw = Math.sin(a.phase) * 0.75 * q.speed, chop = q.swing > 0 ? Math.sin((1 - q.swing) * Math.PI) * 2.2 : 0;
     if (a.legL) { a.legL.rotation.z = sw; a.legR.rotation.z = -sw; a.armL.rotation.z = -sw * 0.8; a.armR.rotation.z = sw * 0.8 + chop; a.armR.rotation.x = 0; a.armL.rotation.x = 0; a.body.rotation.set(0, 0, 0); }
     const design=supported.includes(q.vehicle)&&state.journey.designs?.[q.garage];
-    if(a.vehicleType!==q.vehicle||a.design!==design){
+    const detail=supported.includes(q.vehicle)&&state.journey.details19?.[q.garage];
+    const tow=q.vehicle==='rover'&&state.journey.trailers?.[q.garage];
+    const style=tow&&state.journey.details19?.['wagon'+q.garage];
+    if(a.vehicleType!==q.vehicle||a.design!==design||a.detail19!==detail||a.wagonStyle!==style||a.wagonLoad!==tow?.n||!!a.wagon19!==!!tow){
+      a.wagon19?.removeFromParent();a.wagon19=null;a.wagonStyle=style;a.wagonLoad=tow?.n;
+      a.detail19=detail;
       a.design=design;
       a.vehicleType=q.vehicle;
       if(a.ride)a.obj.remove(a.ride);
       if(q.vehicle){
-        a.ride=design&&customCar(design,q.vehicle)|| (Object.hasOwn(fleet,q.vehicle)?((a.cars??={})[q.vehicle]??=carModel(q.vehicle)):q.vehicle==='schiene'?(a.train??=vehicle(true)):(a.boat??=vehicle(false)));
+        a.ride=detail?detailed19(q.vehicle,design,detail):design&&customCar(design,q.vehicle)|| (Object.hasOwn(fleet,q.vehicle)?((a.cars??={})[q.vehicle]??=carModel(q.vehicle)):q.vehicle==='schiene'?(a.train??=vehicle(true)):(a.boat??=vehicle(false)));
+        if(tow){a.wagon19=wagon19(tow,style);a.ride.add(a.wagon19)}
         a.ride.position.y=q.vehicle==='schiene'?-.22:-.1;
         a.obj.add(a.ride);
       }
@@ -2777,7 +2848,7 @@ function updateAvatars(dt) {
     holdPulse(a,q.vehicle||q.gear152?0:q.gun153);
     if(q.gear152&&!q.vehicle&&!q.env){
      if(!a.joints)a.joints=[joint(a.legL,-.43,-1),joint(a.legR,-.43,-1),joint(a.armL,-.29,1),joint(a.armR,-.29,1)];
-     peerTravel(scene,a,q.gear152,dt);
+     peerTravel(scene,a,q.gear152,dt,state.journey.details19);
     }else if(a.joints){for(const bend of a.joints)bend(0);a.motion152=null}
     if (!a.mic) { a.mic = nameTag('🔊'); a.mic.scale.set(0.8, 0.2, 1); a.mic.position.y = 2.65; a.obj.add(a.mic); } a.mic.visible = !!p.speaking;
   }
@@ -2960,7 +3031,7 @@ function initMenus() {
   menu180=hub90(open50,pack100.show,openLaptop100,quick100,{
    state,world:()=>world,pos:()=>player.pos,known:unlocked,price,afford:canAfford,researchCost:c=>costFor(c,'research',jobOf(null)),
    stop:()=>{for(const k in keys)keys[k]=false},
-   actions:{atlas:openAtlas100,region:openRegion180,discover:()=>open170(),mobile:()=>document.dispatchEvent(new Event('allTouch180'))},
+   actions:{garage19:()=>openGarage37(),atlas:openAtlas100,region:openRegion180,discover:()=>open170(),mobile:()=>document.dispatchEvent(new Event('allTouch180'))},
    go:t=>{navigator35.go(t);makePing(t.x,t.z,t.name,'#7cecd1');toast('Folge dem Pfeil. Am Ziel mit E sammeln.')},
    step:()=>{const j=STEPS.findIndex((s,k)=>!state.goals.includes(k)),i=j<0?STEPS.length-1:j;return {i,n:STEPS.length,s:STEPS[i]}},
    build:id=>{setMode(null);setMode('build',id)},

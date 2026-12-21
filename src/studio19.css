@@ -1,0 +1,38 @@
+#garage.studio19{width:min(960px,96vw);height:min(680px,94dvh);max-height:96dvh;box-sizing:border-box;background:#0d202b;color:#eafbfa;border:1px solid #39505a;border-radius:20px;padding:0;font:15px/1.35 system-ui;overflow:hidden}
+#garage.studio19[open]{display:grid;grid-template-rows:auto minmax(0,1fr) auto}
+.studio19::backdrop{background:#061219bc}
+.studio19 :is(header,footer,nav,.line19){display:flex;align-items:center;gap:6px}
+.studio19 :is(header,footer){padding:10px 14px;background:#152d38}
+.studio19 strong,.studio19 footer span{flex:1;overflow:hidden;text-overflow:ellipsis}
+.studio19 footer span{font-size:13px;text-align:center;color:#bddad9}
+.studio19 :is(button,select,input){min-width:0;box-sizing:border-box;border-radius:9px;accent-color:#89e9cc;font:inherit;font-size:13px}
+.studio19 :is(button,select,input:not([type=range])){background:#213d4a;border:1px solid #395969;color:white;min-height:36px;padding:6px}
+.studio19 button{cursor:pointer;font-weight:600}
+.studio19 button:disabled{opacity:.38}
+.studio19 button:hover{border-color:#84e8cf}
+.studio19 button.on,#apply19{background:#90efca;color:#0b302b}
+.studio19 section{display:grid;grid-template-columns:minmax(0,1fr) minmax(310px,36%);min-height:0}
+.studio19 article{display:grid;grid-template-rows:minmax(0,1fr) auto;min-height:0;min-width:0;padding:10px}
+.studio19 .view19{position:relative;background:radial-gradient(ellipse,#315569,#132835);border-radius:14px;overflow:hidden;margin-bottom:8px}
+.studio19 canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
+.studio19 small{position:absolute;bottom:6px;left:8px;right:8px;text-align:center;font-size:11px;color:#d0e2e6;pointer-events:none}
+.studio19 aside{padding:14px;overflow:auto;min-height:0;background:#112633}
+.studio19 :is(nav,.line19){margin:8px 0}
+.studio19 nav button,.studio19 select{flex:1}
+.studio19 .line19 button{min-width:38px}
+.studio19 label{display:grid;grid-template-columns:50px minmax(0,1fr) 64px;align-items:center;gap:8px;font-size:13px;margin:5px 0}
+.studio19 p{font-size:12px;color:#a7c5cf}
+#del19{color:#ffb5ad}
+@media(max-width:670px){
+ .studio19 section{grid-template-columns:100%;grid-template-rows:45% 55%}
+ .studio19 :is(header,footer,aside,article){padding:6px}
+ .studio19 nav{margin:2px 0}
+ .studio19 button{font-size:12px}
+ .studio19 strong{font-size:13px}
+ .studio19 small{font-size:10px}
+}
+@media(max-height:470px) and (min-width:540px){.studio19 section{grid-template-columns:minmax(0,1fr) 300px;grid-template-rows:100%}.studio19 :is(header,footer,article){padding:4px}.studio19 nav button{font-size:11px;padding:3px}}
+.choose19{width:min(390px,88vw);background:#102532;color:white;border:1px solid #36545f;border-radius:18px;padding:20px;max-height:86dvh;overflow:auto}
+.choose19 p{color:#b0cdd4;font-size:14px;line-height:1.4}
+.choose19 button{display:block;width:100%;text-align:left;padding:12px;margin:5px 0;background:#203c47;color:#e6fff8;border:1px solid #38555c;border-radius:10px}
+.choose19 button:hover{border-color:#89e4c4}

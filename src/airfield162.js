@@ -4,7 +4,7 @@ import {utilityCars,devices,heavy} from './build170.js';
 export const aircraft=['cargo162','doppel162','rettung162'];
 export const road=[...road180,...heavy,'bus162','quad162','schlepper162'];
 export const airframe=t=>['helikopter','jet','raumgleiter',...aircraft].includes(t)?'flieger':
- ['schiene','laster','panzer',...road].includes(t)?'rover':t==='taucherboot'||ships.includes(t)?'bootshaus':t;
+ ['velo','moto','schiene','laster','panzer',...road].includes(t)?'rover':t==='taucherboot'||ships.includes(t)?'bootshaus':t;
 export const vehicles={
  ...vehicles180,...utilityCars,
  cargo162:['✈','Frachtflugzeug',4.8,{aluminium:10,motor:2,steuerung:1,platte:6},'#d9dfec'],
