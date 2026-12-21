@@ -46,13 +46,13 @@ export function landscape(scene,terrain){
   building=true;
   try{
    ax=x;az=z;rev=earth.revision;farRev=earth.farRevision;
-   const line=snowline(local(ax,az)[0]);
+
    let start=performance.now(),k=0;
    for(let j=0;j<=rings;j++){
     const d=radius(j),bend=drop(d);
     for(const [cx,cz] of trig){
      const a=ax+d*cx,b=az+d*cz;
-     const [lat,lon]=local(a,b);
+     const [lat,lon]=local(a,b),line=snowline(lat,lon);
      const h=relief(lat,lon,true,true);
      vertices[k]=a;vertices[k+1]=Math.max(-.28-45*Math.max(0,1-d/680),h-(canyonStart?1.25+30*Math.max(0,1-d/115)**2:d<72?30:1.25))-bend;vertices[k+2]=b;
      color.set(h<.05?'#266080':h>line?'#edf7ff':h>line-750?'#898786':h<2?'#bcae91':climate(lat,lon).color);

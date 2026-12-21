@@ -54,7 +54,7 @@ export function weatherAt(p,day){
  const [lat,lon]=local(p.x,p.z),c=climate(lat,lon);
  const season=day+(lat<0?6:0),summer=Math.cos((season-4.5)*Math.PI/6);
  const dry=c.code[1]==='s'?summer:c.code[1]==='w'||c.id===2?-summer:0;
- const ice=c.id===30||p.y>snowline(lat);
+ const ice=c.id===30||p.y>snowline(lat,lon);
  return {rain:inCanyon(lat,lon)?.13:Math.min(.94,c.rain*(1-.83*dry)),cold:ice?1:c.cold,ice,season};
 }
 
@@ -134,7 +134,7 @@ export function atlasTone(lat,lon,h){
  const land=surfaceKind(lat,lon);
  if(land===2)return [43,126,161];
  if(!land){h=Math.min(0,h);return [15,Math.max(28,65+h*.005),Math.max(49,88+h*.005)]}
- if(id===30||h>snowline(lat)&&id!==31&&id!==32)return ice151;
+ if(id===30||h>snowline(lat,lon)&&id!==31&&id!==32)return ice151;
  if(inCanyon(lat,lon))return rim151;
  if(id===32)return [125,155,95];
  return swatches[id];

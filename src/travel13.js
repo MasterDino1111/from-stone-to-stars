@@ -1,9 +1,10 @@
+import {carve16,slope16,tracks16} from './carve16.js';
 import {flotation} from './swell15.js';
 import {climate,meteo,switchWeather} from './climate15.js';
 import * as T from 'three';
 import {freshwater} from './map14.js';
 import {earth,local,quality,snowline} from './geo13.js';
-export function gear(p,scene,height,allowed,toast,hasCamp,deploy,dive,diving,surface,openAnimals){
+export function gear(p,scene,height,allowed,toast,hasCamp,deploy,dive,diving,surface,openAnimals,particles){
  const button=document.createElement('button'),dialog=document.createElement('dialog');
  button.id='travel13';button.hidden=true;dialog.id='kit13';
  document.body.append(button,dialog);
@@ -16,6 +17,7 @@ export function gear(p,scene,height,allowed,toast,hasCamp,deploy,dive,diving,sur
  swim.onclick=()=>{if(!leave())dive()};
  const names=['Zu Fuss','Ski','Schlitten','Schneeschuhe','Paddelboot'];
  let mode=height(p.pos.x,p.pos.z)<.05||freshwater(p.pos.x,p.pos.z)?4:0,speed=0,angle=0,last=0,heading=null,tiltS=0;
+ const carve={speed:0,edge:0,heading:0},trail=tracks16(scene,height);
  const rig=travelRig(),{group,kits,paddle}=rig;scene.add(group);
  const motion={speed:0,turn:0,stop:0,air:0,land:0,phase:0,tilt:0,roll:0,push:0};
  let wasAir=false,turn=0,stopping=false;
@@ -54,7 +56,7 @@ export function gear(p,scene,height,allowed,toast,hasCamp,deploy,dive,diving,sur
    b.onclick=()=>{
     if(i===4&&height(p.pos.x,p.pos.z)>.05&&!freshwater(p.pos.x,p.pos.z)){toast('Zum Paddeln zuerst ins Wasser gehen.');return}
     if(diving())dive();
-    mode=i;speed=0;last=0;heading=null;dialog.close();
+    mode=i;speed=0;carve.edge=0;last=0;heading=null;dialog.close();
    };dialog.append(b);
   });
   if(!hasCamp()){
@@ -85,10 +87,13 @@ export function gear(p,scene,height,allowed,toast,hasCamp,deploy,dive,diving,sur
    button.hidden=!on;if(!on)group.visible=false;
    if(on&&performance.now()>last){last=performance.now()+250;button.textContent=names[mode]+(mode===1||mode===2?' · '+Math.round(speed*3.6)+' km/h':'')+' ▾ · '+Math.round(p.pos.y)+' m';button.title='Ausrüstung (Shift + G) · '+Math.round(speed*3.6)+' km/h'}
   },
+  get skiing(){return this.active&&mode===1},
+  loseSpeed(){speed*=.33},
   move(dt,x,z,yaw,valid){
+   this.launch=0;this.slopeVy=0;this.powder=false;
    const h=height(p.pos.x,p.pos.z),water=h<.05||freshwater(p.pos.x,p.pos.z);
    this.float=valid&&mode===4&&water;
-   if(!valid||!mode||dialog.open||water!==(mode===4)){this.active=false;speed=0;heading=null;this.fast=false;return 0}
+   if(!valid||!mode||dialog.open||water!==(mode===4)){this.active=false;speed=0;heading=null;this.fast=false;this.wasSlope=null;this.forward=0;return 0}
    this.active=true;
    const input=Math.min(1,Math.hypot(x,z));
    if(mode===1||mode===2)return this.glide(dt,x,z,yaw,h,input);
@@ -99,7 +104,8 @@ export function gear(p,scene,height,allowed,toast,hasCamp,deploy,dive,diving,sur
    }
    this.x=Math.sin(angle+yaw);this.z=-Math.cos(angle+yaw);
    const grade=h-height(p.pos.x+Math.sin(angle),p.pos.z-Math.cos(angle));
-   const snow=h>=snowline(earth.origin[0])||terrainSnow();
+   const fill=earth.fill16?.[Math.round(p.pos.x)+','+Math.round(p.pos.z)]?.at(-1);
+   const snow=fill?fill==='schnee':h>=snowline(earth.origin[0])||terrainSnow();
    const target=mode===4?6:mode===3?5.8:Math.min(29,Math.max(1.4,(mode===1?7:4)+grade*28)*(snow?1:.42));
    speed=T.MathUtils.damp(speed,input*target,input?1.7:3.6,dt);
    return speed<.05?0:speed;
@@ -109,9 +115,29 @@ export function gear(p,scene,height,allowed,toast,hasCamp,deploy,dive,diving,sur
   glide(dt,x,z,yaw,h,input){
    const sk=mode===1,air=!p.onGround;
    turn=0;stopping=false;
-   if(heading===null)heading=p.face!==undefined?Math.atan2(Math.cos(p.face),Math.sin(p.face)):0;
+   if(heading===null)heading=sk?-yaw:p.face!==undefined?Math.atan2(Math.cos(p.face),Math.sin(p.face)):0;
    let fx=Math.sin(heading),fz=-Math.cos(heading);
-   const snow=h>=snowline(earth.origin[0])||terrainSnow();
+   const fill=earth.fill16?.[Math.round(p.pos.x)+','+Math.round(p.pos.z)]?.at(-1);
+   const snow=fill?fill==='schnee':h>=snowline(earth.origin[0])||terrainSnow();
+   if(sk){
+    this.powder=snow;
+    const {grade,side,cos}=slope16(height,p.pos,heading);
+    if(!air){
+     carve.speed=speed;carve.heading=heading;
+     const result=carve16(carve,dt,x,z,snow,grade,side);
+     heading=carve.heading;speed=carve.speed;turn=carve.edge;stopping=result.brake;
+     motion.push=T.MathUtils.damp(motion.push,result.push?1:0,9,dt);
+     const up=-speed*grade*cos;
+     if(speed>6&&this.wasSlope!=null&&this.wasSlope-up>2.4)this.launch=this.wasSlope;
+     this.slopeVy=up;this.wasSlope=up;
+    }else{this.wasSlope=null;motion.push*=Math.exp(-dt*6)}
+    fx=Math.sin(heading);fz=-Math.cos(heading);
+    this.x=fx*Math.cos(yaw)-fz*Math.sin(yaw);this.z=fx*Math.sin(yaw)+fz*Math.cos(yaw);
+    this.fast=speed>7;
+    if(speed<.1)p.face=Math.PI/2-heading;
+    if(!air)this.forward=speed*cos;
+    return speed<.05?0:air?(this.forward||speed):speed*cos;
+   }
    if(!air){
     const ahead=height(p.pos.x+fx*1.2,p.pos.z+fz*1.2),grade=(h-ahead)/1.2,slope=grade/Math.sqrt(1+grade*grade);
     let acc=9.81*slope*(sk?.92:.85);
@@ -121,14 +147,14 @@ export function gear(p,scene,height,allowed,toast,hasCamp,deploy,dive,diving,sur
     if(input){
      const wx=x*Math.cos(yaw)+z*Math.sin(yaw),wz=-x*Math.sin(yaw)+z*Math.cos(yaw),want=Math.atan2(wx,-wz);
      let d=want-heading;d=Math.atan2(Math.sin(d),Math.cos(d));
-     if(sk&&z>.6||Math.abs(d)>2.3&&speed>.6){brake=stopping=true}
+     if(Math.abs(d)>2.3&&speed>.6){brake=stopping=true}
      else{turn=T.MathUtils.clamp(d*1.3,-1,1);
       const rate=(sk?2.6:1.5)*(speed<2?1.6:1)/(1+speed*.025);heading+=Math.sign(d)*Math.min(Math.abs(d),rate*dt*input);
       // carving costs a little speed, pushing with the poles helps when slow
       acc-=Math.abs(d)*speed*.12;if(Math.abs(d)<.6&&speed<(sk?7:4))acc+=(sk?4.4:2)*input;}
     }
     if(brake)acc-=(sk?11:7)*Math.sign(speed)+speed*.3;
-    if(sk&&z>.6&&speed<=.6){acc=0;speed=0;stopping=true}
+
     speed=Math.max(0,Math.min(38,speed+acc*dt));
     if(speed<.08&&!input)speed=0;
    }
@@ -150,6 +176,16 @@ export function gear(p,scene,height,allowed,toast,hasCamp,deploy,dive,diving,sur
    return true;
   },
   pose(dt=.016){
+   trail(p.pos,this.skiing&&this.powder&&p.onGround&&speed>.5);
+   if(this.skiing&&this.powder&&p.onGround&&speed>2&&particles){
+    const strength=Math.abs(turn)+Number(stopping)+(wasAir?2:0);
+    if(Math.random()<dt*(3+30*strength)){
+     const s=turn>0?-1:1;
+     particles.emit('soft',Math.ceil(2+strength*3),{x:p.pos.x-.5*Math.cos(p.face),y:p.pos.y+.12,z:p.pos.z+.5*Math.sin(p.face)},()=>({
+      vx:s*Math.sin(p.face)*3*Math.random(),vz:s*Math.cos(p.face)*3*Math.random(),vy:.7+Math.random()*strength*2,g:6,size:.055+.08*Math.random(),life:.25+Math.random()*.36,r:.83,gg:.92,b:1
+     }));
+    }
+   }
    group.visible=!!this.active&&p.obj.visible&&allowed();
    if(!this.active)return;
    kits.forEach((g,i)=>g.visible=i===mode);

@@ -58,12 +58,11 @@ export function fauna15(scene){
     const glide=rest||remote?0:Math.max(0,time-sim.last)*g.speed;
     const stride=g.phase+glide*3.4;
     const co=Math.cos(g.angle),si=Math.sin(g.angle);
-    const spacing=Math.max(.74,size*1.75);
+
     let listed=false;
-    for(let j=0;j<g.n;j++){
+    for(let j=0;j<Math.min(1,g.n);j++){
      const young=j>=g.n-g.young;
-     const back=Math.ceil(j/2)*spacing-glide,side=j?(j%2?1:-1)*(.63+hash(j+g.id)*.51)*spacing:0;
-     const x=g.x-back*co+side*si,z=g.z+back*si+side*co;
+     const x=g.x+glide*co,z=g.z-glide*si;
      const ground=height(x,z),wet=freshwater(x,z)&&ground>.05;
      if(!fly&&(seaAnimal?ground>=-.52:a.place==='lake'?!wet:ground<.05||wet||Math.abs(height(x+.75,z)-ground)>.72||Math.abs(height(x,z+.75)-ground)>.72))continue;
      const scale=size*(young?.42+.58*Math.min(1,(time-g.born)/350):1);
@@ -74,7 +73,7 @@ export function fauna15(scene){
      if(!on||g.dist>92||mesh.count>2690)continue;
      start(x,y,z,g.angle,scale);
      if(rest&&!fly){root.scale.y*=.62;root.updateMatrix()}
-     model(a,rest?0:fly||swim?time*(fly?4:6)+j:stride+j*.84,part);
+     model(a,rest?0:fly||swim?time*(fly?4:6)+hash(g.id)*6:stride,part);
      const d=Math.hypot(x-p.x,y-p.y,z-p.z);
      if(!listed&&d<85){
       nearby.push({g,x,y,z,d});listed=true;

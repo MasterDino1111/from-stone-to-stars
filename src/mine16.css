@@ -1,0 +1,17 @@
+#mine16{width:min(920px,94vw);max-height:90dvh;box-sizing:border-box;background:#0d232d;color:#e8f5f7;border:1px solid #42616a;border-radius:18px;padding:0;font:15px/1.45 system-ui}
+#mine16[open]{display:flex;flex-direction:column}
+#mine16::backdrop{background:#04141bcc}
+#mine16 header,#mine16 nav,#mine16 footer{padding:9px 18px;background:#12303a}
+#mine16 header{display:flex;justify-content:space-between;align-items:center;font-size:19px}
+#mine16 nav{white-space:nowrap;overflow:auto;flex:none}
+#mine16 section{overflow:auto;padding:16px}
+#mine16 h2{font-size:20px;margin:0 0 10px}
+#mine16 footer,#mine16 small{color:#a2dccb}
+#mine16 small{display:block;margin:6px 0}
+#mine16 button,#mine16 select,#mine16 input{padding:9px 12px;font:600 14px system-ui;color:inherit;background:#21434e;border:1px solid #46707a;margin:3px;border-radius:9px;cursor:pointer;max-width:90%}
+#mine16 button:is(:hover,.on){background:#9cf1cb;color:#102b32}
+#mine16 .split{display:grid;grid-template-columns:1.15fr 1fr;gap:18px}
+#mine16 canvas{display:block;position:static;width:100%;height:auto;border-radius:10px;pointer-events:auto}
+#mine16 .grid16{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:9px;margin-bottom:14px}
+#mine16 article{padding:12px;background:#14323d;border-radius:10px}
+@media(max-width:680px){#mine16 .split{grid-template-columns:1fr}#mine16 canvas{max-height:32vh;object-fit:contain}#mine16 footer{font-size:12px}}

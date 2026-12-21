@@ -1,4 +1,12 @@
-# Vom Stein zu den Sternen · v15.3
+# Vom Stein zu den Sternen · v16.0
+
+## Schnee und Bergbau
+
+Am Startort Fuji enthalten neun lokale Höhenkacheln die Gipfelregion (Mapzen Terrain Tiles, Terrarium, Quellen siehe Kartennachweis im Spiel). Die Schneelinie ist eine Spielregel. Umschalt + G öffnet die Ausrüstung. Mit Ski schiebst du mit W an, kantest mit A und D auf, bremst mit S und springst mit der Leertaste. Das Gefälle bestimmt, ob du ohne Anschieben weitergleitest.
+
+K öffnet die Schaufel. Wähle Richtung und Material im Werkzeugmenü. Umschalt + K führt direkt zum seitlichen Graben in einen Hang. Aufgeschüttete Schichten werden beim erneuten Graben in umgekehrter Reihenfolge zurückgegeben.
+
+Umschalt + M öffnet den Bergbau. Baue einen Förderkorb und eröffne einen Schacht. Die Tiefen werden im zweidimensionalen Grubenplan mit WASD oder den Pfeiltasten im Menü erkundet. Behalte Luft und Wasser im Blick. Lagerstätten, Handelsrouten und Preise sind simuliert. Kooperationsaufträge nutzen das gemeinsame Lager.
 
 ## Prototypen
 

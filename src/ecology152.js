@@ -1,3 +1,4 @@
+import {earth} from './geo13.js';
 import {chase,members} from './hunt152.js';
 import {catalog,byPlace,biome} from './species152.js';
 const hash=n=>{const v=Math.sin(n*31.27+2.37)*8173.55;return v-Math.floor(v)};
@@ -24,14 +25,16 @@ export function step(groups,t,dt,canMove,events,players=[]){
  for(const g of groups){
   members(g);
   if(!g.n){
-   if(t>=g.next){g.n=Math.min(2,g.a.count);g.energy=.56;g.next=t+150;g.x=g.homeX;g.z=g.homeZ}
+   if(g.parent==null&&t>=g.next){g.n=g.solo?1:Math.min(2,g.a.count);g.energy=.56;g.next=t+150;g.x=g.homeX;g.z=g.homeZ}
    continue;
   }
   const {a}=g,air=airborne(a),water=aquatic(a),hunter=a.diet==='p'||a.diet==='f';
-  let target,threat,reach=air?42:30,danger=16;
+  let mate,neighbour,gap=Infinity,target,threat,reach=air?42:30,danger=16;
   for(const b of groups){
-   if(g===b||!b.n)continue;
+   if(g===b||!b.n||Math.abs(b.x-g.x)>42||Math.abs(b.z-g.z)>42)continue;
    const d=distance(g,b);
+   if(b.a===a&&d<24&&!b.young)mate=b;
+   if(d<gap&&d<1.1+(a.size+b.a.size)*1.18&&aquatic(b.a)===water&&airborne(b.a)===air){gap=d;neighbour=b}
    if(d<reach&&g.energy<.59&&food(a,b)){target=b;reach=d}
    if(d<danger&&b.energy<.59&&food(b.a,a)){threat=b;danger=d}
   }
@@ -50,6 +53,8 @@ export function step(groups,t,dt,canMove,events,players=[]){
    }
   }else if(threat){
    aim=heading(threat,g);speed=3.6;g.activity='Flucht';
+   }else if(neighbour){
+   aim=heading(neighbour,g);speed=1.5;g.activity='Weicht aus';
   }else if(resting){g.activity='Ruht'}
   else if(target&&distance(g,target)<distance(g,{x:g.homeX,z:g.homeZ})+31&&distance(g,{x:g.homeX,z:g.homeZ})<54){
    aim=heading(g,target);speed=3.8+Math.min(1,g.n*.18);g.activity='Jagd';
@@ -70,11 +75,16 @@ export function step(groups,t,dt,canMove,events,players=[]){
   if(!hunter&&air)g.energy+=dt*.004;
   g.forage=Math.min(1,g.forage+dt*(speed?.006:.001));
   g.energy=clamp(g.energy-dt*(resting?.00045:.0016+speed*.00018),0,1);
+  if(water&&earth.pollution16>.2)g.energy=Math.max(0,g.energy-dt*earth.pollution16*.04);
   if(!person)delete g.depth;
   if(g.young&&t-g.born>350)g.young=0;
   if(t>=g.next){
    const cap=Math.max(3,a.count+2);
-   if(g.energy>.52&&g.n>=2&&g.n<cap&&!g.young&&!threat){
+   if(g.solo&&water&&earth.pollution16>.6&&g.energy<.08){g.n=0;events('Abwanderung',g)}
+   else if(g.solo&&mate&&!g.young&&g.slot===0&&g.energy>.52&&!threat){
+    const child=groups.find(c=>c.parent===g.id&&!c.n);
+    if(child){Object.assign(child,{n:1,young:1,born:t,x:g.x+1.8,z:g.z,energy:.55,next:t+420});g.energy-=.18;events('Nachwuchs',g)}
+   }else if(g.energy>.52&&g.n>=2&&g.n<cap&&!g.young&&!threat){
     g.n++;g.young=1;g.born=t;g.energy-=.18;events('Nachwuchs',g);
    }else if(g.energy<.04&&g.n>1){g.n--;g.energy=.31;g.young=0;events('Abwanderung',g)}
    g.next=t+160+hash(g.id+t)*130;
@@ -114,11 +124,27 @@ export function ecology(sample){
    key=next;active=[];
    const used=new Set();
    for(const [cx,cz] of zones)for(let i=cx-2;i<=cx+2;i++)for(let j=cz-2;j<=cz+2;j++){
-    const k=i+','+j,g=groups.get(k)||seed(i,j,t);
+    const k=i+','+j;
     if(used.has(k))continue;
-    used.add(k);groups.delete(k);groups.set(k,g);active.push(g);
+    used.add(k);
+    const base=groups.get(k)||seed(i,j,t),count=Math.min(4,base.a.count);
+    for(let slot=0;slot<count+(count>1?1:0);slot++){
+     const key=slot?k+':'+slot:k;
+     let g=groups.get(key);
+     if(!g&&!slot)g=base;
+     if(!g){
+      const id=base.id+slot/8,angle=hash(base.id+31)*6.28+slot*2.4;
+      const r=7+hash(id+43)*9;
+      const x=base.homeX+r*Math.cos(angle),z=base.homeZ+r*Math.sin(angle);
+      if(slot<count&&!canMove(base.a,x,z,base))continue;
+      g=createGroup(id,base.a,x,z,t);
+      if(slot===count){g.n=0;g.parent=base.id}
+     }
+     g.solo=true;g.slot=slot;g.n=Math.min(1,g.n);g.young=Math.min(g.young,g.n);
+     groups.delete(key);groups.set(key,g);active.push(g);
+    }
    }
-   while(groups.size>Math.max(64,active.length))groups.delete(groups.keys().next().value);
+   while(groups.size>Math.max(160,active.length))groups.delete(groups.keys().next().value);
   }
   if(last===undefined||t<last||t-last>1)last=t;
   while(t-last>=.125){clock=last+=.125;step(active,clock,.125,canMove,events,players)}
@@ -126,13 +152,13 @@ export function ecology(sample){
   return active;
  }
  function save(){
-  return {seen,log,groups:Array.from(groups,([k,g])=>[k,{...g,a:g.a.name}]).slice(-64)};
+  return {seen,log,groups:Array.from(groups,([k,g])=>[k,{...g,a:g.a.name}]).slice(-160)};
  }
  function load(data){
   if(!data)return;
   groups.clear();key='';last=undefined;
   for(const a of catalog)if(data.seen?.[a.name])seen[a.name]=data.seen[a.name];
-  for(const [k,g] of (data.groups||[]).slice(-64)){
+  for(const [k,g] of (data.groups||[]).slice(-160)){
    const a=catalog.find(a=>a.name===g.a);
    if(a&&Number.isFinite(g.x+g.z+g.angle+g.phase+g.energy+g.n))groups.set(k,{...g,a,n:clamp(g.n,0,12)});
   }

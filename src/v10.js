@@ -1,3 +1,5 @@
+import {fills,soilIndex,soilType,alterSoil} from './soil16.js';
+import {extract} from './deposits16.js';
 import {surface110} from './surface110.js';
 import {origin,diameters} from './globe110.js';
 import {choose110} from './landing110.js';
@@ -19,6 +21,7 @@ import { MOON } from './places.js';
 
 // ---------------------------------------------------------------- data
 Object.assign(ITEMS, {
+  schnee:{name:'Schnee',color:'#e7f7ff',model:'item_schnee'},
   erde: { name: 'Erde', color: '#7a5a3a', model: 'item_erde' },
   kobalt: { name: 'Kobalt', color: '#3a7aff', model: 'item_kobalt', epoch: 4 },
   ferrit: { name: 'Ferrit', color: '#6a5a58', model: 'item_ferrit', epoch: 4 },
@@ -338,7 +341,8 @@ export function createV10(ctx) {
   css.textContent = `#money{position:fixed;top:54px;left:50%;transform:translateX(-50%);padding:6px 12px;font-weight:800;font-size:15px;display:flex;gap:6px;align-items:center;cursor:pointer;z-index:4}
   #money b{color:#ffd23a}#lifeBar{position:fixed;left:50%;bottom:58px;transform:translateX(-50%);display:flex;gap:8px;align-items:center;padding:7px 12px;font-size:13px;font-weight:700}
   #lifeBar .vb{width:170px;height:9px;border-radius:5px;background:rgba(0,0,0,.4);overflow:hidden}#lifeFill{height:100%;background:#5fd0ff;transition:width .4s}
-  #toolHint{position:fixed;left:50%;top:70px;transform:translateX(-50%);padding:8px 14px;font-weight:700;font-size:13.5px}
+  #toolHint select,#toolHint button{font:inherit;background:#14343c;color:white;border:1px solid #437378;border-radius:7px;padding:6px}
+  #toolHint{pointer-events:auto;z-index:15;max-width:95vw;width:max-content;position:fixed;left:50%;top:104px;transform:translateX(-50%);padding:8px 14px;font-weight:700;font-size:13.5px}
   .v10m{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(5,8,14,.55);z-index:30}
   .v10m>div{width:min(760px,calc(100vw - 28px));max-height:calc(100vh - 60px);overflow:auto;padding:18px 20px}
   .v10m h2{margin:0 0 4px;font-size:22px}.v10m .sub{color:var(--quiet);margin-bottom:12px;font-size:13.5px}
@@ -399,6 +403,7 @@ export function createV10(ctx) {
   function harvestBonus(k, pos) { const l = lvl('hacke'); if (l && Math.random() < .3 * l) { physics.spawn(k, { x: pos.x, y: pos.y + .4, z: pos.z }, { x: (Math.random() - .5) * 2, y: 4, z: (Math.random() - .5) * 2 }); particles.sparks?.(pos.x, pos.y + .3, pos.z, 4); } }
 
   // ================================================ TERRAFORMING
+  let fill16='erde';
   let tool = 0; const TOOLS = ['', 'Graben', 'Aufschütten', 'Ebnen', 'Seitwärts · zum Hang drehen und klicken'];
   const ring = new THREE.Mesh(new THREE.RingGeometry(.9, 1, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#ffd23a', transparent: true, opacity: .8, depthTest: false }));
   ring.renderOrder = 9; ring.visible = false; scene.add(ring);
@@ -448,17 +453,30 @@ export function createV10(ctx) {
     if (!hit || !tool) return;
     const why = canDig(hit.x, hit.z); if (why) { if (holdT <= 0) toast(why, true); holdT = .6; return; }
     const pw = lvl('schaufel');
-    if (tool === 2 && state.inv.erde <= 0 && state.inv.stein <= 0) { toast('Zum Aufschütten brauchst du Erde oder Stein. Grab zuerst etwas aus!', true); holding = false; return; }
     const s = tool === 1 ? -1 : tool === 2 ? 1 : 0;
     if (tool === 3 && flatY === null) flatY = height(hit.x, hit.z);
-    const vol = applyDig(hit.x, hit.z, s, pw, flatY);
-    if (vol < .02) return;
-    ctx.act({ a: 'dig', x: +hit.x.toFixed(2), z: +hit.z.toFixed(2), s, p: pw, f: flatY }, true);
+    if(s===1&&!state.creative&&!state.inv[fill16]){holding=false;toast(ITEMS[fill16].name+' fehlt',true);return}
+    ctx.act({a:'shovel16',x:+hit.x.toFixed(2),z:+hit.z.toFixed(2),s,f:flatY,k:fill16});
     const gy = height(hit.x, hit.z); particles.dust(hit.x, gy + .1, hit.z, 10, s > 0 ? '#9a7a52' : '#7b5a3c'); sound.step?.(hit.x, gy, hit.z, false);
     player.swing = 1; player.face = Math.atan2(-(hit.z - player.pos.z), hit.x - player.pos.x);
-    if (s < 0) digFinds(hit.x, hit.z);
-    else if (s > 0) ctx.spendItem(state.inv.erde > 0 ? 'erde' : 'stein', 1);
-    state.digDirty = true; state.stats.gegraben = (state.stats.gegraben || 0) + 1; ctx.markDirty();
+  }
+  function shovel16(a,pos){
+   const {x,z,s,k,f}=a;
+   if(!pos||![x,z].every(Number.isFinite)||Math.hypot(pos.x-x,pos.z-z)>9.6||![-1,0,1].includes(s)||!Object.hasOwn(fills,k)||canDig(x,z)||s===0&&!Number.isFinite(f))return;
+   if(s===1&&!state.creative&&!(state.inv[k]>0))return;
+   const before=state.journey.fill16?.[soilIndex(x,z)]?.at(-1);
+   const mat=soilType(height(x,z),-digAt(x,z),before),p=lvl('schaufel');
+   const vol=applyDig(x,z,s,p,f);
+   if(vol<.02)return;
+   alterSoil(state,x,z,s,k);
+   refreshMesh(x-2,z-2,x+2,z+2);
+   if(s<0){
+    give(mat,1);
+    if(!before)digFinds(x,z);
+   }else if(s>0&&!state.creative)ctx.spendItem(k,1);
+   state.digDirty=true;state.stats.gegraben=(state.stats.gegraben||0)+1;ctx.markDirty();
+   refreshTool16();
+   return {a:'dig',x,z,s,p,f,mat16:k};
   }
   // minerals by depth below the original ground: the deeper, the rarer and more valuable
   const LAYERS = [[0, 'Erdreich'], [1.5, 'Lehm'], [5, 'Grauer Fels'], [12, 'Schiefer'], [25, 'Basalt'], [40, 'Tiefengestein']];
@@ -468,7 +486,10 @@ export function createV10(ctx) {
   let lastLayer = 0, digHook = null;
   function digFinds(x, z) {
     const depth = -digAt(x, z), y = height(x, z), got = [];
-    if (depth < 5) give('erde', 1);
+    if(depth>1.5&&Math.random()<.29){
+     const ore=extract(state,x,z,depth);
+     if(ore){ctx.renderInv();toast('+'+ore.amount+' '+ITEMS[ore.k].name)}
+    }
     for (const [d, k, p] of FINDS) if (depth >= d && Math.random() < p && (d < 25 || depth >= d + 0)) { if (FINDS.some(f => f[1] === k && f[0] > d && depth >= f[0])) continue; give(k, 1); got.push(k); }
     const rare = got.find(k => ['gold', 'kristall', 'diamant', 'obsidian'].includes(k));
     if (rare) { particles.sparks?.(x, y + .3, z, 14); if (rare === 'diamant') toast(`💎 Ein Diamant in ${Math.round(depth)} m Tiefe!`); else if (Math.random() < .3) toast(`✨ ${ITEMS[rare].name} gefunden (${Math.round(depth)} m tief)`); }
@@ -477,10 +498,23 @@ export function createV10(ctx) {
     if (li < lastLayer && depth < LAYERS[lastLayer][0] - 3) lastLayer = li;
     digHook?.('find', x, z, depth);
   }
-  function remoteDig(a) { applyDig(a.x, a.z, a.s, a.p || 0, a.f); state.digDirty = true; }
+  function remoteDig(a) { if(a.mat16)alterSoil(state,a.x,a.z,a.s,a.mat16);applyDig(a.x, a.z, a.s, a.p || 0, a.f); state.digDirty = true; }
   function setTool(t) {
     tool = t; flatY = null; ring.visible = !!t; hintEl.classList.toggle('hidden', !t);
-    if (t) { ctx.setMode(null); hintEl.innerHTML = `🪏 Schaufel: <b>${TOOLS[t]}</b> · Linksklick halten · <kbd>K</kbd> wechseln · <kbd>Esc</kbd> beenden`; }
+    if(!t){holding=false;return}
+    ctx.setMode(null);
+    hintEl.innerHTML='<select aria-label="Schaufelmodus">'+['Graben','Aufschütten','Ebnen','Seitwärts'].map((v,i)=>'<option value="'+(i+1)+'">'+v+'</option>').join('')+'</select> <select aria-label="Baumaterial"></select> <button>⛏ Bergbau</button> <button aria-label="Beenden">×</button>';
+    const [mode,mat]=hintEl.querySelectorAll('select');
+    mode.value=t;mode.onchange=()=>setTool(+mode.value);
+    mat.onchange=()=>{fill16=mat.value;setTool(2)};
+    hintEl.querySelector('button').onclick=()=>{setTool(0);ctx.openMine()};
+    hintEl.lastChild.onclick=()=>setTool(0);
+    refreshTool16();
+  }
+  function refreshTool16(){
+    const select=hintEl.querySelectorAll('select')[1];if(!tool||!select)return;
+    select.innerHTML=Object.keys(fills).map(k=>'<option value="'+k+'">'+ITEMS[k].name+' · '+(state.creative?'∞':state.inv[k]||0)+'</option>').join('');
+    select.value=fill16;
   }
   function cursor() {
     if(tool===4){ring.visible=false;return}
@@ -713,13 +747,13 @@ export function createV10(ctx) {
   function key(e) {
     if (isOpen()) { if (e.code === 'Escape' || e.code === 'KeyL') { closeAll(); return true; } return true; }
     if (balloon) { if (e.code === 'KeyE') { balloon.phase = 'down'; toast('Landeanflug …'); return true; } if (e.code === 'KeyK' || e.code === 'KeyB') return true; }
-    if (e.code === 'KeyK') { if (places.kind) { toast('Graben geht nur auf der Insel.', true); return true; } setTool((tool + 1) % 5); if (tool === 1) toast('Schaufel: Klick und halte, um zu graben. K wechselt zu Aufschütten, Ebnen und Seitwärts.'); return true; }
+    if (e.code === 'KeyK') { if (places.kind) { toast('Graben geht nur auf der Insel.', true); return true; } if(e.repeat)return true;setTool(e.shiftKey?4:(tool+1)%5); if (tool === 1) toast('Schaufel: Klick und halte, um zu graben. K wechselt zu Aufschütten, Ebnen und Seitwärts.'); return true; }
     if (e.code === 'Escape' && tool) { setTool(0); return true; }
     if (e.code === 'KeyL') { openShop(); return true; }
     if (e.code === 'KeyZ') { scan(); return true; }
     return false;
   }
-  return { erosion,colonize,setDigHook: f => { digHook = f; }, refreshMesh: (...a) => refreshMesh(...a), tick, key, harvestBonus, usePlace, openShop, openGalaxy, remoteDig, saveDig, loadDig, enterPlanet, fly, renderMoney, get tool() { return tool; }, get hit() { return hit; }, canDig, setTool, applyUpgrades,
+  return { shovel16,refreshTool16,erosion,colonize,setDigHook: f => { digHook = f; }, refreshMesh: (...a) => refreshMesh(...a), tick, key, harvestBonus, usePlace, openShop, openGalaxy, remoteDig, saveDig, loadDig, enterPlanet, fly, renderMoney, get tool() { return tool; }, get hit() { return hit; }, canDig, setTool, applyUpgrades,
     useBuilding(b) { if (b.type === 'ballon') { startBalloon(b); return true; } if (b.type !== 'verkauf') return false; openShop(); return true; }, earn, get balloon() { return balloon; }, collectOutpost, buildOutpost,
     light(sun, hemi, sc, renderer) { if (places.kind !== 'planet' || !planet) return; const b = planet.p.biome; sc.background = new THREE.Color(b.sky); sc.fog.color.set(b.fog); sc.fog.near = 30; sc.fog.far = 190;
       sun.intensity = b.glow ? 1.2 : 2.6; sun.color.set(b.glow ? '#ffd0e0' : '#fff6e0'); hemi.intensity = b.glow ? .8 : .6; hemi.color.set(b.sky); hemi.groundColor.set(b.ground[1]); renderer.toneMappingExposure = 1; },

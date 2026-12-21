@@ -28,7 +28,19 @@ export function sample(data,w,h,x,y,loop=false){
  const a=Math.max(0,Math.min(j,h-1))*w,b=Math.max(0,Math.min(j+1,h-1))*w;
  return (data[a+l]*(1-u)+data[a+r]*u)*(1-v)+(data[b+l]*(1-u)+data[b+r]*u)*v;
 }
-export const snowline=lat=>Math.max(0,5150-53*Math.abs(lat)-Math.max(0,Math.abs(lat)-46)*63);
+export const nearFuji=(lat,lon)=>Math.abs(lat-35.36)<.1&&Math.abs(lon-138.73)<.12;
+const fujiTiles={
+ '10/906/404':'fuji10-906-404',
+ '11/1812/808':'fuji11-1812-808',
+ '11/1813/808':'fuji11-1813-808',
+ '12/3626/1617':'fuji12-3626-1617',
+ '13/7252/3234':'fuji13-7252-3234',
+ '13/7252/3235':'fuji13-7252-3235',
+ '13/7253/3234':'fuji13-7253-3234',
+ '13/7253/3235':'fuji13-7253-3235',
+ '14/14505/6469':'fuji14-14505-6469',
+};
+export const snowline=(lat,lon=earth.origin?.[1])=>nearFuji(lat,lon)?2380:Math.max(0,5150-53*Math.abs(lat)-Math.max(0,Math.abs(lat)-46)*63);
 export const earth={origin:null,tiles:new Map(),revision:0,farTiles:new Map(),farRevision:0};
 export function local(x,z){return point(earth.origin,x-1.5,z-5.5)}
 export function level(lat){return Math.max(9,Math.round(13+Math.log2(Math.cos(lat*rad)/.7)))}
@@ -76,7 +88,7 @@ async function load(k,far=false){
  }
  if(requests.has(k))return requests.get(k);
  if(failed.get(k)>Date.now())return;
- const here=canyonTiles[k]||{'13/4437/3167':'etna13','10/554/395':'etna10','12/2135/1457':'alps12','10/533/364':'alps10'}[k];
+ const here=fujiTiles[k]||canyonTiles[k]||{'13/4437/3167':'etna13','10/554/395':'etna10','12/2135/1457':'alps12','10/533/364':'alps10'}[k];
  const promise=png(here?'/'+here+'.txt':'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/'+k+'.png',!!here).then(data=>{
   if(data.length!==65536)throw Error('Kachelformat');
   tiles.set(k,data);
@@ -93,6 +105,7 @@ export async function stream(lat,lon){
   const n=2**z,x=Math.floor(u*n-.5),y=Math.floor(v*n-.5);
   for(let i=x;i<=x+1;i++)for(let j=y;j<=y+1;j++)if(j>=0&&j<n)keys.push(id(z,i,j));
  }
+ if(nearFuji(lat,lon))keys.push(...Object.keys(fujiTiles));
  if(inCanyon(lat,lon))keys.push(...Object.keys(canyonTiles));
  await Promise.all([...new Set(keys)].map(k=>load(k)));
 }
@@ -115,7 +128,7 @@ export function relief(lat,lon,detail=true,far=false){
  if(!detail||Math.abs(lat)>85.0511)return h;
  const [u,v]=mercator(lat,lon),zoom=level(lat);
  let coverage=0;
- const top=inCanyon(lat,lon)?14:zoom;
+ const top=inCanyon(lat,lon)||nearFuji(lat,lon)?14:zoom;
  for(let z=zoom-(far?7:3);z<=top;z++){
   const tiles=z<zoom-3?earth.farTiles:earth.tiles;
   const n=2**z,x=u*n,y=v*n,i=Math.floor(x),j=Math.floor(y),data=tiles.get(id(z,i,j));
@@ -138,7 +151,7 @@ export function relief(lat,lon,detail=true,far=false){
 export function quality(lat,lon){
  if(Math.abs(lat)<85.0511){
   const [u,v]=mercator(lat,lon);
-  for(let z=inCanyon(lat,lon)?14:level(lat);z>=level(lat)-3;z--){
+  for(let z=inCanyon(lat,lon)||nearFuji(lat,lon)?14:level(lat);z>=level(lat)-3;z--){
    if(earth.tiles.has(id(z,Math.floor(u*2**z),Math.floor(v*2**z))))return 'Raster ~'+Math.round(40030228*Math.cos(lat*rad)/256/2**z)+' m';
   }
  }

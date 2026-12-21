@@ -331,6 +331,9 @@ function machineModel(g,d,id){
 }
 
 export function workshop(tpl){
+ const snow=new T.Group();
+ for(let i=0;i<3;i++)box(snow,'#edf9ff',.09*(i-1),.1+(i%2)*.08,0,.19,.17,.23,i*.4);
+ tpl.item_schnee=bake(snow);
  for(const [i,[id,d]] of Object.entries(goods).entries()){
    const g=new T.Group(),c=new T.Color(d.color).offsetHSL((i%7-3)*.023,0,(i%5-2)*.044);
    if(['montageauto','pruefwagen'].includes(id))car120(g,.47,id==='pruefwagen'?blue:red,true);

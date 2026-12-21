@@ -420,7 +420,7 @@ export class World {
     for (const b of this.buildings) {
       const d = b.def;
       b.flooded = !d.water && d.kind !== 'belt' && b.y < (this.pools?.size?this.waterAt(b.x,b.z):this.floodLevel) - 0.02;
-      const halt = b.labStop || b.paused || b.broken || b.flooded || (d.elec && !this.hasElec(b)), vb = this.boost.get(b.id), bdt = dt * (this.civicBoost||1) * (vb ? vb + Math.min(3, happy) * 0.05 : 1) * (eng.get(b.id) || 1) * (b.type === 'feld' ? (b.soil??1)*(this.growth??1)*(this.buildings.some(c=>(c.type==='kanal'&&!c.broken&&Math.hypot(c.x-b.x,c.z-b.z)<=6)||(c.type==='bewaesserung'&&c.wet&&!c.broken&&Math.hypot(c.x-b.x,c.z-b.z)<=5))?2:(this.drought?.25:1)) : 1);
+      const halt = b.stop16 || b.labStop || b.paused || b.broken || b.flooded || (d.elec && !this.hasElec(b)), vb = this.boost.get(b.id), bdt = dt * (d.automatic ? this.boost16||1 : 1) * (this.civicBoost||1) * (vb ? vb + Math.min(3, happy) * 0.05 : 1) * (eng.get(b.id) || 1) * (b.type === 'feld' ? (b.soil??1)*(this.growth??1)*(this.buildings.some(c=>(c.type==='kanal'&&!c.broken&&Math.hypot(c.x-b.x,c.z-b.z)<=6)||(c.type==='bewaesserung'&&c.wet&&!c.broken&&Math.hypot(c.x-b.x,c.z-b.z)<=5))?2:(this.drought?.25:1)) : 1);
       if(d.special){industrialStep(this,b,dt,halt);continue;}
       if(d.reserve||d.dispatch||d.bot||d.kind==='service'){
         runLogistics(this,b,dt,halt);continue;
@@ -452,6 +452,7 @@ export class World {
               const tree=trees.reduce((best,t)=>!best||t.amount>best.amount?t:best,null);
               if(!tree||!this.harvest(tree,true))continue;
             }
+            if(b.type==="werk_bruch16"&&this.mine16&&!this.mine16(b)){b.working=false;continue}
             b.out.push(d.makes);recordOutput(b,this.meterTime,d.makes);
           }
         }

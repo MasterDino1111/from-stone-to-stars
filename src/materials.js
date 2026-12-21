@@ -1,3 +1,4 @@
+import {newLines,properties} from './minerals16.js';
 // Each row is a real machine. Sources have no ingredients and cannot run in the Crafter.
 // A leading + means that the output is an existing game item.
 export const lines=[
@@ -117,6 +118,7 @@ export const lines=[
  ['triebwerk','Ionentriebwerk','Triebwerkbau',{titan:2,steuerung:1,helium3:1},18],
  ]]
 ];
+lines.push(...newLines);
 export const goods={},symbols={},plants={},tech={};
 for(const [category,icon,unlock,color,rows] of lines){
  const entries=plants[category]={};
@@ -124,7 +126,7 @@ for(const [category,icon,unlock,color,rows] of lines){
    const source=!Object.keys(input).length,elec=['strom','rakete'].includes(unlock);
    const name=label.replace(/^\+/,'');
    if(!label.startsWith('+')){
-     goods[key]={name,color,model:'item_'+key,category};
+     goods[key]={name,color:properties[key]?.color||color,model:'item_'+key,category};
      symbols[key]=icon;
    }
    const id='werk_'+key;

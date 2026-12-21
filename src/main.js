@@ -1,3 +1,7 @@
+import {creep16,field16} from './field16.js';
+import {mineMenu,sale16} from './mine16.js';
+import {deep,shaft,moveMine,unload,tick16,commerce16,extract,take,loads} from './deposits16.js';
+import {soilType} from './soil16.js';
 import {holdPulse} from './pulse153.js';
 import {project as program153} from './arsenal153.js';
 import {choose,wound} from './hunt152.js';
@@ -49,7 +53,7 @@ import {dressingRoom} from './dressing.js';
 import {catalog,unlockTech} from './catalog.js';
 import {weapons,available,forge,checkForge} from './forge13.js';
 import {earth,snowline} from './geo13.js';
-import {barren,freshwater,current151,channelDepth} from './map14.js';
+import {barren,freshwater,current151,channelDepth,lake16} from './map14.js';
 import {gear,peerTravel} from './travel13.js';
 import {visibility} from './visibility151.js';
 const sight=visibility();
@@ -525,6 +529,7 @@ function updatePlayer(dt) {
     // Limit the travel per stair update so sprinting cannot skip three risers.
     const ahead=world.at(Math.floor(player.pos.x+dx*sp),Math.floor(player.pos.z+dz*sp));
     const travel=!places?.kind&&ahead?.def.stairs!=null?Math.min(sp,.32):sp;
+    const beforeX=player.pos.x,beforeZ=player.pos.z;
     const steps=Math.max(1,Math.ceil(travel/.34));
     for(let i=0;i<steps;i++){
       const nx=player.pos.x+dx*travel/steps,nz=player.pos.z+dz*travel/steps;
@@ -533,6 +538,7 @@ function updatePlayer(dt) {
       if(!blocked(player.pos.x,nz))player.pos.z=nz;
       if(player.vehicle==='rover'&&player.speed>.7&&Math.hypot(player.pos.x-startX,player.pos.z-startZ)<travel*.38/steps&&travel>dt*5)player.crash50=true;
     }
+    if(kit13?.skiing&&Math.hypot(player.pos.x-beforeX,player.pos.z-beforeZ)<travel*.48)kit13.loseSpeed();
     const target = Math.atan2(-dz, dx);
     let d = target - player.face; d = Math.atan2(Math.sin(d), Math.cos(d)); player.face += d * (-Math.expm1(-dt * 12));
   }
@@ -542,14 +548,17 @@ function updatePlayer(dt) {
   const trampoline = !places?.kind && world.at(Math.floor(player.pos.x), Math.floor(player.pos.z))?.type === 'trampolin';
   const ground = fly(player.vehicle)?Math.max(0,world.ground(player.pos.x,player.pos.z))+player.alt:player.vehicle==='taucherboot'?Math.max(world.ground(player.pos.x,player.pos.z),surface42(player.pos.x,player.pos.z)+player.alt-.22):player.vehicle==='bootshaus'?Math.max(world.ground(player.pos.x,player.pos.z),surface42(player.pos.x,player.pos.z))+.18:player.vehicle==='schiene'?world.ground(player.pos.x,player.pos.z)+.38:places?.kind ? Math.max(-.2,places.ground(player.pos.x, player.pos.z)) : Math.max(floor50(state.journey.world50,player.pos.x,player.pos.z,player.pos.y),houseAt() ? houseGround(houseAt(), player.pos.x, player.pos.z, player.pos.y) : world.surface(player.pos.x,player.pos.z,player.pos.y), trampoline ? world.at(Math.floor(player.pos.x), Math.floor(player.pos.z)).y + .4 : kit13?.float ? Math.max(surface42(player.pos.x,player.pos.z),height(player.pos.x,player.pos.z))+.13 : waterFloor(player.pos.x, player.pos.z));
   if (trampoline && player.pos.y <= ground + .12 && player.vy <= 0) { player.vy = keys.Space ? 13.2 : 8.4; player.onGround = false; player.jumped = true; if (keys.Space) ach.bump('bounce'); sound.step(player.pos.x, ground, player.pos.z, false); }
-  if (!player.vehicle && !kit13?.float && keys.Space && player.onGround) { player.vy = 5.5; player.onGround = false; player.jumped = true; }
+  if(kit13?.skiing&&player.onGround&&kit13.launch&&!keys.Space){player.vy=kit13.launch;player.onGround=false;player.jumped=true}
+  if (!player.vehicle && !kit13?.float && keys.Space && player.onGround&&(!kit13?.skiing||!player.skiHeld)) { player.vy = kit13?.skiing?3.9+kit13.slopeVy:5.5; player.onGround = false; player.jumped = true; }
+  player.skiHeld=!!keys.Space;
   const ceiling=!places?.kind&&world.slabAt(player.pos.x,player.pos.z);
   const belowCeiling=ceiling&&player.pos.y<ceiling.y-.36;
-  player.vy -= (places?.gravity ?? 16) * dt; player.pos.y += player.vy * dt;
+  player.vy -= (kit13?.skiing?9.81:places?.gravity ?? 16) * dt; player.pos.y += player.vy * dt;
   if(belowCeiling&&player.pos.y>ceiling.y-2.04){player.pos.y=ceiling.y-2.04;player.vy=Math.min(player.vy,0);}
   if (player.pos.y < ground) { if (player.vy < -6) landT = 0.25; player.pos.y = ground; player.vy = 0; player.jumped = false; }
   // walking downhill: stay glued to the ground instead of hopping off every little edge
   // fast on skis or the sledge: over a crest you take off instead of being pulled down onto the slope
+  else if(kit13?.skiing&&player.onGround&&!player.jumped&&player.pos.y-ground<.22+Math.abs(kit13.slopeVy)*dt*1.5){player.pos.y=ground;player.vy=0}
   else if (player.onGround && !player.jumped && player.vy <= 0 && player.pos.y - ground < 0.5 && !(kit13?.fast && player.pos.y - ground > 0.12)) { player.pos.y = ground; player.vy = 0; }
   if(places && places.kind!=='moon' && places.kind!=='planet'){
     const inside=cell(player.pos.x,player.pos.z)===1;
@@ -626,7 +635,7 @@ function updatePlayer(dt) {
     player.body.rotation.z=.12;
   }
   // footsteps on each half stride
-  if(grounded&&!wet&&!player.vehicle&&!places.kind&&!player.emote&&!player.rest50){
+  if(grounded&&!kit13?.active&&!wet&&!player.vehicle&&!places.kind&&!player.emote&&!player.rest50){
     const p=player.pos,dx=Math.cos(player.face)*.21,dz=-Math.sin(player.face)*.21;
     const foot=(leg,sign)=>{
       const x=p.x+dx*sign,z=p.z+dz*sign;
@@ -640,6 +649,7 @@ function updatePlayer(dt) {
     if(!coop.isGuest&&state.journey.world50?.six){const c=civ(state);c.dirt=Math.min(1,(c.dirt||0)+(sky.rain>.2?.015:.002));} player.lastStep = stepIdx; sound.step(player.pos.x, player.pos.y, player.pos.z, wet);
     const hh = height(player.pos.x, player.pos.z); if (player.sprint) particles.dust(player.pos.x, player.pos.y, player.pos.z, 2); if (!places?.kind && (!wet && hh < 0.4 || (sky.rain>.35&&hh<2) || player.pos.z< -61 || seasonInfo.winter > 0.5)) pfx?.footprint(player.pos.x, hh, player.pos.z, player.face, stepIdx % 2);
     if (wet) particles.splash(player.pos.x, player.pos.z, 5, 0.4); }
+  if(kit13?.skiing&&grounded)player.wasAir=false;
   if (grounded && player.vy === 0 && player.wasAir) { player.wasAir = false; sound.step(player.pos.x, player.pos.y, player.pos.z, wet); particles.dust(player.pos.x, player.pos.y, player.pos.z, 5); }
   if (!grounded) player.wasAir = true;
   // headlamp at night
@@ -647,11 +657,14 @@ function updatePlayer(dt) {
   player.first70=first;
   player.clock120=sky.hour;player.food120=satiety;
   showGloves(first&&!player.passenger&&(!player.vehicle||player.vehicle==='rover'),player,dt,cam.pitch,state.journey.world50?.six);
-  if(first)player.face=cam.yaw+Math.PI/2;
+  if(kit13?.skiing&&!rdrag&&!photo){
+    const turn=player.face-Math.PI/2-cam.yaw;
+    cam.yaw+=Math.atan2(Math.sin(turn),Math.cos(turn))*(first?1:1-Math.exp(-dt*4));
+  }else if(first)player.face=cam.yaw+Math.PI/2;
   const fwd = new THREE.Vector3(Math.cos(player.face), 0, -Math.sin(player.face));
   headlamp.position.set(player.pos.x, player.pos.y + 1.6, player.pos.z).addScaledVector(fwd, 0.25);
   headlamp.target.position.copy(headlamp.position).addScaledVector(fwd, 6).add(new THREE.Vector3(0, -1.4, 0));
-  headlamp.intensity = places?.kind==='cave'?38:(1 - sky.day) * 30;
+  headlamp.intensity = places?.kind==='cave'||state.journey.deep16?.addons.lampe16&&cellAt(state.journey,player.pos)?38:(1 - sky.day) * 30;
   // camera
   // the camera height follows smoothly, faster when you fall far (cliff jumps), instead of snapping back and forth
   { const dy = player.pos.y - (player.camY ?? player.pos.y); player.camY = player.camY === undefined || Math.abs(dy) > 40 ? player.pos.y : player.camY + dy * Math.min(1, dt * (Math.abs(dy) > 1.5 ? 9 : kit13?.active ? 7 : 5)); }
@@ -976,19 +989,64 @@ function chooseFirst(){
  setMode('build',first||null);
 }
 function nextGroup(){pickGroup((category+1)%BUILD_GROUPS.length);}
+function openMine16(){
+ if(!running||places?.kind||document.querySelector('dialog[open]'))return;
+ for(const k in keys)keys[k]=false;
+ setMode(null);v10?.setTool(0);
+ mineMenu(state,player.pos,act);
+}
+function mineAct16(q,from){
+ const p=from?coop.peers.get(from)?.pos:player.pos;
+ if(!p||p.env||!Number.isFinite(p.x+p.z))return;
+ const d=deep(state),{op,v}=q;
+ function run(){
+  if(op==='found')return company(state,p,'found','Terra Minerals');
+  if(op==='shaft'){
+   if(height(p.x,p.z)<.1||freshwater(p.x,p.z))return 'Wähle trockenen Boden.';
+   return shaft(state,p);
+  }
+  if(op==='install'&&typeof v==='string'&&Object.hasOwn(loads,v)){
+   if(d.addons[v]>=loads[v])return 'Bereits vollständig installiert.';
+   if(!take(state,v))return ITEMS[v].name+' fehlt. Baue '+BUILDINGS['werk_'+v].name+'.';
+   d.addons[v]=(d.addons[v]||0)+1;return ITEMS[v].name+' installiert.';
+  }
+  if(op==='port'){
+   if(d.port)return 'Hafen bereits gebaut.';
+   const water=Array.from({length:16},(_,i)=>[p.x+Math.cos(i*.393)*5,p.z+Math.sin(i*.393)*5]).find(([x,z])=>freshwater(x,z)||height(x,z)<0);
+   if(!water)return 'Stelle dich ans Ufer.';
+   if(!take(state,'container16'))return 'Ein Frachtcontainer fehlt.';
+   d.port={x:p.x,z:p.z,to:water};return 'Hafen eröffnet.';
+  }
+  if(op==='energy'||op==='fertile'){
+   if(!take(state,op==='energy'?'strom16':'duenger16'))return 'Material fehlt.';
+   d[op]=Math.max(d.clock,d[op]||0)+180;return 'Drei Minuten aktiviert.';
+  }
+  if(['share','sellShare','order','ship','accept','cancel'].includes(op))return commerce16(state,op,q,from||'host',sale16);
+  if(op==='unload')return unload(state);
+  return moveMine(state,op,v);
+ }
+ d.message=run();v10?.renderMoney();saveAlps();
+}
+$('mines16').onclick=openMine16;
 function saveAlps(){
  dirty=true;renderInv();queueSave();sendInv(true);
 }
 function dig15(){
- if(coop.isGuest||player.vehicle||places.kind||player.gondola15)return toast('Die Spielleitung gräbt zu Fuss auf der Erde.',true);
+ if(coop.isGuest){act({a:'wall16'});return}
+ cut16(player.pos,player.face);
+}
+function cut16(pos,face,from){
+ if(!pos||!Number.isFinite(pos.x+pos.y+pos.z+face)||pos.vehicle||pos.env||!from&&(player.vehicle||player.gondola15||places.kind))return toast('Die Spielleitung gräbt zu Fuss auf der Erde.',true);
  const j=state.journey;
- const r=planDrift(j,player.pos,player.face,(x,z)=>v10.canDig(x,z)||world.slabAt(x,z)||world.deckAt(x,z)?'Räume den Tunnelbereich zuerst frei.':null);
- if(r.error)return toast(r.error,true);
+ const r=planDrift(j,pos,face,(x,z)=>v10.canDig(x,z)||world.slabAt(x,z)||world.deckAt(x,z)?'Räume den Tunnelbereich zuerst frei.':null);
+ if(r.error)return note(from,r.error,true);
+ const mat=soilType(r.c.top,r.c.top-r.c.floor);
  terraform(r.pts,v10,nature);state.digDirty=true;
  (j.drifts??=[]).push(r.c);connectDrifts(j.drifts);
- state.inv.stein=(state.inv.stein||0)+1;
+ give(mat,1);
+ const ore=extract(state,r.c.x,r.c.z,r.c.top-r.c.floor);
  state.stats.gegraben=(state.stats.gegraben||0)+1;
- hostEv({a:'land34',pts:r.pts});saveAlps();toast('2 m gegraben · 1 Stein. Geh in den Gang und drehe dich zum Abzweigen.');
+ hostEv({a:'land34',pts:r.pts});saveAlps();note(from,'2 m gegraben · '+ITEMS[mat].name+(ore?' · +'+ore.amount+' '+ITEMS[ore.k].name:''));
 }
 $('alpine15').onclick=()=>{
  if(coop.isGuest||player.vehicle||player.gondola15||places.kind)return toast('Die Spielleitung baut zu Fuss auf der Erde.');
@@ -1440,6 +1498,8 @@ function strike152(a,from){
 function act(a) { if (coop.isGuest) { coop.send('act', { a }); return; } applyAct(a, null); }
 function applyAct(a, from) {
   if(!a||typeof a.a!=='string')return;
+  if(a.a==='wall16'&&from){const p=coop.peers.get(from)?.pos;return cut16(p,p?.face,from)}
+  if(a.a==='mine16')return mineAct16(a,from);
   if(a.a==='strike152')return strike152(a,from);
   if(a.a==='camp14'){
     if(state.journey.camp14)return;
@@ -1456,6 +1516,11 @@ function applyAct(a, from) {
     sound.jingle();dirty=true;renderInv();sendInv(true);queueSave();
     if(shown('luma'))renderLuma();
     return;
+  }
+  if(a.a==='shovel16'){
+   const pos=from?coop.peers.get(from)?.pos:player.pos;
+   if(pos&&!pos.env){const event=v10?.shovel16(a,pos);if(event){hostEv(event);dirty=true;queueSave()}}
+   return;
   }
   if (a.a === 'dig') { if (from !== null) v10?.remoteDig(a); hostEv({ ...a, by: from ?? coop.id }); dirty = true; return; }
   if(a.a==='district37'){
@@ -1648,7 +1713,7 @@ function countMade() {
 // ------------------------------------------------------------------ input
 const shown = id => !$(id).classList.contains('hidden');
 addEventListener('keydown', e => {
-  if(document.querySelector('#wild152[open],#base110[open],#atlas100[open],#wheel100[open],#laptop100[open],#bag100[open],#hub90[open],#atelier50[open],.mobilePrefs[open],#projects34[open],#life36[open],#city37[open],#free37[open]')||document.getElementById('pocket')?.open||document.getElementById('academy')?.open||document.getElementById('studio')?.open)return;
+  if(document.querySelector('#mine16[open],#wild152[open],#base110[open],#atlas100[open],#wheel100[open],#laptop100[open],#bag100[open],#hub90[open],#atelier50[open],.mobilePrefs[open],#projects34[open],#life36[open],#city37[open],#free37[open]')||document.getElementById('pocket')?.open||document.getElementById('academy')?.open||document.getElementById('studio')?.open)return;
   if(document.getElementById('garage')?.open||$('controls21').open||$('factoryBook').open)return;
   if($('warehouse').open){
     if(e.code==='Escape'){e.preventDefault();$('warehouse').close();}
@@ -1660,6 +1725,7 @@ addEventListener('keydown', e => {
   }
   if($('journal').open){if(e.code==='KeyJ')$('journal').close();return;}
   if (e.target?.tagName === 'INPUT' || e.target?.tagName==='SELECT') { if(e.code==='Escape'&&shown('luma'))toggleLuma(false); return; }
+  if(e.code==='KeyM'&&e.shiftKey&&!e.repeat){e.preventDefault();openMine16();return}
   if(e.code==='KeyI'&&e.shiftKey&&!e.repeat&&running&&!mode&&!photo&&!document.querySelector('dialog[open]')){e.preventDefault();openAnimals();return}
   if(e.code==='F4'&&running&&!photo&&!camOverride&&!e.repeat){e.preventDefault();zoomView(cam.dist!==0);return;}
   if (e.code==='F1') { e.preventDefault(); $('controls').classList.toggle('hidden'); return; }
@@ -1974,6 +2040,7 @@ const addModel = (id, obj) => { TPL[id] = obj; };
 let v10 = null, social = null, v12 = null, v17 = null, powerLines = null, camOverride = null;
 let pfx = null, villagers = null, repairSigns = null, minimap = null, capsuleLight = null, floodHold = 0, floodWarned = false, hungerT = 60, launching = null;
 function loadExtra(d) {
+  earth.fill16=d.journey?.fill16;
   navigator35.clear();
   state.ruinRecovered=!!d.ruinRecovered;
   satiety = typeof d.satiety==='number' ? Math.max(0,Math.min(1,d.satiety)) : 1;
@@ -2471,14 +2538,14 @@ function applyEv(e) {
   if(e.a==='beam153')return drawBeam153(e);
   if(e.a==='life152'&&coop.isGuest)return receiveLife(herdNet,e,animals,wildlife15,mobs);
   if(e.a==='bite152'&&e.to===coop.id&&coop.isGuest)return bite152(null,Math.min(.3,e.n),e);
-  if(e.a==='land34'&&Array.isArray(e.pts)&&e.pts.length>0&&e.pts.length<=72&&e.pts.every(t=>Array.isArray(t)&&t.length===3&&t.every(Number.isFinite)&&t.slice(0,2).every(n=>Number.isInteger(n)&&Math.abs(n)<=490)&&Math.abs(t[2])<100)){
+  if(e.a==='land34'&&Array.isArray(e.pts)&&e.pts.length>0&&e.pts.length<=72&&e.pts.every(t=>Array.isArray(t)&&t.length===3&&t.every(Number.isFinite)&&t.slice(0,2).every(n=>Number.isInteger(n)&&Math.abs(n)<=510)&&Math.abs(t[2])<12000)){
     terraform(e.pts,v10,nature);world.rebuildReservoirs();return;
   }
   if(e.a==='pour60'&&coop.isGuest){v24?.remotePour(e.x,e.z,e.fluid);return;}
   if(e.a==='eruption60'&&coop.isGuest){v24?.erupt();return;}
   if(e.a==='erosion'){v10?.erosion(e.x,e.z);return;}
   if(e.a==='refresh'&&e.to===coop.id)stamina=1;
-  if (e.a === 'dig') { if (e.by !== coop.id) v10?.remoteDig(e); return; }
+  if (e.a === 'dig') { if (e.by !== coop.id) v10?.remoteDig(e);v10?.refreshTool16(); return; }
   if (e.a === 'harvest') {
     const n=world.nodes[e.i];if(!n)return;
     if(coop.isGuest&&e.by===coop.id)dropHarvest90(n);
@@ -2502,7 +2569,7 @@ function applyInv(p) {
   state.capsule = p.capsule || state.capsule; if (p.capsuleFixed && !state.capsuleFixed) { state.capsuleFixed = true; capsuleGlow(); } state.hungry = !!p.hungry;
   if (p.researched.length > before) { const id = p.researched[p.researched.length - 1]; sound.jingle(); toast(`Erfunden: ${RESEARCH_NAMES[id]}. Drücke B zum Bauen.`); }
   state.researched = p.researched;
-  renderInv(); if(mode||before!==state.researched.length)renderBar(); renderGoal(); if (!$('luma').classList.contains('hidden')) renderLuma();
+  renderInv();v10?.refreshTool16(); if(mode||before!==state.researched.length)renderBar(); renderGoal(); if (!$('luma').classList.contains('hidden')) renderLuma();
 }
 function matchingEarth(d,code){
  if(!d.geo13||d.geo13.every((v,i)=>Math.abs(earth.origin[i]-v)<1e-7))return true;
@@ -2905,7 +2972,10 @@ function frame(dt, time, draw = true) {
     const wave=six?.wave15;
     if(wave)waterU.uWave15.value.set(wave.x,wave.z,wave.dx,wave.dz);
     waterU.uSwell15.value.set(sky.time,Math.min(.56,.065+sky.wind*.004),wave?sky.time-wave.start:-1);
-    current151.value=time;waterU.uTime.value = time; waterU.uRain.value = env.rain; waterU.fogColor.value.copy(scene.fog.color); waterU.fogNear.value = scene.fog.near; waterU.fogFar.value = scene.fog.far;
+    current151.value=time;
+    lake16.sun.value.copy(sky.uniforms.sunDir.value);lake16.sky.value.copy(sky.uniforms.horizon.value);
+    lake16.haze.value=(state.journey.deep16?.pollution||0)/100;
+    earth.pollution16=lake16.haze.value;waterU.uTime.value = time; waterU.uRain.value = env.rain; waterU.fogColor.value.copy(scene.fog.color); waterU.fogNear.value = scene.fog.near; waterU.fogFar.value = scene.fog.far;
     });
     safe(() => {
     placesLight();
@@ -2948,7 +3018,8 @@ function frame(dt, time, draw = true) {
     fpsN++; fpsT += draw?lastFrameSeconds:dt; if (fpsT >= 0.5) { $('fps').textContent = Math.round(fpsN / fpsT) + ' FPS'; fpsN = 0; fpsT = 0; }
     });
     safe(() => {
-    world.clockHour40=sky.hour;world.rain40=sky.rain;world.daylight = sky.day; world.growth = seasonInfo.growth;
+    world.clockHour40=sky.hour;world.rain40=sky.rain;world.daylight = sky.day; const industry16=state.journey.deep16;
+    world.growth=seasonInfo.growth*(1-(industry16?.pollution||0)*.006)*(industry16?.fertile>industry16?.clock?1.6:1);
     world.rain=sky.rain;
     });
     safe(() => {
@@ -2962,6 +3033,13 @@ function frame(dt, time, draw = true) {
         }
       }
       if(!coop.isGuest){
+        if(tick16(state,world,systemTick,sky.rain)){
+         v10.renderMoney();dirty=true;queueSave();sendInv(true);
+        }
+        if(!places.kind&&!dedicated37){
+         const pts=creep16(deep(state),player.pos,v10.canDig);
+         if(pts){terraform(pts,v10,nature);hostEv({a:'land34',pts});dirty=true;state.digDirty=true}
+        }
         businessTick(state,world,villagers.list,systemTick);
         step50(state,world,player.pos,systemTick,sky,seasonInfo.winter,v24);
         for(const o of state.journey.world50?.orbit||[])step80(o,systemTick);
@@ -3004,7 +3082,7 @@ function frame(dt, time, draw = true) {
       }
       systemTick=0;
     }
-    visualSystems(world,state,dt);drawRigs(world,state,dt);showTunnels(world,state);drawDrifts(world,state.journey);drawAlps(world,state.journey,sky.time);drawLife(world,state,dt,particles,seasonInfo.winter);drawDistrict(world,state,player.pos,dt);streetLife(world,state,player.pos,dt,time);draw50(world,state,player.pos,time,dt);liftPanel(world,player,places?.kind||photo||mode);
+    field16(world,state,sky.time,player.pos);visualSystems(world,state,dt);drawRigs(world,state,dt);showTunnels(world,state);drawDrifts(world,state.journey);drawAlps(world,state.journey,sky.time);drawLife(world,state,dt,particles,seasonInfo.winter);drawDistrict(world,state,player.pos,dt);streetLife(world,state,player.pos,dt,time);draw50(world,state,player.pos,time,dt);liftPanel(world,player,places?.kind||photo||mode);
     if(draw&&!dedicated37)courier120(state,world,models,scene,places.kind);
     if(draw&&!dedicated37)(tyreTracks??=tracks90(scene))(player,state.journey.world50?.snow||0,!!places.kind);
     if(!places.kind)snowSlide(world,player,dt,seasonInfo.winter,sky.rain,particles,toast);
@@ -3062,7 +3140,7 @@ function frame(dt, time, draw = true) {
       peers: [...coop.peers.entries()].map(([id, p]) => ({ pos: p.pos, color: SUIT[Math.max(0, [...avatars.keys()].indexOf(id)) % SUIT.length] })) }); }
     });
     safe(() => {
-    if(!coop.isGuest)animals.update(dt, time, player.pos, { day: sky.day, rain: sky.rain });
+    animals.shared16=coop.isHost;if(!coop.isGuest)animals.update(dt, time, player.pos, { day: sky.day, rain: sky.rain });
     updateLegacy(herdNet,animals,dt,coop.isGuest,sky.time,player.pos);
     });
     safe(() => {
@@ -3162,7 +3240,9 @@ async function boot() {
   pet.pos.copy(player.pos); applySuit();
   places = new Places(scene, { height, particles, sound, toast }); seasons = new Seasons(scene, TPL, terrain, sky, nature.grassMat); wfx = new WeatherFx(scene); trader = new Trader(scene, height);
   if (state.moon) Object.assign(places.base, state.moon), places.drawBase();
-  v10 = createV10({ dig15,scene, camera, player, state, give, toast, sound, particles, physics, nature, terrain, places, $, cv, models, coop,renderInv, get ach(){return ach;}, onPlanet:i=>social?.visitedPlanet(i),
+  state.geo13=earth.origin;
+  world.mine16=b=>coop.isGuest||!!extract(state,b.x,b.z,5,true);
+  v10 = createV10({ openMine:openMine16,dig15,scene, camera, player, state, give, toast, sound, particles, physics, nature, terrain, places, $, cv, models, coop,renderInv, get ach(){return ach;}, onPlanet:i=>social?.visitedPlanet(i),
     keys, cam, get world() { return world; }, act: a => act(a), setMode: m => setMode(m), getMode: () => mode, fade, markDirty: () => { dirty = true; },
     spendItem: (k, n) => { if (coop.isGuest) coop.send('act', { a: { a: 'spend', k, n } }); state.inv[k] = Math.max(0, state.inv[k] - n); renderInv(); dirty = true; } });
   social = createSocial({ state, settings, toast, give, $, sound, get ach(){return ach;}, coop, away:()=>visiting||coop.isGuest, persist:()=>{dirty=true;queueSave();}, get world() { return world; }, earn: n => v10.earn(n), saveSettings: () => applySettings(),
@@ -3237,7 +3317,7 @@ async function boot() {
   $('loading').textContent = cloudReady() ? 'Lokale Sicherung und Cloud-Speicher' : (cloud.reason||'Cloud nicht erreichbar')+' · Spielstand auf diesem Gerät';
   $('play').disabled = false;
   renderInv(); renderGoal();
-  kit13=gear(player,scene,height,()=>running&&!places?.kind&&!photo&&!mode&&!player.vehicle,toast,()=>!!state.journey.camp14,()=>act({a:'camp14'}),()=>v12?.key({code:'KeyQ'}),()=>v12?.diving,surface42,openAnimals);
+  kit13=gear(player,scene,height,()=>running&&!places?.kind&&!photo&&!mode&&!player.vehicle,toast,()=>!!state.journey.camp14,()=>act({a:'camp14'}),()=>v12?.key({code:'KeyQ'}),()=>v12?.diving,surface42,openAnimals,particles);
   const earthBack=document.createElement('button');earthBack.className='mbtn';earthBack.textContent='Erde · Startort wechseln';earthBack.onclick=()=>location.assign(location.pathname);$('play').after(earthBack);
   initMenus(); $('mHost').disabled = false; $('mJoinOpen').disabled = false;
   updateSlotBtn();

@@ -1,5 +1,7 @@
 # Changelog
 
+- v16.0 – Schnee am Fuji, Skikanten, Bremse und Spuren. Unabhängige Wildtiere, verteilte Schmetterlinge und natürliche Lichtreflexe auf Seen. Materialauswahl und seitliche Stollen mit der Schaufel. Neue Erze, Tiefbau, Industrie, Wartung, Umwelt und Handel.
+
 - v15.3 – Vier fiktionale Projekte in der Waffenschmiede mit Entwurf, Teilefertigung, Montage und Prüfung. Panzer und Jet über Bauen → Fahrzeuge. E zum Einsteigen, F zum Feuern. Flug mit Leertaste und Q.
 
 - v15.2 – Expedition Tierwelt mit 190 Einträgen, Tierlexikon (Umschalt + I oder über die Höhenanzeige), lokalen Tiergruppen, Jagd, Jungtieren und saisonalen Wanderungen. Im Koop werden Boote, Skier, Tiere und Treffer gemeinsam angezeigt.

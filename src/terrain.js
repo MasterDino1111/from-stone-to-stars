@@ -1,3 +1,4 @@
+import {fills,soilIndex} from './soil16.js';
 import {strata,canyonStart} from './canyon151.js';
 import {zone} from './climate15.js';
 import {drape,barren,freshwater} from './map14.js';
@@ -288,7 +289,7 @@ export function buildTerrain() {
     const cover=islandCover(xs,zs);
     if(earth.origin){
       const line=snowline(earth.origin[0]);
-      c.set(hy<=0?'#bfae88':hy>line?(slope>.8?'#8b909a':'#edf7ff'):hy<1?'#e7d39e':hy>line-700||slope>.65?'#928e86':hy>line-1100?'#9da76e':zone(xs,zs).color);
+      c.set(hy<=0?'#bfae88':hy>line?(slope>1.12?'#a3adba':'#edf7ff'):hy<1?'#e7d39e':hy>line-700||slope>.65?'#928e86':hy>line-1100?'#9da76e':zone(xs,zs).color);
     }else if (cell(xs,zs)) c.set('#66594e');
     else if (hy < -0.2) c.copy(riverDist(xs, zs) < 3.5 ? C.bed : C.deep);
     else if (hy < 0.35) c.copy(C.sand);
@@ -311,6 +312,10 @@ export function buildTerrain() {
     c.multiplyScalar(.92 + vnoise(xs*.35,zs*.35)*.18);
     const delta=digState.on?digAt(xs,zs):0;
     if(Math.abs(delta)>.08)c.set(delta>0?'#a4865e':delta>-1.5?'#795739':delta>-5?'#8a5a40':delta>-12?'#7a7670':delta>-25?'#5a5660':delta>-40?'#3e3b46':'#4a2c28');
+    if(earth.fill16&&digState.on){
+     const mat=earth.fill16[soilIndex(xs,zs)]?.at(-1);
+     if(mat)c.set(fills[mat]);
+    }
     if(basalt50.size&&Math.abs(xs)<HALF&&Math.abs(zs)<HALF&&basalt50.has((zs+HALF)*DIGW+xs+HALF))c.set('#302939').multiplyScalar(.66+.68*hash(xs,zs));
     col.setXYZ(i,c.r,c.g,c.b);
    }

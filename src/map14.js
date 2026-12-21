@@ -9,6 +9,7 @@ const endpoint='https://tiles.openfreemap.org/planet';
 const size=2048,span=1600,scale=size/span;
 const cache=new Map();
 const basin={value:null},center151={value:new T.Vector2(1e7,1e7)};
+export const lake16={sun:{value:new T.Vector3(0,1,0)},sky:{value:new T.Color('#b8d9ee')},haze:{value:0}};
 export const current151={value:0};
 const basinSpan=32000;
 const layer={value:null},offset={value:new T.Vector2(1e7,1e7)};
@@ -100,15 +101,28 @@ export function drawNatural(g,u,v,s){
 }
 
 export function drape(sh){
+ sh.uniforms.sun16=lake16.sun;sh.uniforms.sky16=lake16.sky;sh.uniforms.haze16=lake16.haze;
  sh.uniforms.basin151=basin;sh.uniforms.center151=center151;sh.uniforms.current151=current151;
  sh.uniforms.map14=layer;sh.uniforms.start14=offset;
  sh.vertexShader='varying vec2 position14;\n'+sh.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
  position14=(modelMatrix*vec4(transformed,1.)).xz;`);
- sh.fragmentShader='varying vec2 position14;uniform sampler2D basin151,map14;uniform vec2 center151;uniform float current151;uniform vec2 start14;\n'+sh.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+ const noise16=`
+ uniform vec3 sun16,sky16;uniform float haze16;
+ float hashLake(vec2 p){
+  vec3 h=fract(vec3(p.xyx)*vec3(.1031,.11369,.13787));
+  h+=dot(h,h.yzx+19.19);
+  return fract((h.x+h.y)*h.z);
+ }
+ float lake(vec2 p){
+  vec2 q=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+  return mix(mix(hashLake(q),hashLake(q+vec2(1,0)),f.x),
+   mix(hashLake(q+vec2(0,1)),hashLake(q+1.),f.x),f.y);
+ }`;
+ sh.fragmentShader=noise16+'varying vec2 position14;uniform sampler2D basin151,map14;uniform vec2 center151;uniform float current151;uniform vec2 start14;\n'+sh.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
  vec2 uv14=(position14-start14)/1600.;
  vec4 detail14=texture2D(map14,uv14+.5);
  float blend14=1.-smoothstep(.43,.50,max(abs(uv14.x),abs(uv14.y)));
- diffuseColor.rgb=mix(diffuseColor.rgb,detail14.rgb,detail14.a*blend14);`);
+ diffuseColor.rgb=mix(diffuseColor.rgb,detail14.rgb,detail14.a*blend14*(1.-smoothstep(.52,.78,min(diffuseColor.r,min(diffuseColor.g,diffuseColor.b)))));`);
  // Apply after rock strata, before lighting. Fade the coarse layer out at the banks.
  sh.fragmentShader=sh.fragmentShader.replace('#include <normal_fragment_begin>',`#include <normal_fragment_begin>
  vec2 uvB=(position14-center151)/32000.;
@@ -116,13 +130,30 @@ export function drape(sh){
  float basinAlpha=texture2D(basin151,uvB+.5).a*(1.-smoothstep(.42,.5,rimB));
  float wetB=detail14.a*smoothstep(.012,.045,detail14.b-detail14.g);
  float amountB=mix(basinAlpha,wetB,blend14);
+ float nearB=1.-smoothstep(.035,.54,length(fwidth(position14)));
  if(amountB>.01){
    float t=current151;
    vec2 v=position14;
-   float ripple=sin(v.x*3.6+sin(v.y*2.2+t)+t*1.5)*sin(v.y*10.-t*3.);
-   float nearB=1.-smoothstep(.025,.38,length(fwidth(v)));
-   vec3 pool=mix(vec3(.035,.19,.255),vec3(.074,.37,.385),smoothstep(.028,.05,detail14.r)*blend14);
-   pool+=nearB*(.044*ripple+.28*smoothstep(.83,1.,ripple));
+   float warp=lake(v*.095+vec2(.08*t,-.04*t));
+   vec2 uvL=mat2(.84,-.54,.54,.84)*v;
+   float swell=lake(uvL*vec2(.27,1.15)+vec2(warp+.14*t,warp*1.7-.5*t));
+   float crest=lake(uvL*vec2(.65,3.3)+vec2(swell+.23*t,2.*warp-t*.81));
+   float chop=lake(v*vec2(2.8,1.3)+vec2(-t*.64,1.7*swell));
+   vec3 nLake=normalize(vec3((swell-.5)*.19+(chop-.5)*.23*nearB,1.,(crest-.5)*.37*nearB+(warp-.5)*.09));
+   vec3 eyeL=normalize(vViewPosition);
+   vec3 nView=mat3(viewMatrix)*nLake;
+   float fres=pow(1.-clamp(dot(nView,eyeL),0.,1.),3.);
+   vec2 px=vec2(2.7/2048.,0.);
+   float bank=texture2D(map14,uv14+.5+px).a+texture2D(map14,uv14+.5-px).a+
+              texture2D(map14,uv14+.5+px.yx).a+texture2D(map14,uv14+.5-px.yx).a;
+   float shallowL=blend14*clamp((4.-bank)*.43+1.-detail14.a,0.,1.);
+   vec3 pool=mix(vec3(.018,.099,.118),vec3(.063,.237,.21),.25+.62*warp+.13*swell);
+   pool=mix(pool,vec3(.22,.38,.265),shallowL);
+   vec3 skyL=mix(vec3(.24,.43,.57),vec3(.65,.76,.79),smoothstep(.44,.83,warp));
+   float spec=pow(max(0.,dot(reflect(-eyeL,nView),mat3(viewMatrix)*sun16)),88.);
+   pool=mix(pool,vec3(.19,.17,.07),haze16*.79);
+   pool=mix(pool,mix(skyL,sky16,.57),.08+.72*fres)+spec*.43*max(sun16.y,0.)+nearB*(crest-.5)*.024;
+   normal=normalize(mix(normal,nView,amountB));
    diffuseColor.rgb=mix(diffuseColor.rgb,pool,amountB);
  }`);
 }

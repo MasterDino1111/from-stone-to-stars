@@ -19,19 +19,19 @@ function make(){
  w.floodLevel=-10;return w;
 }
 const run=(w,s)=>{for(let i=0;i<s*10;i++)w.step(.1,i/10);};
-test('125 industrial goods have automated routes and four drops require hunting',()=>{
+test('296 industrial goods have automated routes, plus hunting drops and snow',()=>{
  const reached=new Set(),known=new Set(RESEARCH.flatMap(r=>r.unlocks));
  for(let i=0;i<24;i++)for(const [id,d] of Object.entries(BUILDINGS)){
    if(!known.has(id)||d.program||!d.makes||!['producer','crafter'].includes(d.kind))continue;
    if(Object.keys(d.input||{}).every(k=>reached.has(k)))reached.add(d.makes);
  }
- assert.equal(Object.keys(goods).length,84);assert.equal(Object.keys(ITEMS).length,129);
- assert.deepEqual(Object.keys(ITEMS).filter(k=>!reached.has(k)).sort(),['fluegelstaub','haizahn','schuppe','vogelfeder']);
+ assert.equal(Object.keys(goods).length,255);assert.equal(Object.keys(ITEMS).length,301);
+ assert.deepEqual(Object.keys(ITEMS).filter(k=>!reached.has(k)).sort(),['fluegelstaub','haizahn','schnee','schuppe','vogelfeder']);
  for(const k in goods)assert.ok(tpl[ITEMS[k].model]);
- assert.equal(new Set(recipes).size,91);
+ assert.equal(new Set(recipes).size,261);
  for(const id of recipes)assert.ok(known.has(id)&&BUILDINGS[id].input);
 });
-test('All 99 machines produce exactly one output per cycle into a chest',()=>{
+test('All 270 machines produce exactly one output per cycle into a chest',()=>{
  let n=0;
  for(const row of Object.values(plants))for(const id of Object.keys(row)){
    const w=make(),b=w.place(id,0,0),chest=w.place('kiste',1,0);
@@ -39,7 +39,7 @@ test('All 99 machines produce exactly one output per cycle into a chest',()=>{
    run(w,b.def.time+.3);
    assert.equal(chest.store[b.def.makes],1,id);n++;
  }
- assert.equal(n,99);
+ assert.equal(n,270);
 });
 test('Handcraft is atomic, does not bypass electricity or research, and planner counts intermediates once',()=>{
  const inv={garn:3,baumwolle:1,rohoel:4};

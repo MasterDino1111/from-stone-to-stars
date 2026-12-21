@@ -100,6 +100,16 @@ function keepOnLand(a) { const o = a.o; if (!o.visible || !freshwater(o.position
   const p = land(o.position.x, o.position.z, 25); if (p) { o.position.copy(p); a.target?.copy(p); if (a.home) a.home.copy(p); return true; } o.visible = false; a.respawn = 20; return false; }
 const dry = (x, z) => !freshwater(x,z) && !isWater(x, z) && height(x, z) > 0.25;
 
+export function meadow16(i,flowers,used,valid){
+ for(let j=0;j<64;j++){
+  const angle=(i+28*j)*2.39996,r=4+Math.sqrt(i+1)*3.1+j*.28;
+  const spot=j<8?flowers[(i*97+j*53)%flowers.length]:null;
+  const x=spot?.x??Math.cos(angle)*r,z=spot?.z??Math.sin(angle)*r;
+  if(!Number.isFinite(x+z)||Math.hypot(x,z)>65||used.some(b=>b.home&&Math.hypot(x-b.home.x,z-b.home.z)<3.6)||!valid(x,z))continue;
+  return new THREE.Vector3(x,height(x,z),z);
+ }
+ return null;
+}
 export class Animals {
   constructor(scene, flowerSpots, particles, sound) {
     this.scene = scene; this.particles = particles; this.sound = sound; this.flowerSpots = flowerSpots;
@@ -111,7 +121,9 @@ export class Animals {
       this.flocks.push({ center, birds, ang: Math.random() * 6, r: 15 + Math.random() * 10, speed: 0.12 + Math.random() * 0.08 });
     }
     this.gulls = []; for (let i = 0; i < 6; i++) { const b = bird('#F2F2EE', 1.8); scene.add(b); this.gulls.push({ o: b, ang: Math.random() * 6.28, r: 88 + Math.random() * 16, h: 8 + Math.random() * 6, sp: 0.05 + Math.random() * 0.03, ph: Math.random() * 6 }); }
-    this.butterflies = []; for (let i = 0; i < 28; i++) { const o = butterfly(); scene.add(o); const home = flowerSpots[i % Math.max(1, flowerSpots.length)] || new THREE.Vector3();
+    this.butterflies = []; for (let i = 0; i < 28; i++) { const o = butterfly(); scene.add(o); const home=meadow16(i,flowerSpots,this.butterflies,dry);
+      if(!home){o.visible=false;this.butterflies.push({o,inactive:true});continue}
+      o.position.copy(home);o.position.y+=.6;
       this.butterflies.push({ o, home: home.clone(), pos: home.clone().add(new THREE.Vector3(0, 0.6, 0)), vel: new THREE.Vector3(), ph: Math.random() * 6 }); }
     this.rabbits = []; for (let i = 0; i < 16; i++) { const o = rabbit(); scene.add(o); const p = land(0, 0, 70) || new THREE.Vector3(); o.position.copy(p);
       this.rabbits.push({ o, home: p.clone(), target: p.clone(), hop: 0, rest: Math.random() * 3, flee: false }); }
@@ -153,8 +165,9 @@ export class Animals {
     for (const f of this.flocks) {
       f.ang += f.speed * dt; const c = f.center, cx = Math.cos(f.ang) * f.r, cz = Math.sin(f.ang * 1.3) * f.r;
       for (const b of f.birds) {
-        b.o.visible = day > 0.25 && rain < 0.6&&Math.hypot(cx-player.x,cz-player.z)<55;
-        const x = cx + b.off.x + Math.sin(t * 0.7 + b.ph) * 1.5, y = c.y + b.off.y + Math.sin(t + b.ph) * 0.8, z = cz + b.off.z + Math.cos(t * 0.6 + b.ph) * 1.5;
+        b.o.visible = day > 0.25 && rain < 0.6&&(this.shared16||Math.hypot(c.x+cx-player.x,c.z+cz-player.z)<55);
+        const x=c.x+cx+b.off.x*3+Math.sin(t*.7+b.ph)*2.5,z=c.z+cz+b.off.z*3+Math.cos(t*.6+b.ph)*2.5;
+        const y=Math.max(0,height(x,z))+c.y+b.off.y+Math.sin(t+b.ph)*.8;
         const dir = new THREE.Vector3(x - b.o.position.x, y - b.o.position.y, z - b.o.position.z);
         b.o.position.set(x, y, z); if (dir.lengthSq() > 1e-6) b.o.rotation.y = Math.atan2(-dir.z, dir.x);
         const flap = Math.sin(t * 14 + b.ph) > -0.2 || Math.sin(t * 0.5 + b.ph) > 0 ? Math.sin(t * 16 + b.ph) * 0.9 : 0.1;
@@ -164,12 +177,13 @@ export class Animals {
     for (const g of this.gulls) {
       g.ang += g.sp * dt; g.o.visible = day > 0.2 && rain < 0.8;
       const x = Math.cos(g.ang) * g.r, z = Math.sin(g.ang) * g.r * 1.1, y = g.h + Math.sin(t * 0.4 + g.ph) * 1.5;
-      g.o.position.set(x, y, z); g.o.rotation.y = -g.ang - Math.PI / 2; g.o.rotation.x = 0.25;
+      g.o.position.set(x, y+Math.max(0,height(x,z)), z); g.o.rotation.y = -g.ang - Math.PI / 2; g.o.rotation.x = 0.25;
       const fl = Math.sin(t * 0.6 + g.ph) > 0.4 ? Math.sin(t * 7 + g.ph) * 0.6 : 0.12; g.o.userData.wings[0].rotation.x = fl; g.o.userData.wings[1].rotation.x = -fl;
     }
     // butterflies
     for (const b of this.butterflies) {
-      b.o.visible = day > 0.4 && rain < 0.3&&b.pos.distanceToSquared(player)<18**2;
+      if(b.inactive){b.o.visible=false;continue}
+      b.o.visible = day > 0.4 && rain < 0.3&&(b.pos.distanceToSquared(player)<28**2||this.shared16);
       const toHome = b.home.clone().add(new THREE.Vector3(0, 0.7, 0)).sub(b.pos);
       b.vel.add(new THREE.Vector3((Math.random() - 0.5) * 6, (Math.random() - 0.5) * 4, (Math.random() - 0.5) * 6).multiplyScalar(dt)).addScaledVector(toHome, dt * 0.5).multiplyScalar(0.97);
       b.vel.clampLength(0, 1.2); b.pos.addScaledVector(b.vel, dt); b.pos.y = Math.max(b.pos.y, height(b.pos.x, b.pos.z) + 0.25);
