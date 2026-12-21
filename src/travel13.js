@@ -3,7 +3,7 @@ import {climate,meteo,switchWeather} from './climate15.js';
 import * as T from 'three';
 import {freshwater} from './map14.js';
 import {earth,local,quality,snowline} from './geo13.js';
-export function gear(p,scene,height,allowed,toast,hasCamp,deploy,dive,diving,surface){
+export function gear(p,scene,height,allowed,toast,hasCamp,deploy,dive,diving,surface,openAnimals){
  const button=document.createElement('button'),dialog=document.createElement('dialog');
  button.id='travel13';button.hidden=true;dialog.id='kit13';
  document.body.append(button,dialog);
@@ -16,44 +16,22 @@ export function gear(p,scene,height,allowed,toast,hasCamp,deploy,dive,diving,sur
  swim.onclick=()=>{if(!leave())dive()};
  const names=['Zu Fuss','Ski','Schlitten','Schneeschuhe','Paddelboot'];
  let mode=height(p.pos.x,p.pos.z)<.05||freshwater(p.pos.x,p.pos.z)?4:0,speed=0,angle=0,last=0,heading=null,tiltS=0;
- const group=new T.Group();group.name="Reiseausrüstung";scene.add(group);group.visible=false;
- const kits=names.map(()=>new T.Group());group.add(...kits);
- function part(i,x,y,z,l,h,w,color,tilt=0){
-  const m=new T.Mesh(new T.BoxGeometry(l,h,w),new T.MeshStandardMaterial({color,roughness:.55}));
-  m.position.set(x,y,z);m.rotation.z=tilt;m.castShadow=true;kits[i].add(m);return m;
- }
- for(const s of [-1,1]){
-  part(1,0,.03,.145*s,1.85,.055,.12,'#176088');
-  part(1,.99,.09,.145*s,.2,.055,.12,'#ff673a',.55);
-  part(1,.52,.063,.145*s,.34,.014,.12,'#f9b33d');
-  part(1,-.38,.64,.44*s,.027,1.36,.027,'#263b48',-.53);
-  part(2,0,.06,.28*s,1.72,.09,.08,'#314651');
-  part(2,.9,.127,.28*s,.21,.09,.08,'#f36242',.63);
-  for(const x of [-.48,.4])part(2,x,.21,.28*s,.08,.33,.08,'#855731');
-  part(3,-.07,.02,.15*s,.64,.042,.22,'#ff8547');
-  part(1,.14,.08,.145*s,.22,.09,.132,'#1b2c39');
-  part(2,0,.012,.28*s,1.76,.024,.064,'#b5c8ce');
-  part(2,-.69,.45,.28*s,.09,.32,.075,'#865731',.25);
- }
- for(let i=0;i<5;i++)part(2,0,.38,.135*(i-2),1.3,.095,.12,'#d9a771');
- kits[4].add(canoe());
- for(const x of [-.73,0,.73])part(4,x,.12,0,.24,.065,x===0?.93:.76,'#bc8452');
- const paddle=part(4,.23,.62,0,.055,.055,2.3,'#dfbf7c');
- for(const s of [-1,1]){
-  const blade=new T.Mesh(new T.SphereGeometry(1,10,6),new T.MeshStandardMaterial({color:'#ed7d37'}));
-  blade.scale.set(.13,.034,.31);blade.position.z=s*1.13;paddle.add(blade);
- }
+ const rig=travelRig(),{group,kits,paddle}=rig;scene.add(group);
+ const motion={speed:0,turn:0,stop:0,air:0,land:0,phase:0,tilt:0,roll:0,push:0};
+ let wasAir=false,turn=0,stopping=false;
  button.onclick=()=>{
   if(!allowed())return;
   const loc=local(p.pos.x,p.pos.z);
-  dialog.innerHTML='<h2>Unterwegs</h2><p>'+loc.map(v=>v.toFixed(5)).join(', ')+' · '+quality(...loc)+'</p><p>Mit WASD oder dem Stick anschieben und lenken. Loslassen zum Bremsen. Ski und Schlitten gleiten bergab schneller. Schneeschuhe helfen bergauf.</p>';
+  dialog.innerHTML='<h2>Unterwegs</h2><p>'+loc.map(v=>v.toFixed(5)).join(', ')+' · '+quality(...loc)+'</p><p>Mit WASD oder dem Stick anschieben und lenken. Auf Ski mit W abstossen, mit A und D Kurven fahren, mit S bremsen und mit der Leertaste springen. Ski und Schlitten gleiten bergab schneller. Schneeschuhe helfen bergauf.</p>';
   const c=climate(...loc),wx=document.createElement('button');
   wx.textContent=(meteo.on?'✓ ':'')+'Aktuelles Wetter · '+meteo.status;
   wx.onclick=()=>{switchWeather();dialog.close()};
   const desc=document.createElement('p');
   desc.textContent=c.name+' ('+c.code+') · Beim Einschalten wird der gerundete Spielort an Open-Meteo gesendet. Im Koop bestimmt die Spielleitung den Niederschlag.';
   const credit=document.createElement('a');credit.href='https://open-meteo.com/';credit.target='_blank';credit.textContent='Wetterdaten von Open-Meteo ↗';
-  dialog.append(desc,wx,credit);
+  const book=document.createElement('button');
+  book.textContent='Tierlexikon · ⇧ I';book.onclick=()=>{dialog.close();openAnimals()};
+  dialog.append(book,desc,wx,credit);
   const area=earth.detail;
   if(area){
    const status=document.createElement('p');
@@ -96,12 +74,16 @@ export function gear(p,scene,height,allowed,toast,hasCamp,deploy,dive,diving,sur
  dialog.onkeydown=e=>{if(e.code!=='KeyG')e.stopPropagation()};
  return {
   leave,
+  get packet(){
+   if(!this.active||!mode||p.gondola15||diving())return null;
+   return [mode,...['speed','turn','stop','air','land','phase','tilt','roll','push'].map(k=>Math.round(motion[k]*100)/100)];
+  },
   show(on){
    swim.hidden=!on||!(this.float||diving()||p.swimming&&height(p.pos.x,p.pos.z)<-1);
    const label=this.float?'Aussteigen':diving()?'Auftauchen':'Tauchen';
    if(swim.textContent!==label)swim.textContent=label;
    button.hidden=!on;if(!on)group.visible=false;
-   if(on&&performance.now()>last){last=performance.now()+250;button.textContent=names[mode]+' ▾ · '+Math.round(p.pos.y)+' m';button.title='Ausrüstung (Shift + G) · '+Math.round(speed*3.6)+' km/h'}
+   if(on&&performance.now()>last){last=performance.now()+250;button.textContent=names[mode]+(mode===1||mode===2?' · '+Math.round(speed*3.6)+' km/h':'')+' ▾ · '+Math.round(p.pos.y)+' m';button.title='Ausrüstung (Shift + G) · '+Math.round(speed*3.6)+' km/h'}
   },
   move(dt,x,z,yaw,valid){
    const h=height(p.pos.x,p.pos.z),water=h<.05||freshwater(p.pos.x,p.pos.z);
@@ -126,6 +108,7 @@ export function gear(p,scene,height,allowed,toast,hasCamp,deploy,dive,diving,sur
   // A/D (or the stick) carve the turn, W pushes with the poles when slow, S brakes (snowplough). Letting go keeps you gliding.
   glide(dt,x,z,yaw,h,input){
    const sk=mode===1,air=!p.onGround;
+   turn=0;stopping=false;
    if(heading===null)heading=p.face!==undefined?Math.atan2(Math.cos(p.face),Math.sin(p.face)):0;
    let fx=Math.sin(heading),fz=-Math.cos(heading);
    const snow=h>=snowline(earth.origin[0])||terrainSnow();
@@ -138,45 +121,52 @@ export function gear(p,scene,height,allowed,toast,hasCamp,deploy,dive,diving,sur
     if(input){
      const wx=x*Math.cos(yaw)+z*Math.sin(yaw),wz=-x*Math.sin(yaw)+z*Math.cos(yaw),want=Math.atan2(wx,-wz);
      let d=want-heading;d=Math.atan2(Math.sin(d),Math.cos(d));
-     if(Math.abs(d)>2.3&&speed>.6){brake=true}
-     else{const rate=(sk?2.6:1.5)*(speed<2?1.6:1)/(1+speed*.025);heading+=Math.sign(d)*Math.min(Math.abs(d),rate*dt*input);
+     if(sk&&z>.6||Math.abs(d)>2.3&&speed>.6){brake=stopping=true}
+     else{turn=T.MathUtils.clamp(d*1.3,-1,1);
+      const rate=(sk?2.6:1.5)*(speed<2?1.6:1)/(1+speed*.025);heading+=Math.sign(d)*Math.min(Math.abs(d),rate*dt*input);
       // carving costs a little speed, pushing with the poles helps when slow
-      acc-=Math.abs(d)*speed*.12;if(Math.abs(d)<.6&&speed<(sk?7:4))acc+=(sk?3.2:2)*input;}
+      acc-=Math.abs(d)*speed*.12;if(Math.abs(d)<.6&&speed<(sk?7:4))acc+=(sk?4.4:2)*input;}
     }
-    if(brake)acc-=(sk?7.5:5)*Math.sign(speed)+speed*.3;
+    if(brake)acc-=(sk?11:7)*Math.sign(speed)+speed*.3;
+    if(sk&&z>.6&&speed<=.6){acc=0;speed=0;stopping=true}
     speed=Math.max(0,Math.min(38,speed+acc*dt));
     if(speed<.08&&!input)speed=0;
    }
    this.fast=speed>7;
+   motion.push=T.MathUtils.damp(motion.push,sk&&input&&speed<7&&!air&&!stopping?1:0,10,dt);
    fx=Math.sin(heading);fz=-Math.cos(heading);
    // the main loop turns this back into a world direction
    this.x=fx*Math.cos(yaw)-fz*Math.sin(yaw);this.z=fx*Math.sin(yaw)+fz*Math.cos(yaw);
    return speed<.05?0:speed;
   },
   alignBoat(){
-   if(!group.visible||mode!==4||!this.float||p.gondola15||diving())return false;
+   if(!this.active||mode!==4||!this.float||p.gondola15||diving())return false;
    const {x,z}=p.pos;
    const h=flotation(x,z,p.face,surface);
    if(h.y< -50)return false;
-   group.position.set(x,h.y,z);group.rotation.set(h.roll,p.face,h.pitch,'YXZ');
+   motion.roll=h.roll;motion.tilt=h.pitch;group.position.set(x,h.y,z);group.rotation.set(h.roll,p.face,h.pitch,'YXZ');
    p.obj.position.y=h.y-.58;
    p.pos.y=p.visY=h.y;p.vy=0;
    return true;
   },
   pose(dt=.016){
    group.visible=!!this.active&&p.obj.visible&&allowed();
-   if(!group.visible)return;
+   if(!this.active)return;
    kits.forEach((g,i)=>g.visible=i===mode);
    const {x,y,z}=p.pos,dx=Math.cos(p.face),dz=-Math.sin(p.face);
    const tilt=mode===4?0:Math.atan((height(x+dx,z+dz)-height(x-dx,z-dz))/2);
    // smooth tilt; in the air the skis keep their angle instead of following the ground far below
    if(p.onGround)tiltS+=(tilt-tiltS)*Math.min(1,dt*10);
    group.position.set(x,y+.018,z);group.rotation.set(0,p.face,mode===4?0:tiltS,'YXZ');
-   if(mode===3)return;
-   p.obj.position.y=y+(mode===2?-.42:mode===4?-.6:.075);
-   p.legL.rotation.z=p.legR.rotation.z=mode===1?-.04:1.4;
-   p.armL.rotation.z=p.armR.rotation.z=.45;p.body.rotation.z=-.2;
-   paddle.rotation.x=.42*Math.sin(p.walk);
+   motion.speed=speed;
+   motion.phase=(motion.phase+dt*Math.min(8,speed*1.6))%(Math.PI*2);
+   motion.turn=T.MathUtils.damp(motion.turn,turn*Math.min(1,speed/5),9,dt);
+   motion.stop=T.MathUtils.damp(motion.stop,stopping?1:0,11,dt);
+   motion.air=T.MathUtils.damp(motion.air,p.onGround?0:1,10,dt);
+   motion.land=wasAir&&p.onGround?1:motion.land*Math.exp(-dt*8);
+   wasAir=!p.onGround;
+   if(mode!==4){motion.tilt=tiltS;motion.roll=0}
+   travelPose(rig,p,mode,motion);
   }
  };
  function terrainSnow(){return earth.snow>.2}
@@ -200,4 +190,92 @@ export function canoe(){
  g.setAttribute('color',new T.Float32BufferAttribute(colors,3));g.computeVertexNormals();
  const hull=new T.Mesh(g,new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,flatShading:true}));
  hull.castShadow=hull.receiveShadow=true;return hull;
+}
+
+export function travelRig(){
+ const group=new T.Group();group.name="Reiseausrüstung";group.visible=false;
+ const kits=[0,1,2,3,4].map(()=>new T.Group());group.add(...kits);
+ function part(i,x,y,z,l,h,w,color,tilt=0){
+  const m=new T.Mesh(new T.BoxGeometry(l,h,w),new T.MeshStandardMaterial({color,roughness:.55}));
+  m.position.set(x,y,z);m.rotation.z=tilt;m.castShadow=true;(i===1?skiParent:kits[i]).add(m);return m;
+ }
+ let skiParent;const runners=[],poles=[];
+ for(const s of [-1,1]){
+  skiParent=new T.Group();kits[1].add(skiParent);runners.push(skiParent);
+  part(1,0,.03,.145*s,1.85,.055,.12,'#176088');
+  part(1,.99,.09,.145*s,.2,.055,.12,'#ff673a',.55);
+  part(1,.52,.063,.145*s,.34,.014,.12,'#f9b33d');
+  const pole=new T.Group();kits[1].add(pole);poles.push(pole);
+  const runner=skiParent;skiParent=pole;
+  part(1,0,-.53,0,.027,1.29,.027,'#344552');
+  part(1,0,-1.08,0,.133,.032,.13,'#fa7538');
+  part(1,0,0,0,.054,.19,.055,'#202d35');skiParent=runner;
+  part(2,0,.06,.28*s,1.72,.09,.08,'#314651');
+  part(2,.9,.127,.28*s,.21,.09,.08,'#f36242',.63);
+  for(const x of [-.48,.4])part(2,x,.21,.28*s,.08,.33,.08,'#855731');
+  part(3,-.07,.02,.15*s,.64,.042,.22,'#ff8547');
+  part(1,.14,.08,.145*s,.22,.09,.132,'#1b2c39');
+  part(2,0,.012,.28*s,1.76,.024,.064,'#b5c8ce');
+  part(2,-.69,.45,.28*s,.09,.32,.075,'#865731',.25);
+ }
+ for(let i=0;i<5;i++)part(2,0,.38,.135*(i-2),1.3,.095,.12,'#d9a771');
+ kits[4].add(canoe());
+ for(const x of [-.73,0,.73])part(4,x,.12,0,.24,.065,x===0?.93:.76,'#bc8452');
+ const paddle=part(4,.23,.62,0,.055,.055,2.3,'#dfbf7c');
+ for(const s of [-1,1]){
+  const blade=new T.Mesh(new T.SphereGeometry(1,10,6),new T.MeshStandardMaterial({color:'#ed7d37'}));
+  blade.scale.set(.13,.034,.31);blade.position.z=s*1.13;paddle.add(blade);
+ }
+ return {group,kits,paddle,runners,poles};
+}
+
+// The pilot and every observer use the same articulation and slope frame.
+export function travelPose(rig,p,mode,m){
+ const {group,kits,paddle,runners,poles}=rig;
+ kits.forEach((o,i)=>o.visible=i===mode);
+ const {turn,stop,air,land,speed,phase,push,tilt,roll}=m;
+ const stroke=Math.sin(phase),v=Math.min(1,speed/18),bank=turn*(1-air);
+ if(mode===3)return;
+ if(mode!==1){
+  p.obj.position.y=p.pos.y+(mode===4?-.58:-.42);
+  p.legL.rotation.z=p.legR.rotation.z=1.36;
+  p.body.rotation.set(roll*.64,mode===4?.18*stroke:0,tilt-.19);
+  p.armL.rotation.z=.69+.34*stroke;p.armR.rotation.z=.69-.34*stroke;
+  p.armL.rotation.x=-.25;p.armR.rotation.x=.25;
+  paddle.rotation.set(.47*stroke,.31*Math.cos(phase),0);
+  paddle.position.set(.28+.18*Math.cos(phase*2),.64-.08*stroke**2,0);
+  for(const bend of p.joints||[])bend(.43);
+  return;
+ }
+ const tuck=Math.min(1,.14+.54*v+.31*stop+.48*air+.58*land+.18*Math.abs(bank));
+ p.obj.position.y=p.pos.y+.062-.137*tuck*tuck;
+ p.body.rotation.set(.38*bank,-.21*bank,tilt*.55-.58*tuck+.07*push*stroke,'YXZ');
+ group.rotation.set(0,p.face,tilt,'YXZ');
+ for(let i=0;i<2;i++){
+  const s=i?1:-1,swing=Math.sin(phase+s*.22)*push;
+  const leg=i?p.legR:p.legL,arm=i?p.armR:p.armL;
+  const flex=.92*tuck+.16*s*bank;
+  leg.rotation.z=.58*tuck+.51*flex-.47*tilt+.07*s*bank;
+  arm.rotation.z=.32+.39*tuck+.74*swing-.19*s*bank;
+  arm.rotation.x=-s*(.22+.48*air+.23*stop+.16*Math.abs(bank));
+  p.joints?.[i](flex);p.joints?.[i+2](.4+.53*tuck+.16*swing);
+  runners[i].rotation.set(.31*bank,s*(.16*stop-.05*air),air*(.08+.055*s));
+  runners[i].position.set(.108*bank*s,.058*s*air,s*(.095*stop+.044*air));
+  const pole=poles[i];
+  pole.position.set(.24+.33*swing+.135*tuck,1.03-.19*tuck+.17*swing,s*(.44+.17*air+.11*stop));
+  pole.rotation.set(-s*(.12+.25*air),0,-.36-.64*tuck+.61*swing-.19*bank*s);
+ }
+}
+export function peerTravel(scene,a,data,dt){
+ if(!Array.isArray(data)||data.length!==10||!data.every(Number.isFinite)||![1,2,3,4].includes(data[0]))return;
+ if(!a.travel){a.travel=travelRig();scene.add(a.travel.group)}
+ const rig=a.travel,mode=data[0],f=1-Math.exp(-dt*16);
+ const m=a.motion152??={};
+ for(const [i,k] of ['speed','turn','stop','air','land','phase','tilt','roll','push'].entries()){
+  const target=data[i+1],cur=m[k]??target,delta=target-cur;
+  m[k]=cur+f*(k==='phase'?Math.atan2(Math.sin(delta),Math.cos(delta)):delta);
+ }
+ rig.group.visible=true;
+ rig.group.position.copy(a.pos);rig.group.rotation.set(m.roll,a.face,m.tilt,'YXZ');
+ travelPose(rig,a,mode,m);
 }

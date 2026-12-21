@@ -57,7 +57,7 @@ export class Coop {
       let tries = 0;
       const ask = () => { this.send('hello', { name: this.name }); if (++tries > 8) { clearInterval(iv); this.leave(); res({ error: `Kein Spiel mit dem Code ${code} gefunden.` }); } };
       const iv = setInterval(ask, 1000); ask();
-      this.handlers.__snap = p => { if (p.to !== this.id) return; this.touch(p.from,p.name||'Host',true);this.emit('peers');clearInterval(iv); delete this.handlers.__snap; res({ snap: p.data, host: p.from }); };
+      this.handlers.__snap = p => { if (p.to !== this.id) return; this.authority=p.from;this.touch(p.from,p.name||'Host',true);this.emit('peers');clearInterval(iv); delete this.handlers.__snap; res({ snap: p.data, host: p.from }); };
     });
   }
   leave() {

@@ -17,7 +17,7 @@ export function buildWater(skyUniforms) {
   const holes=new THREE.DataTexture(new Uint8Array(N*N),N,N,THREE.RedFormat);
   holes.needsUpdate=true;
   const uniforms = {
-    uHull:{value:new THREE.Vector4(0,0,0,0)},uWave15:{value:new THREE.Vector4()},uSwell15:{value:new THREE.Vector3()},
+    uFriends152:{value:Array.from({length:4},()=>new THREE.Vector4(0,0,0,0))},uHull:{value:new THREE.Vector4(0,0,0,0)},uWave15:{value:new THREE.Vector4()},uSwell15:{value:new THREE.Vector3()},
     uPatch:{value:holes},uTile:{value:0},uWake:{value:new THREE.Vector3()},uFlood:{value:0},
     uTime: { value: 0 }, uHeight: { value: tex }, uSpan: { value: SPAN }, uRain: { value: 0 }, uIce: { value: 0 }, uLight: { value: 1 },
     zenith: skyUniforms.zenith, horizon: skyUniforms.horizon, sunDir: skyUniforms.sunDir, sunColor: skyUniforms.sunColor, night: skyUniforms.night,
@@ -32,7 +32,7 @@ export function buildWater(skyUniforms) {
         vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
     fragmentShader: `
       uniform sampler2D uRefl; uniform float uReflOn; uniform mat4 uReflMat;
-      varying vec3 waterData; uniform float uTile,uFlood; uniform vec4 uHull; uniform vec3 uWake; uniform sampler2D uPatch;
+      varying vec3 waterData; uniform float uTile,uFlood; uniform vec4 uHull,uFriends152[4]; uniform vec3 uWake; uniform sampler2D uPatch;
       uniform float uIce, uTime, uSpan, uRain, night, uLight, fogNear, fogFar; uniform sampler2D uHeight;
       uniform vec3 zenith, horizon, sunDir, sunColor, fogColor; varying vec3 vW;
       vec2 hash2(vec2 p){ p = vec2(dot(p, vec2(127.1,311.7)), dot(p, vec2(269.5,183.3))); return -1.0 + 2.0*fract(sin(p)*43758.5453); }
@@ -49,10 +49,14 @@ export function buildWater(skyUniforms) {
         float ground = (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) ? -6.0 : T.r;
         vec2 patchUV=vW.xz/${N.toFixed(1)}+.5;
         bool local=uTile>.5;
-        if(uHull.w>.5){
-          vec2 rel=vW.xz-uHull.xy;
-          vec2 bow=vec2(cos(uHull.z),-sin(uHull.z));
-          if(abs(dot(rel,bow))<1.1&&abs(dot(rel,vec2(-bow.y,bow.x)))<.41)discard;
+        for(int i=0;i<5;i++){
+          vec4 hull=uHull;
+          if(i>0)hull=uFriends152[i-1];
+          if(hull.w<.5)continue;
+          vec2 rel=vW.xz-hull.xy;
+          vec2 bow=vec2(cos(hull.z),-sin(hull.z));
+          float along=dot(rel,bow)/1.44;
+          if(abs(dot(rel,vec2(-bow.y,bow.x)))<.435*(1.-along*along))discard;
         }
         if(!local && max(abs(vW.x),abs(vW.z))<${(N/2).toFixed(1)} && texture2D(uPatch,patchUV).r>.5)discard;
         if (!local && ground>vW.y+.1) discard;

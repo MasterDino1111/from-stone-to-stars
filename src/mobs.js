@@ -46,7 +46,7 @@ function model(kind, small) {
 
 export function createMobs(ctx) {
   const { scene, player, state: S, toast, sound, height, isWater, inIsland } = ctx;
-  const mobs = []; let spawnT = 5, hurtT = 0, regenT = 0, punchCd = 0, towerT = 0, dayWarn = -1, flash = null;
+  let serial=0;const mobs = []; let spawnT = 5, hurtT = 0, regenT = 0, punchCd = 0, towerT = 0, dayWarn = -1, flash = null;
   S.hp ??= 1; S.mobKills ||= {};
   const diff = () => ({ aus: 0, friedlich: 0, leicht: .6, normal: 1, schwer: 1.6 }[ctx.settings.enemies || 'normal'] ?? 1);
   const night = () => { const h = ctx.sky.hour; return h < 5.5 || h > 20.5; };
@@ -60,7 +60,7 @@ export function createMobs(ctx) {
 
   function spawn(kind, x, z, small = false) {
     const k = KINDS[kind], g = model(kind, small), y = ground(x, z) + (k.fly ? 3 + Math.random() * 2 : 0); g.position.set(x, y, z); scene.add(g);
-    const m = { mob: true, kind, k, g, pos: g.position, hp: k.hp * (small ? .4 : 1), maxHp: k.hp * (small ? .4 : 1), small, atkCd: 1, wander: Math.random() * 6, dir: Math.random() * 6.28, t: Math.random() * 10, hurt: 0, flee: false };
+    const m = { net:++serial, mob: true, kind, k, g, pos: g.position, hp: k.hp * (small ? .4 : 1), maxHp: k.hp * (small ? .4 : 1), small, atkCd: 1, wander: Math.random() * 6, dir: Math.random() * 6.28, t: Math.random() * 10, hurt: 0, flee: false };
     mobs.push(m); return m;
   }
   function remove(m) { scene.remove(m.g); m.g.traverse(o => { if (o.isMesh) { o.geometry.dispose(); [].concat(o.material).forEach(x => x.dispose()); } }); mobs.splice(mobs.indexOf(m), 1); }
@@ -85,7 +85,9 @@ export function createMobs(ctx) {
     return best;
   }
   function damage(m, n, from) {
-    if (!mobs.includes(m)) return; m.hp -= n; m.hurt = .25; const bar = m.g.getObjectByName('bar'); bar.visible = true; bar.getObjectByName('fill').scale.x = Math.max(0, m.hp / m.maxHp);
+    if (!mobs.includes(m)) return;
+    if(ctx.guest?.()){ctx.strike(m.net,n);return}
+    m.hp -= n; m.hurt = .25; const bar = m.g.getObjectByName('bar'); bar.visible = true; bar.getObjectByName('fill').scale.x = Math.max(0, m.hp / m.maxHp);
     if (from) { const dx = m.pos.x - from.x, dz = m.pos.z - from.z, d = Math.hypot(dx, dz) || 1; m.pos.x += dx / d * .7; m.pos.z += dz / d * .7; }
     ctx.particles?.chips?.(m.pos.x, m.pos.y + .6, m.pos.z, '#ff5040', 10);
     if (m.hp <= 0) {
@@ -96,7 +98,7 @@ export function createMobs(ctx) {
     }
   }
   function hurtPlayer(n, from) {
-    if (S.creative || ctx.safe?.()) return; S.hp = Math.max(0, S.hp - n * diff()); hurtT = 6; flash.style.opacity = '1'; setTimeout(() => flash.style.opacity = '0', 180); sound.error?.();
+    if (!diff() || S.creative || ctx.safe?.()) return; S.hp = Math.max(0, S.hp - n * diff()); hurtT = 6; flash.style.opacity = '1'; setTimeout(() => flash.style.opacity = '0', 180); sound.error?.();
     const dx = player.pos.x - from.x, dz = player.pos.z - from.z, d = Math.hypot(dx, dz) || 1; player.pos.x += dx / d * .8; player.pos.z += dz / d * .8; if (player.onGround) player.vy = 4;
     if (S.hp <= 0) die();
   }
@@ -114,19 +116,28 @@ export function createMobs(ctx) {
   }
 
   function tick(dt) {
-    const off = diff() === 0 || ctx.places?.kind; punchCd -= dt;
+    const off = (!ctx.guest?.()&&diff() === 0) || ctx.places?.kind; punchCd -= dt;
     hud.classList.toggle('hidden', !!off || !ctx.running() || !!ctx.mode());
     if (off) { for (const m of [...mobs]) remove(m); return; }
     document.getElementById('hpfill').style.width = (S.hp * 100).toFixed(0) + '%';
     // regenerate after a few quiet seconds (faster when well fed)
     hurtT -= dt; if (hurtT <= 0 && S.hp < 1) { S.hp = Math.min(1, S.hp + dt * (ctx.satiety() > .3 ? .02 : .006)); }
+    if(ctx.guest?.()){
+      const f=1-Math.exp(-dt*15);
+      for(const m of mobs)if(m.to){
+       m.pos.lerp(m.to,f);m.g.rotation.y+=Math.atan2(Math.sin(m.yaw-m.g.rotation.y),Math.cos(m.yaw-m.g.rotation.y))*f;
+       m.t+=dt;
+       for(let i=0;i<4;i++){const l=m.g.getObjectByName('l'+i);if(l)l.rotation.z=Math.sin(m.t*7+i*Math.PI)*.44}
+      }
+      return;
+    }
     // sunrise warning / night warning
     const n = night(); if (n && dayWarn !== 1 && ctx.sky.hour > 20.5) { dayWarn = 1; toast('🌙 Die Nacht bricht an – Kreaturen kommen hervor. Licht und Häuser halten sie fern.'); } if (!n) dayWarn = 0;
     // spawning
     spawnT -= dt; const cap = Math.round(8 * diff());
     if (spawnT <= 0) { spawnT = 3 + Math.random() * 3; if (mobs.length < cap) { const s = pickSpawn(); if (s) spawn(...s); } }
-    const P = player.pos;
     for (const m of [...mobs]) {
+      const P=ctx.nearest?.(m.pos)||player.pos;
       const k = m.k, dx = P.x - m.pos.x, dz = P.z - m.pos.z, d = Math.hypot(dx, dz); m.t += dt; m.atkCd -= dt; m.hurt -= dt;
       if (d > 70) { remove(m); continue; }
       // day: surface creatures flee and fade, cave creatures stay underground
@@ -152,7 +163,9 @@ export function createMobs(ctx) {
       if (m.fade) m.g.scale.setScalar((m.small ? .55 : 1) * Math.max(.05, 1 - m.fade / 6));
       const bar = m.g.getObjectByName('bar'); if (bar.visible) bar.quaternion.copy(ctx.camera.quaternion).premultiply(m.g.quaternion.clone().invert());
       // attack
-      if (!m.flee && d < k.reach && Math.abs(P.y - m.pos.y) < 2.2 && m.atkCd <= 0) { m.atkCd = k.cd; hurtPlayer(k.dmg * (m.small ? .5 : 1), m.pos); }
+      if (!m.flee && d < k.reach && Math.abs(P.y - m.pos.y) < 2.2 && m.atkCd <= 0) { m.atkCd=k.cd;
+       const amount=k.dmg*(m.small?.5:1);
+       if(P.peer)ctx.bite(P.peer,amount,m.pos);else hurtPlayer(amount,m.pos); }
     }
     // watchtower: shoots the nearest creature in range
     towerT -= dt; if (towerT <= 0 && mobs.length) { towerT = 1.4;
@@ -164,7 +177,21 @@ export function createMobs(ctx) {
   const arrows = [];
   function arrow(from, m) { const g = new THREE.Mesh(new THREE.CylinderGeometry(.02, .02, .7, 5).rotateX(Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#d8c090' })); g.position.copy(from); scene.add(g); arrows.push({ g, from, m, t: 0 }); }
   function key(e) { if (e.code === 'KeyV' && !e.repeat && ctx.running() && !ctx.mode()) { if (punch()) return true; } return false; }
-  return { tick, key, aim, damage, count: () => mobs.length, spawn, get list() { return mobs; } };
+  function packet(){
+    return mobs.map(m=>[m.net,m.kind,+m.pos.x.toFixed(2),+m.pos.y.toFixed(2),+m.pos.z.toFixed(2),+m.g.rotation.y.toFixed(2),m.hp,m.small]);
+  }
+  function receive(rows){
+    for(const m of [...mobs])if(!rows.some(r=>r[0]===m.net&&r[1]===m.kind)||!m.to)remove(m);
+    for(const [id,k,x,y,z,yaw,hp,small] of rows){
+     if(!Object.hasOwn(KINDS,k))continue;
+     let m=mobs.find(v=>v.net===id&&v.to);
+     if(!m){m=spawn(k,x,z,small);m.net=id;m.pos.y=y;m.to=m.pos.clone()}
+     m.to.set(x,y,z);m.yaw=yaw;m.hp=hp;
+     const bar=m.g.getObjectByName('bar');bar.visible=hp<m.maxHp;
+     bar.getObjectByName('fill').scale.x=Math.max(0,hp/m.maxHp);
+    }
+  }
+  return {packet,receive,hurtPlayer, tick, key, aim, damage, count: () => mobs.length, spawn, get list() { return mobs; } };
 }
 
 // the watchtower model

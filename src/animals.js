@@ -141,6 +141,11 @@ export class Animals {
     if (a.respawn <= 0) { const p = land(this.near?.x || 0, this.near?.z || 0, 70); if (!p) { a.respawn = 15; return false; } a.o.position.copy(p); a.target.copy(p); if (a.home) a.home.copy(p); a.hp = undefined; a.o.visible = true; }
     return false;
   }
+  ensureFox(){
+    if(!this.predator){
+      const o=fox();this.scene.add(o);o.position.copy(this.rabbits[0].home);this.predator={o,rest:12};
+    }
+  }
   update(dt, t, player, env) {
     this.near = player;
     const day = env.day, rain = env.rain;
@@ -176,14 +181,12 @@ export class Animals {
       const a = Math.random() * 6.28, r = 3 + Math.random() * 14, x = player.x + Math.cos(a) * r, z = player.z + Math.sin(a) * r;
       if (inIsland(x, z)) this.particles.firefly(x, height(x, z) + 0.4 + Math.random() * 1.4, z);
     }
-    if(!this.predator){
-      const o=fox();this.scene.add(o);o.position.copy(this.rabbits[0].home);this.predator={o,rest:12};
-    }
+    this.ensureFox();
     const f=this.predator,q=f.o.position;
     f.o.visible=free(q.x,q.z);
     if(!f.o.visible&&this.rabbits.some(a=>a.o.visible))q.copy(this.rabbits.find(a=>a.o.visible).o.position);
     f.rest-=dt;
-    if(f.rest<=0){
+    if(f.rest<=0&&!f.o.userData.down152){
       const prey=this.rabbits.filter(r=>r.o.visible).sort((a,b)=>q.distanceToSquared(a.o.position)-q.distanceToSquared(b.o.position))[0];
       if(prey){
         const v=prey.o.position,dx=v.x-q.x,dz=v.z-q.z,len=Math.hypot(dx,dz);

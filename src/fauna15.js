@@ -1,4 +1,7 @@
-import {species,animal,bird} from './life151.js';
+import {members,approach} from './hunt152.js';
+import {airborne,swimmer,aquatic,ecology} from './ecology152.js';
+import {catalog} from './species152.js';
+import {model} from './models152.js';
 import {local,earth} from './geo13.js';
 import * as T from 'three';
 import {height} from './terrain.js';
@@ -29,79 +32,72 @@ export function fauna15(scene){
  function start(x,y,z,yaw=0,size=1){
   root.position.set(x,y,z);root.rotation.y=yaw;root.scale.setScalar(size);root.updateMatrix();
  }
- function fish(k,t){
-  const flap=Math.sin(t),c=['#ff963d','#30a8ba','#ffcf50','#476e87','#6f92aa','#688953','#446486'][k];
-  if(k===6){
-   part(c,0,0,0,.8,.17,.52);part(c,-.96,0,0,.84,.035,.035);
-   for(const s of [-1,1])part(c,0,flap*.25,s*.65,.49,.09,.8,0,-s*flap*.46);
-  }else if(k===5){
-   part('#486942',0,0,0,.66,.28,.46);part('#9dae65',.65,0,0,.22,.17,.17);
-   for(const s of [-1,1])for(const a of [-1,1])part(c,a*.3,flap*.08,s*.51,.14,.08,.34,0,-s*flap*.5);
-  }else{
-   part(c,0,0,0,.72,.28,.23);
-   part('#e3f1db',.05,-.12,0,.52,.155,.19);
-   part(c,-.69,0,flap*.1,.32,.14,.12);
-   part(c,-.94,0,flap*.21,.18,k===4?.055:.32,k===4?.36:.06,-.27);
-   part(c,-.1,.25,0,.14,.19,.035,.4);
-   for(const s of [-1,1])part(c,.04,-.1,s*.24,.23,.05,.19,0,s*.5);
-   if(k===4)part(c,.69,-.04,0,.28,.078,.11);
-  }
-  for(const s of [-1,1])part('#14243a',k===5?.77:.46,.06,s*(k===5?.125:.155),.045,.042,.042);
- }
- function herd(k,t){
-  const camel=k==='Dromedar'||k==='Trampeltier',horn=k==='Steinbock'||k==='Antilope';
-  const c=camel?'#c99255':horn?'#9e7449':k==='Bär'?'#583d31':k==='Wolf'?'#717276':'#edeadf';
-  const y=camel?1.36:horn?.94:.79;
-  part(c,0,y,0,.89,.46,.4);
-  const h=y+(camel?.92:horn?.62:.29);
-  part(c,.67,(y+h)/2,0,.245,(h-y)*.61+.15,.24,-.39);
-  part(c,.91,h,0,.34,.23,.23);part('#3c322b',1.16,h-.06,0,.14,.12,.17);
-  if(camel){
-   part(c,-.25,y+.34,0,.34,.35,.3);
-   if(k==='Trampeltier')part(c,.32,y+.34,0,.29,.35,.25);
-  }
-  for(const s of [-1,1]){
-   part(c,.78,h+.18,s*.16,.09,.155,.08);
-   part('#141815',1.02,h+.04,s*.19,.035,.039,.034);
-   if(horn)part('#493a32',.72,h+.41,s*.16,.064,.41,.064,.46);
-   for(const a of [-1,1]){
-    const swing=Math.sin(t)*s*a*.23;
-    part(c,a*.49+swing*y*.5,y*.51,s*.21,.119,y*.57,.115,swing);
-    part('#342c27',a*.49+swing*y,.085,s*.21,.13,.1,.115);
-   }
-  }
- }
- let last=-1;
- return (p,time,on,diving)=>{
-  mesh.visible=on;if(!on||time-last<.04&&time>=last)return;last=time;mesh.count=0;
+ const sim=ecology((x,z)=>{
+  const y=height(x,z),[lat,lon]=local(x,z);
+  return {lat,lon,y,wet:y>.05&&freshwater(x,z),id:zone(x,z).id};
+ });
+ const nearby=[],targets=[],probe=new T.Vector3();
+ let notice=0,last=-1;
+ function tick(p,time,on,diving,camera,toast,players=[],remote=null){
+  mesh.visible=on;if(time-last<.04&&time>=last)return;
+  const blend=1-Math.exp(-Math.max(.01,time-last)*13);last=time;mesh.count=0;targets.length=0;
   const sea=height(p.x,p.z)<0;
-  if(earth.origin&&!diving){
-   const [lat,lon]=local(p.x,p.z),tropic=Math.abs(lat)<24&&lon< -30;
-   const cx=Math.round(p.x/80)*80,cz=Math.round(p.z/80)*80;
-   for(let i=0;i<12;i++){
-    const t=time*.22+i*.32,r=27+hash(i)*34;
-    const x=cx+r*Math.sin(t),z=cz+r*Math.cos(t),y=height(x,z);
-    start(x,Math.max(y+7,p.y+9+hash(i)*18+Math.sin(t)*2),z,t,sea?.61:tropic?.52:1.11);
-    bird(sea?'Möwe':tropic?'Ara':lon< -52&&lat>24?'Weisskopfseeadler':'Adler',time*4+i,part);
-   }
-   for(let i=0;i<55;i++){
-    const t=time*.18+i,x=Math.round(p.x/6)*6+Math.sin(t)*3+(i%8-4)*4,z=Math.round(p.z/6)*6+Math.cos(t)*3+(Math.floor(i/8)-3)*4;
-    if(!freshwater(x,z)||height(x,z)<.05)continue;
-    start(x,height(x,z)+.022,z,t,.65);
-    if(i%4===0)bird('Stockente',t,part);
-    else if(height(x+1,z)>.05){start(x,height(x,z)-.014,z,t,.245);fish(2,time*6+i)}
+  nearby.length=0;
+  if(earth.origin){
+   const groups=remote||sim.update(p,time,players);
+   if(remote)for(const g of groups)approach(g,blend);
+   for(const g of groups)g.dist=Math.hypot(g.x-p.x,g.z-p.z);
+   groups.sort((a,b)=>a.dist-b.dist);
+   let inspected=false;
+   for(const g of groups){
+    const {a}=g;
+    if(!g.n||g.dist>92&&!players.some(v=>Math.hypot(v.x-g.x,v.z-g.z)<60))continue;
+    const ids=members(g);
+    const fly=airborne(a),swim=swimmer(a),seaAnimal=aquatic(a)&&a.place!=='lake';
+    const rest=g.activity==='Ruht',size=a.size;
+    const glide=rest||remote?0:Math.max(0,time-sim.last)*g.speed;
+    const stride=g.phase+glide*3.4;
+    const co=Math.cos(g.angle),si=Math.sin(g.angle);
+    const spacing=Math.max(.74,size*1.75);
+    let listed=false;
+    for(let j=0;j<g.n;j++){
+     const young=j>=g.n-g.young;
+     const back=Math.ceil(j/2)*spacing-glide,side=j?(j%2?1:-1)*(.63+hash(j+g.id)*.51)*spacing:0;
+     const x=g.x-back*co+side*si,z=g.z+back*si+side*co;
+     const ground=height(x,z),wet=freshwater(x,z)&&ground>.05;
+     if(!fly&&(seaAnimal?ground>=-.52:a.place==='lake'?!wet:ground<.05||wet||Math.abs(height(x+.75,z)-ground)>.72||Math.abs(height(x,z+.75)-ground)>.72))continue;
+     const scale=size*(young?.42+.58*Math.min(1,(time-g.born)/350):1);
+     const y=fly?Math.max(ground,0)+(rest?.16:7+hash(g.id)*10+Math.sin(time*1.4+j)*.49):
+      seaAnimal?(g.depth??(-Math.max(scale*.52,.37)-hash(j+g.id)*Math.min(4,-ground*.45))):ground+(swim?-.035:0);
+     if(seaAnimal&&y-scale*.34<ground)continue;
+     targets.push({x,y,z,id:'w'+g.id+':'+ids[j].id,member:ids[j].id,g,name:a.name});
+     if(!on||g.dist>92||mesh.count>2690)continue;
+     start(x,y,z,g.angle,scale);
+     if(rest&&!fly){root.scale.y*=.62;root.updateMatrix()}
+     model(a,rest?0:fly||swim?time*(fly?4:6)+j:stride+j*.84,part);
+     const d=Math.hypot(x-p.x,y-p.y,z-p.z);
+     if(!listed&&d<85){
+      nearby.push({g,x,y,z,d});listed=true;
+     }
+     if(!inspected&&camera&&d<Math.min(52,15+size*23)&&!sim.seen[a.name]&&(!seaAnimal||diving||y> -1.8)){
+      probe.set(x,y+scale*(swim?.03:.68),z).project(camera);
+      if(Math.abs(probe.x)<.85&&Math.abs(probe.y)<.85&&Math.abs(probe.z)<1){
+       let clear=true;
+       for(let r=.1;r<.96;r+=.1){
+        const c=camera.position;
+        if(height(c.x+(x-c.x)*r,c.z+(z-c.z)*r)>c.y+(y+scale*.6-c.y)*r+.08){clear=false;break}
+       }
+       if(clear){
+        sim.seen[a.name]={day:1+Math.floor(time/600),at:local(x,z)};
+        inspected=true;
+        if(time>=notice){toast?.('Entdeckt · '+a.name+' · Tierlexikon mit ⇧ I');notice=time+5}
+       }
+      }
+     }
+    }
    }
   }
   if(sea){
-   for(let i=0;i<65;i++){
-    const k=i<54?i%3:i%4+3,seed=i<54?i%6:i;
-    const a=seed*4.42+time*(k===5?.08:.22)+i*.008,r=6+hash(seed)*15+hash(i)*3;
-    const x=Math.round(p.x/40)*40+Math.sin(a)*r,z=Math.round(p.z/40)*40+Math.cos(a)*r;
-    const y=k===4?-1.2+1.75*Math.sin(a*3):-1.25-hash(i)*6+.38*Math.sin(a*5);
-    if(height(x,z)>y-.8||height(x,z)>-.7)continue;
-    start(x,y,z,a,k<3?.24+.25*hash(i):k===3?2.05:k===4?1.65:1);
-    fish(k,time*(k<3?7:3)+i);
-   }
    if(diving){
     for(let i=-5;i<=5;i++)for(let j=-5;j<=5;j++){
      const a=Math.floor(p.x/4)+i,b=Math.floor(p.z/4)+j,n=a*193+b;
@@ -117,21 +113,10 @@ export function fauna15(scene){
      }
     }
    }
-  }else{
-   for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++){
-    const i=Math.round(p.x/56)+a,j=Math.round(p.z/56)+b,n=i*361+j;
-    for(let m=0;m<3;m++){
-     const t=n+time*.09+m*.44,x=i*56+12+Math.sin(t)*9,z=j*56+12+Math.cos(t)*9;
-     const y=height(x,z);
-     if(y<.32||freshwater(x,z)||Math.abs(y-height(x+1,z))>.74||Math.abs(y-height(x,z+1))>.74)continue;
-     const c=zone(x,z),base=habitat(c,y);
-     const k=earth.origin?species(...local(x,z),c.id,y,hash(n+15),base):base;
-     if(m&&['Bär','Puma','Jaguar','Tiger','Löwe'].includes(k))continue;
-     start(x,y,z,t,(m===2?.68:1)*(k==='Fennek'?.31:k==='Polarfuchs'?.53:k==='Wolf'?.8:1));
-     if(!animal(k,time*4+m*2,part))herd(k,time*4+m*2);
-    }
-   }
+  }else if(!earth.origin){
+   start(p.x,height(p.x,p.z),p.z);model(catalog[0],time,part);
   }
   mesh.instanceMatrix.needsUpdate=true;if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true;
- };
+ }
+ return Object.assign(tick,{sim,nearby,targets});
 }

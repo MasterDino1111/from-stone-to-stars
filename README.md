@@ -1,4 +1,9 @@
-# Vom Stein zu den Sternen · v15.1
+# Vom Stein zu den Sternen · v15.2
+
+## Tierwelt und Koop
+
+- Umschalt + I öffnet das Tierlexikon mit 190 Einträgen. Mit F setzt du die freigeschaltete Jagdwaffe ein, mit V greifst du in der Nähe an. Die Gruppe teilt sich die Beute. Haie können Schwimmer angreifen. Im Paddelboot bist du vor ihnen geschützt.
+- Umschalt + G öffnet die Reiseausrüstung. Auf Ski mit W abstossen, A und D lenken, S bremsen und mit der Leertaste springen. Die Mitspieler sehen deine Ausrüstung und Bewegungen.
 
 ## Klima, Wasser und Berge
 

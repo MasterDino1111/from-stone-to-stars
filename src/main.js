@@ -1,6 +1,9 @@
+import {choose,wound} from './hunt152.js';
+import {receiveLife,packLife,updateLegacy} from './pack152.js';
 import {canyonStart, rimPlants, clearRim} from './canyon151.js';
 import {stormEffects} from './storm15.js';
 import {waterMeshY,oceanOrigin,coast} from './swell15.js';
+import {fieldBook} from './book152.js';
 import {fauna15} from './fauna15.js';
 import {alpineMenu,drawAlps,ride as ride15,station,obstacle15,covered15} from './alpine15.js';
 import {cellAt,planDrift,connectDrifts,drawDrifts,driftWall} from './tunnel15.js';
@@ -45,7 +48,7 @@ import {catalog,unlockTech} from './catalog.js';
 import {weapons,available,forge,checkForge} from './forge13.js';
 import {earth,snowline} from './geo13.js';
 import {barren,freshwater,current151,channelDepth} from './map14.js';
-import {gear} from './travel13.js';
+import {gear,peerTravel} from './travel13.js';
 import {visibility} from './visibility151.js';
 const sight=visibility();
 import {landscape,limit} from './horizon14.js';
@@ -160,7 +163,8 @@ scene.add(sun, sun.target);
 
 const { mesh: terrain } = buildTerrain();
 if(canyonStart)rimPlants(scene,height);
-const wildlife15=fauna15(scene);const horizon13=landscape(scene,terrain);let kit13;
+const wildlife15=fauna15(scene);const openAnimals=()=>fieldBook(wildlife15,player.pos);
+const horizon13=landscape(scene,terrain);let kit13;
 scene.add(terrain);
 const sky = new Sky(scene, renderer, sun, hemi);
 const { mesh: water, uniforms: waterU } = buildWater(sky.uniforms);
@@ -207,7 +211,7 @@ async function loadModels() {
 }
 
 // ------------------------------------------------------------------ state
-const state = { journey:{}, inv: { rohoel:0,treibstoff:0,fleisch: 0, braten: 0, fell: 0, holz: 0, stein: 0, erz: 0, kohle: 0, kupfer: 0, sand: 0, glas: 0, zinn: 0, bronze: 0, nahrung: 0, eisenerz: 0, eisen: 0, gold: 0, kristall: 0, chip: 0, mondstein: 0 }, researched: [],
+const state = { journey:{}, inv: { vogelfeder:0,schuppe:0,haizahn:0,fluegelstaub:0,rohoel:0,treibstoff:0,fleisch: 0, braten: 0, fell: 0, holz: 0, stein: 0, erz: 0, kohle: 0, kupfer: 0, sand: 0, glas: 0, zinn: 0, bronze: 0, nahrung: 0, eisenerz: 0, eisen: 0, gold: 0, kristall: 0, chip: 0, mondstein: 0 }, researched: [],
   stats: { holz: 0, stein: 0, erz: 0, sand: 0, zinn: 0, nahrung: 0, glas: 0, bronze: 0, made_kohle: 0, made_kupfer: 0, made_glas: 0, made_bronze: 0, made_eisen: 0, eisenerz: 0, eisen: 0, auto: 0, kisteKupfer: 0 },
   won: false, goals: [], story: [], team: { i: 0, base: null }, moon: null, capsule: { bronze: 0, glas: 0, kupfer: 0 }, capsuleFixed: false, launched: false, hungry: false, ruinRecovered: false };
 const dedicated37=globalThis.__vszsDedicated===true;
@@ -496,6 +500,7 @@ function updatePlayer(dt) {
   }else player.rollX=player.rollZ=0;
   const gearSpeed=kit13?.move(dt,fx,fz,cam.yaw,!places?.kind&&!photo&&!player.vehicle&&!player.emote)||0;
   if(gearSpeed){fx=kit13.x;fz=kit13.z}
+  else if(kit13?.active){fx=fz=0}
   const moving = fx || fz;
   if(moving||keys.Space||places?.kind||player.vehicle){player.rest50=null;player.ladder50=null;}
   if(player.ladder50){
@@ -623,7 +628,7 @@ function updatePlayer(dt) {
     foot(player.legL,1);foot(player.legR,-1);
   }else if(player.legL)player.legL.scale.y=player.legR.scale.y=1;
   const stepIdx = Math.floor(player.walk / Math.PI);
-  if (moving && grounded && !deep && stepIdx !== player.lastStep) {
+  if (moving && grounded && !kit13?.active && !deep && stepIdx !== player.lastStep) {
     if(!coop.isGuest&&state.journey.world50?.six){const c=civ(state);c.dirt=Math.min(1,(c.dirt||0)+(sky.rain>.2?.015:.002));} player.lastStep = stepIdx; sound.step(player.pos.x, player.pos.y, player.pos.z, wet);
     const hh = height(player.pos.x, player.pos.z); if (player.sprint) particles.dust(player.pos.x, player.pos.y, player.pos.z, 2); if (!places?.kind && (!wet && hh < 0.4 || (sky.rain>.35&&hh<2) || player.pos.z< -61 || seasonInfo.winter > 0.5)) pfx?.footprint(player.pos.x, hh, player.pos.z, player.face, stepIdx % 2);
     if (wet) particles.splash(player.pos.x, player.pos.z, 5, 0.4); }
@@ -1335,9 +1340,73 @@ function useBuilding(b, mine) {
 // ------------------------------------------------------------------ actions (solo, host and co-op guests share one path)
 function hostEv(e) { if (coop.isHost) coop.send('ev', { e }); }
 function note(to, msg, bad = false) { if (!to) { toast(msg, bad); if (bad) sound.error(); } else coop.send('deny', { to, msg, bad }); }
+const herdNet={remote:[],targets:[],seq:-1,sent:0,delay:0,cool:new Map()};
+function bite152(to,n,pos){
+ if(to)hostEv({a:'bite152',to,n,x:pos.x,z:pos.z});
+ else if(!places?.kind&&!kit13?.float&&!player.vehicle)mobs?.hurtPlayer(n,pos);
+}
+function party152(){
+ const players=[];
+ if(!dedicated37&&!places.kind){
+  const {x,y,z}=player.pos;
+  players.push({x,y,z,safe:state.creative||kit13?.float||player.vehicle||['friedlich','aus'].includes(settings.enemies),
+   swim:!!v12?.diving||surface42(x,z)>y-.35,hit:(n,g)=>bite152(null,n,g)});
+ }
+ if(coop.isHost)for(const [id,{pos}] of coop.peers){
+  if(pos&&!pos.env&&Number.isFinite(pos.x+pos.z+pos.y))players.push({...pos,peer:id,hit:(n,g)=>bite152(id,n,g)});
+ }
+ return players;
+}
+function aim152(tool){
+ const p=player.pos;
+ const hit=choose([...herdNet.targets,...wildlife15.targets],{x:p.x,y:p.y,z:p.z,face:player.face},tool.range);
+ if(hit)return {wild:hit.id,pos:new THREE.Vector3(hit.x,hit.y,hit.z)};
+}
+function strike152(a,from){
+ const remote=from&&coop.peers.get(from)?.pos;
+ if(from&&!remote||remote?.env||!from&&places?.kind)return;
+ const p=remote||player.pos,idx=a.weapon;
+ if(idx!==-1&&(!Number.isInteger(idx)||!weapons[idx]||!available(state,idx)))return;
+ const tool=idx===-1?{range:2.45,power:1,cool:.45}:weapons[idx];
+ const target=a.mob?mobs?.list.find(m=>m.net===a.mob):
+  wildlife15.targets.find(v=>v.id===a.id)||herdNet.targets.find(v=>v.id===a.id);
+ if(!target)return;
+ const dest=target.pos||target;
+ const d=Math.hypot(dest.x-p.x,dest.y-p.y,dest.z-p.z);
+ if(!Number.isFinite(d)||d>tool.range+(idx===-1?.45:1.9))return;
+ for(let i=.12;i<.96;i+=.12){
+  const x=p.x+(dest.x-p.x)*i,z=p.z+(dest.z-p.z)*i;
+  if(height(x,z)>p.y+1.45+(dest.y-p.y-.67)*i)return;
+ }
+ const t=sky.time,key=from||'self';
+ if(t<(herdNet.cool.get(key)||0))return;
+ herdNet.cool.set(key,t+tool.cool*.68);
+ if(a.mob){mobs.damage(target,idx===-1?(state.researched.includes('eisen')?.4:.25):tool.power*.55,p);return}
+ let loot;
+ if(target.g)loot=wound(target.g,target.member,tool.power,t);
+ else{
+  const o=target.o;if(!o.visible||o.userData.down152)return;
+  const data=o.userData;
+  data.hp152=(data.hp152??(target.name==='Reh'?2:1))-tool.power;
+  loot=false;
+  if(data.hp152<=0){
+   o.visible=false;data.down152=t+45;if(target.original)target.original.respawn=45;
+   loot=target.loot;
+  }
+ }
+ if(loot===undefined)return;
+ if(!loot)return note(from,'Treffer · '+target.name);
+ const line=[];
+ for(const [item,n] of Object.entries(loot)){give(item,n);line.push('+'+n+' '+ITEMS[item].name)}
+ note(from,target.name+' · '+line.join(' · '));
+ if(!from)ach.bump('hunt');
+ dirty=true;queueSave();sendInv(true);herdNet.delay=0;
+}
+
 function act(a) { if (coop.isGuest) { coop.send('act', { a }); return; } applyAct(a, null); }
 function applyAct(a, from) {
   if(!a||typeof a.a!=='string')return;
+  if(a.a==='strike152')return strike152(a,from);
   if(a.a==='camp14'){
     if(state.journey.camp14)return;
     if(freshwater(3.5,2.5)||freshwater(-2.5,2.5)||isWater(3.5,2.5)||isWater(-2.5,2.5))return note(from,'Der Startplatz liegt im Wasser.',true);
@@ -1545,7 +1614,7 @@ function countMade() {
 // ------------------------------------------------------------------ input
 const shown = id => !$(id).classList.contains('hidden');
 addEventListener('keydown', e => {
-  if(document.querySelector('#base110[open],#atlas100[open],#wheel100[open],#laptop100[open],#bag100[open],#hub90[open],#atelier50[open],.mobilePrefs[open],#projects34[open],#life36[open],#city37[open],#free37[open]')||document.getElementById('pocket')?.open||document.getElementById('academy')?.open||document.getElementById('studio')?.open)return;
+  if(document.querySelector('#wild152[open],#base110[open],#atlas100[open],#wheel100[open],#laptop100[open],#bag100[open],#hub90[open],#atelier50[open],.mobilePrefs[open],#projects34[open],#life36[open],#city37[open],#free37[open]')||document.getElementById('pocket')?.open||document.getElementById('academy')?.open||document.getElementById('studio')?.open)return;
   if(document.getElementById('garage')?.open||$('controls21').open||$('factoryBook').open)return;
   if($('warehouse').open){
     if(e.code==='Escape'){e.preventDefault();$('warehouse').close();}
@@ -1557,6 +1626,7 @@ addEventListener('keydown', e => {
   }
   if($('journal').open){if(e.code==='KeyJ')$('journal').close();return;}
   if (e.target?.tagName === 'INPUT' || e.target?.tagName==='SELECT') { if(e.code==='Escape'&&shown('luma'))toggleLuma(false); return; }
+  if(e.code==='KeyI'&&e.shiftKey&&!e.repeat&&running&&!mode&&!photo&&!document.querySelector('dialog[open]')){e.preventDefault();openAnimals();return}
   if(e.code==='F4'&&running&&!photo&&!camOverride&&!e.repeat){e.preventDefault();zoomView(cam.dist!==0);return;}
   if (e.code==='F1') { e.preventDefault(); $('controls').classList.toggle('hidden'); return; }
   if (shown('settings') || shown('controls') || shown('achs')) { if (e.code === 'Escape') closeM('achs'); if (e.code === 'Escape') { closeM('settings'); closeM('controls'); } return; }
@@ -1582,6 +1652,10 @@ addEventListener('keydown', e => {
   if (shown('pause')) { if (e.code === 'Escape') pause(false); return; }
   if(e.code==="KeyE"&&(target?.r?.ys||player.gondola15||player.vehicle||player.passenger||(target?.building?.def.lab||target?.building?.def.studio)&&!mode)){if(!e.repeat)interact();return;}
   if (mobs?.key(e)) { e.preventDefault(); return; }
+  if(e.code==='KeyV'&&!e.repeat&&running&&!mode&&!places.kind){
+   const near=aim152({range:2.45});
+   if(near){player.swing=1;act({a:'strike152',id:near.wild,weapon:-1});return}
+  }
   if (v25?.key(e)) { e.preventDefault(); return; }
   if (v24?.key(e)) { e.preventDefault(); return; }
   if (v22?.key(e)) { e.preventDefault(); return; }
@@ -1717,7 +1791,7 @@ let visiting=false, saveTimer = null;
 function snapshot() {
   const d=state.journey.district;
   if(d?.soc&&d.soc.lines.length&&!coop.isGuest)transport(world,d);
-  return { v: 1,geo13:earth.origin,civicTime:Date.now(), ...Object.fromEntries(['levy', 'duties', 'wallets', 'kits', 'kitQueue', 'blocks', 'hp', 'mobKills'].map(k => [k, state[k]])), fluid: v24 ? v24.saveFluids() : state.fluid, ...Object.fromEntries(['fossils', 'museum', 'deepest', 'trade', 'arch', 'nyShown', 'moonbase', 'lift', 'city', 'taxDay', 'creative', 'droughtUntil', 'liftDay', 'quests', 'maps', 'projects', 'comets', 'station', 'stationDay', 'cometTry', 'boatBest', 'blueprints', 'qdone', 'paint'].map(k => [k, state[k]])), berg: state.berg, xmas: state.xmas, morse: state.morse, stars: state.stars, pmods: state.pmods, meteors: state.meteors, dive: state.dive, recipes: state.recipes, companion: state.companion, buff: state.buff, chest: state.chest, money: state.money, week:state.week, visited:state.visited, outposts:state.outposts, up: state.up, disc: state.disc, digWidth:DIGW, dig: v10?.saveDig(), journey:state.journey,satiety, ruinRecovered: state.ruinRecovered, story: state.story, team: state.team, moon: places ? places.base : state.moon, profile: { ach: [...ach.done], local: { ...ach.local, emotes: undefined, emotesList: [...ach.local.emotes] }, looks: { suit: settings.suit, visor: settings.visor, patch: settings.patch, pet: settings.pet } }, time: sky.time, inv: bags.total(state.inv), researched: state.researched, stats: state.stats, won: state.won, goals: state.goals, capsule: state.capsule, capsuleFixed: state.capsuleFixed, launched: state.launched, player: [player.pos.x, player.pos.z], feetY:player.pos.y, cam, world: world.serialize() }; }
+  return { v: 1,wild152:wildlife15.sim.save(),geo13:earth.origin,civicTime:Date.now(), ...Object.fromEntries(['levy', 'duties', 'wallets', 'kits', 'kitQueue', 'blocks', 'hp', 'mobKills'].map(k => [k, state[k]])), fluid: v24 ? v24.saveFluids() : state.fluid, ...Object.fromEntries(['fossils', 'museum', 'deepest', 'trade', 'arch', 'nyShown', 'moonbase', 'lift', 'city', 'taxDay', 'creative', 'droughtUntil', 'liftDay', 'quests', 'maps', 'projects', 'comets', 'station', 'stationDay', 'cometTry', 'boatBest', 'blueprints', 'qdone', 'paint'].map(k => [k, state[k]])), berg: state.berg, xmas: state.xmas, morse: state.morse, stars: state.stars, pmods: state.pmods, meteors: state.meteors, dive: state.dive, recipes: state.recipes, companion: state.companion, buff: state.buff, chest: state.chest, money: state.money, week:state.week, visited:state.visited, outposts:state.outposts, up: state.up, disc: state.disc, digWidth:DIGW, dig: v10?.saveDig(), journey:state.journey,satiety, ruinRecovered: state.ruinRecovered, story: state.story, team: state.team, moon: places ? places.base : state.moon, profile: { ach: [...ach.done], local: { ...ach.local, emotes: undefined, emotesList: [...ach.local.emotes] }, looks: { suit: settings.suit, visor: settings.visor, patch: settings.patch, pet: settings.pet } }, time: sky.time, inv: bags.total(state.inv), researched: state.researched, stats: state.stats, won: state.won, goals: state.goals, capsule: state.capsule, capsuleFixed: state.capsuleFixed, launched: state.launched, player: [player.pos.x, player.pos.z], feetY:player.pos.y, cam, world: world.serialize() }; }
 // save slots: list, load, rename and delete worlds in the start menu
 function updateSlotBtn() {
   $('mSlots').textContent = `💾 Speicherstand: ${slotName()}`; $('mSlots').disabled = false;
@@ -2349,6 +2423,8 @@ function applySync(p) {
   const br = new Set(p.broken || []); for (const b of world.buildings) b.broken = br.has(b.id);
 }
 function applyEv(e) {
+  if(e.a==='life152'&&coop.isGuest)return receiveLife(herdNet,e,animals,wildlife15,mobs);
+  if(e.a==='bite152'&&e.to===coop.id&&coop.isGuest)return bite152(null,Math.min(.3,e.n),e);
   if(e.a==='land34'&&Array.isArray(e.pts)&&e.pts.length>0&&e.pts.length<=72&&e.pts.every(t=>Array.isArray(t)&&t.length===3&&t.every(Number.isFinite)&&t.slice(0,2).every(n=>Number.isInteger(n)&&Math.abs(n)<=490)&&Math.abs(t[2])<100)){
     terraform(e.pts,v10,nature);world.rebuildReservoirs();return;
   }
@@ -2389,6 +2465,7 @@ function matchingEarth(d,code){
  url.searchParams.set('recover','1');coop.leave();location.replace(url);return false;
 }
 function applySnap(d) {
+  herdNet.seq=-1;herdNet.remote=[];herdNet.targets=[];mobs?.receive([]);
   market36.clear();guestBag={};placed.length=0;undone.length=0;
   visiting=true;clearTimeout(saveTimer);
 
@@ -2425,6 +2502,7 @@ function updateAvatars(dt) {
   for (const [id, p] of coop.peers) {
     if (!p.pos) continue; const a = avatarFor(id, p.name), q = p.pos;
     a.obj.visible=(q.env||'')===(places?.kind||'')&&Math.hypot(q.x-player.pos.x,q.z-player.pos.z)<100;
+    if(a.travel)a.travel.group.visible=false;
     if(!a.obj.visible)continue;
     if (a.name !== p.name) { a.obj.remove(a.tag); a.tag = nameTag(p.name); a.obj.add(a.tag); a.name = p.name; }
     const t = (a.target??=new THREE.Vector3()).set(q.x, q.y, q.z); if (a.pos.distanceTo(t) > 6) a.pos.copy(t); else a.pos.lerp(t, (-Math.expm1(-dt * 10)));
@@ -2451,18 +2529,26 @@ function updateAvatars(dt) {
     if (q.suit && a.suit !== q.suit) { a.suit = q.suit; tintSuit(a.obj, q.suit);trim(a,q.suit); a.cj = undefined; }
     { const cj = JSON.stringify(p.cust || null); if (a.cj !== cj) { a.cj = cj; a.pu = undefined; try { applyCustom(a, p.cust); } catch {} } }
     { const pu = peerPaint.get(id) || ''; if (a.pu !== pu) { a.pu = pu; try { applyPaint(a, pu); } catch {} } }
+    if(q.gear152&&!q.vehicle&&!q.env){
+     if(!a.joints)a.joints=[joint(a.legL,-.43,-1),joint(a.legR,-.43,-1),joint(a.armL,-.29,1),joint(a.armR,-.29,1)];
+     peerTravel(scene,a,q.gear152,dt);
+    }else if(a.joints){for(const bend of a.joints)bend(0);a.motion152=null}
     if (!a.mic) { a.mic = nameTag('🔊'); a.mic.scale.set(0.8, 0.2, 1); a.mic.position.y = 2.65; a.obj.add(a.mic); } a.mic.visible = !!p.speaking;
   }
-  for (const [id, a] of avatars) if (!coop.peers.get(id)?.pos) { scene.remove(a.obj); avatars.delete(id); }
+  for (const [id, a] of avatars) if (!coop.peers.get(id)?.pos) { scene.remove(a.obj);a.travel?.group.removeFromParent(); avatars.delete(id); }
 }
 let lastPosJ = '', lastPosT = 0;
 function netPos(p) { const j = JSON.stringify(p), now = performance.now(); if (j === lastPosJ && now - lastPosT < 1500) return; lastPosJ = j; lastPosT = now; coop.send('pos', p); }
 function netTick(dt) {
   if (!coop.active) return;
-  const inMotion=player.speed>.01||player.swing>0||!player.onGround||player.vehicle||player.slide;
+  const inMotion=!!kit13?.active||player.speed>.01||player.swing>0||!player.onGround||player.vehicle||player.slide;
   coop.cust = settings.custom?.on ? settings.custom : null;
   posT -= dt; if (!dedicated37&&(posT <= 0||inMotion&&posT>.125)) { posT=inMotion ? .125 : .6; netPos({ name: settings.name, x: +player.pos.x.toFixed(2), y: +player.pos.y.toFixed(2), z: +player.pos.z.toFixed(2),
+    gear152:kit13?.packet||null,swim:!kit13?.float&&(!!v12?.diving||surface42(player.pos.x,player.pos.z)>player.pos.y-.35),safe:!!kit13?.float||state.creative||['friedlich','aus'].includes(settings.enemies),
     face: +player.face.toFixed(2), walk: +player.walk.toFixed(2), speed: +player.speed.toFixed(2), swing: +player.swing.toFixed(2), suit: suitHex(), vehicle:player.vehicle||null, garage:player.garage?.id, env: places?.kind || '' }); }
+  if(coop.isHost&&coop.peers.size&&(herdNet.delay-=dt)<=0){
+    herdNet.delay=.24;hostEv(packLife(animals,wildlife15,mobs,++herdNet.sent));
+  }
   if (coop.isHost && coop.peers.size) { invT -= dt; syncT -= dt; if (invT <= 0) { invT = 1; sendInv(); } if (syncT <= 0) { syncT = 2; sendSync(); } }
   updateAvatars(dt);
 }
@@ -2495,9 +2581,12 @@ coop.on('market36',msg=>{
  if(Array.isArray(msg.offers))remote36.offers=msg.offers;
 });
 coop.on('left', p => { if(coop.isHost){market36.leave(p.id);publishMarket();bags.release(p.id,state.inv);renderInv();sendInv(true);}toast(`${p.name} hat das Spiel verlassen`); if (coop.isGuest && p.host) { if(rooms.code)return rooms.lost();toast('Der Host hat das Spiel beendet', true); setTimeout(() => backToMenu(), 2500); } });
-coop.on('hello', p => { if (coop.peers.size > 4) return;publishMarket(); coop.send('snap', { to: p.from,name:dedicated37?'Stadtserver':settings.name, data: { ...snapshot(), inv:state.inv,profile:undefined, rain: sky.rainTarget, goals: state.goals } }); sendSync(true); });
+coop.on('hello', p => { if (coop.peers.size > 4) return;publishMarket(); coop.send('snap', { to: p.from,name:dedicated37?'Stadtserver':settings.name, data: { ...snapshot(), wild152:undefined,inv:state.inv,profile:undefined, rain: sky.rainTarget, goals: state.goals } }); sendSync(true); });
 coop.on('act', p => { applyAct(p.a, p.from); sendInv(); });
-coop.on('ev', p => applyEv(p.e));
+coop.on('ev', p => {
+ if(['life152','bite152'].includes(p.e?.a)&&p.from!==coop.authority)return;
+ applyEv(p.e);
+});
 coop.on('inv', applyInv);
 coop.on('sync', applySync);
 coop.on('deny', p => { if (p.to === coop.id) { toast(p.msg, p.bad); if (p.bad) sound.error(); } });
@@ -2875,7 +2964,7 @@ function frame(dt, time, draw = true) {
     if (!coop.isGuest) countMade();
     });
     safe(() => {
-    netTick(dt);
+    // Send the finished pose once buoyancy has been applied.
     });
     safe(() => {
     physics.step(dt, player.pos, collect);
@@ -2894,11 +2983,17 @@ function frame(dt, time, draw = true) {
     });
     safe(() => {
     v6Tick(dt, time);
-    wildlife15(player.pos,time,!places.kind,!!v12?.diving);
+    wildlife15(player.pos,sky.time,!places.kind,!!v12?.diving,camera,toast,coop.isGuest?[]:party152(),coop.isGuest?herdNet.remote:null);
     });
     safe(() => {
     water.position.y = world.floodLevel;
     const afloat=kit13?.alignBoat();
+    netTick(dt);
+    let count152=0;
+    for(const a of avatars.values())if(count152<4&&a.travel?.group.visible&&a.travel.kits[4].visible){
+     waterU.uFriends152.value[count152++].set(a.pos.x,a.pos.z,a.face,1);
+    }
+    while(count152<4)waterU.uFriends152.value[count152++].w=0;
     waterU.uHull.value.set(player.pos.x,player.pos.z,player.face,afloat?1:0);waterU.uFlood.value=world.floodLevel;
     waterU.uWake.value.set(player.pos.x,player.pos.z,player.swimming||kit13?.float?player.speed:player.vehicle==='bootshaus'?player.speed:0);
     });
@@ -2920,7 +3015,8 @@ function frame(dt, time, draw = true) {
       peers: [...coop.peers.entries()].map(([id, p]) => ({ pos: p.pos, color: SUIT[Math.max(0, [...avatars.keys()].indexOf(id)) % SUIT.length] })) }); }
     });
     safe(() => {
-    animals.update(dt, time, player.pos, { day: sky.day, rain: sky.rain });
+    if(!coop.isGuest)animals.update(dt, time, player.pos, { day: sky.day, rain: sky.rain });
+    updateLegacy(herdNet,animals,dt,coop.isGuest,sky.time,player.pos);
     });
     safe(() => {
     if(!places.kind&&player.area==='Vulkan'){
@@ -3039,6 +3135,7 @@ async function boot() {
     if (save.player && inIsland(...save.player) && !solid(...save.player)) { player.pos.x = save.player[0]; player.pos.z = save.player[1]; player.pos.y = Math.max(world.ground(player.pos.x, player.pos.z), waterFloor(player.pos.x, player.pos.z)); }
     if (save.cam) Object.assign(cam, save.cam);
     if (save.time) sky.time = save.time;
+    wildlife15.sim.load(save.wild152);
     for (const b of state.blocks || []) { try { registerBlock(b, addModel); } catch (e) { reportErr(e); } }
     world.load(save.world || {});applyLines(world,state);indexSites(world,state.journey.district);
     resumeCity(state,world,save);catchUp(state,save.civicTime);v10?.renderMoney();
@@ -3066,7 +3163,16 @@ async function boot() {
     earn: n => v10.earn(n), markDirty: () => { dirty = true; }, setCamOverride: f => { camOverride = f; },
     spendItem: (k, n) => { if (coop.isGuest) coop.send('act', { a: { a: 'spend', k, n } }); state.inv[k] = Math.max(0, state.inv[k] - n); renderInv(); dirty = true; } });
     $('btnBook').onclick = () => v22.book('hb'); $('btnMoon').onclick = () => v22.moon(); }).catch(reportErr);
-  import('./mobs.js').then(m => { TPL.wachturm ||= m.towerModel(); mobs = m.createMobs({ scene, player, state, toast, sound, height, isWater, inIsland, particles, camera, sky, settings, capsule: CAPSULE, fade,
+  import('./mobs.js').then(m => { TPL.wachturm ||= m.towerModel(); mobs = m.createMobs({guest:()=>coop.isGuest,bite:bite152,strike:(id,n)=>act({a:'strike152',mob:id,weapon:-1}),
+    nearest(pos){
+     let p=player.pos,d=dedicated37?Infinity:p.distanceTo(pos);
+     if(coop.isHost)for(const [peer,v] of coop.peers){
+      const q=v.pos;if(!q||q.env||q.safe)continue;
+      const r=Math.hypot(pos.x-q.x,pos.y-q.y,pos.z-q.z);
+      if(r<d){p={...q,peer};d=r}
+     }
+     return p;
+    },scene, player, state, toast, sound, height, isWater, inIsland, particles, camera, sky, settings, capsule: CAPSULE, fade,
     get world() { return world; }, get places() { return places; }, running: () => running, mode: () => mode, satiety: () => satiety, day: () => Math.floor(sky.time / 600),
     give: (k, n) => act({ a: 'give', k, n }), itemName: k => ITEMS[k]?.name || k, markDirty: () => { dirty = true; } }); }).catch(reportErr);
   import('./v25.js').then(m => { v25 = m.createV25({ coop,player, state, toast, sound, addModel, scene, particles, give: (k, n) => give(k, n, false), renderInv: () => renderInv(), itemIcon: k => ITEM_ICONS[k] || '•', refreshBuildMenu: () => renderBar(),
@@ -3084,7 +3190,7 @@ async function boot() {
   $('loading').textContent = cloudReady() ? 'Lokale Sicherung und Cloud-Speicher' : (cloud.reason||'Cloud nicht erreichbar')+' · Spielstand auf diesem Gerät';
   $('play').disabled = false;
   renderInv(); renderGoal();
-  kit13=gear(player,scene,height,()=>running&&!places?.kind&&!photo&&!mode&&!player.vehicle,toast,()=>!!state.journey.camp14,()=>act({a:'camp14'}),()=>v12?.key({code:'KeyQ'}),()=>v12?.diving,surface42);
+  kit13=gear(player,scene,height,()=>running&&!places?.kind&&!photo&&!mode&&!player.vehicle,toast,()=>!!state.journey.camp14,()=>act({a:'camp14'}),()=>v12?.key({code:'KeyQ'}),()=>v12?.diving,surface42,openAnimals);
   const earthBack=document.createElement('button');earthBack.className='mbtn';earthBack.textContent='Erde · Startort wechseln';earthBack.onclick=()=>location.assign(location.pathname);$('play').after(earthBack);
   initMenus(); $('mHost').disabled = false; $('mJoinOpen').disabled = false;
   updateSlotBtn();
@@ -3113,7 +3219,7 @@ async function boot() {
       async stop(){if(rooms.code&&coop.isHost)await rooms.commit(true);running=false;coop.leave();}
     };
   }
-  window.__game = { get mobs(){return mobs;}, get fluids(){return v24;}, showIntro, get v12() { return v12; }, get social(){return social;}, get v10() { return v10; }, simFrames, throwSpear, eatFood, get satiety(){return satiety}, get trader() { return trader; }, get villagers() { return villagers; }, get places() { return places; }, goMoon, emotes, doEmote, startRace, setPhoto, ach, get race() { return race; }, lightningStrike, get burning() { return burning; }, launch, renderGoal, coop, act, cam, state, get world() { return world; }, get player() { return player; }, give, setMode, toggleLuma, sky, get physics() { return physics; }, get animals() { return animals; }, particles, sound };
+  window.__game = {avatars,get gear152(){return kit13},wildlife15, get mobs(){return mobs;}, get fluids(){return v24;}, showIntro, get v12() { return v12; }, get social(){return social;}, get v10() { return v10; }, simFrames, throwSpear, eatFood, get satiety(){return satiety}, get trader() { return trader; }, get villagers() { return villagers; }, get places() { return places; }, goMoon, emotes, doEmote, startRace, setPhoto, ach, get race() { return race; }, lightningStrike, get burning() { return burning; }, launch, renderGoal, coop, act, cam, state, get world() { return world; }, get player() { return player; }, give, setMode, toggleLuma, sky, get physics() { return physics; }, get animals() { return animals; }, particles, sound };
 }
 // Survival and recreational movement. The world save retains fullness.
 let satiety=1, spearCooldown=0, hudTimer=0;
@@ -3167,7 +3273,7 @@ function updateSurvival(dt){
     s.g.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),aim);
     if(s.t<0)continue;
     s.t=0;s.start.copy(hand);
-    s.hit=places.kind?null:mobs?.aim(player.pos,player.face,s.tool.range)||animals.hunt(player.pos,player.face,s.tool.range,s.tool.power);
+    s.hit=places.kind?null:mobs?.aim(player.pos,player.face,s.tool.range)||aim152(s.tool);
     if(s.hit)s.end.copy(s.hit.pos).add(new THREE.Vector3(0,s.hit.deer ? .65 : .28,0));
     else s.end.copy(hand).addScaledVector(aim,s.tool.range).setY(hand.y-.8);
     s.duration=Math.max(.16,s.start.distanceTo(s.end)/21);
@@ -3178,7 +3284,7 @@ function updateSurvival(dt){
   if(s.tool.axe)s.g.rotateZ(s.t*Math.PI*4);
   s.g.position.lerpVectors(s.start,s.end,Math.min(1,s.t));s.g.position.y+=Math.sin(Math.min(1,s.t)*Math.PI)*.6;
   if(s.t>=1){scene.remove(s.g);s.g.traverse(o=>{if(o.isMesh){o.geometry.dispose();o.material.dispose();}});spears.splice(i,1);
-   if(s.hit?.mob){mobs.damage(s.hit,.55*s.tool.power,s.start);}
+   if(s.hit?.wild||s.hit?.mob)act({a:'strike152',id:s.hit.wild,mob:s.hit.mob?s.hit.net:0,weapon:weapons.indexOf(s.tool)});
    else if(s.hit?.killed){const meat=s.hit.deer?3:1,hide=s.hit.deer?2:1;act({a:'give',k:'fleisch',n:meat});act({a:'give',k:'fell',n:hide});ach.bump('hunt');dirty=true;toast('Jagd erfolgreich · +'+meat+' Fleisch · +'+hide+' Fell');}
    else if(s.hit)toast('Treffer!');
   }

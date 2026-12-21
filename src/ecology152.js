@@ -1,0 +1,142 @@
+import {chase,members} from './hunt152.js';
+import {catalog,byPlace,biome} from './species152.js';
+const hash=n=>{const v=Math.sin(n*31.27+2.37)*8173.55;return v-Math.floor(v)};
+export const airborne=a=>['crow','eagle','owl','parrot','gull','toucan'].includes(a.shape);
+export const aquatic=a=>['reef','ocean','lake'].includes(a.place)&&!airborne(a)&&!(a.shape==='duck'&&a.place!=='lake');
+export const swimmer=a=>aquatic(a)&&!['duck','swan','otter'].includes(a.shape);
+const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
+const heading=(a,b)=>Math.atan2(a.z-b.z,b.x-a.x);
+export const food=(a,b)=>a!==b&&['p','f'].includes(a.diet)&&!['p','f'].includes(b.diet)&&
+ (a.diet==='f'?aquatic(b):aquatic(a)===aquatic(b))&&(!airborne(b)||airborne(a))&&b.size<=a.size*1.42;
+const clamp=(v,l,h)=>Math.max(l,Math.min(h,v));
+export function createGroup(id,a,x,z,t){
+ const r=hash(id),size=a.count;
+ return {id,a,x,z,homeX:x,homeZ:z,angle:r*6.28,n:size,young:0,born:0,energy:.32+r*.35,
+  next:t+60+hash(id+1)*165,activity:'Unterwegs',speed:0,phase:r*13,forage:1};
+}
+export function migrate(g,t){
+ const season=Math.floor(t/1800)%4;
+ const heading=season*Math.PI/2+hash(g.id)*1.2;
+ const r=g.a.count>=3?27:10;
+ return {x:g.homeX+Math.cos(heading)*r,z:g.homeZ-Math.sin(heading)*r};
+}
+export function step(groups,t,dt,canMove,events,players=[]){
+ for(const g of groups){
+  members(g);
+  if(!g.n){
+   if(t>=g.next){g.n=Math.min(2,g.a.count);g.energy=.56;g.next=t+150;g.x=g.homeX;g.z=g.homeZ}
+   continue;
+  }
+  const {a}=g,air=airborne(a),water=aquatic(a),hunter=a.diet==='p'||a.diet==='f';
+  let target,threat,reach=air?42:30,danger=16;
+  for(const b of groups){
+   if(g===b||!b.n)continue;
+   const d=distance(g,b);
+   if(d<reach&&g.energy<.59&&food(a,b)){target=b;reach=d}
+   if(d<danger&&b.energy<.59&&food(b.a,a)){threat=b;danger=d}
+  }
+  const nocturnal=['owl','fox','lynx','badger','Fennek','hedgehog'].includes(a.shape);
+  const night=t%600<135||t%600>485;
+  const resting=!water&&night!==nocturnal&&hash(g.id+Math.floor(t/42))<.85;
+  let aim=g.angle,speed=0;
+  const dest=migrate(g,t),far=distance(g,dest);
+  const person=chase(g,t,players);
+  if(person){
+   aim=heading(g,person);speed=water?5.8:4.8;g.activity='Angriff';
+   const d=distance(g,person);
+   if(water)g.depth=Math.min(-.48,person.y-.26);
+   if(d<1.25+a.size*.59&&Math.abs(person.y-(water?g.depth:g.y))<2.35&&!(g.cool>t)){
+    g.cool=t+2.4;person.hit?.(Math.min(.26,.07+a.size*.067),g);
+   }
+  }else if(threat){
+   aim=heading(threat,g);speed=3.6;g.activity='Flucht';
+  }else if(resting){g.activity='Ruht'}
+  else if(target&&distance(g,target)<distance(g,{x:g.homeX,z:g.homeZ})+31&&distance(g,{x:g.homeX,z:g.homeZ})<54){
+   aim=heading(g,target);speed=3.8+Math.min(1,g.n*.18);g.activity='Jagd';
+   if(reach<1.2+a.size*.48&&target.n){
+    target.n--;members(target);if(target.young)target.young--;
+    if(!target.n)target.next=t+240;
+    g.energy=1;events('Jagd',g,target);
+   }
+  }else if(!hunter&&g.energy<.78&&g.forage>.15&&!air){
+   g.activity=water?'Nahrungssuche':'Frisst';g.energy+=dt*.023;g.forage-=dt*.015;
+  }else if(far>13){
+   aim=heading(g,dest);speed=air?4.5:1.2;g.activity='Wanderung';
+  }else{
+   aim=heading(g,dest)+1.43;speed=air?4:water?1:.53;
+   g.activity=air?'Kreist':water?'Schwimmt':hunter?'Auf der Pirsch':'Unterwegs';
+  }
+  if(air&&!resting)speed=Math.max(3,speed);
+  if(!hunter&&air)g.energy+=dt*.004;
+  g.forage=Math.min(1,g.forage+dt*(speed?.006:.001));
+  g.energy=clamp(g.energy-dt*(resting?.00045:.0016+speed*.00018),0,1);
+  if(!person)delete g.depth;
+  if(g.young&&t-g.born>350)g.young=0;
+  if(t>=g.next){
+   const cap=Math.max(3,a.count+2);
+   if(g.energy>.52&&g.n>=2&&g.n<cap&&!g.young&&!threat){
+    g.n++;g.young=1;g.born=t;g.energy-=.18;events('Nachwuchs',g);
+   }else if(g.energy<.04&&g.n>1){g.n--;g.energy=.31;g.young=0;events('Abwanderung',g)}
+   g.next=t+160+hash(g.id+t)*130;
+  }
+  const turn=Math.atan2(Math.sin(aim-g.angle),Math.cos(aim-g.angle));
+  g.angle+=clamp(turn,-dt*2.8,dt*2.8);
+  g.speed=speed;
+  const x=g.x+speed*dt*Math.cos(g.angle),z=g.z-speed*dt*Math.sin(g.angle);
+  if(speed&&canMove(a,x,z,g)){g.x=x;g.z=z;g.phase+=speed*dt*3.4}
+  else if(speed){g.angle+=1.5;g.speed=0}
+ }
+}
+export function ecology(sample){
+ const groups=new Map(),seen={},log=[];
+ let last,active=[],key='',clock=0;
+ function events(label,g,b){
+  log.unshift({time:clock,label,name:g.a.name,prey:b?.a.name});log.length=Math.min(14,log.length);
+ }
+ function seed(i,j,t){
+  const id=i*999983+j,r=hash(id),x=i*32+4+hash(id+2)*24,z=j*32+4+hash(id+3)*24;
+  const site=sample(x,z),where=site.wet?'lake':site.y<.05?Math.abs(site.lat)<26&&r<.72?'reef':'ocean':biome(site.lat,site.lon,site.id,site.y);
+  const pool=byPlace[where];
+  const a=pool[Math.floor(hash(id+87+site.lat*.03)*pool.length)];
+  return createGroup(id,a,x,z,t);
+ }
+ function canMove(a,x,z,g){
+  if(airborne(a))return true;
+  const s=sample(x,z);
+  if(a.place==='lake')return s.wet;
+  if(aquatic(a))return s.y< -Math.max(.65,a.size*.65);
+  return !s.wet&&s.y>.05&&Math.abs(s.y-sample(g.x,g.z).y)<1.3;
+ }
+ function update(p,t,players=[]){
+  const zones=[p,...players.filter(v=>!v.env&&v!==p)].map(v=>[Math.round(v.x/32),Math.round(v.z/32)]);
+  const next=zones.flat().join(',');
+  if(next!==key){
+   key=next;active=[];
+   const used=new Set();
+   for(const [cx,cz] of zones)for(let i=cx-2;i<=cx+2;i++)for(let j=cz-2;j<=cz+2;j++){
+    const k=i+','+j,g=groups.get(k)||seed(i,j,t);
+    if(used.has(k))continue;
+    used.add(k);groups.delete(k);groups.set(k,g);active.push(g);
+   }
+   while(groups.size>Math.max(64,active.length))groups.delete(groups.keys().next().value);
+  }
+  if(last===undefined||t<last||t-last>1)last=t;
+  while(t-last>=.125){clock=last+=.125;step(active,clock,.125,canMove,events,players)}
+  for(const g of active)g.y=sample(g.x,g.z).y;
+  return active;
+ }
+ function save(){
+  return {seen,log,groups:Array.from(groups,([k,g])=>[k,{...g,a:g.a.name}]).slice(-64)};
+ }
+ function load(data){
+  if(!data)return;
+  groups.clear();key='';last=undefined;
+  for(const a of catalog)if(data.seen?.[a.name])seen[a.name]=data.seen[a.name];
+  for(const [k,g] of (data.groups||[]).slice(-64)){
+   const a=catalog.find(a=>a.name===g.a);
+   if(a&&Number.isFinite(g.x+g.z+g.angle+g.phase+g.energy+g.n))groups.set(k,{...g,a,n:clamp(g.n,0,12)});
+  }
+  log.splice(0,log.length,...(data.log||[]).slice(0,14));
+ }
+ return {update,save,load,seen,log,get last(){return last},get active(){return active}};
+}

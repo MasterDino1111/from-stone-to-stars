@@ -2,6 +2,10 @@
 import { PART_ITEMS, PART_UNLOCKS } from './parts.js';
 export const ITEMS = {
   ...PART_ITEMS,
+  fluegelstaub:{name:'Flügelstaub',color:'#e3ae5b',model:'item_kristall'},
+  vogelfeder:{name:'Feder',color:'#e5d4b9',model:'item_fell'},
+  haizahn:{name:'Haizahn',color:'#faf0da',model:'item_kristall'},
+  schuppe:{name:'Schuppe',color:'#78bcae',model:'item_fell'},
   diamant:{name:'Diamant',color:'#c8f4ff',model:'item_kristall',epoch:3},
   mondgestein:{name:'Mondgestein',color:'#b8b8c0',model:'item_stein',epoch:4},
   helium3:{name:'Helium-3',color:'#9fe6ff',model:'item_glas',epoch:4},

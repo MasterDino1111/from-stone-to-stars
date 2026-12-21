@@ -19,14 +19,14 @@ function make(){
  w.floodLevel=-10;return w;
 }
 const run=(w,s)=>{for(let i=0;i<s*10;i++)w.step(.1,i/10);};
-test('All 125 goods have an automated route reachable from source machines',()=>{
+test('125 industrial goods have automated routes and four drops require hunting',()=>{
  const reached=new Set(),known=new Set(RESEARCH.flatMap(r=>r.unlocks));
  for(let i=0;i<24;i++)for(const [id,d] of Object.entries(BUILDINGS)){
    if(!known.has(id)||d.program||!d.makes||!['producer','crafter'].includes(d.kind))continue;
    if(Object.keys(d.input||{}).every(k=>reached.has(k)))reached.add(d.makes);
  }
- assert.equal(Object.keys(goods).length,84);assert.equal(Object.keys(ITEMS).length,125);
- assert.deepEqual(Object.keys(ITEMS).filter(k=>!reached.has(k)),[]);
+ assert.equal(Object.keys(goods).length,84);assert.equal(Object.keys(ITEMS).length,129);
+ assert.deepEqual(Object.keys(ITEMS).filter(k=>!reached.has(k)).sort(),['fluegelstaub','haizahn','schuppe','vogelfeder']);
  for(const k in goods)assert.ok(tpl[ITEMS[k].model]);
  assert.equal(new Set(recipes).size,91);
  for(const id of recipes)assert.ok(known.has(id)&&BUILDINGS[id].input);
