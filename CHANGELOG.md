@@ -1,5 +1,10 @@
 # Changelog
 
+- v12.1 – Flüssiger Mehrspieler und Sparmodus
+  - Mitspieler fliegen nicht mehr raus: Erst nach 30 Sekunden ohne Lebenszeichen gilt jemand als weg (vorher 7 Sekunden – ein kurzer Ruckler oder ein Wechsel in ein anderes Fenster reichte). Jede Nachricht zählt als Lebenszeichen.
+  - Grosse Nachrichten (Welt beim Beitreten, volle Abgleiche) werden in Teile zerlegt, damit der Server die Verbindung nicht wegen zu grosser Pakete trennt.
+  - Weniger Netzverkehr: Position 8× statt 10× pro Sekunde und nur, wenn sich etwas ändert; Avatar-Look nur noch alle 2 Sekunden statt in jedem Paket; Inventar 1× pro Sekunde, Weltabgleich alle 2 Sekunden; Anzug-Zeichnung nur beim Beitreten und jede Minute.
+  - Sparmodus: Läuft das Spiel auf einem schwachen Computer auch mit kleinster Auflösung unter etwa 28 Bildern pro Sekunde, schaltet es einmal automatisch Schatten aus und reduziert Gras, Sichtweite und Effekte.
 - v12.0 – Das lebendige Universum. Manueller Anflug mit optionalem Co-Piloten, Frachtflüge, Volt-Fertigung, Lieferroboter, Logikschaltungen, Periodensystem, Strassenbau, Haushaltsprofile, Roverbremsen und lokale Sicherungen.
 
 - v11.0 – Neue Horizonte. Mond und sechs Planeten mit Kugelkoordinaten, frei wählbaren Landeplätzen, regionalem Gelände, lokalen Tageszeiten, neuen Kolonien und Handel.

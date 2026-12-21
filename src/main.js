@@ -69,7 +69,7 @@ import {FactoryBatches,distantModels,Quality,Changes,makeLods} from './performan
 import { CUSTOM0, applyCustom, animateCustom, customPanel, applyPaint, loadPaint, paintPanel } from './avatar.js';
 const peerPaint = new Map();
 import { partModels } from './parts.js';
-const qualityMonitor=new Quality(), changes=new Changes();
+const qualityMonitor=new Quality(), changes=new Changes(); let saverT = 0;
 let cullResources;
 import {bindSuit,joint,animateRig} from './motion.js';
 import * as THREE from 'three';
@@ -2185,7 +2185,11 @@ function sendInv(force = false) {
 }
 function sendSync(force=false) {
   if (!coop.isHost) return;
-  coop.send('sync', { ...changes.packet(world,force), time: sky.time, rain: sky.rainTarget, flood: world.floodLevel, broken: world.buildings.filter(b => b.broken).map(b => b.id) });
+  const pk = { ...changes.packet(world,force), time: sky.time, rain: sky.rainTarget, flood: world.floodLevel, broken: world.buildings.filter(b => b.broken).map(b => b.id) };
+  // a full world can be several hundred KB: send it in parts so the realtime server does not drop the connection
+  if (pk.b.length > 120) { const rows = pk.b, keep = pk.delta ? null : rows.map(r => r.id); for (let i = 0; i < rows.length; i += 120) { const last = i + 120 >= rows.length;
+      coop.send('sync', { ...pk, b: rows.slice(i, i + 120), delta: true, removed: last ? pk.removed : [], keep: last ? keep : null, n: last ? (pk.delta ? pk.n : pk.n.map((v, j) => [j, v])) : [], ages: last ? pk.ages : [], part: !last }); } return; }
+  coop.send('sync', pk);
 }
 function setItem(b, type) {
   if ((b.item?.type || null) === type) return;
@@ -2193,6 +2197,7 @@ function setItem(b, type) {
   b.item = type ? { type, prog: b.item?.prog || 0, mesh: world.itemMesh(type) } : null;
 }
 function applySync(p) {
+  if (p.keep) { const k = new Set(p.keep); for (const b of [...world.buildings]) if (!k.has(b.id)) world.remove(b); }
   const ids = new Set(p.delta?p.removed:p.b.map(s=>s.id));
   const byId=new Map(world.buildings.map(b=>[b.id,b]));
   for (const b of byId.values()) if (p.delta?ids.has(b.id):!ids.has(b.id)) world.remove(b);
@@ -2314,18 +2319,21 @@ function updateAvatars(dt) {
     if (q.speed > 0.2 && a.emote) emotes.stop(a);
     if (a.emote) a.obj.position.y += emotes.apply(a, dt, clock.elapsedTime);
     if (q.suit && a.suit !== q.suit) { a.suit = q.suit; tintSuit(a.obj, q.suit);trim(a,q.suit); a.cj = undefined; }
-    if(a.packet!==q){ a.packet=q;const cj = JSON.stringify(q.cust || null); if (a.cj !== cj) { a.cj = cj; a.pu = undefined; try { applyCustom(a, q.cust); } catch {} } }
+    { const cj = JSON.stringify(p.cust || null); if (a.cj !== cj) { a.cj = cj; a.pu = undefined; try { applyCustom(a, p.cust); } catch {} } }
     { const pu = peerPaint.get(id) || ''; if (a.pu !== pu) { a.pu = pu; try { applyPaint(a, pu); } catch {} } }
     if (!a.mic) { a.mic = nameTag('🔊'); a.mic.scale.set(0.8, 0.2, 1); a.mic.position.y = 2.65; a.obj.add(a.mic); } a.mic.visible = !!p.speaking;
   }
   for (const [id, a] of avatars) if (!coop.peers.get(id)?.pos) { scene.remove(a.obj); avatars.delete(id); }
 }
+let lastPosJ = '', lastPosT = 0;
+function netPos(p) { const j = JSON.stringify(p), now = performance.now(); if (j === lastPosJ && now - lastPosT < 1500) return; lastPosJ = j; lastPosT = now; coop.send('pos', p); }
 function netTick(dt) {
   if (!coop.active) return;
   const inMotion=player.speed>.01||player.swing>0||!player.onGround||player.vehicle||player.slide;
-  posT -= dt; if (!dedicated37&&(posT <= 0||inMotion&&posT>.1)) { posT=inMotion ? .1 : .45; coop.send('pos', { name: settings.name, x: +player.pos.x.toFixed(2), y: +player.pos.y.toFixed(2), z: +player.pos.z.toFixed(2),
-    face: +player.face.toFixed(2), walk: +player.walk.toFixed(2), speed: +player.speed.toFixed(2), swing: +player.swing.toFixed(2), suit: suitHex(), cust: settings.custom?.on ? settings.custom : null, vehicle:player.vehicle||null, garage:player.garage?.id, env: places?.kind || '' }); }
-  if (coop.isHost && coop.peers.size) { invT -= dt; syncT -= dt; if (invT <= 0) { invT = 0.3; sendInv(); } if (syncT <= 0) { syncT = 1.5; sendSync(); } }
+  coop.cust = settings.custom?.on ? settings.custom : null;
+  posT -= dt; if (!dedicated37&&(posT <= 0||inMotion&&posT>.125)) { posT=inMotion ? .125 : .6; netPos({ name: settings.name, x: +player.pos.x.toFixed(2), y: +player.pos.y.toFixed(2), z: +player.pos.z.toFixed(2),
+    face: +player.face.toFixed(2), walk: +player.walk.toFixed(2), speed: +player.speed.toFixed(2), swing: +player.swing.toFixed(2), suit: suitHex(), vehicle:player.vehicle||null, garage:player.garage?.id, env: places?.kind || '' }); }
+  if (coop.isHost && coop.peers.size) { invT -= dt; syncT -= dt; if (invT <= 0) { invT = 1; sendInv(); } if (syncT <= 0) { syncT = 2; sendSync(); } }
   updateAvatars(dt);
 }
 function renderPeers() {
@@ -2345,7 +2353,7 @@ function chatLine(name, text) {
   setTimeout(() => d.classList.add('old'), 9000); while ($('chatlog').children.length > 8) $('chatlog').firstChild.remove();
 }
 coop.on('peers', renderPeers);
-coop.on('joined', p => { if (running) toast(`${p.name} ist beigetreten`); });
+coop.on('joined', p => { if (running) toast(`${p.name} ist beigetreten`); if (settings.paint) setTimeout(() => coop.send('paint', { url: settings.paint }), 2000); });
 function publishMarket(){
  if(!coop.isHost)return;
  const {offers,orders}=market36.packet();
@@ -2369,7 +2377,7 @@ coop.on('emote', p => { const a = avatars.get(p.from); if (a) emotes.play(a, p.i
 coop.on('rtc', p => voice.onSignal(p));
 coop.on('treasure', p => setTreasure(p.x === null ? null : p));
 coop.on('paint', p => { if (p.from) peerPaint.set(p.from, p.url || ''); });
-setInterval(() => { if (coop.active && settings.paint) coop.send('paint', { url: settings.paint }); }, 15000);
+setInterval(() => { if (coop.active && coop.peers.size && settings.paint) coop.send('paint', { url: settings.paint }); }, 60000);
 coop.on('race', p => { if (!race.active) { startRace(false); toast(`${p.name} hat ein Wettrennen gestartet!`); } });
 
 async function joinFriend(code) {
@@ -2812,6 +2820,10 @@ function loop() {
     const cap=coop.peers.size>2?1.25:navigator.maxTouchPoints?1.5:2;
     const ratio=renderer.getPixelRatio(),next=qualityMonitor.sample(elapsed,ratio,Math.min(devicePixelRatio,settings.res,cap));
     if(Math.abs(next-ratio)>.001)renderer.setPixelRatio(next);
+    // weak computer: after 6 s below ~28 fps at the lowest resolution, turn on the power saver once
+    saverT = elapsed < .3 && elapsed > 1 / 28 && next <= .61 ? saverT + elapsed : Math.max(0, saverT - elapsed * .5);
+    if (saverT > 6 && !settings.saverDone) { settings.saverDone = true; Object.assign(settings, { shadowQ: 'aus', grass: Math.min(settings.grass, .25), view: Math.min(settings.view, .75), effects: Math.min(settings.effects, .5) }); applySettings();
+      toast('⚡ Sparmodus an: Schatten aus, weniger Gras und Sichtweite, damit es flüssig läuft. In den Einstellungen änderbar.'); }
   }
   lastFrameSeconds=elapsed;frame(dt, time);
 }
