@@ -1,3 +1,4 @@
+import {summit,roof193} from './caldera193.js';
 import {ships} from './vehicles180.js';
 import {panel180} from './panel180.js';
 import {regionalTick} from './region180.js';
@@ -451,6 +452,13 @@ function makePlayer() {
     legL: part('astro_leg_l'), legR: part('astro_leg_r'), armL: part('astro_arm_l'), armR: part('astro_arm_r'), body: part('astro_body') };
   bindSuit(player);
   player.joints=[joint(player.legL,-.43,-1),joint(player.legR,-.43,-1),joint(player.armL,-.29,1),joint(player.armR,-.29,1)];
+  const vent=summit();
+  if(vent){
+    if(Math.hypot(player.pos.x-vent.x,player.pos.z-vent.z)<24)player.pos.set(vent.x-19,0,vent.z);
+    const dx=player.pos.x-vent.x,dz=player.pos.z-vent.z;
+    cam.yaw=Math.atan2(dx,dz);cam.pitch=Math.hypot(dx,dz)<40?.59:.18;
+    player.face=cam.yaw+Math.PI/2;
+  }
   player.pos.y = height(player.pos.x, player.pos.z);
 }
 function zoomView(first) {
@@ -480,6 +488,8 @@ function blocked(x, z) {
   if(fly(player.vehicle)&&player.alt>3)return !inIsland(x,z);
   if(ships.includes(player.vehicle))return surface42(x,z)<=height(x,z)||!inIsland(x,z);
   if(player.vehicle==='taucherboot')return surface42(x,z)-height(x,z)<.12||!inIsland(x,z);
+  const cap=!places?.kind?roof193(x,z):undefined;
+  if(cap!=null&&player.pos.y<cap-.4&&(player.pos.y>cap-3.9||height(x,z)>cap-4))return true;
   if(!places?.kind&&(driftWall(state.journey,x,z,player.pos.y)||obstacle15(state.journey,x,z)))return true;
   if (solid50(state.journey.world50,x,z,player.pos.y)||!inIsland(x,z)||solid(x,z)||galleryWall(world,x,z)||journey?.blocked(x,z)) return true;
   const tx = Math.floor(x), tz = Math.floor(z);
@@ -594,12 +604,14 @@ function updatePlayer(dt) {
   $('stamina').style.width = (stamina * 100) + '%'; $('staminaBox').classList.toggle('hidden', stamina > 0.99);
   if(player.vehicle==='bootshaus'&&surface42(player.pos.x,player.pos.z)<=height(player.pos.x,player.pos.z))journey.ride(player);
   const trampoline = !places?.kind && world.at(Math.floor(player.pos.x), Math.floor(player.pos.z))?.type === 'trampolin';
-  const ground = fly(player.vehicle)?Math.max(0,world.ground(player.pos.x,player.pos.z))+player.alt:player.vehicle==='taucherboot'?Math.max(world.ground(player.pos.x,player.pos.z),surface42(player.pos.x,player.pos.z)+player.alt-.22):ships.includes(player.vehicle)?Math.max(height(player.pos.x,player.pos.z),surface42(player.pos.x,player.pos.z))+.06:player.vehicle==='bootshaus'?Math.max(world.ground(player.pos.x,player.pos.z),surface42(player.pos.x,player.pos.z))+.18:player.vehicle==='schiene'?world.ground(player.pos.x,player.pos.z)+.38:places?.kind ? Math.max(-.2,places.ground(player.pos.x, player.pos.z)) : Math.max(floor50(state.journey.world50,player.pos.x,player.pos.z,player.pos.y),houseAt() ? houseGround(houseAt(), player.pos.x, player.pos.z, player.pos.y) : world.surface(player.pos.x,player.pos.z,player.pos.y), trampoline ? world.at(Math.floor(player.pos.x), Math.floor(player.pos.z)).y + .4 : kit13?.float ? Math.max(surface42(player.pos.x,player.pos.z),height(player.pos.x,player.pos.z))+.13 : waterFloor(player.pos.x, player.pos.z));
+  let ground = fly(player.vehicle)?Math.max(0,world.ground(player.pos.x,player.pos.z))+player.alt:player.vehicle==='taucherboot'?Math.max(world.ground(player.pos.x,player.pos.z),surface42(player.pos.x,player.pos.z)+player.alt-.22):ships.includes(player.vehicle)?Math.max(height(player.pos.x,player.pos.z),surface42(player.pos.x,player.pos.z))+.06:player.vehicle==='bootshaus'?Math.max(world.ground(player.pos.x,player.pos.z),surface42(player.pos.x,player.pos.z))+.18:player.vehicle==='schiene'?world.ground(player.pos.x,player.pos.z)+.38:places?.kind ? Math.max(-.2,places.ground(player.pos.x, player.pos.z)) : Math.max(floor50(state.journey.world50,player.pos.x,player.pos.z,player.pos.y),houseAt() ? houseGround(houseAt(), player.pos.x, player.pos.z, player.pos.y) : world.surface(player.pos.x,player.pos.z,player.pos.y), trampoline ? world.at(Math.floor(player.pos.x), Math.floor(player.pos.z)).y + .4 : kit13?.float ? Math.max(surface42(player.pos.x,player.pos.z),height(player.pos.x,player.pos.z))+.13 : waterFloor(player.pos.x, player.pos.z));
+  const cap=!places?.kind?roof193(player.pos.x,player.pos.z):undefined;
+  if(cap!=null&&player.pos.y>=cap-.4)ground=Math.max(ground,cap);
   if (trampoline && player.pos.y <= ground + .12 && player.vy <= 0) { player.vy = keys.Space ? 13.2 : 8.4; player.onGround = false; player.jumped = true; if (keys.Space) ach.bump('bounce'); sound.step(player.pos.x, ground, player.pos.z, false); }
   if(kit13?.skiing&&player.onGround&&kit13.launch&&!keys.Space){player.vy=kit13.launch;player.onGround=false;player.jumped=true}
   if (!player.vehicle && !kit13?.float && keys.Space && player.onGround&&(!kit13?.skiing||!player.skiHeld)) { player.vy = kit13?.skiing?3.9+kit13.slopeVy:5.5; player.onGround = false; player.jumped = true; }
   player.skiHeld=!!keys.Space;
-  const ceiling=!places?.kind&&world.slabAt(player.pos.x,player.pos.z);
+  const ceiling=cap!=null&&player.pos.y<cap-.4?{y:cap-2}:!places?.kind&&world.slabAt(player.pos.x,player.pos.z);
   const belowCeiling=ceiling&&player.pos.y<ceiling.y-.36;
   player.vy -= (kit13?.skiing?9.81:places?.gravity ?? 16) * dt; player.pos.y += player.vy * dt;
   if(belowCeiling&&player.pos.y>ceiling.y-2.04){player.pos.y=ceiling.y-2.04;player.vy=Math.min(player.vy,0);}
@@ -703,7 +715,7 @@ function updatePlayer(dt) {
   if (grounded && player.vy === 0 && player.wasAir) { player.wasAir = false; sound.step(player.pos.x, player.pos.y, player.pos.z, wet); particles.dust(player.pos.x, player.pos.y, player.pos.z, 5); }
   if (!grounded) player.wasAir = true;
   // headlamp at night
-  const first=(cam.dist===0||!places?.kind&&cellAt(state.journey,player.pos)?.top>player.pos.y+1.4)&&!photo&&!camOverride;
+  const first=(cam.dist===0||(!places?.kind&&player.pos.y<roof193(player.pos.x,player.pos.z)-2)||!places?.kind&&cellAt(state.journey,player.pos)?.top>player.pos.y+1.4)&&!photo&&!camOverride;
   player.first70=first;
   player.clock120=sky.hour;player.food120=satiety;
   showGloves(first&&!player.passenger&&(!player.vehicle||player.vehicle==='rover'),player,dt,cam.pitch,state.journey.world50?.six);
@@ -2441,7 +2453,7 @@ function moreAnims(dt, moving, grounded, wet) {
 function v6Tick(dt, t) {
   places.update(dt, t, camera);
   seasonInfo = seasons.update(dt, sky.time / 600, player.pos, sky.rain);
-  const under=places.kind||v12?.diving||covered15(state.journey,player.pos)||cellAt(state.journey,player.pos)||houseAt()||world.roofs?.has(Math.floor(player.pos.x)+','+Math.floor(player.pos.z))||player.gondola15;
+  const under=places.kind||player.pos.y<roof193(player.pos.x,player.pos.z)-2||v12?.diving||covered15(state.journey,player.pos)||cellAt(state.journey,player.pos)||houseAt()||world.roofs?.has(Math.floor(player.pos.x)+','+Math.floor(player.pos.z))||player.gondola15;
   if(under){sky.rainLines.visible=false;seasons.snow.visible=false}
   water.material.uniforms.uIce.value = seasonInfo.winter;earth.snow=terrain.cover.value=state.journey.world50?.snow||0;
   terrain.wet120.value=THREE.MathUtils.damp(terrain.wet120.value,sky.rain*(1-seasonInfo.winter),sky.rain>.1?.28:.028,dt);
@@ -2785,7 +2797,6 @@ function applySnap(d) {
 const avatars = new Map();
 // friends for the minimap and the world map: live positions of everyone in the game with you
 const friendList = () => [...avatars].filter(([id, a]) => coop.peers.has(id) && a.obj.visible !== false).map(([id, a]) => ({ id, x: a.obj.position.x, z: a.obj.position.z, pos: a.obj.position, name: coop.peers.get(id)?.name || a.name || 'Freund', color: a.suit || '#7fb7ff' }));
-const SUIT = ['#7fb7ff', '#ffb35c', '#8fe07a', '#ff7fae', '#c79bff'];
 function nameTag(text) {
   const c = document.createElement('canvas'); c.width = 256; c.height = 64; const g = c.getContext('2d');
   g.font = '700 30px Nunito, sans-serif'; const w = Math.min(248, g.measureText(text).width + 28);
@@ -3359,8 +3370,7 @@ function frame(dt, time, draw = true) {
     mapT -= dt;
     if(mapT<=0 && !$('minimap').offsetWidth)mapT=.15;
     if (mapT<=0 && places.kind==='cave' && !$('minimap').classList.contains('hidden')) {mapT=.12;minimap.tunnels(player);}
-    if (mapT <= 0 && !places.kind && !$('minimap').classList.contains('hidden')) { mapT = 0.15; minimap.draw(0.15, { world, peers: friendList(), player: player.pos, face: player.face, villagers: villagers.list, capsule: state.journey.camp14?CAPSULE:null, ruins: !coop.isGuest&&!state.ruinRecovered ? ruins:null,
-      peers: [...coop.peers.entries()].map(([id, p]) => ({ pos: p.pos, color: SUIT[Math.max(0, [...avatars.keys()].indexOf(id)) % SUIT.length] })) }); }
+    if (mapT <= 0 && !places.kind && !$('minimap').classList.contains('hidden')) { mapT = 0.08; minimap.draw(0.08, { terrain, fluids:v24, world, peers: friendList(), player: player.pos, face: player.face, villagers: villagers.list, capsule: state.journey.camp14?CAPSULE:null, ruins: !coop.isGuest&&!state.ruinRecovered ? ruins:null }); }
     });
     safe(() => {
     animals.shared16=coop.isHost;if(!coop.isGuest)animals.update(dt, time, player.pos, { day: sky.day, rain: sky.rain });

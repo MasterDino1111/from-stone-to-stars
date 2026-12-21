@@ -1,5 +1,7 @@
 # Changelog
 
+- v19.3 – Die Minikarte folgt der Spielfigur und zeigt das lokale 3D-Gelände im Umkreis von 112 m. Feste Inselmarkierungen und der Rohstoffteppich entfallen. Ätna und Fuji erhalten Krater, Magmakammern und Lavaströme.
+
 - v19.2 – Gras und Erde bleiben bei Regen matt. Die Spiegelung auf Seen und Flüssen bleibt erhalten.
 
 - v19.1 – Fahrzeugwerkstatt mit Kostenübersicht, Materialprüfung und Rückfrage vor dem Verwerfen von Änderungen.

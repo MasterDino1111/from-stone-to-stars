@@ -1,3 +1,4 @@
+import {summit,hot193,feed193,chamber193} from './caldera193.js';
 import {crater15} from './storm15.js';
 import {earth} from './geo13.js';
 import {magmaStep,magmaMaterial,crater,seedBasin,hotBasin} from './magma50.js';
@@ -40,6 +41,8 @@ export function createV24(ctx) {
   const W = new Map(), F = new Map(), L = new Map(), wake = new Set(), lavaSrc = new Set();
   const idx = (ix, iz) => (iz + HALF_N) * DIGW + ix + HALF_N, gx = o => o % DIGW - HALF_N, gz = o => Math.floor(o / DIGW) - HALF_N;
   const ground = o => height0(gx(o), gz(o)) + DIG[o], sea = o => height0(gx(o), gz(o)) < 0.05 && ground(o) < 0.05;
+  const peak=summit(),chamber=chamber193(scene,peak);
+  const heated=(x,z)=>earth.origin?hot193(peak,x,z):hotBasin(x,z);
   const NB = [1, -1, DIGW, -DIGW];
   const valid=(o,n)=>validEdge(o,n,DIGW);
   const tide=()=>world()?.floodLevel||0;
@@ -51,7 +54,7 @@ export function createV24(ctx) {
     // newly dug cells: fill from the sea if lower than sea level and touching it; deep cells start a lava spring
     for (const o of wake) { const g = ground(o), b0 = height0(gx(o), gz(o));
       if (!sea(o) && g < tide() && NB.some(d => valid(o,o+d)&&sea(o+d))) W.set(o, Math.max(W.get(o) || 0, .02));
-      if(b0-g<55){if(!hotBasin(gx(o),gz(o)))sealed.delete(o);lavaSrc.delete(o);}
+      if(b0-g<55){if(!heated(gx(o),gz(o)))sealed.delete(o);lavaSrc.delete(o);}
       if (b0 - g >= 55&&!sealed.has(o)) { if(!lavaSrc.has(o))H.set(o,1);lavaSrc.add(o); L.set(o, Math.max(L.get(o) || 0, .3)); }
       if (NB.some(d => (L.get(o + d) || 0) > .05)) L.set(o, L.get(o) || 0); }
     wake.clear();
@@ -100,7 +103,7 @@ export function createV24(ctx) {
       let x0=Infinity,z0=Infinity,x1=-Infinity,z1=-Infinity,steam=0;
       magmaStep(L,H,lavaSrc,W,DIGW,ground,o=>sea(o)&&ground(o)<tide(),ctx.sky.rain||0,(o,depth,wet)=>{
         const x=gx(o),z=gz(o);
-        if(wet){if(-DIG[o]>=55||hotBasin(x,z))sealed.add(o);F.delete(o);}
+        if(wet){if(-DIG[o]>=55||heated(x,z))sealed.add(o);F.delete(o);}
         if(depth>.008)basalt50.add(o);
         digState.on=true;S.digDirty=true;DIG[o]+=depth;edits.add(o);
         x0=Math.min(x,x0);x1=Math.max(x,x1);z0=Math.min(z,z0);z1=Math.max(z,z1);
@@ -110,7 +113,7 @@ export function createV24(ctx) {
             give('obsidian',1);toast('Wasser kühlt Lava ab · Obsidian +1');
           }
         }
-      },o=>hotBasin(gx(o),gz(o))&&!sealed.has(o));
+      },o=>heated(gx(o),gz(o))&&!sealed.has(o));
       dirty=true;
       if(Number.isFinite(x0)){waterDirty=true;ctx.refreshMesh(x0-1,z0-1,x1+1,z1+1);ctx.markDirty();}
     }
@@ -243,7 +246,7 @@ export function createV24(ctx) {
       if (safe) { player.pos.x = safe.x; player.pos.z = safe.z; player.pos.y = safe.y + .5; player.vy = 3; } }
     else if (!d && player.onGround&&!player.vehicle&&!player.swimming&&!(W.get(o) > .6) && Math.random() < .1) safe = player.pos.clone();
   }
-  function saveFluids() { const w = [], l = []; for (const [o, d] of W) if (d >= .005 && w.length < 30000) w.push(o, Math.round(d * 100)); for (const [o, d] of L) if (d >= .005 && l.length < 20000) l.push(o, Math.round(d * 100)); return {basin:1,w,l,heat:l.filter((_,i)=>i%2===0).map(o=>Math.round(1000*(H.get(o)??.86))),basalt:[...basalt50].slice(-12000),sealed:[...sealed].slice(-10000)}; }
+  function saveFluids() { const w = [], l = []; for (const [o, d] of W) if (d >= .005 && w.length < 30000) w.push(o, Math.round(d * 100)); for (const [o, d] of L) if (d >= .005 && l.length < 20000) l.push(o, Math.round(d * 100)); return {basin:1,caldera193:!!peak,w,l,heat:l.filter((_,i)=>i%2===0).map(o=>Math.round(1000*(H.get(o)??.86))),basalt:[...basalt50].slice(-12000),sealed:[...sealed].slice(-10000)}; }
   function loadFluids(f) {
     basalt50.clear();for(const o of f?.basalt||[])basalt50.add(o);
     if(basalt50.size){
@@ -253,7 +256,8 @@ export function createV24(ctx) {
     H.clear();sealed.clear();safe=null;for(const o of f?.sealed||[])sealed.add(o);W.clear(); F.clear(); L.clear(); lavaSrc.clear();wake.clear();edits.clear();dirty=waterDirty=true;
     for(let i=0;i<DIG.length;i++)if(DIG[i]){edits.add(i);wake.add(i);}
     if(!earth.origin&&!f?.basin)seedBasin(L,H,idx,basalt50);
-    if (!f)return; for (let i = 0; i < (f.w || []).length; i += 2) W.set(f.w[i], f.w[i + 1] / 100); for (let i = 0; i < (f.l || []).length; i += 2) { if(earth.origin&&hotBasin(gx(f.l[i]),gz(f.l[i]))&&-DIG[f.l[i]]<55)continue; L.set(f.l[i], f.l[i + 1] / 100); const o = f.l[i]; H.set(o,(f.heat?.[i/2]??860)/1000);if(-DIG[o]>=55&&!sealed.has(o))lavaSrc.add(o); } dirty = true; }
+    if(peak&&!f?.caldera193)feed193(peak,L,H,idx,ground,basalt50);
+    if (!f)return; for (let i = 0; i < (f.w || []).length; i += 2) W.set(f.w[i], f.w[i + 1] / 100); for (let i = 0; i < (f.l || []).length; i += 2) { if(earth.origin&&!f.caldera193&&hotBasin(gx(f.l[i]),gz(f.l[i]))&&-DIG[f.l[i]]<55)continue; L.set(f.l[i], f.l[i + 1] / 100); const o = f.l[i]; H.set(o,(f.heat?.[i/2]??860)/1000);if(-DIG[o]>=55&&!sealed.has(o))lavaSrc.add(o); } dirty = true; }
 
   // ==================================================================== dig hook: fossils, depth record, fluids
   let recT = 0;
@@ -349,6 +353,8 @@ export function createV24(ctx) {
   let prompt0 = null, machT = 0;
   function tick(dt, t) {
     const w = world();wMesh.visible=lMesh.visible=!!w&&!ctx.places?.kind;
+    lMat.uniforms.clock.value=t;
+    if(peak)chamber(w&&!ctx.places?.kind?player.pos:null,t,L.has(idx(peak.x,peak.z)));
     if (!w || ctx.places?.kind) {volcano(null); hint.classList.add('hidden'); return; }
     if(Math.abs(tide()-lastFlood)>.015){lastFlood=tide();dirty=waterDirty=true;for(const o of edits)wake.add(o);}
     stepT=Math.min(.24,stepT+dt);while(stepT>=.08){stepT-=.08;if(W.size||L.size||wake.size)step();}
@@ -394,10 +400,24 @@ export function createV24(ctx) {
     edits.add(o);waterDirty=dirty=true;
   }
   return {tick,key,afterLoad,surface,saveFluids,pour,remotePour,
+    mapLava(plot){for(const [o,d] of L)if(d>.025)plot(gx(o),gz(o),H.get(o)??.86)},
     heatAt(x,z,y){const o=at(x,z);return (L.get(o)||0)>.008&&(y==null||y<ground(o)+L.get(o)+.35)?(H.get(o)||0):0;},
     erupt(){
-      const vent=crater15();if(!vent||height(vent.x,vent.z)<1)return;
+      const vent=peak||crater15();if(!vent||height(vent.x,vent.z)<1)return;
       ctx.hostEv({a:'eruption60'});ctx.markDirty();
+      if(peak){
+        // A fissure opens on the lower flank. Use the existing flow solver.
+        let best=Infinity,dx=0,dz=0;
+        for(let i=0;i<24;i++){
+          const a=i*Math.PI/12,x=Math.round(Math.cos(a)*38),z=Math.round(Math.sin(a)*38);
+          if(Math.max(Math.abs(peak.x+x),Math.abs(peak.z+z))>HALF_N-6)continue;
+          const y=height(peak.x+x,peak.z+z);if(y<best){best=y;dx=x;dz=z}
+        }
+        if(best<Infinity)for(let i=-2;i<=2;i++){
+          const k=idx(peak.x+dx+Math.round(i*dx/38),peak.z+dz+Math.round(i*dz/38));
+          L.set(k,(L.get(k)||0)+1.6);H.set(k,1);sealed.delete(k);
+        }
+      }
       for(let z=vent.z-1;z<=vent.z+1;z++)for(let x=vent.x-1;x<=vent.x+1;x++){
       const o=idx(x,z);L.set(o,(L.get(o)||0)+.78);H.set(o,1);sealed.delete(o);
     }dirty=true;},

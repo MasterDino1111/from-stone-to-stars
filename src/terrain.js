@@ -1,3 +1,4 @@
+import {summit,bowl} from './caldera193.js';
 import {jungleTree} from './jungle162.js';
 import {fills,soilIndex} from './soil16.js';
 import {strata,canyonStart} from './canyon151.js';
@@ -72,7 +73,7 @@ export function height(x, z) { return digState.on ? height0(x, z) + digAt(x, z) 
 export const HALF_N = HALF;
 export function height0(x,z){
  if(earth.origin){
-  const h=ground13(x,z);
+  const vent=summit(),h=vent?bowl(vent,x,z,ground13(x,z)):ground13(x,z);
   if(h<.05&&h> -5)return -5-3.7*vnoise(x/17,z/17)-1.9*vnoise(x/4,z/4);
   return h;
  }
@@ -309,8 +310,8 @@ export function buildTerrain() {
     p.setY(i,hy);
     const cover=islandCover(xs,zs);
     if(earth.origin){
-      const line=snowline(earth.origin[0]);
-      c.set(hy<=0?'#bfae88':hy>line?(slope>1.12?'#a3adba':'#edf7ff'):hy<1?'#e7d39e':hy>line-700||slope>.65?'#928e86':hy>line-1100?'#9da76e':zone(xs,zs).color);
+      const vent=summit(),line=snowline(earth.origin[0]);
+      c.set(vent&&Math.hypot(xs-vent.x,zs-vent.z)<32?(slope>.52?'#6f5346':'#453b39'):hy<=0?'#bfae88':hy>line?(slope>1.12?'#a3adba':'#edf7ff'):hy<1?'#e7d39e':hy>line-700||slope>.65?'#928e86':hy>line-1100?'#9da76e':zone(xs,zs).color);
     }else if (cell(xs,zs)) c.set('#66594e');
     else if (hy < -0.2) c.copy(riverDist(xs, zs) < 3.5 ? C.bed : C.deep);
     else if (hy < 0.35) c.copy(C.sand);
