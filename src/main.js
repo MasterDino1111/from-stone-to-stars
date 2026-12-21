@@ -652,7 +652,7 @@ function openAtlas100(){
  if(places.surface)return places.surface.panel();
  if(places.kind)return toast('Die Weltkarte ist auf der Erdoberfläche verfügbar.');
  for(const k in keys)keys[k]=false;
- atlas100(world,player,state.journey.world50?.items||[],CAPSULE,navigator35,minimap?.destination);
+ atlas100(world,player,state.journey.world50?.items||[],CAPSULE,navigator35,minimap?.destination,friendList);
 }
 $('minimap').onclick=openAtlas100;
 $('minimap').title='Weltkarte öffnen (Umschalt + N)';
@@ -2275,6 +2275,8 @@ function applySnap(d) {
 }
 // other players: astronaut avatars with a floating name tag
 const avatars = new Map();
+// friends for the minimap and the world map: live positions of everyone in the game with you
+const friendList = () => [...avatars].filter(([id, a]) => coop.peers.has(id) && a.obj.visible !== false).map(([id, a]) => ({ id, x: a.obj.position.x, z: a.obj.position.z, pos: a.obj.position, name: coop.peers.get(id)?.name || a.name || 'Freund', color: a.suit || '#7fb7ff' }));
 const SUIT = ['#7fb7ff', '#ffb35c', '#8fe07a', '#ff7fae', '#c79bff'];
 function nameTag(text) {
   const c = document.createElement('canvas'); c.width = 256; c.height = 64; const g = c.getContext('2d');
@@ -2753,7 +2755,7 @@ function frame(dt, time, draw = true) {
     mapT -= dt;
     if(mapT<=0 && !$('minimap').offsetWidth)mapT=.15;
     if (mapT<=0 && places.kind==='cave' && !$('minimap').classList.contains('hidden')) {mapT=.12;minimap.tunnels(player);}
-    if (mapT <= 0 && !places.kind && !$('minimap').classList.contains('hidden')) { mapT = 0.15; minimap.draw(0.15, { world, player: player.pos, face: player.face, villagers: villagers.list, capsule: CAPSULE, ruins: !coop.isGuest&&!state.ruinRecovered ? ruins:null,
+    if (mapT <= 0 && !places.kind && !$('minimap').classList.contains('hidden')) { mapT = 0.15; minimap.draw(0.15, { world, peers: friendList(), player: player.pos, face: player.face, villagers: villagers.list, capsule: CAPSULE, ruins: !coop.isGuest&&!state.ruinRecovered ? ruins:null,
       peers: [...coop.peers.entries()].map(([id, p]) => ({ pos: p.pos, color: SUIT[Math.max(0, [...avatars.keys()].indexOf(id)) % SUIT.length] })) }); }
     });
     safe(() => {

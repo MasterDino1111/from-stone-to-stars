@@ -1,5 +1,8 @@
 # Changelog
 
+- v12.3 – Freunde auf der Karte
+  - Minikarte: Mitspieler erscheinen als Punkt in ihrer Anzugfarbe mit Namen. Wer ausserhalb des Ausschnitts ist, wird am Rand angezeigt.
+  - Weltkarte: Mitspieler bewegen sich live mit (Name, Anzugfarbe, Entfernung, wenn sie ausserhalb des Ausschnitts sind). Auf einen Freund tippen setzt ihn als Ziel, „Hinführen“ zeigt dir den Weg.
 - v12.2 – Feindliche Kreaturen
   - Nachts kommen Kreaturen hervor: Schattenwölfe (schnell, im Rudel), Sumpfschleime (am Wasser, teilen sich beim Besiegen in zwei kleine), Nachtflatterer (fliegen und stürzen herab) und ab dem dritten Tag selten Steingolems (langsam, sehr stark). In Höhlen und tiefen Gruben lauern Höhlenkrabbler auch tagsüber.
   - Bei Sonnenaufgang fliehen die Oberflächen-Kreaturen und verschwinden. Licht (Lagerfeuer, Fackeln, Laternen, Lampen), Häuser und Wachtürme halten sie fern.

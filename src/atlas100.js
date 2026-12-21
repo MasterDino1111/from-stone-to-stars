@@ -18,13 +18,22 @@ function colour(x,z,h){
  if(cover==='forest')return [53,128,86];
  return h>4?[145,149,132]:[114,163,98];
 }
-export function atlas100(world,player,items,capsule,nav,current){
+export function atlas100(world,player,items,capsule,nav,current,friends=()=>[]){
  const dialog=document.createElement('dialog');dialog.id='atlas100';
  dialog.innerHTML=`<header><strong>Weltkarte</strong><select aria-label="Kartenebene"><option value="">Orte</option><option value="stadt">Siedlung</option><option value="baum">Holz</option><option value="fels">Stein</option><option value="erz">Kupfererz</option><option value="zinn">Zinn</option><option value="magnetit">Magnetit</option><option value="sand">Sand</option></select><button data-k="home">Heimat</button><button data-k="me">Mein Standort</button><button data-k="exit" aria-label="Schliessen">×</button></header>
  <section><canvas></canvas><aside><b>↑ N</b><button data-k="plus" aria-label="Vergrössern">+</button><button data-k="minus" aria-label="Verkleinern">−</button></aside><small></small></section>
  <footer><output></output><button data-k="clear">Ziel löschen</button><button data-k="go">Hinführen</button></footer>`;
  document.body.append(dialog);
  const q=s=>dialog.querySelector(s),canvas=q('canvas'),g=canvas.getContext('2d'),select=q('select'),pos=player.pos;
+ // live layer: friends move, so they are drawn on their own canvas above the map and refreshed often
+ const live=document.createElement('canvas');live.style.cssText='position:absolute;left:0;top:0;pointer-events:none';canvas.after(live);const lg=live.getContext('2d');
+ function drawLive(){const w=canvas.clientWidth,h=canvas.clientHeight,s=scale(),r=Math.min(2,devicePixelRatio);if(!w||!h)return;live.style.left=canvas.offsetLeft+'px';live.style.top=canvas.offsetTop+'px';live.style.width=w+'px';live.style.height=h+'px';live.width=w*r;live.height=h*r;lg.setTransform(r,0,0,r,0,0);
+   const u=a=>w/2+(a-x)*s,v=b=>h/2+(b-z)*s;lg.font='bold 13px system-ui';lg.textAlign='center';lg.lineJoin='round';
+   for(const f of friends()){let a=u(f.x),b=v(f.z);const out=a<10||b<10||a>w-10||b>h-10;a=Math.max(10,Math.min(w-10,a));b=Math.max(10,Math.min(h-10,b));
+     lg.beginPath();lg.arc(a,b,out?5:8,0,7);lg.fillStyle=f.color;lg.fill();lg.lineWidth=3;lg.strokeStyle='#fff';lg.stroke();
+     const t=f.name+(out?' ('+Math.round(Math.hypot(f.x-pos.x,f.z-pos.z))+' m)':'');lg.lineWidth=4;lg.strokeStyle='#123039';lg.strokeText(t,a,b-13);lg.fillStyle='#fff';lg.fillText(t,a,b-13);}
+   const a=u(pos.x),b=v(pos.z);lg.beginPath();lg.arc(a,b,7,0,7);lg.fillStyle='#53fff0';lg.fill();lg.lineWidth=2;lg.strokeStyle='#122c38';lg.stroke();}
+ const liveTimer=setInterval(()=>{if(!dialog.isConnected)return clearInterval(liveTimer);drawLive();},250);
  const pins=[{...capsule,name:'Kapsel'},{x:-89,z:-24,name:'Bergdorf'},{x:37,z:84,name:'Vulkan'},{x:-48,z:80,name:'Felspass'},{x:0,z:-64,name:'Nordgipfel'},{x:-50,z:44,name:'Waldsee'},...doors.map((p,i)=>({...p,name:'Stollen '+(i+1)}))];
  let x=pos.x,z=pos.z,span=270,target=current,frame,drag,labels=[];
  const dist=p=>Math.hypot(p.x-pos.x,p.z-pos.z);
@@ -57,7 +66,7 @@ export function atlas100(world,player,items,capsule,nav,current){
        if(performance.now()>until){j++;break;}
      }
      if(j<H){frame=requestAnimationFrame(paint);return;}
-     ctx.putImageData(img,0,0);g.drawImage(bg,0,0,w,h);overlay();
+     ctx.putImageData(img,0,0);g.drawImage(bg,0,0,w,h);overlay();drawLive();
    }
    function dot(p,r,c){
      g.beginPath();g.arc(u(p.x),v(p.z),r,0,Math.PI*2);g.fillStyle=c;g.fill();g.strokeStyle='#122c38';g.lineWidth=2;g.stroke();
@@ -122,7 +131,8 @@ export function atlas100(world,player,items,capsule,nav,current){
    const click=!drag.moved;drag=null;if(!click)return;
    const a=e.offsetX,b=e.offsetY,s=scale(),X=x+(a-canvas.clientWidth/2)/s,Z=z+(b-canvas.clientHeight/2)/s;
    if(!inIsland(X,Z))return;
-   target=(!select.value&&(labels.find(l=>Math.abs(l.a-a)<34&&Math.abs(l.b-5-b)<10)?.p||pins.find(p=>Math.hypot(p.x-X,p.z-Z)*s<10)))||{x:X,z:Z,name:region(X,Z)+' · Ziel'};
+   const fr=friends().find(f=>Math.hypot(f.x-X,f.z-Z)*s<14);
+   target=fr?{x:fr.x,z:fr.z,name:fr.name}:(!select.value&&(labels.find(l=>Math.abs(l.a-a)<34&&Math.abs(l.b-5-b)<10)?.p||pins.find(p=>Math.hypot(p.x-X,p.z-Z)*s<10)))||{x:X,z:Z,name:region(X,Z)+' · Ziel'};
    info();render();
  };
  select.onchange=render;

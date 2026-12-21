@@ -71,7 +71,9 @@ export class Minimap {
     for (const p of this.pings) { p.t -= dt; const [x, y] = this.toMap(p.x, p.z), r = 4 + (1 - (p.t % 1)) * 6;
       g.strokeStyle = p.color; g.lineWidth = 2; g.globalAlpha = Math.min(1, p.t / 2); g.beginPath(); g.arc(x, y, r, 0, 7); g.stroke(); g.globalAlpha = 1; }
     this.pings = this.pings.filter(p => p.t > 0);
-    for (const p of peers) { if (!p.pos) continue; const [x, y] = this.toMap(p.pos.x, p.pos.z); g.fillStyle = p.color || '#7fb7ff'; g.beginPath(); g.arc(x, y, 3.5, 0, 7); g.fill(); g.strokeStyle = '#000'; g.lineWidth = 1; g.stroke(); }
+    for (const p of peers || []) { if (!p.pos) continue; let [x, y] = this.toMap(p.pos.x, p.pos.z); const W = g.canvas.width, Hh = g.canvas.height, out = x < 6 || y < 6 || x > W - 6 || y > Hh - 6; x = Math.max(6, Math.min(W - 6, x)); y = Math.max(6, Math.min(Hh - 6, y));
+      g.fillStyle = p.color || '#7fb7ff'; g.beginPath(); g.arc(x, y, out ? 3 : 4.5, 0, 7); g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 1.5; g.stroke();
+      if (!out) { g.font = 'bold 9px system-ui'; g.textAlign = 'center'; g.lineWidth = 3; g.strokeStyle = '#0b1b23'; g.strokeText(p.name.slice(0, 10), x, y - 7); g.fillStyle = '#fff'; g.fillText(p.name.slice(0, 10), x, y - 7); } }
     // me: arrow
     const [px, py] = this.toMap(player.x, player.z);
     g.translate(px, py); g.rotate(-face); g.fillStyle = '#ffffff'; g.strokeStyle = '#11151d'; g.lineWidth = 1.5;
