@@ -9,10 +9,14 @@ try{
  if([0,1,2].includes(p?.size))options.size=p.size;
 }catch{}
 const save=()=>{try{localStorage.setItem('bag100',JSON.stringify(options));}catch{}};
-export function backpack100(state,items,icons,recipe,stop,books){
+export function backpack100(state,items,icons,recipe,stop,books,explore){
  const modal=document.createElement('dialog');modal.id='bag100';modal.setAttribute('aria-label','Rucksack');
  modal.innerHTML='<header><h2>Rucksack</h2><output></output><button class="close100" aria-label="Schliessen">✕</button></header><nav><input type="search" placeholder="Material suchen …" aria-label="Material suchen"><select aria-label="Sortieren"><option>Nach Name</option><option>Grösste Menge</option><option>Kleinste Menge</option></select><button class="stars100">☆ Favoriten</button><button class="size100" title="Grösse wechseln">Aa</button></nav><section></section><footer>Material antippen für Rezepte · ★ heftet es vorne an die Spielanzeige</footer>';
  document.body.append(modal);
+ if(explore){
+  const more=document.createElement('button');more.textContent='Entdecken';
+  more.onclick=()=>{modal.close();explore()};modal.querySelector('header').style.flexWrap='wrap';modal.querySelector('header').append(more);
+ }
  if(books){
   const book=document.createElement('button');book.textContent='📚 Bücher';
   book.onclick=()=>{modal.close();books()};modal.querySelector('header').insertBefore(book,modal.querySelector('.close100'));

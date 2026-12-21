@@ -1,5 +1,7 @@
 # Changelog
 
+- v17.0 – Lebendige Erde mit gemeinsamer 3D-Grube, vier Nutzfahrzeugen, Flugsteuerung, drei Maschinenplänen, Haushaltsgeräten, Bau- und Lieferaufträgen, Baumernte, Lianen, Tiersuche nach Wasser, Spuren und nächtlicher Milchstrasse.
+
 - v16.2 – Abflug mit sechs zusätzlichen Fahrzeugen, Flugplatzbau, gemeinsamen Linienflügen, interaktiver Einrichtung, fünf kurzen Büchern sowie tropischen Bäumen mit vereinfachten Fernmodellen.
 
 - v16.0.1 – Skibindungen und Stockgriffe folgen den animierten Schuhen und Händen im Einzelspiel und Koop. Regional- und Höhenfilter für Tiere, kürzere Fresspausen, Flucht und Ausweichen. Die Verbreitungsgebiete sind Näherungen.

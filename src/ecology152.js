@@ -22,7 +22,7 @@ export function migrate(g,t){
  const r=g.a.count>=3?27:10;
  return {x:g.homeX+Math.cos(heading)*r,z:g.homeZ-Math.sin(heading)*r};
 }
-export function step(groups,t,dt,canMove,events,players=[]){
+export function step(groups,t,dt,canMove,events,players=[],sample){
  for(const g of groups){
   members(g);
   if(!g.n){
@@ -30,11 +30,12 @@ export function step(groups,t,dt,canMove,events,players=[]){
    continue;
   }
   const {a}=g,air=airborne(a),water=aquatic(a),hunter=a.diet==='p'||a.diet==='f';
-  let mate,neighbour,gap=Infinity,target,threat,reach=air?42:30,danger=16;
+  let child,mate,neighbour,gap=Infinity,target,threat,reach=air?42:30,danger=16;
   for(const b of groups){
    if(g===b||!b.n||Math.abs(b.x-g.x)>42||Math.abs(b.z-g.z)>42)continue;
    const d=distance(g,b);
    if(b.a===a&&d<24&&!b.young)mate=b;
+   if(b.parent===g.id&&b.young&&d<32)child=b;
    if(d<gap&&d<1.1+(a.size+b.a.size)*1.18&&aquatic(b.a)===water&&airborne(b.a)===air){gap=d;neighbour=b}
    if(d<reach&&g.energy<.59&&food(a,b)){target=b;reach=d}
    if(d<danger&&b.energy<.59&&food(b.a,a)){threat=b;danger=d}
@@ -46,6 +47,16 @@ export function step(groups,t,dt,canMove,events,players=[]){
   if(startled){g.flee=t+2.2;g.away=heading(startled,g)}
   let aim=g.angle,speed=0;
   const dest=migrate(g,t),far=distance(g,dest);
+  if(!air&&!water&&sample){
+   g.thirst=Math.min(1,(g.thirst??hash(g.id+1)*.84)+dt/115);
+   if(g.thirst>.69&&!(g.searchTime>t)){
+    g.searchTime=t+12;g.pond=null;
+    for(let i=0;i<20;i++){
+     const angle=i*2.4,r=2+i*.78,x=g.x+r*Math.cos(angle),z=g.z+r*Math.sin(angle);
+     if(sample(x,z).wet){g.pond={x,z};break}
+    }
+   }
+  }
   const person=chase(g,t,players);
   if(person){
    aim=heading(g,person);speed=water?5.8:4.8;g.activity='Angriff';
@@ -60,6 +71,13 @@ export function step(groups,t,dt,canMove,events,players=[]){
    aim=heading(threat,g);speed=3.6;g.activity='Flucht';
    }else if(neighbour){
    aim=heading(neighbour,g);speed=1.5;g.activity='Weicht aus';
+  }else if(child&&distance(g,child)>5){
+   aim=heading(g,child);speed=1.8;g.activity='Behütet Jungtier';
+  }else if(g.young&&mate&&distance(g,mate)>4){
+   aim=heading(g,mate);speed=1.65;g.activity='Folgt Muttertier';
+  }else if(g.pond){
+   if(distance(g,g.pond)>2.5){aim=heading(g,g.pond);speed=1.2;g.activity='Sucht Wasser'}
+   else {g.activity='Trinkt';g.thirst-=dt*.39;if(g.thirst<=.1)g.pond=null}
   }else if(resting){g.activity='Ruht'}
   else if(target&&distance(g,target)<distance(g,{x:g.homeX,z:g.homeZ})+31&&distance(g,{x:g.homeX,z:g.homeZ})<54){
    aim=heading(g,target);speed=3.8+Math.min(1,g.n*.18);g.activity='Jagd';
@@ -168,7 +186,7 @@ export function ecology(sample){
    while(groups.size>Math.max(160,active.length))groups.delete(groups.keys().next().value);
   }
   if(last===undefined||t<last||t-last>1)last=t;
-  while(t-last>=.125){clock=last+=.125;step(active,clock,.125,canMove,events,players)}
+  while(t-last>=.125){clock=last+=.125;step(active,clock,.125,canMove,events,players,sample)}
   for(const g of active)g.y=sample(g.x,g.z).y;
   return active;
  }

@@ -46,6 +46,16 @@ export class Sky {
           vec3 sp = floor(d * 380.0); float s = h(sp);
           float tw = 0.6 + 0.4 * sin(time * 2.0 + s * 50.0);
           col += vec3(step(0.9965, s) * tw * night * (1.0 - cloud) * smoothstep(0.0, 0.25, y));
+          float belt = abs(dot(d,normalize(vec3(.43,.62,-.68)))+.04*sin(8.*d.x));
+          float dust = .38+.33*h(floor(d*32.))+.29*h(floor(d*92.));
+          float darkSky=night*(1.-cloud)*smoothstep(.02,.4,y);
+          col += vec3(.17,.17,.26)*exp(-belt*11.)*dust*darkSky;
+          float phase=mod(time,23.);
+          if(phase<1.3){
+            float head=.84-phase*1.13;
+            float trail=smoothstep(-.003,.004,d.x-head)*(1.-smoothstep(.004,.23,d.x-head));
+            col+=vec3(.9,.95,1.)*darkSky*trail*exp(-abs(d.y-.57-.31*d.x)*370.)*smoothstep(.0,.4,d.z);
+          }
           float arch = .44+.115*sin(6.*d.x+time*.11)+.06*sin(12.*d.z-time*.18);
           float curtain = exp(-abs(y-arch)*14.)*(.55+.4*sin(d.x*56.+d.z*29.+time*.8));
           col += mix(vec3(.04,.83,.54),vec3(.40,.2,.92),smoothstep(arch-.03,arch+.09,y))*curtain*night*(1.-cloud)*smoothstep(.0,.6,-d.z);
@@ -120,7 +130,7 @@ export class Sky {
     this.sun.position.copy(center).addScaledVector(lightDir, 40);
     this.sun.target.position.copy(center);
     this.sun.color.copy(sunC);
-    this.sun.intensity = lerpKey(lightHour, 4) * (1 - this.cloudiness*.77) + this.flash * 3;
+    this.sun.intensity = lerpKey(lightHour, 4) * (1 - this.cloudiness*(.72+.08*Math.sin(U.time.value*.23+center.x*.008+center.z*.013))) + this.flash * 3;
     this.hemi.color.copy(lerpKey(lightHour, 5)); this.hemi.groundColor.copy(lerpKey(lightHour, 6));
     this.hemi.intensity = lerpKey(lightHour, 7) * (1 - this.rain * 0.3) + this.flash;
     this.renderer.toneMappingExposure = lerpKey(lightHour, 8);

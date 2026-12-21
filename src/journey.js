@@ -1,3 +1,4 @@
+import {animateHeavy} from './build170.js';
 import * as T from 'three';
 import {trailer} from './scenery36.js';
 import {chassis,fleet,spin,fly} from './fleet.js';
@@ -162,6 +163,7 @@ export function expedition(scene,world,state){
  const roast=box(camp,'#b75e39',0,.91,0,.59,.29,.24,0,'roast');bake(camp);
  let wagon=null,cart=null,active=null,engine=null,baseSpeed=1,shaft=0;const cars=new Map();
  function ride(p,b){
+   p.air170=null;p.last170=null;p.kmh170=0;
    if(p.vehicle){
      engine?.dispose();engine=null;
      if(wagon){wagon.removeFromParent();wagon.traverse(o=>o.geometry?.dispose());wagon=null;}
@@ -261,7 +263,7 @@ export function expedition(scene,world,state){
    train.visible=rail&&!active;boat.visible=p.vehicle==='bootshaus'&&!active;
    if(p.vehicle&&active){
      active.position.copy(p.pos);active.rotation.y=p.face;
-     if(p.vehicle==='jet'){
+     if(p.air170||p.vehicle==='jet'){
        const angle=p.face-(active.userData.lastFace??p.face);
        active.userData.lastFace=p.face;
        active.rotation.order='YXZ';
@@ -271,7 +273,7 @@ export function expedition(scene,world,state){
      }
      if(wagon){const x=p.pos.x-2.1*Math.cos(p.face),z=p.pos.z+2.1*Math.sin(p.face);
        wagon.rotation.z=T.MathUtils.damp(wagon.rotation.z,T.MathUtils.clamp((p.pos.y-world.ground(x,z))/2.1,-.32,.32),9,dt);}
-     p.obj.position.y=p.pos.y+.18;spin(active,dt);
+     p.obj.position.y=p.pos.y+.18;spin(active,dt);animateHeavy(active,p,state.journey.life170?.cars?.[p.garage?.id],dt);
      if(p.vehicle==='rover'){
        if(!active.userData.mud){
          const mud=new T.Group();active.add(mud);active.userData.mud=mud;

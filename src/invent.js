@@ -1,6 +1,7 @@
 import {material} from './systems.js';
 import {ITEMS,DIRS} from './data.js';
 export const parts={
+ reifen:['Laufrad','reifen'],hydraulik:['Hydraulikzylinder','rohrteil'],
  propeller:['Propeller','platte'],akku:['Akkumodul','akkupack'],solar:['Solarzelle','silizium'],
  fuss:['Roboterfuss','platte'],kabel:['Kabel','kabel'],luft:['Druckluftzylinder','rohrteil'],
  ram:['RAM','chip'],display:['Bildschirm','ledmodul'],sensor:['Bewegungsmelder','sensor'],profil:['Freies Profil','platte'],block:['Körper','schraube'],welle:['Achse','achse'],rad:['Zahnrad','zahnrad'],lager:['Kugellager','kugellager'],
@@ -39,6 +40,15 @@ export const examples={
  'Solarpumpe':[part('motor'),part('pumpe',0,165,0,0),{...part('propeller',1,0,0,80),w:190,h:190,d:36},part('akku',0,-165,0,0),{...part('solar',0,0,130,0),w:480,h:25,d:210}],
  'Leer':[part()]
 };
+for(const [name,base] of [['Mobilkran','Frachtarm'],['Hubwagen','Druckgreifer'],['Schaufellader','Federpresse']]){
+ const plan=structuredClone(examples[base]);
+ for(const x of [-160,160])for(const z of [-208,208])
+  plan.push({...part('reifen',0,x,-75,z),join:'dreh',mat:'plastik',w:144,h:144,d:74});
+ const i=plan.findIndex(a=>a.kind==='kolben');
+ if(i>=0)plan[i].kind='hydraulik';
+ if(!plan.some(o=>o.kind==='pumpe'))plan.push(part('pumpe',0,-180,120,0));
+ examples[name]=plan;
+}
 export function draft(name='Frachtarm'){
  return {name,parts:structuredClone(examples[name]),cargo:'holz',channel:0,code:name==='Temperaturregler'?'IN A TEMP\nGT B A 25\nOUT B':name==='Schreitroboter'?'SET A 1\nOUT A':name==='Wachkamera'?'IN A BEWEGUNG\nSEND A\nOUT A':name==='Bordrechner'?'LOAD A 0\nADD A A 1\nSTORE 0 A\nMOD B A 8\nCLR\nPIX B 4 1':name==='Roboterzelle'?'IN A DEPOT\nGT B A 0\nSKIP B\nBRING 1\nNOT C B\nSKIP C\nHOLE 1':'IN A HINTEN\nGT B A 0\nOUT B\nSET C 1\nMOD D T 8\nCLR\nPIX D C B'};
 }

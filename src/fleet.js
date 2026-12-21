@@ -1,3 +1,4 @@
+import {heavy,heavyModel} from './build170.js';
 import {vehicles,aircraft} from './airfield162.js';
 import {combatModel} from './arsenal153.js';
 import * as T from 'three';
@@ -57,12 +58,21 @@ export function chassis(id,box,bake){
      }
    }
  }
+ if(heavy.includes(id))heavyModel(id,b);
  if(id==='doppel162'){
    b(color,-.18,1.72,0,.8,.12,4.94);
    for(const z of [-1.8,-.66,.66,1.8])b(ink,-.11,1.18,z,.07,1.1,.07);
  }
  if(id==='cargo162'){
-  b(color,-.82,1,0,1.7,1.06,1.32);
+  b(color,-.82,2.18,0,1.76,.09,1.71);
+  b(ink,-.82,.74,0,1.74,.09,1.7);
+  for(const side of [-1,1]){
+   for(const x of [-1.66,-.86,0])b(color,x,1.49,side*.82,.084,1.39,.073);
+   for(const x of [-1.28,-.49]){
+    b(ink,x,1.02,side*.55,.48,.1,.43);
+    b('#386692',x-.24,1.26,side*.55,.08,.55,.43);
+   }
+  }
   for(const s of [-1,1]){b(ink,-.2,.43,1.45*s,1,.48,.44);b('#df7530',-.87,1.09,.675*s,1.61,.23,.06)}
   g.scale.setScalar(1.42);
  }

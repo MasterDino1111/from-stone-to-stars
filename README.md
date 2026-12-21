@@ -1,4 +1,14 @@
-# Vom Stein zu den Sternen · v16.2
+# Vom Stein zu den Sternen · v17.0
+
+## Lebendige Erde
+
+Umschalt + U oder Rucksack → Entdecken öffnet Baumernte, Fahrzeugwartung, Firma, Bauaufträge und Werkstoffvergleich. An tropischen Bäumen kann man Lianen greifen. Mit W/S schwingen, Leertaste und Q ändern die Länge, E lässt los.
+
+Nach der Stromforschung einen 3D-Grubeneingang bauen und mit E öffnen. A/D drehen, X schaut nach unten, Q nach oben. K gräbt, W geht in Blickrichtung, F setzt eine Stütze für zwei Holz. G dichtet den nächsten Gang ab, H den aktuellen Boden. R bringt die Gruppe zum Aufzug. Pro Welt teilen alle Spieler eine getrennte Grube mit einer gemeinsamen Position, bis zu 720 Zellen und 24 Tiefenstufen. Oberirdisches Gelände bleibt dabei unverändert.
+
+Kran, Stapler, Tankwagen und Bagger lassen sich mit F3 anpassen. Im Bagger mit F graben. Der Gastgeber kann über den Fuhrpark an Kisten laden und entladen. Wartung am Stellplatz. Flugzeuge mit W beschleunigen, A/D lenken, Leertaste steigen, Q sinken und S bremsen. Unter 38 % Leistung setzt Sinkflug ein. Die Flugphysik nutzt eine vereinfachte Höhe über dem Gelände. Passagiere können im Bus, Zug und Frachtflugzeug mit der Leertaste aufstehen und mit W/S den Gang entlanggehen.
+
+Dorf-Forschung schaltet die Haushaltsgeräte frei. Mit E bedienen. Der Fernseher zeigt Meldungen aus dem Spiel, der PC öffnet das lokale Stadtnetz. Die Firma kann je 15 Taler für Lieferungen von drei Waren hinterlegen. Mitspieler liefern aus ihrer persönlichen Tasche und kaufen vom Lohn Proviant. Der Lohn ist der Koop-Kennung zugeordnet.
 
 ## Abflug
 

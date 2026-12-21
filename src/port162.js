@@ -53,8 +53,9 @@ export function track162(s,w,p){
  if(!r||p.alt==null||r.landed||!fly(p.vehicle)||!(heli(p.vehicle)?r.heli:r.plane))return;
  const a=w.byId(r.from),b=w.byId(r.to);
  if(!a||!b)return;
- if(!r.air&&near(a,p,30)&&p.alt>5){r.air=true;r.pilot=p.garage?.id??p.garage}
- if(r.air&&r.pilot===(p.garage?.id??p.garage)&&near(b,p,25)&&p.alt<=.25)r.landed=true;
+ if(!r.air&&near(a,p,30)&&p.alt<=.25)r.departure=p.garage?.id??p.garage;
+ if(!r.air&&(near(a,p,30)||r.departure!=null&&r.departure===(p.garage?.id??p.garage)&&near(a,p,65))&&p.alt>5){r.air=true;r.pilot=p.garage?.id??p.garage}
+ if(r.air&&r.pilot===(p.garage?.id??p.garage)&&near(b,p,25)&&p.alt<=.25){r.landed=true;r.arrival={x:p.x,z:p.z}}
 }
 export function pump162(s,w,b){
  return w.buildings.find(v=>v.type==='tank162'&&hub(s).fuel[v.id]>0&&near(v,center(b),24));
@@ -65,10 +66,18 @@ export function fieldTick(s,w,p,sky,dt,toast){
  if(alarm!==undefined&&Math.floor(sky.hour)===alarm){toast('⏰ Wecker · '+alarm+' Uhr');alarm=undefined}
  if(w.version162!==w.layoutVersion||!w.fields162){
   w.version162=w.layoutVersion;
-  w.fields162=w.buildings.filter(b=>['wind162','hangar162','turm162','regal','uhr162'].includes(type(b)));
+  w.fields162=w.buildings.filter(b=>['wind162','gep162','wasch170','hangar162','turm162','regal','uhr162'].includes(type(b)));
  }
  for(const b of w.fields162){
-  if(type(b)==='regal'){
+  if(type(b)==='gep162'){
+   for(const sign of [-1,1]){
+    const item=b.obj.getObjectByName('case'+sign);
+    if(item){item.position.x=.67*sign*Math.cos(sky.time);item.position.z=.54*sign*Math.sin(sky.time)}
+   }
+  }else if(type(b)==='wasch170'){
+   const rotor=b.obj.getObjectByName('rot170');
+   if(rotor&&s.journey.life170?.wash>s.journey.life170?.clock)rotor.rotation.z+=dt*9;
+  }else if(type(b)==='regal'){
    const taken=library.reduce((mask,_,i)=>h.pages[i]?mask|(1<<i):mask,0);
    if(taken===b.taken162)continue;
    b.taken162=taken;

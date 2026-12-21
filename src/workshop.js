@@ -1,3 +1,4 @@
+import {devices,deviceModel} from './build170.js';
 import {facilities,furnishings,fieldModel} from './airfield162.js';
 import {pads,chassis} from './fleet.js';
 import {plants,goods} from './materials.js';
@@ -140,7 +141,7 @@ for(const id of ['holzblock','steinblock','lauf1','lauf2','ogboden','fackel','le
  const d=extraBuildings[id];d.house=true;if(d.block||d.stairs!=null)d.walk=true;
 }
 extraBuildings.regal.kind='living';extraBuildings.regal.desc='Bücher mitnehmen, lesen und zurückgeben.';
-export const upstairs=[...Object.keys(furnishings),'wand','fachwand','fenster','tuer','panorama','bank','tisch','bett','regal','sofa','leselicht','fackel','kristalllicht'];
+export const upstairs=[...Object.keys(furnishings).filter(k=>k!=='schacht170'),'wand','fachwand','fenster','tuer','panorama','bank','tisch','bett','regal','sofa','leselicht','fackel','kristalllicht'];
 for(const base of upstairs){
  const id='og_'+base,d=extraBuildings[base];
  groups.at(-1).items.push(id);icons[id]=icons[base];
@@ -378,7 +379,8 @@ export function workshop(tpl){
  if(d.upper){tpl[id]=tpl[d.base].clone();continue;}
  const g=new T.Group(),b=(...args)=>box(g,...args);
  const pair=[-1,1];
- if(facilities[id]||furnishings[id])fieldModel(id,b);
+ if(devices[id])deviceModel(id,b);
+ else if(facilities[id]||furnishings[id])fieldModel(id,b);
  if(d.utility){
    if(id==='herd34'){
      b(light,0,.5,0,.89,1,.77);b(dark,0,1,0,.94,.06,.82);

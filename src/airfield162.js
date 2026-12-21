@@ -1,9 +1,11 @@
+import {utilityCars,devices,heavy} from './build170.js';
 // Shared by the vehicle editor, free construction mode and flight controls.
 export const aircraft=['cargo162','doppel162','rettung162'];
-export const road=['bus162','quad162','schlepper162'];
+export const road=[...heavy,'bus162','quad162','schlepper162'];
 export const airframe=t=>['helikopter','jet','raumgleiter',...aircraft].includes(t)?'flieger':
  ['schiene','laster','panzer',...road].includes(t)?'rover':t==='taucherboot'?'bootshaus':t;
 export const vehicles={
+ ...utilityCars,
  cargo162:['✈','Frachtflugzeug',4.8,{aluminium:10,motor:2,steuerung:1,platte:6},'#d9dfec'],
  doppel162:['✈','Doppeldecker',3.7,{holz:9,segel:4,motor:1,rotorblatt:2},'#df4438'],
  rettung162:['✚','Rettungshelikopter',3.6,{rotorblatt:4,motor:2,scheibe:3,akkupack:1},'#ffb535'],
@@ -27,6 +29,7 @@ export const facilities={
 facilities.gep162[4].kind='storage';
 const home=(icon,title,cost,desc)=>[icon,title,cost,desc,{kind:'living',house:true}];
 export const furnishings={
+ ...devices,
  lesepult162:home('📖','Lesepult',{holz:3},'Ausgeliehene Bücher und Lesezeichen öffnen.'),
  uhr162:home('◷','Standuhr',{holz:3,zahnrad:1},'Wecker für eine Spielstunde stellen.'),
  karten162:home('◎','Kartentisch',{holz:3,glas:1},'Ortsdaten und Karte öffnen.'),
@@ -73,7 +76,7 @@ export function fieldModel(id,b){
   b(black,0,.68,.84,.55,1.36,.22);b(glass,0,1,.97,.38,.25,.08);
  }else if(id==='gep162'){
   b(steel,0,.34,0,2,.68,1.72);for(let i=-4;i<=4;i++)b(black,.22*i,.72,0,.19,.09,1.66);
-  for(const s of sides)b(s>0?gold:red,.5*s,.94,.32*s,.6,.38,.39);
+  for(const s of sides)b(s>0?gold:red,.5*s,.94,.32*s,.6,.38,.39,0,'case'+s);
  }else if(id==='uhr162'){
   b(wood,0,.95,0,.61,1.9,.38);b(white,0,1.53,.21,.46,.46,.07);b(black,.06,1.59,.26,.035,.19,.03,-.7,'hand162');
   b(gold,0,.75,.21,.045,1,.05);b(gold,0,.3,.22,.25,.25,.06);

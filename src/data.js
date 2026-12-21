@@ -178,7 +178,7 @@ export const RESEARCH = [
     fact: 'Eine Solarzelle wandelt Licht direkt in Strom um. Albert Einstein bekam 1921 den Nobelpreis dafür, dass er diesen Effekt erklärte.',
     luma: 'Elektrizität! Mit Kupferdraht, Glas und Gold aus den Stollen des Ostbergs baue ich Solarzellen, Lampen und Chips. Jetzt kann ich wieder richtig denken.' },
 ];
-for(const [id,d] of Object.entries(extraBuildings))if(id.endsWith('162')&&!d.vehicle&&!d.upper)
+for(const [id,d] of Object.entries(extraBuildings))if((id.endsWith('162')||id.endsWith('170'))&&!d.vehicle&&!d.upper)
  RESEARCH.find(r=>r.id===(d.house?'dorf':'strom')).unlocks.push(id);
 for(const [id,d] of Object.entries(extraBuildings))if(d.utility)
  RESEARCH.find(r=>r.id===(d.kind==='belt'?'greifarm':['hauslift','ladestation','herd34'].includes(id)?'strom':'dorf')).unlocks.push(id);

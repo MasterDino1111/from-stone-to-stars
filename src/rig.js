@@ -40,6 +40,11 @@ export function rig(plan,preview=false){
      if(p.bore){const path=new T.Path();path.absarc(0,0,p.bore/200,0,2*Math.PI,true);outline.holes.push(path);}
      const geo=new T.ExtrudeGeometry(outline,{depth:1,steps:1,bevelEnabled:false}).translate(0,0,-.5);
      shape(g,geo,c,w,h,d);
+   }else if(k==='reifen'){
+     disc(ink,w,h,d);disc(c,w*.61,h*.61,d*1.06);disc(gold,w*.21,h*.21,d*1.12);
+     box(gold,w*.44,h*.08,d*1.08);
+   }else if(k==='hydraulik'){
+     box(ink,w*.53,h,d*.55);box(gold,w,h*.62,d,0,-h*.18,0);
    }else if(k==='rad'||k==='rolle'){
      disc(c,w*.84,h*.84,d);
      disc(ink,w*.54,h*.54,d*1.05);disc(gold,w*.22,h*.22,d*1.15);
@@ -81,7 +86,7 @@ export function rig(plan,preview=false){
      const a=time*info.ratios[i]*Math.PI*2;
      joint.rotation[axis]=p.angle*Math.PI/180+(p.join==='dreh'?Math.sin(a)*.8*(p.z<0?-1:1):0);
      if(p.join==='hub')joint.position[axis]=p[axis]+Math.sin(a)*p.h*.25;
-     if(['rad','rolle','motor','welle','propeller'].includes(p.kind))g.rotation.z=a;
+     if(['rad','reifen','rolle','motor','welle','propeller'].includes(p.kind))g.rotation.z=a;
      if(p.kind==='feder')g.scale.y=.88+.12*Math.sin(a);
      if(glow)glow.visible=on;
      const display=nodes[i].screen;

@@ -15,7 +15,10 @@ export class Sound {
     const c = this.ctx;
     this.master = c.createGain(); this.master.gain.value = this.enabled ? this.volume : 0;
     const comp = c.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 4;
-    this.master.connect(comp); comp.connect(c.destination);
+    this.master.connect(comp);
+    const delay=c.createDelay();delay.delayTime.value=.16;
+    this.echo=c.createGain();this.echo.gain.value=0;
+    this.master.connect(delay);delay.connect(this.echo);this.echo.connect(comp); comp.connect(c.destination);
     // noise buffers
     const n = c.sampleRate * 3; this.noise = c.createBuffer(1, n, c.sampleRate);
     const d = this.noise.getChannelData(0); let b0 = 0, b1 = 0, b2 = 0;
