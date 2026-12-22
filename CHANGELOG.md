@@ -1,5 +1,14 @@
 # Changelog
 
+- v20.0 – Roter Faden, Weltreise und Klima
+  - Sieben Kapitel von der Steinzeit bis zur Raumfahrt mit 30 Zielen, Belohnung pro Kapitel und Übersicht (📖 beim Ziel oder LUMA · Menü). Ziele zeigen Pfeil und Meter zum nächsten echten Vorkommen statt alter Inselorte.
+  - Reisepass: gelbe Stempelkästen an 23 Orten der Erde, Belohnung pro Stempel und sechs Meilensteine. Gilt für alle Welten im Browser.
+  - Kälte, Hitze und Durst mit sechs Kleidungsstücken, Feldflasche (H) und Schutz durch Feuer, Häuser und Fahrzeuge. Nie tödlich, abschaltbar unter Spielregeln.
+  - Neu: Windrad (Kraft ohne Fluss) und Taufänger (Trinkwasser). Wasserrad und Fischerei gehen auch an echten Flüssen und Seen. Treibholz in Wüste, Eis und Hochgebirge.
+  - Höhlenkrabbler richten sich nach der Grubentiefe statt nach der Höhe über Meer.
+  - Startfehler nennen den Grund (keine 3D-Grafik, kein Internet, neue Version).
+  - Leben, Hunger, Durst und Temperatur in einer Leiste, Tastenhilfe verschwindet nach vier Minuten.
+  - Leistung: Felsen und Erze als ein Teil, Tierschatten nur in der Nähe, schnelle Voreinstellung bei schwachen Grafikkarten.
 - v19.4 – Kräfte der Natur. Neue Vulkane, Ausbruchsstufen, Gezeiten und Landschaftseffekte. Expedition mit sechs Bauteilen, Zoom, Reisetagebuch, Höhenlinien, Wetterradar und gemeinsamen Routen.
 - v19.3 – Die Minikarte folgt der Spielfigur und zeigt das lokale 3D-Gelände im Umkreis von 112 m. Feste Inselmarkierungen und der Rohstoffteppich entfallen. Ätna und Fuji erhalten Krater, Magmakammern und Lavaströme.
 

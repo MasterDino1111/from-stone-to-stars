@@ -25,7 +25,7 @@ function tree(dry){
 export function regionalModels(nodes){
  let dry,crown;
  for(const n of nodes){
-  if(n.type!=='baum'||n.map14)continue;
+  if(n.type!=='baum'||n.map14||n.drift)continue;
   const id=zone(n.x,n.z).id;
   if((id===1||id===2)&&n.obj.position.y<2350){
    const f=Math.sin(n.x*71.23+n.z*15.41)*1331.5,r=f-Math.floor(f);

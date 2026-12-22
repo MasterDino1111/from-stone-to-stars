@@ -3,12 +3,15 @@ import {BUILD_GROUPS} from './visuals.js';
 import {unlockTech} from './catalog.js';
 const norm=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/([aou])e/g,'$1');
 const groups={
- Start:['btnBuild','bag90','btnLuma','atlas','discover','region','btnFriends','btnSave','btnMenu'],
+ Start:['story20','btnBuild','bag90','btnLuma','atlas','discover','region','btnFriends','btnSave','btnMenu'],
  Bauen:['btnBuild','garage19','alpine15','open37','studioOpen','book30','projectOpen','laptop100open','lab90','region'],
  Forschen:['btnLuma','life36open','academyOpen','btnBook','btnJournal','btnStars','btnMoon','orbit90','mines16'],
- Unterwegs:['field194','garage19','atlas','discover','region','btnFriends','btnGames','quick100','bag90','btnSound','hide100','btnSave','btnMenu','mobile']
+ Unterwegs:['pass20','wear20','field194','garage19','atlas','discover','region','btnFriends','btnGames','quick100','bag90','btnSound','hide100','btnSave','btnMenu','mobile']
 };
 const labels={
+ story20:'Kapitel|Der rote Faden von der Steinzeit bis zur Raumfahrt',
+ pass20:'Reisepass|Stempel an bekannten Orten der Erde sammeln',
+ wear20:'Kleidung und Klima|Gegen Kälte und Hitze anziehen',
  field194:'Expedition|Fernglas, Drohne, Kletterseil, Minikarte, Wetter und Reisetagebuch',
  garage19:'Fahrzeugwerkstatt|Auto, Boot, Flugzeug, Ski und mehr umbauen · F3',
  btnBuild:'Bauen|Bauteil wählen und platzieren',bag90:'Rucksack|Was habe ich dabei?',btnLuma:'Forschen|Neue Baupläne freischalten',atlas:'Karte|Ort suchen und Route setzen',discover:'Entdecken|Ernten, Firma und Fuhrpark',region:'Meine Welt|Versorgung, Notfälle und Politik',btnFriends:'Freunde|Gemeinsam spielen',btnSave:'Speichern|Spielstand sichern',btnMenu:'Pause|Einstellungen und Hauptmenü',
@@ -77,11 +80,11 @@ export function guide180(ctx){
   const q=norm(input.value.trim());
   for(const t in groups)button(nav,t,()=>{tab=t;input.value='';draw()}).setAttribute('aria-pressed',!q&&t===tab);
   if(!q&&tab==='Start'){
-   const {i,n,s}=ctx.step(),box=make(main,'article','');
-   make(box,'small','DEIN NÄCHSTER SCHRITT   ·   '+(i+1)+' / '+n);
+   const {i,at,n,s}=ctx.step(),box=make(main,'article','');
+   make(box,'small','DEIN NÄCHSTER SCHRITT   ·   '+(at+1)+' / '+n);
    make(box,'h2',s.t+(i<2?' · '+Math.min(i?6:8,ctx.state.stats[i?'stein':'holz']||0)+' / '+(i?6:8):''));make(box,'p',document.body.classList.contains('touch')&&i<2?'Folge dem Pfeil. Geh ganz nah heran und tippe auf die Aktion zum Sammeln. Du brauchst '+(i?'6 Stein.':'8 Holz.'):s.p);
    const bar=make(box,'progress','');bar.max=1;bar.value=Math.min(1,s.v()||0);
-   const k=goals[i];
+   const k=s.k||s.b||goals[i];
    if(NODE_NAME[k])route(box,k);
    else if(BUILDINGS[k])button(box,'So geht’s →',()=>detail(k)).className='primary';
    else button(box,'Karte öffnen',()=>run(ctx.actions.atlas));

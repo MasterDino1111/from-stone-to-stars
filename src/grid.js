@@ -1,5 +1,5 @@
 // Cable coverage forms islands. Consumers are shed from newest to oldest within each island.
-const watts={solarpanel:12,wasserrad:24,akku:12,reaktor:96,generator:32,damm:64,geothermie:40};
+const watts={solarpanel:12,wasserrad:24,windrad:16,akku:12,reaktor:96,generator:32,damm:64,geothermie:40};
 const center=b=>[b.x+b.def.size/2,b.z+b.def.size/2];
 export function grid(world,nodes,parent){
  const roots=nodes.map((_,i)=>i),pos=nodes.map(center),reach=nodes.map(n=>world.reachOf(n));

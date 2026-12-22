@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { height0 } from './terrain.js';
+import { freshwater } from './map14.js';
 // Hostile creatures (v12.2). They come out at night, in caves and in deep pits, chase and bite the player and flee or vanish at sunrise.
 // Light (fire, torches, lamps, houses) keeps them away. Fight back with the spear (F) or a punch (V); a watchtower shoots at them.
 
@@ -67,12 +69,12 @@ export function createMobs(ctx) {
   function pickSpawn() {
     const P = player.pos, a = Math.random() * Math.PI * 2, r = 24 + Math.random() * 20, x = P.x + Math.cos(a) * r, z = P.z + Math.sin(a) * r;
     if (!inIsland(x, z) || lit(x, z)) return null;
-    const h = ground(x, z), water = isWater(x, z), deep = h < -6;
+    const h = ground(x, z), water = isWater(x, z), deep = height0(x, z) - h > 6; // depth below the natural ground, not height above the sea
     const nightNow = night(), cave = Math.hypot(x - 96, z) < 30;
     const opts = [];
     if (deep || cave) opts.push('krabbler', 'krabbler');
     if (nightNow && !water && h<1800) opts.push('wolf', 'wolf', 'fledermaus');
-    if (nightNow && (water || h < .6)) opts.push('schleim', 'schleim');
+    if (nightNow && (water || freshwater(x, z))) opts.push('schleim', 'schleim');
     if (nightNow && !water && (ctx.day?.() || 0) >= 3 && Math.random() < .12) opts.push('golem');
     if (!opts.length || (water && !opts.includes('schleim'))) return null;
     const kind = opts[Math.floor(Math.random() * opts.length)]; if (water && kind !== 'schleim') return null;

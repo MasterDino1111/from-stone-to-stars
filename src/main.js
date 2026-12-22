@@ -38,7 +38,12 @@ import {fauna15} from './fauna15.js';
 import {alpineMenu,drawAlps,ride as ride15,station,obstacle15,covered15} from './alpine15.js';
 import {cellAt,planDrift,connectDrifts,drawDrifts,driftWall} from './tunnel15.js';
 import {regionalModels} from './trees151.js';
-import {vegetation,zone} from './climate15.js';
+import {CHAPTERS,ORDER,currentStep,chapterOf,createStory} from './story20.js';
+import {createClimate} from './climate20.js';
+import {createPassport} from './passport20.js';
+import {models20,driftwood} from './models20.js';
+import './story20.css';
+import {vegetation,zone,climate as climateOf} from './climate15.js';
 import {atCity,rise,storey,railing,liftPanel} from './storeys.js';
 import {offlineRoutes} from './offline.js';
 import {cockpit} from './gloves.js';
@@ -113,7 +118,7 @@ import {carModel,vehicle,expedition,resolveJourney,objective,landmarks} from './
 let journey;
 import {workshop} from "./workshop.js";
 import {skins,trim,bodies} from './skins.js';
-import {FactoryBatches,distantModels,Quality,Changes,makeLods} from './performance.js';
+import {FactoryBatches,distantModels,Quality,Changes,makeLods,mergeParts} from './performance.js';
 import { CUSTOM0, applyCustom, animateCustom, customPanel, applyPaint, loadPaint, paintPanel } from './avatar.js';
 const peerPaint = new Map();
 import { partModels } from './parts.js';
@@ -232,11 +237,12 @@ async function loadModels() {
     if (n === 'meiler') g.scene.getObjectByName('meiler_rauch')?.removeFromParent();
     TPL[n] = g.scene; done++; $('loading').textContent = `Modelle ${done} / ${MODEL_NAMES.length}`; res();
   }, undefined, rej))));
-  buildProcModels(TPL); partModels(TPL);
+  buildProcModels(TPL); partModels(TPL); models20(TPL);
   workshop(TPL);v10Models(TPL);v12Models(TPL);finishModels(TPL);enhanceModels(TPL);
   const shaded=new WeakSet();for(const g of Object.values(TPL))shade(g,shaded);
   if (TPL.kiste) { const g = TPL.kiste.clone(true), band = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ color: '#59d8ff', emissive: '#2aa8ff', emissiveIntensity: 1.2 }));
     const bb = new THREE.Box3().setFromObject(g), sz = bb.getSize(new THREE.Vector3()); band.scale.set(sz.x * 1.02, sz.y * .1, sz.z * 1.02); band.position.set((bb.min.x + bb.max.x) / 2, bb.min.y + sz.y * .62, (bb.min.z + bb.max.z) / 2); g.add(band); TPL.inventartruhe = g; }
+  try { for (const n of ['felsen','eisenerz','zinnerz','magnetit','sandhaufen']) mergeParts(TPL[n]); } catch (e) { console.warn('merge', e); }
   try { await makeLods(['laubbaum','kiefer','felsen','eisenerz','zinnerz','magnetit','sandhaufen'].map(n=>TPL[n])); } catch (e) { console.warn('lod', e); }
 }
 
@@ -246,7 +252,7 @@ const state = { journey:{}, inv: { vogelfeder:0,schuppe:0,haizahn:0,fluegelstaub
   won: false, goals: [], story: [], team: { i: 0, base: null }, moon: null, capsule: { bronze: 0, glas: 0, kupfer: 0 }, capsuleFixed: false, launched: false, hungry: false, ruinRecovered: false };
 const dedicated37=globalThis.__vszsDedicated===true;
 const coop = new Coop(),bags=pockets(),market36=exchange();let guestBag={},remote36={};
-const SET0 = { horizon:200, adaptive:true, name: '', vol: 0.8, music: 0.5, shadows: true, suit: 'weiss', visor: 'blau', patch: 'ch', pet: 'fuchs', quality: 'mittel', res: 1, shadowQ: 'mittel', grass: 0.6, view: 1, fov: 50, sens: 1, invertY: false, fps: false, shake: true, ui: 1, hints: true, map: true, effects: 1, selfEcho: true, sprintToggle: false, hunger: true, enemies: 'normal', intro: '' };
+const SET0 = { horizon:200, adaptive:true, name: '', vol: 0.8, music: 0.5, shadows: true, suit: 'weiss', visor: 'blau', patch: 'ch', pet: 'fuchs', quality: 'mittel', res: 1, shadowQ: 'mittel', grass: 0.6, view: 1, fov: 50, sens: 1, invertY: false, fps: false, shake: true, ui: 1, hints: true, map: true, effects: 1, selfEcho: true, sprintToggle: false, hunger: true, enemies: 'normal', climate: true, intro: '' };
 const settings = (() => { try { return { ...SET0, ...JSON.parse(localStorage.getItem('vszs-settings') || '{}') }; } catch (e) { return { ...SET0 }; } })();
 if (!settings.name) settings.name = 'Astronaut ' + (10 + Math.floor(Math.random() * 90));
 let world, player, ruins, dirty = false;
@@ -370,6 +376,17 @@ function genWorld() {
       world.addNode(t,x,z,.78+wild()*.6,wild()*6.28,6);
     }
   }
+  // Deserts, ice and high mountains: driftwood and dead trunks, so every start has enough wood. Appended last (save format).
+  const cold20=earth.origin&&height(0,0)>snowline(earth.origin[0])-900;
+  if(earth.origin&&(ice||cold20||climateOf(...earth.origin).trees<.45)){
+    const dr=mulberry(2020);
+    for(let i=0,c=0;i<900&&c<34;i++){
+      const a=dr()*6.283,r=7+dr()*68,x=Math.floor(Math.cos(a)*r),z=Math.floor(Math.sin(a)*r),rot=dr()*6.28;
+      if(!free(x,z)||world.nodeTiles.has(x+','+z)||height(x+.5,z+.5)<.2)continue;
+      const d=world.addNode('baum',x,z,.9,rot,8);d.drift=true;d.model='totholz';
+      const o=driftwood();o.traverse(q=>q.userData.nodeRef=d);d.obj.clear().add(o);c++;
+    }
+  }
   world.physics=physics;
   world.inventory=state.inv;
   world.pilotFor=b=>b.owner?coop.peers.get(b.owner)?.pos:world.pilot;
@@ -394,7 +411,7 @@ function genWorld() {
   };
   world.onDeliver = (b, t) => { if (b.def.toInv && !coop.isGuest && b.store[t] > 0) { b.store[t]--; give(t, 1); }
     if (t === 'kupfer') state.stats.kisteKupfer++; anims.push(pulse(b.obj, b.def.scale)); sound.thud(b.x + .5, b.y, b.z + .5); };
-  world.nodes.forEach((n, i) => { n.idx = i;n.map14=barren193(n.x+.5,n.z+.5)||(canyonStart&&clearRim(n,height))||height(n.x+.5,n.z+.5)<.07||freshwater(n.x+.5,n.z+.5)||n.type==="baum"&&Math.hypot(n.x,n.z)>11&&(barren(n.x+.5,n.z+.5)||!vegetation(n.x,n.z,true));nodeCollider(n, true); });
+  world.nodes.forEach((n, i) => { n.idx = i;n.map14=barren193(n.x+.5,n.z+.5)||(canyonStart&&clearRim(n,height))||height(n.x+.5,n.z+.5)<.07||freshwater(n.x+.5,n.z+.5)||n.type==="baum"&&!n.drift&&Math.hypot(n.x,n.z)>11&&(barren(n.x+.5,n.z+.5)||!vegetation(n.x,n.z,true));nodeCollider(n, true); });
   world.onDrop = (t, x, y, z, vx, vz) => coop.isGuest ? null : physics.spawn(t, { x, y, z }, { x: vx, y: 0.5, z: vz }, false);
   world.onLevel=b=>{
     const body=physics.statics.get('b'+b.id);
@@ -585,7 +602,7 @@ function updatePlayer(dt) {
     const s = Math.sin(cam.yaw), c = Math.cos(cam.yaw);
     const dx = fx * c + fz * s, dz = -fx * s + fz * c;
     const wet = fleet[player.vehicle]?(player.factor||fleet[player.vehicle][2]):player.vehicle==='bootshaus'?(player.factor||1.55):!places?.kind && !frozen36(player.pos.x,player.pos.z) && surface42(player.pos.x,player.pos.z)>height(player.pos.x,player.pos.z)+.08 && !world.deckAt(player.pos.x, player.pos.z) ? 0.5 : 1;
-    player.sprint = (keys.touchSprint || (settings.sprintToggle ? sprintOn : keys.ShiftLeft)) && stamina > 0.05 && !photo && (!settings.hunger || satiety > .18); player.snowSlow=Math.max(0,(player.snowSlow||0)-dt);const sp = gearSpeed?gearSpeed*dt:(player.snowSlow?1.4:player.sprint ? 8.8 : 5.2) * (.35+.65*player.drive) * wet * (player.eff40||1) * dt / (1+(state.journey.trailers?.[player.garage?.id]?.n||0)/100) * (settings.hunger && satiety < .18 ? .72 : 1) * (world.street60?.cells.has(Math.floor(player.pos.x)+','+Math.floor(player.pos.z)) ? 1.35 : 1);
+    player.sprint = (keys.touchSprint || (settings.sprintToggle ? sprintOn : keys.ShiftLeft)) && stamina > 0.05 && !photo && (!settings.hunger || satiety > .18); player.snowSlow=Math.max(0,(player.snowSlow||0)-dt);const sp = gearSpeed?gearSpeed*dt:(player.slow20||1) * (player.snowSlow?1.4:player.sprint ? 8.8 : 5.2) * (.35+.65*player.drive) * wet * (player.eff40||1) * dt / (1+(state.journey.trailers?.[player.garage?.id]?.n||0)/100) * (settings.hunger && satiety < .18 ? .72 : 1) * (world.street60?.cells.has(Math.floor(player.pos.x)+','+Math.floor(player.pos.z)) ? 1.35 : 1);
     // Limit the travel per stair update so sprinting cannot skip three risers.
     const ahead=world.at(Math.floor(player.pos.x+dx*sp),Math.floor(player.pos.z+dz*sp));
     const travel=!places?.kind&&ahead?.def.stairs!=null?Math.min(sp,.32):sp;
@@ -641,7 +658,7 @@ function updatePlayer(dt) {
     player.pos.y=waterY+(kit13?.float?.13:-.23);player.vy=0;player.visY=player.pos.y;
     player.obj.position.y=player.pos.y;
   }
-  const wet=!kit13?.float&&!places?.kind&&!deck&&!frozen36(player.pos.x,player.pos.z)&&depth>.025&&player.pos.y<waterY+.1;
+  const wet=player.wet20=!kit13?.float&&!places?.kind&&!deck&&!frozen36(player.pos.x,player.pos.z)&&depth>.025&&player.pos.y<waterY+.1;
   const deep=(wet&&depth>.5)||!!places?.surface?.water();
   player.swimming=deep;
   player.stroke=(player.stroke||0)+dt*(2+3*player.speed);
@@ -1004,27 +1021,40 @@ function toast(msg, bad = false) {
   while ($('toast').children.length > 3) $('toast').firstChild.remove();
 }
 
+const NONE20={wasser:'Kein Fluss oder See in der Nähe. Nimm ein Windrad oder einen Taufänger.',baum:'Keine Bäume in der Nähe. Treibholz liegt oft in der Umgebung des Starts.'};
+const has20=t=>world.buildings.some(b=>b.type===t);
+// k: resource shown with arrow and distance, b: building opened in the LUMA guide. Numbers are saved, so only append.
 const STEPS = [
-  { t: 'Sammle Holz', p: 'Geh zu einem Baum und drücke E (oder klicke ihn an). Sammle 8 Holz.', v: () => state.stats.holz / 8 },
-  { t: 'Sammle Stein', p: 'Graue Felsen liefern Stein. Sammle 6 Stein.', v: () => state.stats.stein / 6 },
-  { t: 'Erfinde den Kohlemeiler', p: 'Drücke Tab, um LUMA zu öffnen, und erforsche den Kohlemeiler.', v: () => +state.researched.includes('meiler') },
-  { t: 'Mach Holzkohle', p: 'Drücke B, wähle den Kohlemeiler und stell ihn auf. Geh hin und drücke E, um Holz hineinzulegen.', v: () => Math.max(state.stats.made_kohle, state.inv.kohle > 0 || world.buildings.some(b => b.type === 'meiler' && b.out.length) ? 1 : 0) },
-  { t: 'Erfinde Holzrutsche und Kiste', p: 'LUMA zeigt dir, wie die Schwerkraft Dinge transportiert.', v: () => +state.researched.includes('rutsche') },
-  { t: 'Deine erste Automatisierung', p: 'Erforsche den Holzfäller-Posten und stell ihn neben Bäume. Leg eine Rutsche von seinem Ausgang zu einer Kiste. 5 Items automatisch liefern.', v: () => state.stats.auto / 5 },
-  { t: 'Schmelze Kupfer', p: 'Erforsche den Lehmofen. Er braucht Erz (vom Hügel im Osten) und Holzkohle.', v: () => Math.max(state.stats.made_kupfer, state.inv.kupfer > 0 ? 1 : 0) },
-  { t: 'Wasserkraft', p: 'Erforsche Erzmine und Wasserrad. Stell das Wasserrad an den Fluss im Westen: Es treibt schnelle Lederbänder an.', v: () => +world.buildings.some(b => b.type === 'wasserrad') },
-  { t: `${GOAL_COPPER} Kupfer in Kisten`, p: 'Baue eine Fabrik, die Kupfer ganz allein herstellt und in Kisten liefert.', v: () => state.stats.kisteKupfer / GOAL_COPPER },
-  { t: 'Gründe ein Dorf', p: 'Erforsche „Dorf“ bei LUMA und baue eine Steinhütte. Zwei Überlebende ziehen ein und helfen an Maschinen.', v: () => +world.buildings.some(b => b.type === 'steinhuette') },
-  { t: 'Nahrung für alle', p: 'Baue ein Weizenfeld oder eine Fischerei am Fluss. Sammle 10 Nahrung, damit niemand hungert.', v: () => state.stats.nahrung / 10 },
-  { t: 'Glas aus Sand', p: 'Erforsche Glas. Sand liegt an den Stränden. Ein Glasofen macht aus Sand und Holzkohle Glas.', v: () => (state.stats.made_glas || 0) / 1 },
-  { t: 'Zinn am Berg', p: 'Erforsche die Zinnmine. Am Berg im Nordwesten findest du Zinnerz (blau-grau). Sammle 5.', v: () => state.stats.zinn / 5 },
-  { t: 'Bronze giessen', p: 'Erforsche Bronze. Die Bronzegiesserei mischt 3 Kupfer mit 1 Zinn.', v: () => (state.stats.made_bronze || 0) / 1 },
+  { t: 'Sammle Holz', k:'baum', none:NONE20.baum, p: 'Folge dem Pfeil zum nächsten Baum oder Treibholz und drücke E. Sammle 8 Holz.', v: () => state.stats.holz / 8 },
+  { t: 'Sammle Stein', k:'fels', p: 'Graue Felsen liefern Stein. Folge dem Pfeil und sammle 6 Stein.', v: () => state.stats.stein / 6 },
+  { t: 'Erfinde den Kohlemeiler', p: 'Drücke Tab, um LUMA zu öffnen, und erforsche den Kohlemeiler.', b:'meiler', v: () => +state.researched.includes('meiler') },
+  { t: 'Mach Holzkohle', b:'meiler', p: 'Drücke B, wähle den Kohlemeiler und stell ihn auf. Geh hin und drücke E, um Holz hineinzulegen.', v: () => Math.max(state.stats.made_kohle, state.inv.kohle > 0 || world.buildings.some(b => b.type === 'meiler' && b.out.length) ? 1 : 0) },
+  { t: 'Erfinde Holzrutsche und Kiste', b:'rutsche', p: 'LUMA zeigt dir, wie die Schwerkraft Dinge transportiert.', v: () => +state.researched.includes('rutsche') },
+  { t: 'Deine erste Automatisierung', b:'holzfaeller', p: 'Erforsche einen Posten: Holzfäller neben Bäume, Steinbruch neben Felsen. Leg eine Rutsche von seinem Ausgang zu einer Kiste. 5 Items automatisch liefern.', v: () => state.stats.auto / 5 },
+  { t: 'Schmelze Kupfer', k:'erz', p: 'Erforsche den Lehmofen. Er braucht Kupfererz (der Pfeil zeigt zum nächsten) und Holzkohle.', v: () => Math.max(state.stats.made_kupfer, state.inv.kupfer > 0 ? 1 : 0) },
+  { t: 'Wasser- oder Windkraft', k:'wasser', none:NONE20.wasser, p: 'Erforsche Erzmine und Wasserrad. Stell das Wasserrad an einen Fluss oder See. Ohne Wasser in der Nähe baust du ein Windrad. Beide treiben Lederbänder an.', v: () => +world.buildings.some(b => ['wasserrad','windrad','damm'].includes(b.type)) },
+  { t: `${GOAL_COPPER} Kupfer in Kisten`, b:'kiste', p: 'Baue eine Fabrik, die Kupfer ganz allein herstellt und in Kisten liefert.', v: () => state.stats.kisteKupfer / GOAL_COPPER },
+  { t: 'Gründe ein Dorf', b:'steinhuette', p: 'Erforsche „Dorf“ bei LUMA und baue eine Steinhütte. Zwei Überlebende ziehen ein und helfen an Maschinen.', v: () => +has20('steinhuette') },
+  { t: 'Nahrung für alle', b:'feld', p: 'Baue ein Weizenfeld oder am Wasser eine Fischerei. Sammle 10 Nahrung, damit niemand hungert.', v: () => state.stats.nahrung / 10 },
+  { t: 'Glas aus Sand', k:'sand', p: 'Erforsche Glas. Ein Glasofen macht aus Sand und Holzkohle Glas. Der Pfeil zeigt zum nächsten Sandhaufen.', v: () => (state.stats.made_glas || 0) / 1 },
+  { t: 'Finde Zinn', k:'zinn', p: 'Erforsche die Zinnmine. Zinnerz ist blau-grau. Folge dem Pfeil und sammle 5.', v: () => state.stats.zinn / 5 },
+  { t: 'Bronze giessen', b:'bronzeofen', p: 'Erforsche Bronze. Die Bronzegiesserei mischt 3 Kupfer mit 1 Zinn.', v: () => (state.stats.made_bronze || 0) / 1 },
   { t: 'Repariere die Kapsel', p: 'Über Unterwegs dein Lager aufstellen. Bring dann 20 Bronze, 15 Glas und 20 Kupfer zur Kapsel und drücke E.', v: () => state.capsuleFixed ? 1 : Object.entries(CAPSULE_NEED).reduce((a, [k, v]) => a + state.capsule[k] / v, 0) / 3 },
-  { t: 'Baue die Sternwarte', p: 'Erforsche die Sternwarte und baue sie. Schau nachts durch das Teleskop.', v: () => +world.buildings.some(b => b.type === 'sternwarte') },
-  { t: 'Zurück zu den Sternen', p: 'Erforsche die Rakete, baue sie und starte sie mit E. LUMA bringt dich nach Hause.', v: () => +state.launched },
-  { t: 'Bonus: Eisen schmelzen', p: 'Erforsche Eisen. Eisenerz (rotbraun) liegt im Süden. Die Eisenhütte macht aus 2 Eisenerz und 2 Holzkohle 1 Eisen.', v: () => (state.stats.made_eisen || 0) / 1 },
-  { t: 'Bonus: Dampfkraft', p: 'Erforsche die Dampfmaschine und füttere sie mit Holzkohle. Maschinen in der Nähe laufen 50 % schneller.', v: () => +world.buildings.some(b => b.type === 'dampfmaschine' && b.working) },
-  { t: 'Bonus: Greifarm', p: 'Baue einen Greifarm: Er nimmt Items aus einer Kiste oder Maschine hinter sich und legt sie vorne ab.', v: () => +world.buildings.some(b => b.type === 'greifarm' && b.working) },
+  { t: 'Baue die Sternwarte', b:'sternwarte', p: 'Erforsche die Sternwarte und baue sie. Schau nachts durch das Teleskop.', v: () => +has20('sternwarte') },
+  { t: 'Zurück zu den Sternen', b:'rakete', p: 'Erforsche die Rakete, baue sie und starte sie mit E.', v: () => +state.launched },
+  { t: 'Eisen schmelzen', k:'magnetit', p: 'Erforsche Eisen. Eisenerz ist rotbraun, der Pfeil zeigt zum nächsten. Die Eisenhütte macht aus 2 Eisenerz und 2 Holzkohle 1 Eisen.', v: () => (state.stats.made_eisen || 0) / 1 },
+  { t: 'Dampfkraft', b:'dampfmaschine', p: 'Erforsche die Dampfmaschine und füttere sie mit Holzkohle. Maschinen in der Nähe laufen 50 % schneller.', v: () => +world.buildings.some(b => b.type === 'dampfmaschine' && b.working) },
+  { t: 'Greifarm', b:'greifarm', p: 'Baue einen Greifarm: Er nimmt Items aus einer Kiste oder Maschine hinter sich und legt sie vorne ab.', v: () => +world.buildings.some(b => b.type === 'greifarm' && b.working) },
+  { t: 'Finde Trinkwasser', k:'wasser', none:'Kein Süsswasser in der Nähe. Erforsche „Speer und Grillstelle“ und baue einen Taufänger.', p: 'Geh an einen Fluss oder See und drücke H. Deine Feldflasche füllt sich mit. Wo Schnee liegt, kannst du auch Schnee essen.', v: () => settings.climate===false||state.creative ? 1 : +!!state.surv?.drunk },
+  { t: 'Zieh dich passend an', p: 'Klick unten auf das Thermometer. Nähe dir ein Kleidungsstück, das zum Klima passt. Fell bekommst du auf der Jagd.', v: () => settings.climate===false||state.creative ? 1 : +((state.surv?.own.length||0)>1) },
+  { t: 'Öffne deinen Reisepass', p: 'LUMA · Menü → Unterwegs → Reisepass. An bekannten Orten der Erde steht ein gelber Stempelkasten.', v: () => +!!state.passSeen },
+  { t: 'Grabe 10 Meter tief', p: 'Drücke K für die Schaufel. In der Tiefe liegen Eisen, Gold und Kristalle. Vorsicht vor Höhlenkrabblern.', v: () => (state.deepest||0) / 10 },
+  { t: 'Strom', b:'solarpanel', p: 'Erforsche Strom. Das Gold dafür findest du beim Graben ab 12 Metern Tiefe.', v: () => +state.researched.includes('strom') },
+  { t: 'Dein erstes Fahrzeug', b:'velo', p: 'Baue unter Bauen → Fahrzeuge ein Velo, Moto oder Auto. In der Fahrzeugwerkstatt (F3) baust du es um.', v: () => +world.buildings.some(b => b.def.vehicle) },
+  { t: 'Baufabrik', b:'baufabrik', p: 'Sie baut Bausätze für jedes Haus und eigene Blöcke nach deinem Entwurf.', v: () => +has20('baufabrik') },
+  { t: 'Aus Rohstoff wird Bauteil', b:'saegewerk', p: 'Baue eine Maschine der Teilefabrik, zum Beispiel Sägewerk, Ziegelei oder Plattenpresse, und lass sie ein Teil herstellen.', v: () => ['balken','ziegel','beton','scheibe','platte','zahnrad','kabel'].some(k=>state.stats['made_'+k]>0||state.inv[k]>0) ? 1 : 0 },
+  { t: 'Speer und Grillstelle', b:'grillstelle', p: 'Erforsche „Speer und Grillstelle“. Mit F jagst du, Fleisch macht satt und Fell gibt warme Kleidung.', v: () => +state.researched.includes('jagd') },
+  { t: 'Flieg zum Mond', p: 'Nach dem Raketenstart geht die Reise weiter: Wähle im Menü den Mond.', v: () => +(places?.kind==='moon'||!!state.moonbase) },
 ];
 // A step counts once it has been reached at any time, even before the tutorial got there.
 // Reaching a later step also completes every earlier one.
@@ -1032,17 +1062,16 @@ let goalView = null, goalViewT = 0;   // browsing the steps with ◀ ▶ (null =
 function renderGoal() {
   if (!world) return;
   STEPS.forEach((st, k) => { if (!state.goals.includes(k) && st.v() >= 1) state.goals.push(k); });
-  let cur = STEPS.findIndex((st, k) => !state.goals.includes(k)); if (cur < 0) cur = STEPS.length - 1;
-  const i = goalView ?? cur, s = STEPS[i], done = state.goals.includes(i), v = done ? 1 : Math.min(1, s.v());
-  $('goalK').innerHTML = `<button class="gnav" data-g="-1" title="Vorheriges Ziel">◀</button> Ziel ${i + 1} von ${STEPS.length}${done ? ' · ✓ erledigt' : i === cur ? '' : i > cur ? ' · kommt noch' : ''} <button class="gnav" data-g="1" title="Nächstes Ziel">▶</button>${goalView !== null ? ' <button class="gnav" data-g="0" title="Zum aktuellen Ziel">⟲</button>' : ''}`;
+  const cur = currentStep(state.goals), pos = goalView ?? cur, i = ORDER[pos], s = STEPS[i], done = state.goals.includes(i), v = done ? 1 : Math.min(1, s.v()), ch = chapterOf(i), c = CHAPTERS[ch];
+  $('goalK').innerHTML = `<button class="gnav" data-g="-1" title="Vorheriges Ziel">◀</button> ${c.icon} ${c.name} · ${c.steps.indexOf(i) + 1}/${c.steps.length}${done ? ' · ✓' : pos > cur ? ' · später' : ''} <button class="gnav" data-g="1" title="Nächstes Ziel">▶</button>${goalView !== null ? ' <button class="gnav" data-g="0" title="Zum aktuellen Ziel">⟲</button>' : ''} <button class="gnav" data-g="9" title="Alle Kapitel">📖</button>`;
   $('goalT').textContent = s.t; $('goalP').textContent = s.p; $('goalB').style.width = (v * 100) + '%';
   $('goal').classList.toggle('browsing', goalView !== null);
   if (state.stats.kisteKupfer >= GOAL_COPPER && !state.won) { state.won = true; $('win').classList.remove('hidden'); dirty = true; }
 }
 
 $('goal').addEventListener('click', e => { const b = e.target.closest('.gnav'); if (!b) return; e.stopPropagation();
-  const d = +b.dataset.g; let cur = STEPS.findIndex((st, k) => !state.goals.includes(k)); if (cur < 0) cur = STEPS.length - 1;
-  goalView = d === 0 ? null : Math.max(0, Math.min(STEPS.length - 1, (goalView ?? cur) + d)); if (goalView === cur) goalView = null; goalViewT = 20; renderGoal(); });
+  const d = +b.dataset.g, cur = currentStep(state.goals); if (d === 9) { story20?.open(); return; }
+  goalView = d === 0 ? null : Math.max(0, Math.min(ORDER.length - 1, (goalView ?? cur) + d)); if (goalView === cur) goalView = null; goalViewT = 20; renderGoal(); });
 // ------------------------------------------------------------------ LUMA
 let equipped13=0;
 const era13=r=>['','Steinzeit','Bronzezeit','Eisenzeit'][r.epoch||1]||'Technik';
@@ -1953,6 +1982,7 @@ addEventListener('keydown', e => {
   if(e.code==='F2'&&!e.repeat){e.preventDefault();book30();return;}
   if (shown('pause')) { if (e.code === 'Escape') pause(false); return; }
   if(e.code==="KeyE"&&(player.vine170||target?.r?.ys||player.gondola15||player.vehicle||player.passenger||(target?.building?.def.lab||target?.building?.def.studio)&&!mode)){if(!e.repeat)interact();return;}
+  if (running && !mode && !photo && pass20?.key(e)) { e.preventDefault(); return; }
   if (mobs?.key(e)) { e.preventDefault(); return; }
   if(e.code==='KeyV'&&!e.repeat&&running&&!mode&&!places.kind){
    const near=aim152({range:2.45});
@@ -1990,7 +2020,7 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyP') { setPhoto(!photo); return; }
   if (photo && (e.code === 'KeyF' || e.code === 'Enter')) { snapshot2('foto'); return; }
   if (!e.repeat && !photo && e.code==='KeyF') { throwSpear(); return; }
-  if (!e.repeat && !photo && e.code==='KeyH') { eatFood(); return; }
+  if (!e.repeat && !photo && e.code==='KeyH') { if (!clima20?.drink()) eatFood(); return; }
   if (!photo && mode && e.code==='KeyQ') { nextGroup(); return; }
   if (e.code === 'KeyB') setMode(mode === 'build' || mode === 'remove' ? null : 'build', sel || unlocked()[0] || null);
   if (e.code === 'KeyX') setMode(mode === 'remove' ? null : 'remove');
@@ -2093,7 +2123,7 @@ let visiting=false, saveTimer = null;
 function snapshot() {
   const d=state.journey.district;
   if(d?.soc&&d.soc.lines.length&&!coop.isGuest)transport(world,d);
-  return { v: 1,wild152:wildlife15.sim.save(),geo13:earth.origin,civicTime:Date.now(), ...Object.fromEntries(['levy', 'duties', 'wallets', 'kits', 'kitQueue', 'blocks', 'hp', 'mobKills'].map(k => [k, state[k]])), fluid: v24 ? v24.saveFluids() : state.fluid, ...Object.fromEntries(['fossils', 'museum', 'deepest', 'trade', 'arch', 'nyShown', 'moonbase', 'lift', 'city', 'taxDay', 'creative', 'droughtUntil', 'liftDay', 'quests', 'maps', 'projects', 'comets', 'station', 'stationDay', 'cometTry', 'boatBest', 'blueprints', 'qdone', 'paint'].map(k => [k, state[k]])), berg: state.berg, xmas: state.xmas, morse: state.morse, stars: state.stars, pmods: state.pmods, meteors: state.meteors, dive: state.dive, recipes: state.recipes, companion: state.companion, buff: state.buff, chest: state.chest, money: state.money, week:state.week, visited:state.visited, outposts:state.outposts, up: state.up, disc: state.disc, digWidth:DIGW, dig: v10?.saveDig(), journey:state.journey,satiety, ruinRecovered: state.ruinRecovered, story: state.story, team: state.team, moon: places ? places.base : state.moon, profile: { ach: [...ach.done], local: { ...ach.local, emotes: undefined, emotesList: [...ach.local.emotes] }, looks: { suit: settings.suit, visor: settings.visor, patch: settings.patch, pet: settings.pet } }, time: sky.time, inv: bags.total(state.inv), researched: state.researched, stats: state.stats, won: state.won, goals: state.goals, capsule: state.capsule, capsuleFixed: state.capsuleFixed, launched: state.launched, player: [player.pos.x, player.pos.z], feetY:player.pos.y, cam, world: world.serialize() }; }
+  return { v: 1,wild152:wildlife15.sim.save(),geo13:earth.origin,civicTime:Date.now(), ...Object.fromEntries(['levy', 'duties', 'wallets', 'kits', 'kitQueue', 'blocks', 'hp', 'mobKills', 'surv', 'pass', 'passSeen', 'chapters'].map(k => [k, state[k]])), fluid: v24 ? v24.saveFluids() : state.fluid, ...Object.fromEntries(['fossils', 'museum', 'deepest', 'trade', 'arch', 'nyShown', 'moonbase', 'lift', 'city', 'taxDay', 'creative', 'droughtUntil', 'liftDay', 'quests', 'maps', 'projects', 'comets', 'station', 'stationDay', 'cometTry', 'boatBest', 'blueprints', 'qdone', 'paint'].map(k => [k, state[k]])), berg: state.berg, xmas: state.xmas, morse: state.morse, stars: state.stars, pmods: state.pmods, meteors: state.meteors, dive: state.dive, recipes: state.recipes, companion: state.companion, buff: state.buff, chest: state.chest, money: state.money, week:state.week, visited:state.visited, outposts:state.outposts, up: state.up, disc: state.disc, digWidth:DIGW, dig: v10?.saveDig(), journey:state.journey,satiety, ruinRecovered: state.ruinRecovered, story: state.story, team: state.team, moon: places ? places.base : state.moon, profile: { ach: [...ach.done], local: { ...ach.local, emotes: undefined, emotesList: [...ach.local.emotes] }, looks: { suit: settings.suit, visor: settings.visor, patch: settings.patch, pet: settings.pet } }, time: sky.time, inv: bags.total(state.inv), researched: state.researched, stats: state.stats, won: state.won, goals: state.goals, capsule: state.capsule, capsuleFixed: state.capsuleFixed, launched: state.launched, player: [player.pos.x, player.pos.z], feetY:player.pos.y, cam, world: world.serialize() }; }
 // save slots: list, load, rename and delete worlds in the start menu
 function updateSlotBtn() {
   $('mSlots').textContent = `💾 Speicherstand: ${slotName()}`; $('mSlots').disabled = false;
@@ -2238,6 +2268,7 @@ const music = new Music(), stats = new Stats(), voice = new Voice(coop);
 let sprintOn = false, fpsN = 0, fpsT = 0, cullT = 0;
 let places = null, seasons = null, wfx = null, trader = null, storyT = 2, stamina = 1, bp = null, challenge = null, treasure = null, treasureObj = null, seasonInfo = { season: 0, winter: 0, growth: 1 }, landT = 0;
 let winterT = 1, snowOn = false;
+let story20 = null, clima20 = null, pass20 = null;
 let v22 = null, v24 = null, v25 = null, mobs = null;
 const addModel = (id, obj) => { TPL[id] = obj; };
 let v10 = null, social = null, v12 = null, v17 = null, powerLines = null, camOverride = null;
@@ -2249,7 +2280,7 @@ function loadExtra(d) {
   satiety = typeof d.satiety==='number' ? Math.max(0,Math.min(1,d.satiety)) : 1;
   state.week=d.week||null;state.visited=d.visited||[];state.outposts=d.outposts||{};
   state.money = d.money || 0; state.up = d.up || {}; state.disc = d.disc || {}; if (v10) { v10.applyUpgrades(); v10.renderMoney(); v10.loadDig(d.dig,d.digWidth); }
-  for (const k of ['berg', 'xmas', 'morse', 'stars', 'pmods', 'meteors', 'dive', 'recipes', 'companion', 'buff', 'chest', ...['fluid', 'levy', 'duties', 'wallets', 'kits', 'kitQueue', 'blocks', 'hp', 'mobKills', 'fossils', 'museum', 'deepest', 'trade', 'arch', 'nyShown', 'moonbase', 'lift', 'city', 'taxDay', 'creative', 'droughtUntil', 'liftDay', 'quests', 'maps', 'projects', 'comets', 'station', 'stationDay', 'cometTry', 'boatBest', 'blueprints', 'qdone', 'paint']]) if (d[k] !== undefined) state[k] = d[k];
+  for (const k of ['berg', 'xmas', 'morse', 'stars', 'pmods', 'meteors', 'dive', 'recipes', 'companion', 'buff', 'chest', ...['fluid', 'levy', 'duties', 'wallets', 'kits', 'kitQueue', 'blocks', 'hp', 'mobKills', 'chapters', ...(coop.isGuest?[]:['surv','pass','passSeen']), 'fossils', 'museum', 'deepest', 'trade', 'arch', 'nyShown', 'moonbase', 'lift', 'city', 'taxDay', 'creative', 'droughtUntil', 'liftDay', 'quests', 'maps', 'projects', 'comets', 'station', 'stationDay', 'cometTry', 'boatBest', 'blueprints', 'qdone', 'paint']]) if (d[k] !== undefined) state[k] = d[k];
   if (v17) setTimeout(() => { try { v17.afterLoad(); v22?.afterLoad(); v24?.afterLoad(); } catch (e) { reportErr(e); } }, 0);
   if (v12) setTimeout(() => { try { v12.afterLoad(); } catch (e) { reportErr(e); } }, 0);
   state.journey=d.journey||{};state.story = d.story || []; state.team = d.team || { i: 0, base: null }; state.moon = d.moon || null;
@@ -3042,7 +3073,7 @@ function renderGfx() {
     ${rng('grass', 'Grasdichte', 0, 1, 0.05, pct)}${rng('horizon', 'Fernsicht bei klarem Wetter', 10, 200, 10, v=>v+' km')}${rng('view', 'Detailreichweite', 0.5, 1.5, 0.05, pct)}${rng('effects', 'Partikel-Effekte', 0.2, 1, 0.1, pct)}
     ${rng('fov', 'Sichtfeld (FOV)', 35, 80, 1, v => v + '°')}${chk('shake', 'Kamera wackeln')}${chk('fps', 'FPS anzeigen')}
     <div class="k">Steuerung</div>${rng('sens', 'Maus-Empfindlichkeit', 0.3, 2.5, 0.1, pct)}${chk('invertY', 'Kamera hoch/runter umkehren')}${chk('sprintToggle', 'Rennen umschalten statt halten')}
-    <div class="k">Spielregeln</div>${chk('hunger','Hunger aktivieren')}${sel('enemies', 'Feindliche Kreaturen', [['aus', 'Aus'], ['leicht', 'Leicht'], ['normal', 'Normal'], ['schwer', 'Schwer']])}
+    <div class="k">Spielregeln</div>${chk('hunger','Hunger aktivieren')}${chk('climate','Kälte, Hitze und Durst')}${sel('enemies', 'Feindliche Kreaturen', [['aus', 'Aus'], ['leicht', 'Leicht'], ['normal', 'Normal'], ['schwer', 'Schwer']])}
     <div class="k">Oberfläche</div>${rng('ui', 'Grösse der Anzeigen', 0.7, 1.3, 0.05, pct)}${chk('hints', 'Tasten-Hinweise unten anzeigen')}${chk('map', 'Minikarte anzeigen')}
     <div class="k">Sprachchat</div>${chk('selfEcho', 'Eigenes Echo in Höhlen hören')}`;
   $('gfx').querySelectorAll('[data-s]').forEach(el => el.oninput = el.onchange = () => {
@@ -3053,6 +3084,20 @@ function renderGfx() {
     applySettings(); if (el.tagName === 'SELECT' || k === 'quality') renderGfx(); else { const em = $('gfx').querySelector(`[data-v="${k}"]`); if (em) em.textContent = ({ horizon: x => x+' km', grass: pct, view: pct, effects: pct, sens: pct, ui: pct, fov: x => x + '°' }[k] || String)(v); }
   });
 }
+// first start on a computer without a fast graphics card: begin with the quick preset instead of waiting for it to stutter
+function firstPreset20() {
+  if (globalThis.__vszsDedicated || localStorage.getItem('vszs-settings')) return;
+  try { const gl = renderer.getContext(), x = gl.getExtension('WEBGL_debug_renderer_info'), name = String(gl.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
+    if (/SwiftShader|llvmpipe|Basic Render|HD Graphics|UHD Graphics|Iris\(R\) (Plus )?Graphics|Radeon\(TM\) (R[2-7] )?Graphics|Vega [2-8]\b|Mali-[GT][3-6]|Adreno \(TM\) [3-5]/i.test(name)) { Object.assign(settings, QUALITY.niedrig, { quality: 'niedrig' }); applySettings(); renderGfx(); } } catch {}
+}
+// animals and figures further away do not need their own shadow (each part would be drawn twice)
+let trimT20 = 0;
+function trimShadows20(dt) {
+  if ((trimT20 -= dt) > 0) return; trimT20 = .7;
+  for (const g of scene.children) { if (!g.isGroup || g.children.length < 4 || g.children.length > 60 || g === world.root || g === player.obj || !g.visible) continue;
+    const far = g.position.distanceToSquared(player.pos) > 26 ** 2; if (g.position.lengthSq() < .01 || !!g.userData.far20 === far) continue; g.userData.far20 = far;
+    g.traverse(o => { if (!o.isMesh) return; if (far) { if (o.castShadow) { o.userData.cast20 = true; o.castShadow = false; } } else if (o.userData.cast20) { o.castShadow = true; delete o.userData.cast20; } }); }
+}
 function initMenus() {
  for(const b of document.querySelectorAll('[data-section]'))b.onclick=()=>showSection(b.dataset.section);
   pack100=backpack100(state,ITEMS,ITEM_ICONS,book30,()=>{for(const k in keys)keys[k]=false;},()=>openDesk162(null),()=>open170());
@@ -3060,9 +3105,9 @@ function initMenus() {
   menu180=hub90(open50,pack100.show,openLaptop100,quick100,{
    state,world:()=>world,pos:()=>player.pos,known:unlocked,price,afford:canAfford,researchCost:c=>costFor(c,'research',jobOf(null)),
    stop:()=>{for(const k in keys)keys[k]=false},
-   actions:{field194:openField194,garage19:()=>openGarage37(),atlas:openAtlas100,region:openRegion180,discover:()=>open170(),mobile:()=>document.dispatchEvent(new Event('allTouch180'))},
+   actions:{story20:()=>story20?.open(),pass20:()=>pass20?.open(),wear20:()=>clima20?.open(),field194:openField194,garage19:()=>openGarage37(),atlas:openAtlas100,region:openRegion180,discover:()=>open170(),mobile:()=>document.dispatchEvent(new Event('allTouch180'))},
    go:t=>{navigator35.go(t);makePing(t.x,t.z,t.name,'#7cecd1');toast('Folge dem Pfeil. Am Ziel mit E sammeln.')},
-   step:()=>{const j=STEPS.findIndex((s,k)=>!state.goals.includes(k)),i=j<0?STEPS.length-1:j;return {i,n:STEPS.length,s:STEPS[i]}},
+   step:()=>{const at=currentStep(state.goals),i=ORDER[at];return {i,at,n:ORDER.length,s:STEPS[i]}},
    build:id=>{setMode(null);setMode('build',id)},
    research:q=>{$('researchSearch').value=q;$('researchFilter').value='all';toggleLuma(true);$('cards').scrollTop=0}
   });
@@ -3070,7 +3115,7 @@ function initMenus() {
   $('goal').onclick=()=>{if(!mode&&!document.querySelector('dialog[open]'))menu180();else $('goal').classList.toggle('mini')};
   $('goal').title='Anleitung zum Ziel öffnen';
   $('researchSearch').oninput=renderLuma; $('researchFilter').onchange=renderLuma;
-  renderGfx();
+  renderGfx(); firstPreset20();
   $('setName').value = settings.name; $('setVol').value = Math.round(settings.vol * 100);
   $('setName').oninput = e => { settings.name = e.target.value.trim().slice(0, 18) || 'Astronaut'; applySettings(); renderPeers(); };
   $('setVol').oninput = e => { settings.vol = e.target.value / 100; applySettings(); };
@@ -3233,6 +3278,7 @@ function frame(dt, time, draw = true) {
     safe(() => { v12?.tick(dt, time); });
     safe(() => { v17?.tick(dt); v22?.tick(dt); v24?.tick(dt, time); v25?.tick(dt); powerLines?.update(dt, world); });
     safe(() => mobs?.tick(dt));
+    safe(() => { clima20?.adopt(); clima20?.tick(dt); story20?.tick(dt); pass20?.tick(dt); hints20(dt); trimShadows20(dt); });
     if (goalView !== null && (goalViewT -= dt) <= 0) { goalView = null; renderGoal(); }
     safe(() => { winterT -= dt; if (winterT <= 0 && world) { winterT = 1;
       if(seasonInfo.winter>.6&&!places?.kind&&!player.swimming&&Math.random()<.5)particles.smoke?.(player.pos.x+.36*Math.cos(player.face),player.pos.y+1.53,player.pos.z-.36*Math.sin(player.face),.17);
@@ -3571,6 +3617,7 @@ async function boot() {
 
   $('loading').textContent = cloudReady() ? 'Lokale Sicherung und Cloud-Speicher' : (cloud.reason||'Cloud nicht erreichbar')+' · Spielstand auf diesem Gerät';
   $('play').disabled = false;
+  try { start20(); } catch (e) { reportErr(e); }
   renderInv(); renderGoal();
   kit13=gear(player,scene,height,()=>running&&!places?.kind&&!photo&&!mode&&!player.vehicle,toast,()=>!!state.journey.camp14,()=>act({a:'camp14'}),()=>v12?.key({code:'KeyQ'}),()=>v12?.diving,surface42,openAnimals,particles);
   const earthBack=document.createElement('button');earthBack.className='mbtn';earthBack.textContent='Erde · Startort wechseln';earthBack.onclick=()=>location.assign(location.pathname);$('play').after(earthBack);
@@ -3601,7 +3648,7 @@ async function boot() {
       async stop(){if(rooms.code&&coop.isHost)await rooms.commit(true);running=false;coop.leave();}
     };
   }
-  window.__game = {get expedition(){return journey},avatars,get gear152(){return kit13},wildlife15, get mobs(){return mobs;}, get fluids(){return v24;}, showIntro, get v12() { return v12; }, get social(){return social;}, get v10() { return v10; }, simFrames, throwSpear, eatFood, get satiety(){return satiety}, get trader() { return trader; }, get villagers() { return villagers; }, get places() { return places; }, goMoon, emotes, doEmote, startRace, setPhoto, ach, get race() { return race; }, lightningStrike, get burning() { return burning; }, launch, renderGoal, coop, act, cam, state, get world() { return world; }, get player() { return player; }, give, setMode, toggleLuma, sky, get physics() { return physics; }, get animals() { return animals; }, particles, sound };
+  window.__game = {get story20(){return story20},get clima20(){return clima20},get pass20(){return pass20},get expedition(){return journey},avatars,get gear152(){return kit13},wildlife15, get mobs(){return mobs;}, get fluids(){return v24;}, showIntro, get v12() { return v12; }, get social(){return social;}, get v10() { return v10; }, simFrames, throwSpear, eatFood, get satiety(){return satiety}, get trader() { return trader; }, get villagers() { return villagers; }, get places() { return places; }, goMoon, emotes, doEmote, startRace, setPhoto, ach, get race() { return race; }, lightningStrike, get burning() { return burning; }, launch, renderGoal, coop, act, cam, state, get world() { return world; }, get player() { return player; }, give, setMode, toggleLuma, sky, get physics() { return physics; }, get animals() { return animals; }, particles, sound };
 }
 // Survival and recreational movement. The world save retains fullness.
 let satiety=1, spearCooldown=0, hudTimer=0;
@@ -3641,6 +3688,24 @@ function sleepInBed() {
     toast('Gut geschlafen! Ein neuer Morgen beginnt.'); doSave(true); });
 }
 const meals={proviant:1,kuchen:.72,braten:.55,kaese:.45,brot:.42,honig:.32,nahrung:.3,milch:.22,fleisch:.15};
+// key hints fade out once you know the basics; F1 always shows all keys
+let hintT20=0;
+function hints20(dt){ if(!settings.hints||settings.hintsDone||!running||mode)return; hintT20+=dt;
+ if(hintT20>240){settings.hintsDone=true;settings.hints=false;applySettings();toast('Die Tastenhilfe ist jetzt ausgeblendet. F1 zeigt dir alle Tasten.');} }
+let near20={t:0};
+function close20(re,r){ // buildings matching re within r metres, refreshed twice a second
+ const k=re.source,now=performance.now(),c=near20[k];if(c&&now-c.at<500)return c.v;
+ const p=player.pos,v=world.buildings.some(b=>!b.broken&&re.test(b.type)&&Math.hypot(b.x+b.def.size/2-p.x,b.z+b.def.size/2-p.z)<r+b.def.size/2&&Math.abs(b.y-p.y)<4)||(!!state.journey.camp14&&re.test('lagerfeuer')&&Math.hypot(3.5-p.x,2.5-p.z)<r);
+ near20[k]={at:now,v};return v;
+}
+function start20(){
+ const stop=()=>{for(const k in keys)keys[k]=false},spend=(k,n)=>{if(coop.isGuest)coop.send('act',{a:{a:'spend',k,n}});state.inv[k]=Math.max(0,state.inv[k]-n);renderInv();dirty=true},base={state,player,toast,stop,running:()=>running,mode:()=>!!mode||photo,place:()=>!!places?.kind,dirty:()=>{dirty=true},itemName:k=>ITEMS[k]?.name||k,give:(k,n)=>act({a:'give',k,n}),jingle:()=>sound.jingle()};
+ story20=createStory({...base,steps:STEPS,goal:$('goal'),guest:()=>coop.isGuest,earth:()=>!!earth.origin&&!places?.kind,world:()=>world,pos:()=>player.pos,yaw:()=>cam.yaw});
+ clima20=createClimate({...base,spend,on:()=>settings.climate!==false,satiety:()=>satiety,near:close20,weather:()=>sky.wx||{},day:()=>sky.day,rain:()=>sky.rain,paused:()=>shown('pause')||shown('settings')||photo,
+  inside:()=>world.buildings.some(b=>b.def.hollow&&Math.abs(b.x-player.pos.x)<8&&Math.abs(b.z-player.pos.z)<8&&insideHouse(b,player.pos.x,player.pos.z)),
+  snow:()=>!!earth.origin&&(player.pos.y>=snowline(earth.origin[0])||earth.snow>.2),sip:()=>{player.handFood=.6;sound.pop(player.pos.x,player.pos.y,player.pos.z)}});
+ pass20=createPassport({...base,scene,height,blocked:(x,z)=>world.nodeTiles.has(Math.floor(x)+','+Math.floor(z))||!!world.at(Math.floor(x),Math.floor(z))||blocked(x,z),banner:h=>story20.banner(h),go:t=>{navigator35.go(t);makePing(t.x,t.z,t.name,'#f2c230');toast('Folge dem Pfeil zum Stempelkasten.')}});
+}
 function eatFood(){
  if(!running||mode||photo||!settings.hunger)return;
  if(satiety>.995)return toast('Du bist bereits satt.');

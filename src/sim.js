@@ -10,6 +10,7 @@ import {reserved} from './mountain.js';
 import * as THREE from 'three';
 import { BUILDINGS, ITEMS, DIRS, NODE_ITEM } from './data.js';
 import { height, isWater, inIsland } from './terrain.js';
+import { freshwater } from './map14.js';
 
 const key = (x, z) => x + ',' + z;
 
@@ -236,9 +237,9 @@ export class World {
         if(((def.block||def.stairs!=null)&&this.slabs.has(k))||((def.hollow||def.size>1)&&(this.slabs.has(k)||this.roofs.has(k))))return 'Zu wenig Platz nach oben';
       }
       if (this.nodeTiles.has(key(tx, tz))&&!this.nodeTiles.get(key(tx,tz)).map14) return 'Hier steht ein Baum, Fels oder Erz';
-      if (isWater(cx, cz) && !this.deckAt(cx, cz)) water++;
+      if ((isWater(cx, cz) || def.water && freshwater(cx, cz)) && !this.deckAt(cx, cz)) water++;
     }
-    if (def.water && water === 0) return 'Muss am Fluss stehen';
+    if (def.water && water === 0) return 'Muss an einem Fluss, See oder am Meer stehen';
     if(def.house&&def.kind==='floor'&&water)return 'Auf Wasser brauchst du einen Holzsteg';
     if (!def.water && !def.span && !def.shore && def.kind !== 'floor' && water > 0) return 'Baue zuerst einen Holzsteg';
     if (def.shore && water === def.size ** 2) return 'Die Leiter braucht festen Boden';
@@ -320,7 +321,7 @@ export class World {
   // Everything within reach of a source or a linked pole gets power (belts and electric machines).
   net() {
     if (this._net && this._netT === this.tick) return this._net;
-    const on = this.buildings.filter(b => !b.broken && !b.paused && ((b.type==='akku'&&this.daylight<=.2&&b.charge>0&&!b.flooded)||((b.type==='generator'||b.type==='reaktor')&&b.timer>0&&!b.flooded)||b.type === 'wasserrad' || b.type === 'damm' || (b.type === 'solarpanel' && this.daylight > 0.2) || (b.type === 'geothermie' && b.hot)));
+    const on = this.buildings.filter(b => !b.broken && !b.paused && ((b.type==='akku'&&this.daylight<=.2&&b.charge>0&&!b.flooded)||((b.type==='generator'||b.type==='reaktor')&&b.timer>0&&!b.flooded)||b.type === 'wasserrad' || b.type === 'windrad' || b.type === 'damm' || (b.type === 'solarpanel' && this.daylight > 0.2) || (b.type === 'geothermie' && b.hot)));
     // Reuse connected components until generation, relays or consumer states change.
     const relays=this.buildings.filter(b=>b.def.relay&&!b.broken&&!b.paused);
     const inactive=this.buildings.filter(b=>(b.def.elec||b.def.power||b.def.kind==='lamp')&&(b.broken||b.paused));
@@ -574,6 +575,7 @@ export class World {
       if (b.type === 'grillstelle' && b.working) { const spit = b.obj.getObjectByName('grill_spit'); if (spit) spit.rotation.x = time * 2; }
       if (b.type === 'dampfmaschine' && b.working) b.obj.getObjectByName('dampfmaschine_schwungrad')?.rotation.set(0, 0, -time * 3);
       if (b.type === 'greifarm') { b.swing = Math.max(0, (b.swing || 0) - dt * 1.6); const ry = Math.sin((1 - b.swing) * Math.PI) * Math.PI; for (const n of ['greifarm_drehteil', 'greifarm_arm_unten', 'greifarm_arm_oben']) { const o = b.obj.getObjectByName(n); if (o) o.rotation.y = ry; } }
+      if (b.type === 'windrad') b.obj.getObjectByName('windrad_rotor')?.rotation.set(0, 0, time * 1.3);
       if (b.type === 'wasserrad') b.obj.getObjectByName('wasserrad_rad')?.rotation.set(0, 0, -time * 0.9);
       if(!b.obj.visible||!['meiler','lehmofen','eisenhuette','bronzeofen','glasofen','grillstelle'].includes(b.type))continue;
       const glow = b.obj.getObjectByName(b.type + '_glut') || b.obj.getObjectByName('lehmofen_glut');

@@ -2,7 +2,7 @@
 // a batch. Occupied belts, junctions and mobile freight wait for a live host.
 export function offlineRoutes(w){
  const index=new Map(w.buildings.map((b,i)=>[b,i])),list=[];
- const generators=w.net().nodes.filter(b=>['wasserrad','damm','geothermie'].includes(b.type));
+ const generators=w.net().nodes.filter(b=>['wasserrad','windrad','damm','geothermie'].includes(b.type));
  const live=b=>b&&!b.broken&&!b.paused&&!b.labStop&&!b.flooded&&(!b.def.elec||w.hasElec(b)&&generators.some(g=>Math.hypot(b.x-g.x,b.z-g.z)<=w.reachOf(g)));
  for(const b of w.buildings){
    if(list.length===256)break;

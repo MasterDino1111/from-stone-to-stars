@@ -22,6 +22,24 @@ export async function makeLods(models, ratio = .14) {
  });
 }
 
+// Rocks and ores: bake every material colour into the vertices, so one node is one mesh instead of five.
+export function mergeParts(root){
+ if(!root)return 0;root.updateMatrixWorld(true);const inv=new THREE.Matrix4().copy(root.matrixWorld).invert(),groups=new Map(),c=new THREE.Color();
+ root.traverse(o=>{
+  const m=o.material;if(!o.isMesh||o.isSkinnedMesh||Array.isArray(m)||!m.isMeshStandardMaterial||m.transparent||m.emissive.getHex())return;
+  const g=(o.geometry.index?o.geometry.toNonIndexed():o.geometry.clone()).applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv,o.matrixWorld)),n=g.attributes.position.count,old=m.vertexColors&&g.attributes.color;
+  const col=new Float32Array(n*3);for(let i=0;i<n;i++){c.setRGB(1,1,1);if(old)c.setRGB(old.getX(i),old.getY(i),old.getZ(i));c.multiply(m.color);col.set([c.r,c.g,c.b],i*3)}
+  for(const k of Object.keys(g.attributes))if(!['position','normal','uv'].includes(k))g.deleteAttribute(k);
+  g.setAttribute('color',new THREE.BufferAttribute(col,3));if(!g.attributes.normal)g.computeVertexNormals();if(!g.attributes.uv)g.setAttribute('uv',new THREE.BufferAttribute(new Float32Array(n*2),2));
+  const k=(m.metalness>.35)+'';if(!groups.has(k))groups.set(k,{m,list:[],src:[]});const e=groups.get(k);if(!e.m.map&&m.map)e.m=m;e.list.push(g);e.src.push(o);
+ });
+ let saved=0;
+ for(const e of groups.values()){if(e.list.length<2)continue;const geo=mergeGeometries(e.list,false);if(!geo)continue;
+  const m=e.m.clone();m.color.set('#fff');m.vertexColors=true;for(const o of e.src)o.removeFromParent();
+  const mesh=new THREE.Mesh(geo,m);mesh.castShadow=mesh.receiveShadow=true;root.add(mesh);saved+=e.src.length-1}
+ return saved;
+}
+
 // Static decoration built from many small meshes becomes one mesh per material (far fewer draw calls).
 export function bakeStatic(root, skip = []) {
  if (!root) return 0; const no = new Set(); for (const s of skip) s?.traverse(o => no.add(o)); root.updateMatrixWorld(true); const inv = new THREE.Matrix4().copy(root.matrixWorld).invert(), groups = new Map();

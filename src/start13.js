@@ -4,11 +4,11 @@ import './password14.js';
 import {earth,coordinates,overview,relief,stream,wrap,quality,point} from './geo13.js';
 import {initCloud,loadGame,activeSlot,listSlots,useSlot} from './save.js';
 import './earth13.css';
+import {spots} from './spots20.js';
 import {vectors,buildMap} from './map14.js';
-const spots=[['Matterhorn · Tal',45.975,7.683],['Gipfel',45.9763,7.6586],['Ätna · Sizilien',37.747,14.999],['Sahara',23.3,12.1],['Serengeti',-2.33,34.83],['Namib',-24,15],['Kongo',-2,22],['Kreta',35.047652,24.980166],['Gobi',43.7,104],['Amazonas',-3,-61.2],['Grönland',72,-40],['Bern',46.948,7.4474],['Zürich',47.3769,8.5417],['Jungfraujoch',46.5475,7.985],['Everest',27.9881,86.925],['Vesuv',40.821,14.426],['Anak Krakatau',-6.1009,105.4233],['Mauna Loa',19.475,-155.608],['Fuji',35.3606,138.7274],['Grand Canyon · Südrand',36.06162,-112.10808],['Kapstadt',-33.92,18.42],['Rio',-22.91,-43.17],['Sydney',-33.86,151.21]];
 const root=document.createElement('div');
 root.id='atlas13';document.body.append(root);
-root.innerHTML=`<section><div class="atlasMap"><header>VOM STEIN ZU DEN STERNEN　 /　 19.4</header>
+root.innerHTML=`<section><div class="atlasMap"><header>VOM STEIN ZU DEN STERNEN　 /　 20.0</header>
 <canvas width="900" height="450" aria-label="Weltkarte, Startpunkt antippen"></canvas>
 <div class="tools"><button id="out13" aria-label="Verkleinern">−</button><button id="all13">Welt</button><button id="in13" aria-label="Vergrössern">+</button><label><input type="checkbox" id="borders15" checked> Ländergrenzen</label><span></span></div>
 <div class="legend151"><b>Wüste</b><b>Savanne</b><b>Regenwald</b><b>Steppe</b><b>Eis</b></div><small>Karte antippen · Ziehen zum Verschieben · Rad zum Zoomen</small></div>
@@ -92,8 +92,19 @@ function magnify(f){
 q('#in13').onclick=()=>magnify(2);q('#out13').onclick=()=>magnify(.5);q('#all13').onclick=()=>magnify(0);
 map.onwheel=e=>{e.preventDefault();magnify(e.deltaY<0?2:.5)};
 pick(selected);
+// Say what is wrong and what helps, instead of a general "failed".
+function has3D(){try{const c=document.createElement('canvas'),g=c.getContext('webgl2');g?.getExtension('WEBGL_lose_context')?.loseContext();return !!g}catch{return false}}
+const no3D='Dein Browser zeigt gerade keine 3D-Grafik (WebGL 2). Schalte in den Browser-Einstellungen unter „System“ die Grafik- oder Hardwarebeschleunigung ein und starte den Browser neu. Hilft das nicht, nimm einen aktuellen Chrome, Edge oder Firefox.';
+function startError(err){
+ const m=String(err?.message||err);
+ if(!has3D())return no3D;
+ if(!navigator.onLine)return 'Keine Internetverbindung. Verbinde dich und drücke nochmals auf Start.';
+ if(/dynamically imported|module script|Failed to fetch|Importing a module/i.test(m))return 'Das Spiel wurde gerade aktualisiert oder die Verbindung war kurz weg. Lade die Seite neu.';
+ return 'Start fehlgeschlagen. Lade die Seite neu. Kommt es wieder, schick diesen Text mit: '+m.slice(0,140);
+}
 async function start(pos,save){
  if(working)return;
+ if(!globalThis.__vszsDedicated&&!has3D()){out.textContent=no3D;return}
  working=true;root.classList.add('busy');out.textContent='Höhen und Täler werden geladen …';
  try{
   clearTimeout(timer);earth.origin=pos;
@@ -105,7 +116,7 @@ async function start(pos,save){
   try{earth.detail=await buildMap(await tiles,save?.player?.[0]??1.5,save?.player?.[1]??5.5)}catch(err){console.warn(err)}
   earth.saved=save;out.textContent=quality(...current)+' · Welt wird aufgebaut …';
   await new Promise(r=>setTimeout(r,30));await import('./main.js');root.remove();
- }catch(err){console.error(err);out.textContent='Start fehlgeschlagen. Bitte neu laden.';root.classList.remove('busy');working=false}
+ }catch(err){console.error(err);out.textContent=startError(err);root.classList.remove('busy');working=false}
 }
 async function init(){
  const state=initCloud().then(async cloud=>{earth.cloud=cloud;return loadGame()});
