@@ -1,5 +1,12 @@
 # Changelog
 
+- v20.1 – Echtes Wasser, echte Lava
+  - Wasser: Strömung hängt von der Tiefe ab, Bodenreibung bremst dünne Filme, tiefe Becken schwappen und beruhigen sich zu einem ebenen Spiegel. Zu steile Wellen brechen. Volumen bleibt erhalten.
+  - Muster und Schaum ziehen mit der echten Fliessrichtung. Gischt und Rauschen an Wasserfällen, Ringe beim Hineinspringen und Schwimmen, Strömung trägt dich mit.
+  - Regen sammelt sich in gegrabenen Mulden, dünne Pfützen versickern.
+  - Lava: Zähigkeit steigt beim Abkühlen, kühle Lava bleibt als dicke Zunge stehen. Abstrahlung nach Temperatur, dunkle Kruste mit glühenden Rissen, die bei schneller Strömung aufreisst.
+  - Lava und Wasser: Wasser fliesst über Lava, kühlt sie auch von der Seite, verdampft zischend. Dampfstösse bei dicker Lava.
+  - Spiegelung auch in Becken im Landesinneren auf der richtigen Höhe; ohne Wasser in der Nähe entfällt der zusätzliche Bilddurchgang. Ruhendes Wasser wird kaum noch berechnet.
 - v20.0 – Roter Faden, Weltreise und Klima
   - Sieben Kapitel von der Steinzeit bis zur Raumfahrt mit 30 Zielen, Belohnung pro Kapitel und Übersicht (📖 beim Ziel oder LUMA · Menü). Ziele zeigen Pfeil und Meter zum nächsten echten Vorkommen statt alter Inselorte.
   - Reisepass: gelbe Stempelkästen an 23 Orten der Erde, Belohnung pro Stempel und sechs Meilensteine. Gilt für alle Welten im Browser.

@@ -2,24 +2,33 @@ import * as T from 'three';
 import {height,height0,region} from './terrain.js';
 import {validEdge} from './hydro42.js';
 
+// Heat 1 = 1200 °C (runny, yellow), .18 = 700 °C (solid). Viscosity rises steeply while it cools, and cool lava has a
+// yield strength: it only creeps once it is thick or steep enough. So hot lava runs, old lava stops as a thick lobe.
+export const mobility=t=>Math.exp(-4.2*(1-t));
+export const strength=t=>.002+.06*Math.max(0,1-t)**2;
 // Each flow transfers both volume and heat. No cell can spend incoming melt twice.
-export function magmaStep(L,H,vents,W,width,bed,sea,rain,solid,heated=()=>false){
+export function magmaStep(L,H,vents,W,width,bed,sea,rain,solid,heated=()=>false,speed=null){
  const dv=new Map(),energy=new Map(),dirs=[1,-1,width,-width];
  const add=(o,v,t)=>{dv.set(o,(dv.get(o)||0)+v);energy.set(o,(energy.get(o)||0)+v*t);};
+ speed?.clear();
  for(const o of vents){
    const d=L.get(o)||0;L.set(o,d+Math.min(.025,Math.max(0,1.2-d)));H.set(o,1);
  }
  for(const [o,d] of L){
    const t=H.get(o)??.86;
    if(d<=0)continue;
-   const y=bed(o)+d;
+   const y=bed(o)+d,m=mobility(t),hold=strength(t)/(d+.03);let out=0;
    for(const k of dirs){
      const n=o+k;if(!validEdge(o,n,width))continue;
-     const slope=y-bed(n)-(L.get(n)||0)-.015;
+     const slope=y-bed(n)-(L.get(n)||0)-hold;
      if(slope<=0)continue;
-     const amount=Math.min(d*.12,slope*.095)*t*t;
-     add(o,-amount,t);add(n,amount,t);
+     // laminar sheet: thick flows are much faster than thin ones
+     const amount=Math.min(d*.16,slope*.13,slope*(.05+.6*d*d))*m;
+     // a front only advances once enough melt has piled up behind it
+     if(amount<.003&&!(L.get(n)>0))continue;
+     add(o,-amount,t);add(n,amount,t);out+=amount;
    }
+   if(out)speed?.set(o,out/d);
  }
  let cooled=0;
  for(const o of new Set([...L.keys(),...dv.keys()])){
@@ -28,9 +37,11 @@ export function magmaStep(L,H,vents,W,width,bed,sea,rain,solid,heated=()=>false)
    const seaWet=sea(o),water=W.get(o)||0;
    const quench=seaWet?v:Math.min(v,water*2);
    let temp=(d*(H.get(o)??.86)+(energy.get(o)||0))/v;
-   temp=Math.min(1,temp-(.0012+.003*rain)/(.25+Math.min(1,v)));
+   // radiation grows with the fourth power of temperature: glowing lava loses heat fast, a dark crust insulates
+   const glow=((temp*.68+.32)**4);
+   temp=Math.min(1,temp-(.00012+.0007*glow+.0022*rain)/(.18+Math.min(1.6,v)));
    if(vents.has(o)||heated(o)&&v>.045)temp=1;
-   const crust=temp<=.18||v<.002?v:quench;
+   const crust=temp<=.18||v<.0008?v:quench;
    if(crust>0){
      if(quench>0){
        if(!seaWet){const rest=water-quench*.5;if(rest>.0001)W.set(o,rest);else W.delete(o);}
@@ -71,7 +82,9 @@ export function magmaMaterial(){
        vec2 k=vec2(float(i),float(j)),q=k+.5+.38*sin(6.283*rand(base+k)+t)-f;
        float d=dot(q,q);b=min(b,max(a,d));a=min(a,d);
      }
-     float heat=clamp(data.r+.086*swirl,0.,1.);
+     // data.b = how fast it moves: flow tears the dark skin open, resting lava crusts over and only glows through cracks
+     float skin=smoothstep(.96,.5,data.r)*(1.-smoothstep(.004,.05,data.b));
+     float heat=clamp(data.r-.3*skin+.086*swirl,0.,1.);
      float gap=sqrt(b)-sqrt(a);
      float cracks=1.-smoothstep(.005,.029+heat*.21,gap);
      float sparks=sin(world.x*7.+world.z*9.+t*5.)*.5+.5;
@@ -79,7 +92,10 @@ export function magmaMaterial(){
      vec3 rock=mix(vec3(.022,.014,.023),vec3(.12,.039,.035),a+sparks*.14);
      vec3 melt=mix(vec3(.55,.018,.001),vec3(1.,.28,.008),smoothstep(.24,.86,mixHeat));
      melt=mix(melt,vec3(1.,.69,.18),smoothstep(.81,1.,mixHeat));
-     gl_FragColor=vec4(mix(rock,melt,smoothstep(.19,.69,mixHeat)),1.);
+     vec3 lava=mix(rock,melt,smoothstep(.19,.69,mixHeat));
+     // seams between cooled plates keep glowing
+     lava+=vec3(1.,.22,.03)*skin*cracks*smoothstep(.2,.6,data.r)*.75;
+     gl_FragColor=vec4(lava,1.);
    }`
  });
 }

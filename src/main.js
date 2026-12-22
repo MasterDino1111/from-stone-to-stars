@@ -203,7 +203,7 @@ const horizon13=landscape(scene,terrain);let kit13;
 scene.add(terrain);
 const sky = new Sky(scene, renderer, sun, hemi);
 const { mesh: water, uniforms: waterU } = buildWater(sky.uniforms);
-const reflection = createReflection(renderer, scene, camera, waterU, () => [water]);
+const reflection = createReflection(renderer, scene, camera, waterU, () => [water, v24?.pool]);
 scene.add(water);
 const nature = buildGrass(scene);
 const particles = new Particles(scene);
@@ -3489,7 +3489,7 @@ function frame(dt, time, draw = true) {
           }else {lens36.position.set(b.x+.5,b.y+2.5,b.z+.5);lens36.lookAt(b.x+.5+x*6,b.y+.6,b.z+.5+z*6);}
         }
       }
-      if (!watch36 && water.visible && places && !places.kind&&!v12?.diving) safe(() => reflection.render(settings.reflect ?? 1, water.position.y + .02)); else waterU.uReflOn.value = 0;
+      if (!watch36 && water.visible && places && !places.kind&&!v12?.diving) safe(() => reflection.render(settings.reflect ?? 1, v24?.mirror(water.position.y + .02) ?? null)); else waterU.uReflOn.value = 0;
       renderer.render(scene,watch36?lens36:running&&!places.kind?fx194.camera(camera,player.pos,sky.time):camera);if(running&&!watch36)drawRear(renderer,scene,player);
     }finally{factoryBatches.end();}
   });

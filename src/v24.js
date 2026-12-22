@@ -3,7 +3,8 @@ import {summit,hot193,feed193,chamber193} from './caldera193.js';
 import {crater15} from './storm15.js';
 import {earth} from './geo13.js';
 import {magmaStep,magmaMaterial,crater,seedBasin,hotBasin} from './magma50.js';
-import {surfacePatch,samplePatch,validEdge,seaInflow} from './hydro42.js';
+import {surfacePatch,samplePatch,validEdge} from './hydro42.js';
+import {waterStep,velocity,disturb} from './flow21.js';
 import * as THREE from 'three';
 import { ITEMS } from './data.js';
 import { basalt50,digState, DIG, DIGW, HALF_N, N as TN, height, height0, isWater, inIsland, R } from './terrain.js';
@@ -41,17 +42,36 @@ export function createV24(ctx) {
   const H=new Map(),sealed=new Set();
   const W = new Map(), F = new Map(), L = new Map(), wake = new Set(), lavaSrc = new Set();
   const idx = (ix, iz) => (iz + HALF_N) * DIGW + ix + HALF_N, gx = o => o % DIGW - HALF_N, gz = o => Math.floor(o / DIGW) - HALF_N;
-  const ground = o => height0(gx(o), gz(o)) + DIG[o], sea = o => height0(gx(o), gz(o)) < 0.05 && ground(o) < 0.05;
+  // natural height per grid point, remembered: the solver asks for it many times per step
+  let natural=new Map(),rev=earth.revision;
+  const h0=o=>{let v=natural.get(o);if(v===undefined){if(natural.size>60000)natural.clear();natural.set(o,v=height0(gx(o),gz(o)))}return v};
+  const ground = o => h0(o) + DIG[o], sea = o => h0(o) < 0.05 && ground(o) < 0.05;
+  const V=new Map();              // how fast each lava cell moves (for the shader)
+  let calm=0,recheck=0;           // resting water sleeps and is only checked once a second
   const peak=summit(),chamber=chamber193(scene,peak);
   const heated=(x,z)=>earth.origin?hot193(peak,x,z):hotBasin(x,z);
   const NB = [1, -1, DIGW, -DIGW];
   const valid=(o,n)=>validEdge(o,n,DIGW);
   const tide=()=>world()?.floodLevel||0;
   const edits=new Set();
-  function wakeArea(x, z, r) {waterDirty=true; for (let iz = Math.floor(z - r - 2); iz <= Math.ceil(z + r + 2); iz++) for (let ix = Math.floor(x - r - 2); ix <= Math.ceil(x + r + 2); ix++) { const o = idx(ix, iz); if (Math.abs(ix)<=HALF_N&&Math.abs(iz)<=HALF_N){wake.add(o);edits.add(o);dirty=true;} } }
+  function wakeArea(x, z, r) {waterDirty=true;calm=0; for (let iz = Math.floor(z - r - 2); iz <= Math.ceil(z + r + 2); iz++) for (let ix = Math.floor(x - r - 2); ix <= Math.ceil(x + r + 2); ix++) { const o = idx(ix, iz); if (Math.abs(ix)<=HALF_N&&Math.abs(iz)<=HALF_N){wake.add(o);edits.add(o);dirty=true;} } }
   let erosionClock=0;
   let stepT = 0, dirty = true,waterDirty=true;
+  const falls=[];
+  // rain collects in dug hollows near the player, thin puddles soak away again
+  function weather(){
+    const rain=ctx.sky.wx?.snow?0:ctx.sky.rain||0;
+    if(rain>.25)for(let i=0;i<14;i++){
+      const o=at(player.pos.x+(Math.random()-.5)*50,player.pos.z+(Math.random()-.5)*50);
+      if(o<0||DIG[o]>-.35||DIG[o]<-8||L.has(o)||sea(o)||(W.get(o)||0)>.12||world().at(gx(o),gz(o)))continue;
+      W.set(o,(W.get(o)||0)+.012*rain);edits.add(o);calm=0;
+    }
+    else for(const [o,d] of W)if(d<.05){const v=d-.0012;if(v>.0015)W.set(o,v);else{W.delete(o);F.delete(o)}waterDirty=dirty=true;}
+  }
+  let weatherT=0;
   function step() {
+    if(rev!==earth.revision){rev=earth.revision;natural.clear();calm=0;}
+    if(++weatherT>=6){weatherT=0;weather();}
     // newly dug cells: fill from the sea if lower than sea level and touching it; deep cells start a lava spring
     for (const o of wake) { const g = ground(o), b0 = height0(gx(o), gz(o));
       if (!sea(o) && g < tide() && NB.some(d => valid(o,o+d)&&sea(o+d))) W.set(o, Math.max(W.get(o) || 0, .02));
@@ -59,25 +79,12 @@ export function createV24(ctx) {
       if (b0 - g >= 55&&!sealed.has(o)) { if(!lavaSrc.has(o))H.set(o,1);lavaSrc.add(o); L.set(o, Math.max(L.get(o) || 0, .3)); }
       if (NB.some(d => (L.get(o + d) || 0) > .05)) L.set(o, L.get(o) || 0); }
     wake.clear();
-    // water: virtual-pipe model. Every cell keeps an outflow per side that speeds up with the height difference and keeps its momentum,
-    // so water rushes downhill, sloshes, makes waves and evens out like a real lake. Sea cells hold level 0 with endless volume.
-    const DT = .08, G = 9.81, DAMP = .91, cells = new Set();
-    for (const o of W.keys()) { cells.add(o); for (const k of NB) { const n = o + k; if (valid(o,n) && !sea(n)) cells.add(n); } }
-    const surf = o => sea(o) ? Math.max(tide(), ground(o)) : ground(o) + (W.get(o) || 0);
-    for (const o of cells) { if (sea(o)) continue; const d = W.get(o) || 0, h = ground(o) + d; let f = F.get(o), tot = 0;
-      for (let i = 0; i < 4; i++) { const n = o + NB[i]; if (!valid(o,n)) { if (f) f[i] = 0; continue; } const dh = h - surf(n);
-        if (dh <= 0 && !f) continue; f ||= new Float32Array(4); f[i] = Math.max(0, f[i] * DAMP + DT * G * dh * .25); tot += f[i]; }
-      if (!f) continue; if (tot * DT > d) { const kk = d / (tot * DT + 1e-9); for (let i = 0; i < 4; i++) f[i] *= kk; if (d <= 0) f.fill(0); }
-      if (tot === 0 && f.every(v => v === 0)) F.delete(o); else F.set(o, f); }
-    const nd = new Map();
-    for (const o of cells) { if (sea(o)) continue; let v = W.get(o) || 0,inlets=0; const f = F.get(o);
-      if (f) for (let i = 0; i < 4; i++) v -= f[i] * DT;
-      for (let i = 0; i < 4; i++) { const n = o + NB[i]; if (!valid(o,n)) continue;
-        if (sea(n)) { inlets++; continue; } // the sea pushes in
-        const fn = F.get(n); if (fn) v += fn[i ^ 1] * DT; }
-      nd.set(o, Math.max(0,v)+seaInflow(ground(o)+v,tide(),inlets)); }
-    for (const [o, v] of nd) { const old = W.get(o) || 0; if (v > .004) W.set(o, v); else { W.delete(o); F.delete(o); } if (Math.abs(v - old) > .001) dirty = true; }
-    for (const o of F.keys()) if (!W.has(o) && !nd.has(o)) F.delete(o);
+    if(W.size&&(calm<30||++recheck>=12)){
+      recheck=0;falls.length=0;
+      // lava is part of the bed for water: water runs over it and meets it at its surface
+      const change=waterStep({W,F,bed:o=>ground(o)+(L.get(o)||0),sea,tide:tide(),width:DIGW,falls});
+      if(change>.0004){calm=0;waterDirty=dirty=true;}else calm++;
+    }
     // Move a small amount of sediment from a fast stream to the next bed cell.
     if(++erosionClock>=32&&S.journey?.world50?.six?.hazards&&!ctx.coop.isGuest){
       erosionClock=0;
@@ -114,16 +121,59 @@ export function createV24(ctx) {
         }
         digState.on=true;S.digDirty=true;DIG[o]+=depth;edits.add(o);
         x0=Math.min(x,x0);x1=Math.max(x,x1);z0=Math.min(z,z0);z1=Math.max(z,z1);
-        if(wet&&Math.hypot(x-player.pos.x,z-player.pos.z)<25&&steam++<3){
-          particles.smoke?.(x,ground(o)+.2,z,.7);
+        if(wet)calm=0;
+        if(wet&&Math.hypot(x-player.pos.x,z-player.pos.z)<45&&steam++<4){
+          hiss(x,ground(o)+.2,z,1);
+          // a lot of water on thick lava: steam blast throws glowing chunks
+          if(depth>.35){particles.chips?.(x,ground(o)+.4,z,'#5a3a30',10);particles.sparks?.(x,ground(o)+.5,z,12);}
           if(!ctx.coop.isGuest&&depth>=.15&&Math.hypot(x-player.pos.x,z-player.pos.z)<10){
             give('obsidian',1);toast('Wasser kühlt Lava ab · Obsidian +1');
           }
         }
-      },o=>heated(gx(o),gz(o))&&!sealed.has(o));
+      },o=>heated(gx(o),gz(o))&&!sealed.has(o),V);
       dirty=true;
+      // hot rock beside water: it chills from the side and the water boils off as steam
+      if(W.size)for(const [o,d] of L){
+        const hot=H.get(o)??.86;if(hot<.25)continue;
+        const top=ground(o)+d;
+        for(const k of NB){
+          const n=o+k,w=W.get(n)||0;
+          if(!valid(o,n)||w<.02||L.has(n)||ground(n)+w<ground(o)||ground(n)>top)continue;
+          H.set(o,Math.max(.19,(H.get(o)??.86)-.012/(.2+d)));
+          if(w>.0055)W.set(n,w-.004*hot);else W.delete(n);
+          calm=0;waterDirty=true;
+          if(steam<4&&Math.random()<.12&&Math.hypot(gx(n)-player.pos.x,gz(n)-player.pos.z)<45){steam++;hiss(gx(n),ground(n)+w,gz(n),hot);}
+        }
+      }
       if(Number.isFinite(x0)){waterDirty=true;ctx.refreshMesh(x0-1,z0-1,x1+1,z1+1);ctx.markDirty();}
     }
+  }
+  let hissT=0;
+  function hiss(x,y,z,k){
+    particles.emit?.('soft',4,{},()=>({x:x+Math.random()*.8-.4,y:y+.1,z:z+Math.random()*.8-.4,vx:.2+Math.random()*.3,vy:1.3+Math.random()*1.4*k,vz:Math.random()*.4-.2,life:2+Math.random()*2.5,size:.35,grow:.9,drag:.45,r:.93,gg:.95,b:.97,a:.5}));
+    const now=performance.now();if(now-hissT>260){hissT=now;sound.at?.(x,y,z,.5+.5*k,30,(g,p)=>sound.burst({dur:.7,gain:g*.28,pan:p,filt:'highpass',freq:2600,f1:1200,q:.4}));}
+  }
+  // spray and roar where water drops over an edge, waves around the swimmer
+  let sprayT=0,wetWas=false,wakeT=0;
+  function lively(dt){
+    sprayT-=dt;
+    if(sprayT<=0&&falls.length&&calm<30){
+      sprayT=.12;let n=0,near=99,best=null;
+      for(let k=0;k<12;k++){
+        const i=Math.floor(Math.random()*falls.length/3)*3,o=falls[i],x=gx(o),z=gz(o),d=Math.hypot(x-player.pos.x,z-player.pos.z);
+        if(d>40)continue;if(d<near){near=d;best=[x,z,falls[i+1],falls[i+2]];}
+        if(n++<4)particles.emit?.('soft',2,{},()=>({x:x+Math.random()-.5,y:ground(o)+(W.get(o)||0)+.05,z:z+Math.random()-.5,vx:Math.random()*1.6-.8,vy:.8+Math.random()*Math.min(2.6,falls[i+1]*.7),vz:Math.random()*1.6-.8,g:6,life:.6,size:.2,r:.9,gg:.96,b:1}));
+      }
+      if(best&&Math.random()<.35)sound.splash?.(best[0],player.pos.y,best[1],Math.min(1,.15+best[3]*.25));
+    }
+    const o=at(player.pos.x,player.pos.z),d=o<0||sea(o)?0:W.get(o)||0,wet=d>.12&&player.pos.y<ground(o)+d+.1&&!player.vehicle;
+    if(wet&&!wetWas){
+      const hit=Math.min(1.6,Math.abs(Math.min(0,player.vy||0))*.14+.12);
+      if(disturb(o,W,F,sea,DIGW,hit*d))calm=0;
+      if(hit>.4){{const y=ground(o)+d;particles.emit?.('soft',Math.round(10+hit*16),{},()=>{const a=Math.random()*6.28,q=Math.random()*1.6*hit;return {x:player.pos.x,y,z:player.pos.z,vx:Math.cos(a)*q,vy:(1.6+Math.random()*2.4)*hit,vz:Math.sin(a)*q,life:.9,size:.09,g:9.8,drag:.3,r:.85,gg:.95,b:1,a:.8}})}sound.splash?.(player.pos.x,player.pos.y,player.pos.z,hit);}
+    }
+    wetWas=wet;wakeT-=dt;
+    if(wet&&wakeT<=0&&player.speed>.5){wakeT=.16;const v=Math.min(6,player.speed)*.05*Math.min(1,d);if(disturb(o,W,F,sea,DIGW,v*.4,Math.cos(player.face)*v,-Math.sin(player.face)*v))calm=0;}
   }
   // rendering: one smooth surface. Corner heights are averaged from the wet cells around them, the colour shows depth (shallow = light, deep = dark)
   // and white foam appears where water flows fast. Small waves run over it in the shader.
@@ -177,14 +227,14 @@ export function createV24(ctx) {
       const x=k%width,z=Math.floor(k/width),o=z*DIGW+x;
       const nodes=[o,o+1,o+DIGW,o+DIGW+1];
       const patch=nodes.some(n=>value(n)!=null)&&surfacePatch(nodes,n=>value(n)??edge(n),
-         ground,n=>Math.min(1,(F.get(n)?.reduce((a,b)=>a+b,0)||0)*.75));
+         ground,n=>velocity(n,W,F,DIGW));
       if(patch&&count>=MAXI){if(mask.image.data[k]){mask.image.data[k]=0;changed=true;}continue;}
       if(!mask.image.data[k]){mask.image.data[k]=255;changed=true;}
       patches.set(k,patch||null);
       if(!patch)continue;
       for(let j=0;j<4;j++){
         const [y,d,speed]=patch[j],i=count*4+j;
-        P.setXYZ(i,x-HALF_N+j%2,y,z-HALF_N+(j>>1));C.setXYZ(i,d,speed,speed);
+        P.setXYZ(i,x-HALF_N+j%2,y,z-HALF_N+(j>>1));C.setXYZ(i,d,speed[0],speed[1]);
       }
       count++;
     }
@@ -200,7 +250,7 @@ export function createV24(ctx) {
   }
   // Reuse terrain vertices. Dry neighbours meet the bed below its surface.
   function draw(t) {
-    if(W.size||patches.size||waterDirty)rebuild();waterDirty=false;
+    if(waterDirty)rebuild();waterDirty=false;
     nearPool=null;let radius=9;
     const squares=new Set(),g=lMesh.geometry,P=g.attributes.position,C=g.attributes.color;
     for(const [o,d] of L){
@@ -224,15 +274,15 @@ export function createV24(ctx) {
           y=Math.min(y,low);
         }
         P.setXYZ(i,gx(n),y,gz(n));
-        C.setXYZ(i++,H.get(n)??.12,Math.min(1,d),0);
+        C.setXYZ(i++,H.get(n)??.12,Math.min(1,d),V.get(n)||0);
       }
     }
     g.setDrawRange(0,i*1.5);
     for(const a of [P,C]){a.clearUpdateRanges();if(i){a.addUpdateRange(0,i*3);a.needsUpdate=true;}}
     dirty=false;
   }
-  // current: flowing water pushes the player along
-  function current(x, z) { const f = F.get(at(x, z)); return f ? { x: (f[0] - f[1]) * .9, z: (f[2] - f[3]) * .9 } : null; }
+  // current: flowing water carries you along, the deeper you stand in it the stronger
+  function current(x, z) { const o=at(x,z);if(o<0||sea(o))return null;const v=velocity(o,W,F,DIGW),k=Math.min(1,(W.get(o)||0)/.9);return { x: v[0] * k, z: v[1] * k }; }
   const at=(x,z)=>Math.max(Math.abs(x),Math.abs(z))>HALF_N?-1:idx(Math.round(x),Math.round(z));
 
   let safe = null, burnT = 0;
@@ -260,7 +310,7 @@ export function createV24(ctx) {
       const x=[...basalt50].map(gx),z=[...basalt50].map(gz);
       ctx.refreshMesh(Math.min(...x),Math.min(...z),Math.max(...x),Math.max(...z));
     }
-    H.clear();sealed.clear();safe=null;for(const o of f?.sealed||[])sealed.add(o);W.clear(); F.clear(); L.clear(); lavaSrc.clear();wake.clear();edits.clear();dirty=waterDirty=true;
+    H.clear();sealed.clear();safe=null;for(const o of f?.sealed||[])sealed.add(o);W.clear(); F.clear(); L.clear();V.clear();natural.clear();calm=0; lavaSrc.clear();wake.clear();edits.clear();dirty=waterDirty=true;
     for(let i=0;i<DIG.length;i++)if(DIG[i]){edits.add(i);wake.add(i);}
     if(!earth.origin&&!f?.basin)seedBasin(L,H,idx,basalt50);
     if(peak&&!f?.caldera193)feed193(peak,L,H,idx,ground,basalt50);
@@ -363,16 +413,16 @@ export function createV24(ctx) {
     lMat.uniforms.clock.value=t;
     if(peak)chamber(w&&!ctx.places?.kind?player.pos:null,t,L.has(idx(peak.x,peak.z)));
     if (!w || ctx.places?.kind) {volcano(null); hint.classList.add('hidden'); return; }
-    if(Math.abs(tide()-lastFlood)>.015){lastFlood=tide();dirty=waterDirty=true;for(const o of edits)wake.add(o);}
-    stepT=Math.min(.24,stepT+dt);while(stepT>=.08){stepT-=.08;if(W.size||L.size||wake.size)step();}
+    if(Math.abs(tide()-lastFlood)>.015){lastFlood=tide();dirty=waterDirty=true;calm=0;for(const o of edits)wake.add(o);}
+    stepT=Math.min(.24,stepT+dt);while(stepT>=.08){stepT-=.08;if(W.size||L.size||wake.size||(ctx.sky.rain||0)>.25)step();}
     drawT -= dt; if (drawT <= 0 && (dirty || L.size)) { drawT = .075; draw(t); }
-    { const c = W.size ? current(player.pos.x, player.pos.z) : null; if (c && player.pos.y < ground(at(player.pos.x, player.pos.z)) + (W.get(at(player.pos.x, player.pos.z)) || 0) + .2) { const x=player.pos.x+Math.max(-2,Math.min(2,c.x))*dt,z=player.pos.z+Math.max(-2,Math.min(2,c.z))*dt;
+    { const c = W.size ? current(player.pos.x, player.pos.z) : null; if (c && player.pos.y < ground(at(player.pos.x, player.pos.z)) + (W.get(at(player.pos.x, player.pos.z)) || 0) + .2) { const x=player.pos.x+Math.max(-4,Math.min(4,c.x))*dt,z=player.pos.z+Math.max(-4,Math.min(4,c.z))*dt;
       if(!player.vehicle&&!world().deckAt(x,z)&&!ctx.blocked(x,z)){player.pos.x=x;player.pos.z=z;} } }
-    lavaCheck(dt,t); updateFireworks(dt); newYear(dt); quakes(dt);
+    lively(dt);lavaCheck(dt,t); updateFireworks(dt); newYear(dt); quakes(dt);
     machT -= dt; if (machT <= 0) { machT = 1;
       for (const b of w.buildings) {
         if (b.type === 'tiefbohrer') { if (b.broken || !w.hasElec(b)) continue; b.dt = (b.dt || 0) + 1; if (b.dt >= 7) { b.dt = 0; const k = drillPick(); if (!w.push(b, k)) { b.buf ||= []; if (b.buf.length < 20) b.buf.push(k); } } }
-        if (b.type === 'wasserpumpe' && !b.broken) { if (b.wet === undefined || Math.random() < .05) b.wet = pumpWet(b); if (b.wet) { const [ox, oz] = w.outTile(b), o = idx(ox, oz); if (ground(o) < height0(ox, oz) - .3 || ground(o) < height(b.x + .5, b.z + .5) - .5) { W.set(o, (W.get(o) || 0) + .35); dirty = true; } } }
+        if (b.type === 'wasserpumpe' && !b.broken) { if (b.wet === undefined || Math.random() < .05) b.wet = pumpWet(b); if (b.wet) { const [ox, oz] = w.outTile(b), o = idx(ox, oz); if (ground(o) < height0(ox, oz) - .3 || ground(o) < height(b.x + .5, b.z + .5) - .5) { W.set(o, (W.get(o) || 0) + .35); dirty = true; calm = 0; } } }
         if (b.type === 'geothermie') { const spring=spring194();let hot = !!spring&&Math.hypot(spring.x-b.x,spring.z-b.z)<5; for (let x = -4; x <= 5 && !hot; x++) for (let z = -4; z <= 5 && !hot; z++) if ((L.get(idx(b.x + x, b.z + z)) || 0) > .05) hot = true; if (hot !== !!b.hot) { b.hot = hot; if (hot) toast('🌋 Das Erdwärme-Kraftwerk liefert Strom!'); } }
       } }
     for (const b of w.buildings) if (b.type === 'tiefbohrer' && w.hasElec(b)) { const d = b.obj.getObjectByName('drill'); if (d) d.rotation.y += dt * 6; }
@@ -404,9 +454,23 @@ export function createV24(ctx) {
     const o=at(x,z);
     if(fluid==='lava'){L.set(o,Math.min(3,(L.get(o)||0)+1.5));H.set(o,1);}
     else W.set(o,Math.min(4,(W.get(o)||0)+2));
-    edits.add(o);waterDirty=dirty=true;
+    edits.add(o);waterDirty=dirty=true;calm=0;
   }
-  return {tick,key,afterLoad,surface,saveFluids,pour,remotePour,
+  // which level should be mirrored: a pool close to the player, else the sea, else nothing (saves a whole render pass inland)
+  let mirrorT=0,mirrorY=null;
+  function mirror(seaY){
+    const now=performance.now();
+    if(now>mirrorT){
+      mirrorT=now+400;mirrorY=null;let best=18;
+      for(let r=0;r<=16&&mirrorY===null;r+=r<4?2:4)for(let i=0;i<(r?10:1);i++){
+        const a=i*.628+r,x=player.pos.x+Math.cos(a)*r,z=player.pos.z+Math.sin(a)*r,y=W.size?surface(x,z):undefined;
+        if(y!=null&&Math.abs(y-player.pos.y)<best&&y-height(x,z)>.15){mirrorY=y;break}
+      }
+      if(mirrorY===null&&player.pos.y<90)mirrorY=NaN;
+    }
+    return Number.isNaN(mirrorY)?seaY:mirrorY;
+  }
+  return {pool:wMesh,mirror,tick,key,afterLoad,surface,saveFluids,pour,remotePour,
     mapLava(plot){for(const [o,d] of L)if(d>.025)plot(gx(o),gz(o),H.get(o)??.86)},
     heatAt(x,z,y){const o=at(x,z);return (L.get(o)||0)>.008&&(y==null||y<ground(o)+L.get(o)+.35)?(H.get(o)||0):0;},
     erupt(force=1){
@@ -447,10 +511,10 @@ export function createV24(ctx) {
     draw(x,z,n){
       const o=at(x,z);if(o<0||n<=0)return 0;
       if(sea(o)&&ground(o)<tide())return n;
-      const a=W.get(o)||0,b=Math.min(n,a);if(b){W.set(o,a-b);dirty=true;}return b;
+      const a=W.get(o)||0,b=Math.min(n,a);if(b){W.set(o,a-b);waterDirty=dirty=true;calm=0;}return b;
     },
     release(x,z,n){
       const o=at(x,z);if(o<0||!(n>0))return false;
-      if(!sea(o)){W.set(o,(W.get(o)||0)+n);edits.add(o);dirty=true;}return true;
+      if(!sea(o)){W.set(o,(W.get(o)||0)+n);edits.add(o);waterDirty=dirty=true;calm=0;}return true;
     }};
 }

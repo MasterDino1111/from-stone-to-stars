@@ -8,7 +8,7 @@ import {spots} from './spots20.js';
 import {vectors,buildMap} from './map14.js';
 const root=document.createElement('div');
 root.id='atlas13';document.body.append(root);
-root.innerHTML=`<section><div class="atlasMap"><header>VOM STEIN ZU DEN STERNEN　 /　 20.0</header>
+root.innerHTML=`<section><div class="atlasMap"><header>VOM STEIN ZU DEN STERNEN　 /　 20.1</header>
 <canvas width="900" height="450" aria-label="Weltkarte, Startpunkt antippen"></canvas>
 <div class="tools"><button id="out13" aria-label="Verkleinern">−</button><button id="all13">Welt</button><button id="in13" aria-label="Vergrössern">+</button><label><input type="checkbox" id="borders15" checked> Ländergrenzen</label><span></span></div>
 <div class="legend151"><b>Wüste</b><b>Savanne</b><b>Regenwald</b><b>Steppe</b><b>Eis</b></div><small>Karte antippen · Ziehen zum Verschieben · Rad zum Zoomen</small></div>

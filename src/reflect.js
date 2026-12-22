@@ -9,7 +9,7 @@ export function createReflection(renderer, scene, camera, waterU, hide) {
   waterU.uRefl.value = rt.texture;
   let frame = 0;
   function render(level, waterY) {
-    waterU.uReflOn.value = 0; if (!level) return;
+    waterU.uReflOn.value = 0; if (!level || waterY == null) return; waterU.uReflY.value = waterY;
     if (camera.position.y < waterY + .05) return; // under water: nothing to mirror
     renderer.getDrawingBufferSize(size); const k = level >= 2 ? .75 : .5, w = Math.max(64, Math.floor(size.x * k)), h = Math.max(64, Math.floor(size.y * k));
     if (rt.width !== w || rt.height !== h) rt.setSize(w, h);
