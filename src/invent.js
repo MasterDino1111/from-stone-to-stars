@@ -14,6 +14,9 @@ export function part(kind='block',parent=-1,x=0,y=0,z=0){
  return {bore:0,outline:kind==="profil"?Array(12).fill(85):undefined,kind,parent,x,y,z,w:160,h:160,d:100,angle:0,mat:'aluminium',axis:2,join:'fest',teeth:16};
 }
 export const examples={
+ 'Türsensor':[part('chip'),part('sensor',0,0,180,0),part('motor',0,170,0,0)],
+ 'Funkkamera':[part('chip'),part('linse',0,0,0,140),part('kabel',0,0,170,0)],
+ 'Funkmonitor':[part('chip'),{...part('display',0,0,240,0),w:460,h:280,d:54},part('kabel',0,170,0,0)],
  'Frachtarm':[
  {...part('block'),w:520,h:100,d:340},
  part('motor',0,0,150,0),{...part('rad',1,0,0,130),teeth:12},
@@ -50,7 +53,7 @@ for(const [name,base] of [['Mobilkran','Frachtarm'],['Hubwagen','Druckgreifer'],
  examples[name]=plan;
 }
 export function draft(name='Frachtarm'){
- return {name,parts:structuredClone(examples[name]),cargo:'holz',channel:0,code:name==='Temperaturregler'?'IN A TEMP\nGT B A 25\nOUT B':name==='Schreitroboter'?'SET A 1\nOUT A':name==='Wachkamera'?'IN A BEWEGUNG\nSEND A\nOUT A':name==='Bordrechner'?'LOAD A 0\nADD A A 1\nSTORE 0 A\nMOD B A 8\nCLR\nPIX B 4 1':name==='Roboterzelle'?'IN A DEPOT\nGT B A 0\nSKIP B\nBRING 1\nNOT C B\nSKIP C\nHOLE 1':'IN A HINTEN\nGT B A 0\nOUT B\nSET C 1\nMOD D T 8\nCLR\nPIX D C B'};
+ return {name,parts:structuredClone(examples[name]),cargo:'holz',channel:0,code:name==='Türsensor'?'IN A BEWEGUNG\nOUT A':name==='Funkkamera'||name==='Funkmonitor'?'SET A 1\nOUT A':name==='Temperaturregler'?'IN A TEMP\nGT B A 25\nOUT B':name==='Schreitroboter'?'SET A 1\nOUT A':name==='Wachkamera'?'IN A BEWEGUNG\nSEND A\nOUT A':name==='Bordrechner'?'LOAD A 0\nADD A A 1\nSTORE 0 A\nMOD B A 8\nCLR\nPIX B 4 1':name==='Roboterzelle'?'IN A DEPOT\nGT B A 0\nSKIP B\nBRING 1\nNOT C B\nSKIP C\nHOLE 1':'IN A HINTEN\nGT B A 0\nOUT B\nSET C 1\nMOD D T 8\nCLR\nPIX D C B'};
 }
 // Small, bounded instruction set. No JS, network or host access.
 const ops={LOAD:2,STORE:2,HOLE:1,BRING:1,SET:2,IN:2,ADD:3,SUB:3,MUL:3,MOD:3,AND:3,OR:3,XOR:3,NOT:2,GT:3,EQ:3,OUT:1,SEND:1,PIX:3,CLR:0,SKIP:1};

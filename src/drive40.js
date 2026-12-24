@@ -2,7 +2,7 @@ import * as T from 'three';
 import {city} from './town40.js';
 
 const rear=new T.PerspectiveCamera(43,3,.18,80),mirror=new T.Vector2();
-let carLight,noise,volume,unit,ui;
+let carLight,noise,volume,unit,ui,gauge;
 function control(){
  ui=document.createElement('div');ui.id='cab40';ui.hidden=true;
  ui.innerHTML=['◀','Licht','Rückblick','▶','Bremse','Automatik','−','+'].map((n,i)=>'<button data-i="'+i+'">'+n+'</button>').join('');
@@ -26,17 +26,26 @@ function control(){
    if(i===2)unit.rear=!unit.rear;
    for(const [k,b] of [...ui.children].entries())b.classList.toggle('on',k===unit.signal||k===1&&unit.light||k===2&&unit.rear);
  };
- document.body.appendChild(ui);
+ gauge=document.createElement('output');gauge.id='gauge202';gauge.hidden=true;
+ document.body.append(ui,gauge);
 }
 export function drive40(scene,s,p,dt,t,sound,guest,hidden){
  const rover=p?.vehicle==='rover'&&!hidden;
  if(!rover){
    if(ui&&!ui.hidden){ui.hidden=true;unit.brake=false;}
+   if(gauge)gauge.hidden=true;
    if(carLight)carLight.visible=false;
    if(volume)volume.gain.setTargetAtTime(0,sound.ctx.currentTime,.12);
    return 1;
  }
  if(!ui)control();ui.hidden=false;
+ const prev=p.lastSpeed202;
+ p.lastSpeed202={x:p.pos.x,z:p.pos.z,t};
+ if(!prev||t-prev.t>.4)p.speed202=0;
+ else if(t>prev.t)p.speed202=T.MathUtils.damp(p.speed202||0,Math.hypot(p.pos.x-prev.x,p.pos.z-prev.z)*3.6/(t-prev.t),9,dt);
+ gauge.hidden=false;
+ const text=Math.round(p.speed202||0)+' km/h'+(p.dash50||'');
+ if(gauge.textContent!==text)gauge.textContent=text;
  if(!carLight){
    carLight=new T.Group();scene.add(carLight);
    const light=new T.SpotLight(0xffefcc,55,18,.55,.36,1.25);

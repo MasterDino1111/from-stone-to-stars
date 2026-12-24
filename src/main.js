@@ -1,3 +1,5 @@
+import {overview202} from './earth202.js';
+import {carry202,newSeat} from './living202.js';
 import {fieldPanel194,pinAction,tide194,journal194,near194,strength194} from './expedition194.js';
 import {fieldEffects,riverBank} from './field194.js';
 import {summit,roof193,barren193} from './caldera193.js';
@@ -284,8 +286,7 @@ function treeFall(n, axis) {
       particles.dust(tip.x, gy, tip.z, 30, '#9c8a6a'); particles.leaves(tip.x, gy + 0.5, tip.z, 20); }
     else { ang = Math.min(1.5, ang + vel * dt); vel += 3 * dt; }
     obj.quaternion.copy(new THREE.Quaternion().setFromAxisAngle(axis, ang)).multiply(q0);
-    if (t > 2.2) { obj.scale.multiplyScalar(Math.pow(0.02, dt)); obj.position.y -= dt * 0.6; }
-    if (t > 3.6) { obj.visible = false; return false; }
+    if(t>2.35){obj.visible=false;return false;}
     return true;
   };
 }
@@ -445,6 +446,11 @@ function genWorld() {
         if(hit&&!hit.def.walk){hit.broken=true;hostEv({a:'broken',id:hit.id});break;}
       }
       const axis = new THREE.Vector3(away.z, 0, -away.x);  // fall away from the player
+      if(!coop.isGuest){
+        const logs=state.journey.logs202??=[];
+        logs.push({x:cx,z:cz,dx:away.x,dz:away.z,t:sky.time,length:Math.min(3.6,Math.max(1.45,n.baseScale*3.6))});
+        if(logs.length>32)logs.shift();
+      }
       anims.push(treeFall(n, axis)); setTimeout(() => sound.treefall(cx, cy, cz), 0);
       particles.leaves(cx, cy + 2.5, cz, 18, n.model === 'kiefer' ? '#4F8F55' : '#86B957');
     } else {
@@ -550,7 +556,9 @@ function updatePlayer(dt) {
   }
   if(player.passenger){
     const q=coop.peers.get(player.passenger)?.pos;
-    if(q?.vehicle&&![q.x,q.y,q.z,q.face].some(v=>!Number.isFinite(v))){
+    if(q?.vehicle&&!q.env&&![q.x,q.y,q.z,q.face].some(v=>!Number.isFinite(v))){
+      player.seat202=seat202(player.passenger,q.vehicle);
+      if(player.seat202<0){player.passenger=null;toast('Fahrzeug voll');return}
       cabin(player,q,keys,dt);
       player.visY=player.pos.y;player.vy=0;player.face=q.face;player.obj.position.copy(player.pos);player.obj.rotation.y=q.face;
       return;
@@ -622,6 +630,7 @@ function updatePlayer(dt) {
   stamina = Math.max(0, Math.min(1, stamina + dt * (player.sprint && moving ? -0.12 : 0.18)));
   $('stamina').style.width = (stamina * 100) + '%'; $('staminaBox').classList.toggle('hidden', stamina > 0.99);
   if(player.vehicle==='bootshaus'&&surface42(player.pos.x,player.pos.z)<=height(player.pos.x,player.pos.z))journey.ride(player);
+  if(!places?.kind&&!player.vehicle&&player.onGround)carry202(state.journey.world50?.items,player.pos,dt,(x,z)=>!blocked(x,z));
   const trampoline = !places?.kind && world.at(Math.floor(player.pos.x), Math.floor(player.pos.z))?.type === 'trampolin';
   let ground = fly(player.vehicle)?Math.max(0,world.ground(player.pos.x,player.pos.z))+player.alt:player.vehicle==='taucherboot'?Math.max(world.ground(player.pos.x,player.pos.z),surface42(player.pos.x,player.pos.z)+player.alt-.22):ships.includes(player.vehicle)?Math.max(height(player.pos.x,player.pos.z),surface42(player.pos.x,player.pos.z))+.06:player.vehicle==='bootshaus'?Math.max(world.ground(player.pos.x,player.pos.z),surface42(player.pos.x,player.pos.z))+.18:player.vehicle==='schiene'?world.ground(player.pos.x,player.pos.z)+.38:places?.kind ? Math.max(-.2,places.ground(player.pos.x, player.pos.z)) : Math.max(floor50(state.journey.world50,player.pos.x,player.pos.z,player.pos.y),houseAt() ? houseGround(houseAt(), player.pos.x, player.pos.z, player.pos.y) : world.surface(player.pos.x,player.pos.z,player.pos.y), trampoline ? world.at(Math.floor(player.pos.x), Math.floor(player.pos.z)).y + .4 : kit13?.float ? Math.max(surface42(player.pos.x,player.pos.z),height(player.pos.x,player.pos.z))+.13 : waterFloor(player.pos.x, player.pos.z));
   const cap=!places?.kind?roof193(player.pos.x,player.pos.z):undefined;
@@ -808,6 +817,18 @@ const radius194=Number(localStorage.getItem('vszs-radius194'));
 const tools194={radius:[40,75,112].includes(radius194)?radius194:112,mode:''};
 const fx194=fieldEffects(scene,tools194);
 const field194={journey:()=>state.journey,sky,pin:a=>act({...a,a:'pin194'}),open:openField194};
+function openEarth202(){
+ if(!running||places.kind)return toast('Auf der Erdoberfläche öffnen.');
+ for(const k in keys)keys[k]=false;
+ overview202({s:state,coop,act,bag:coop.isGuest?guestBag:bags.get(coop.id),
+  open:k=>$(k).click(),lab:open50,photo:()=>{fx194.view('');setPhoto(true)},
+  adaptive:{active:settings.adaptive,toggle:()=>{settings.adaptive=!settings.adaptive;applySettings();toast('Grafikautomatik '+(settings.adaptive?'an':'aus'))}}});
+}
+function seat202(driver,type){
+ const ids=[];
+ for(const [id,peer] of coop.peers)if(peer.pos?.driver202===driver)ids.push(id);
+ return newSeat(type,ids,coop.id);
+}
 function openField194(){
  if(!running||places?.kind)return;
  fieldPanel194({...field194,s:state,p:player.pos,tools:tools194,nav:navigator35,host:!coop.isGuest,atlas:openAtlas100,build:()=>$('alpine15').click(),view:fx194.view,toast});
@@ -1502,13 +1523,19 @@ function interact(t = target) {
       if(o.shape===9){player.ladder50=o;return;}
       if(o.shape===8||o.shape===10){player.rest50=o;player.pos.set(o.x,o.y,o.z);player.face=o.a; if(o.shape===8)doEmote('sit');return;}
       if(coop.isGuest)return toast('Die Spielleitung bedient dieses Bauteil.');
+      if(o.auto202)return toast('Automatik aktiv · Türsensor steuert den Eingang.');
       player.handBuild=.34;o.open=!o.open;dirty=true;queueSave();return;
     }
   }
   if(player.loan70){journey.ride(player);toast('Probefahrt beendet · Fahrzeug zurück am Standplatz');return;}
   if (!t || performance.now() < player.coolUntil) return;
   if(player.passenger){if(coop.peers.get(player.passenger)?.pos?.alt>1)return toast('Erst nach der Landung aussteigen.');player.passenger=null;return;}
-  if(t.rideWith){player.aisle170=0;player.seated170=true;player.passenger=t.rideWith;return;}
+  if(t.rideWith){
+    const type=coop.peers.get(t.rideWith)?.pos?.vehicle;
+    if(!type)return;
+    const passengers=[...coop.peers.values()].filter(o=>o.pos?.driver202===t.rideWith);
+    if(newSeat(type,passengers.map((_,i)=>String(i)),'~')<0)return toast('Fahrzeug voll.');
+    player.aisle170=0;player.seated170=true;player.passenger=t.rideWith;return;}
   if(player.vehicle){if(fixed(player.vehicle)&&player.alt>1)return toast('Zuerst mit Q landen.');journey.ride(player);return;}
   if(t.site){act({a:'frontier',site:t.site.id,supply:!!(keys.ShiftLeft||keys.ShiftRight)});return;}
   if(t.event){player.coolUntil=performance.now()+500;act({a:'journey',key:t.event.key});return;}
@@ -2308,6 +2335,23 @@ function burnOut(i, remote = false) {
   world.depleted.add(n);world.resourceVersion++;n.amount = 0; n.regrow = 90; world.onDeplete(n, false); if (!remote) hostEv({ a: 'burnout', i });
 }
 function updateFires(dt) {
+  const district=state.journey.district;
+  if(!coop.isGuest&&district?.sites?.length){
+    const station=(kind,x,z)=>district.sites.find(b=>b.kind===kind&&Math.hypot(b.x-x,b.z-z)<110&&district.staff.some(t=>t.active&&t.id===b.id));
+    if(state.hp<.55&&state.hp>0&&!places.kind&&station(2,player.pos.x,player.pos.z)){
+      player.rescue202=(player.rescue202||0)+dt;
+      if(player.rescue202>8){state.hp=.8;toast('Rettungsdienst · versorgt');player.rescue202=0;dirty=true}
+    }else player.rescue202=0;
+    if(burning.size){
+      const [i,f]=burning.entries().next().value,n=world.nodes[i],b=station(11,n.x,n.z);
+      if(b){
+        f.response=(f.response||0)+dt;
+        if(f.response>2+Math.hypot(b.x-n.x,b.z-n.z)/10){
+          douse(i);hostEv({a:'douse',i});toast('Feuerwehr · Brand gelöscht');
+        }
+      }
+    }
+  }
   for (const [i, f] of burning) {
     const n = world.nodes[i]; f.fire.update(dt, clock.elapsedTime, camera);
     if (Math.random() < dt * 6) particles.smoke(n.x + .5, height(n.x + .5, n.z + .5) + 2.6, n.z + .5, 0.15);
@@ -2922,7 +2966,7 @@ function netTick(dt) {
   coop.cust = settings.custom?.on ? settings.custom : null;
   posT -= dt; if (!dedicated37&&(posT <= 0||inMotion&&posT>.125)) { posT=inMotion ? .125 : .6; netPos({ name: settings.name, x: +player.pos.x.toFixed(2), y: +player.pos.y.toFixed(2), z: +player.pos.z.toFixed(2),
     down180:!!player.down180,gun153:player.gunIndex153,gear152:kit13?.packet||null,swim:!kit13?.float&&(!!v12?.diving||surface42(player.pos.x,player.pos.z)>player.pos.y-.35),safe:!!kit13?.float||state.creative||['friedlich','aus'].includes(settings.enemies),
-    face: +player.face.toFixed(2), walk: +player.walk.toFixed(2), speed: +player.speed.toFixed(2), swing: +player.swing.toFixed(2), suit: suitHex(), vehicle:player.vehicle||null, garage:player.garage?.id, alt:player.alt||0, env: places?.kind || '' }); }
+    face: +player.face.toFixed(2), walk: +player.walk.toFixed(2), speed: +player.speed.toFixed(2), swing: +player.swing.toFixed(2), suit: suitHex(), vehicle:player.vehicle||null,driver202:player.passenger||null, garage:player.garage?.id, alt:player.alt||0, env: places?.kind || '' }); }
   if(coop.isHost&&coop.peers.size&&(herdNet.delay-=dt)<=0){
     herdNet.delay=.24;hostEv(packLife(animals,wildlife15,mobs,++herdNet.sent));
   }
@@ -3105,7 +3149,7 @@ function initMenus() {
   menu180=hub90(open50,pack100.show,openLaptop100,quick100,{
    state,world:()=>world,pos:()=>player.pos,known:unlocked,price,afford:canAfford,researchCost:c=>costFor(c,'research',jobOf(null)),
    stop:()=>{for(const k in keys)keys[k]=false},
-   actions:{story20:()=>story20?.open(),pass20:()=>pass20?.open(),wear20:()=>clima20?.open(),field194:openField194,garage19:()=>openGarage37(),atlas:openAtlas100,region:openRegion180,discover:()=>open170(),mobile:()=>document.dispatchEvent(new Event('allTouch180'))},
+   actions:{earth202:openEarth202,story20:()=>story20?.open(),pass20:()=>pass20?.open(),wear20:()=>clima20?.open(),field194:openField194,garage19:()=>openGarage37(),atlas:openAtlas100,region:openRegion180,discover:()=>open170(),mobile:()=>document.dispatchEvent(new Event('allTouch180'))},
    go:t=>{navigator35.go(t);makePing(t.x,t.z,t.name,'#7cecd1');toast('Folge dem Pfeil. Am Ziel mit E sammeln.')},
    step:()=>{const at=currentStep(state.goals),i=ORDER[at];return {i,at,n:ORDER.length,s:STEPS[i]}},
    build:id=>{setMode(null);setMode('build',id)},
@@ -3340,6 +3384,7 @@ function frame(dt, time, draw = true) {
          if(pts){terraform(pts,v10,nature);hostEv({a:'land34',pts});dirty=true;state.digDirty=true}
         }
         businessTick(state,world,villagers.list,systemTick);
+        world.visitors202=Array.from(coop.peers.values(),peer=>peer.pos).filter(Boolean);
         step50(state,world,player.pos,systemTick,sky,seasonInfo.winter,v24);
         for(const o of state.journey.world50?.orbit||[])step80(o,systemTick);
         if(!places.kind){
@@ -3489,8 +3534,9 @@ function frame(dt, time, draw = true) {
           }else {lens36.position.set(b.x+.5,b.y+2.5,b.z+.5);lens36.lookAt(b.x+.5+x*6,b.y+.6,b.z+.5+z*6);}
         }
       }
-      if (!watch36 && water.visible && places && !places.kind&&!v12?.diving) safe(() => reflection.render(settings.reflect ?? 1, v24?.mirror(water.position.y + .02) ?? null)); else waterU.uReflOn.value = 0;
-      renderer.render(scene,watch36?lens36:running&&!places.kind?fx194.camera(camera,player.pos,sky.time):camera);if(running&&!watch36)drawRear(renderer,scene,player);
+      const view202=watch36?lens36:running&&!places.kind?fx194.camera(camera,player.pos,sky.time):camera;
+      if (!watch36 && water.visible && places && !places.kind&&!v12?.diving) safe(() => reflection.render(settings.reflect ?? 1, v24?.mirror(water.position.y + .02) ?? null,view202)); else waterU.uReflOn.value = 0;
+      renderer.render(scene,view202);if(running&&!watch36)drawRear(renderer,scene,player);
     }finally{factoryBatches.end();}
   });
 }

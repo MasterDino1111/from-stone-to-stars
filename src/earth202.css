@@ -1,0 +1,15 @@
+#earth202{padding:0;width:min(710px,94vw);max-height:92dvh;border:1px solid #44636a;border-radius:20px;background:#0b2029;color:#effffb;font:15px/1.4 system-ui}
+#earth202[open]{display:grid;grid-template-rows:auto auto minmax(0,1fr)}
+#earth202::backdrop{background:#020c14c9}
+#earth202 header,#earth202 nav{display:flex;justify-content:space-between;align-items:center;padding:16px 18px 0;gap:5px}
+#earth202 h2{margin:0;font-size:26px;letter-spacing:-.8px}
+#earth202 small{font-size:11px;font-weight:750;letter-spacing:2px;color:#91e4c8}
+#earth202 :is(button,article,select,textarea){color:inherit;font:inherit;font-weight:650;background:#142f39;border:1px solid #314f59;border-radius:12px;padding:12px;text-align:left;min-width:0;overflow-wrap:anywhere}
+#earth202 nav button{flex:1;text-align:center;padding:9px 1px;font-size:clamp(12px,3.5vw,15px)}
+#earth202 button:is(:hover,.active){background:#a2f1d4;color:#0e3034}
+#earth202 section{padding:16px 18px 22px;overflow:auto;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(245px,100%),1fr));gap:9px}
+#earth202 h3{grid-column:1/-1;margin:6px 0;font-size:16px}
+#earth202 span{display:block;font-size:13px;font-weight:450;opacity:.84;margin-top:4px}
+@media(max-height:490px){#earth202 header{padding-top:5px}#earth202 small{display:none}#earth202 nav{padding-top:4px}}
+#gauge202{position:fixed;left:50%;top:12%;transform:translateX(-50%);z-index:4;pointer-events:none;white-space:nowrap;color:#d9fff6;background:#061a22d9;border:1px solid #71d7c56b;border-radius:18px;padding:6px 12px;font:650 13px/1.15 system-ui;font-variant-numeric:tabular-nums}
+@media(max-height:500px){#gauge202{left:8px;top:30%;transform:none;font-size:11px;padding:4px 8px}}

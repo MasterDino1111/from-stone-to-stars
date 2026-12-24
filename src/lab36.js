@@ -52,6 +52,7 @@ export function openLab(s,w,p,coop,commit,market,trade){
    if(page===3){
      const rover=closest(w,pos,'rover'),box=j.trailers?.[rover?.id],station=closest(w,pos,'ladebahnhof'),road=closest(w,pos,'strasse');
      panel('Rover · '+(box?.n?box.n+' / 30 '+ITEMS[box.k].name:'Laderaum'),!rover?'Gehe zu einem Rover.':!box?btn('trailer','Anhänger · 2 Stahl + 4 Holz'):sel('Fracht',names(cargo),Math.max(0,cargo.indexOf(box.k)))+btn('load','5 laden')+btn('unload','Alles entladen')+(!box.n?btn('unhook','Zerlegen'):''));
+     if(station)panel('Güterzug · '+(j.trains202?.[station.id]||0)+' / 4 Wagen','<p>Pro Wagen 8 zusätzliche Plätze. Für jeden Wagen ein freies Gleisfeld auf der Strecke einplanen.</p>'+btn('wagon202','Ankuppeln · 3 Stahl, 4 Holz, 2 Achsen'));
      panel('Bahn und Strasse',(station?'<p>Abstand der Abfahrten · '+(j.transit?.[station.id]||'Automatisch')+'</p>'+sel('Takt',['Automatisch','15 s','30 s','60 s'])+btn('interval','Takt setzen'):'<p>Gehe zum Ladebahnhof, um den Takt zu ändern.</p>')+(road?btn('signal',j.transit?.[road.id]?'Ampel entfernen':'Ampel setzen'):'<p>Auf einer Strasse kannst du eine Ampel für Lieferwagen setzen. Grün gibt die Ost-West-Richtung frei, Rot die Nord-Süd-Richtung.</p>'));
    }
    if(page===4){

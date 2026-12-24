@@ -137,6 +137,9 @@ export function createV12(ctx) {
   #starmap{width:100%;border-radius:12px;background:#050818;cursor:crosshair;display:block}`;
   document.head.appendChild(css);
   const el = (id, cls, html = '') => { const d = document.createElement('div'); d.id = id; d.className = cls; d.innerHTML = html; document.body.appendChild(d); return d; };
+  const rays=document.createElement('style');
+  rays.textContent=`#underwater.on:before{content:"";position:absolute;inset:-40%;background:repeating-linear-gradient(112deg,transparent 0 7%,#c6ffff17 10%,transparent 12% 16%,#d0ffff24 17%,transparent 22%);mask-image:linear-gradient(#000,transparent 82%);animation:rays202 11s ease-in-out infinite alternate;opacity:var(--sun202,.5)}@keyframes rays202{to{transform:translateX(9%) skewX(-5deg)}}`;
+  document.head.append(rays);
   const hint = el('v12hint', 'panel hidden'), buffs = el('buffs', ''), under = el('underwater', ''), breath = el('breath', 'panel hidden');
   const modal = (id, html) => { document.querySelectorAll('.v10m').forEach(e => e.remove()); const m = el(id, 'v10m', `<div class="panel"><button class="x">×</button>${html}</div>`); m.querySelector('.x').onclick = () => m.remove(); m.onclick = e => { if (e.target === m) m.remove(); }; return m; };
   const has = need => Object.entries(need).every(([k, n]) => (S.inv[k] || 0) >= n);
@@ -475,7 +478,7 @@ export function createV12(ctx) {
     if (deep && !dive.on && !prompt) hint.innerHTML = '<kbd>Q</kbd> tauchen';
     if (dive.on) { const g = height(P.x, P.z), ty = Math.max(g + .35, ctx.surface42(P.x,P.z)-18); dive.y += (ty - dive.y) * Math.min(1, dt * 2); dive.breath -= dt / 30;
       player.obj.position.y = dive.y; camera.position.y=Math.max(height(camera.position.x,camera.position.z)+.55,Math.min(ctx.surface42(P.x,P.z)-.42,dive.y+1.68)); camera.lookAt(P.x, dive.y + .8, P.z);
-      ctx.scene.fog.color.set('#145a7a'); ctx.scene.fog.near = 1; ctx.scene.fog.far = 22; under.classList.add('on'); breath.classList.remove('hidden'); breath.textContent = `🫧 Luft ${Math.max(0, Math.round(dive.breath * 100))}%`;
+      ctx.scene.fog.color.set('#145a7a'); ctx.scene.fog.near = 1; ctx.scene.fog.far = 22; under.style.setProperty('--sun202',String(Math.max(0,Math.min(1,(ctx.sky?.day??.65)*(1-(ctx.surface42(P.x,P.z)-dive.y)/24)))));under.classList.add('on'); breath.classList.remove('hidden'); breath.textContent = `🫧 Luft ${Math.max(0, Math.round(dive.breath * 100))}%`;
       if (Math.random() < dt * 6) particles.glow.spawn({ x: P.x + (Math.random() - .5) * .3, y: dive.y + 1.4, z: P.z + (Math.random() - .5) * .3, vx: 0, vy: 1.2, vz: 0, life: 1.4, size: .05, g: -.5, r: .8, gg: .95, b: 1, a: .8 });
       if (dive.breath <= 0) { toast('Luft ist alle! Du tauchst auf.', true); stopDive(); }
       const th = nearest(dive.things.filter(o => o.type !== 'coral' && o.g.visible).map(o => ({ ...o, x: o.x, z: o.z })), 1.9);

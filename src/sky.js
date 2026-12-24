@@ -132,8 +132,13 @@ export class Sky {
     this.dome.position.copy(center);
     // lights: sun by day, moon by night
     const lightDir = this.day > 0.05 ? sunDir : moonDir;
-    this.sun.position.copy(center).addScaledVector(lightDir, 40);
-    this.sun.target.position.copy(center);
+    // Snap the moving light to its shadow texels to reduce shimmer.
+    const focus=this.sun.target.position.copy(center),shadow=this.sun.shadow;
+    if(shadow?.mapSize?.x){
+      const step=(shadow.camera.right-shadow.camera.left)/shadow.mapSize.x;
+      focus.multiplyScalar(1/step).round().multiplyScalar(step);
+    }
+    this.sun.position.copy(focus).addScaledVector(lightDir, 40);
     this.sun.color.copy(sunC);
     this.sun.intensity = lerpKey(lightHour, 4) * (1 - this.cloudiness*(.72+.08*Math.sin(U.time.value*.23+center.x*.008+center.z*.013))) + this.flash * 3;
     this.sun.intensity*=(1-.8*U.ash194.value)*(1-.88*U.solar194.value);

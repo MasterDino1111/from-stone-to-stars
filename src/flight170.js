@@ -42,7 +42,9 @@ export function instruments(s,p,dt){
 export function cabin(p,q,k,dt){
  const aisle=['cargo162','bus162','schiene','camper180','liner180'].includes(q.vehicle);
  if(aisle&&!p.seated170)p.aisle170=Math.min(q.vehicle==="liner180"?3:.55,Math.max(q.vehicle==="liner180"?-4.6:-1.75,(p.aisle170||0)+dt*1.7*((k.KeyW?1:0)-(k.KeyS?1:0))));
- const along=aisle?p.aisle170||0:0,side=aisle&&!p.seated170?0:.46;
+ const seat=p.seat202||0;
+ const along=aisle?p.seated170?-(Math.floor(seat/2)*.78):p.aisle170||0:0;
+ const side=aisle&&!p.seated170?0:seat%2?-.46:.46;
  p.pos.set(q.x+side*Math.sin(q.face)+along*Math.cos(q.face),q.y+(q.vehicle==='cargo162'?1.11:q.vehicle==='camper180'?1:q.vehicle==='liner180'?.26:aisle?.49:.14),q.z+side*Math.cos(q.face)-along*Math.sin(q.face));
  p.legL.rotation.z=p.legR.rotation.z=aisle&&!p.seated170?0:1.3;
 }

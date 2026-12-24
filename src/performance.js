@@ -59,7 +59,8 @@ export function bakeStatic(root, skip = []) {
    const merged = mergeGeometries(e.list, false); e.list.forEach(g => g.dispose()); if (!merged) continue;
    for (const o of e.src) o.removeFromParent();
    const mesh = new THREE.Mesh(merged, e.m); mesh.castShadow = e.cast; mesh.receiveShadow = true; mesh.matrixAutoUpdate = false; root.add(mesh); saved += e.src.length - 1; }
- (window.__baked ||= []).push([saved, groups.size]); return saved;
+ if(typeof window!=='undefined')(window.__baked ||= []).push([saved, groups.size]);
+ return saved;
 }
 
 // Nearby models keep individual meshes for chopping, fading and picking.

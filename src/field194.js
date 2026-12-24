@@ -27,7 +27,7 @@ function findFall(p){
 export function fieldEffects(scene,tools){
  const lens=new T.PerspectiveCamera(),panel=document.createElement('div');
  panel.id='lens194';panel.hidden=true;document.body.append(panel);
- const marks=new T.InstancedMesh(new T.IcosahedronGeometry(1,0),new T.MeshStandardMaterial({roughness:1}),280);
+ const marks=new T.InstancedMesh(new T.IcosahedronGeometry(1,0),new T.MeshStandardMaterial({roughness:1}),400);
  marks.count=0;marks.frustumCulled=false;
  const rope=new T.Line(new T.BufferGeometry().setFromPoints([new T.Vector3(),new T.Vector3()]),new T.LineBasicMaterial({color:0xff9c42}));
  rope.frustumCulled=false;rope.visible=false;scene.add(marks,rope);
@@ -55,7 +55,7 @@ export function fieldEffects(scene,tools){
   lens.position.y+=shake*Math.sin(t*34);lens.updateProjectionMatrix();return lens;
  }
  function add(x,y,z,a,b,c,tint,angle=0){
-  if(marks.count>=280)return;
+  if(marks.count>=400)return;
   shape.position.set(x,y,z);shape.scale.set(a,b,c);shape.rotation.y=angle;shape.updateMatrix();
   marks.setColorAt(marks.count,color.set(tint));marks.setMatrixAt(marks.count++,shape.matrix);
  }
@@ -75,12 +75,26 @@ export function fieldEffects(scene,tools){
   if((cool-=dt)>0)return;
   cool=.14;marks.count=0;
   const h=height(p.x,p.z);
-  if(!player.vehicle&&!indoors&&sky.rain>.28&&!sky.wx?.snow&&h>.12&&Math.abs(p.y-h)<.25&&!freshwater(p.x,p.z)&&p.distanceTo(last)>.55){
+  const winter=snow>.035||j.world50?.snow>.1||earth.origin&&h>snowline(earth.origin[0]);
+  const tires=['rover','laster','camper180','tow180','bus162'].includes(player.vehicle);
+  if((!player.vehicle||tires)&&!indoors&&(winter||sky.rain>.28)&&h>.12&&Math.abs(p.y-h)<.55&&!freshwater(p.x,p.z)&&p.distanceTo(last)>.55){
    last.copy(p);side=-side;
    const x=p.x+side*.12*Math.sin(player.face),z=p.z-side*.12*Math.cos(player.face);
-   steps.push({x,z,t,a:player.face});if(steps.length>36)steps.shift();
+   if(tires){
+    for(const d of [-.53,.53])steps.push({x:p.x+d*Math.sin(player.face),z:p.z+d*Math.cos(player.face),t,a:player.face,tires,winter});
+   }else steps.push({x,z,t,a:player.face,winter});
+   while(steps.length>64)steps.shift();
   }
-  for(const m of steps)if(t-m.t<24)add(m.x,height(m.x,m.z)+.012,m.z,.18,.024,.09,0x52402e,m.a);
+  for(const m of steps)if(t>=m.t&&t-m.t<35&&(!m.winter||winter))add(m.x,height(m.x,m.z)+.014,m.z,m.tires?.62:.18,.026,.09,m.winter?0x9daebc:0x52402e,m.a);
+  for(const log of j.logs202||[]){
+   const age=t-log.t;
+   if(age<2.35||age>90||Math.hypot(log.x-p.x,log.z-p.z)>65)continue;
+   const angle=Math.atan2(-log.dz,log.dx);
+   for(let i=0;i<5;i++){
+    const d=log.length*(i+.5)/5,x=log.x+log.dx*d,z=log.z+log.dz*d,r=.18-.012*i;
+    add(x,height(x,z)+r*.66,z,log.length*.18,r,r,i===0?0xad7848:0x60402b,angle);
+   }
+  }
   for(const m of j.scars194||[]){
    const age=t-m.t;if(age<0||age>90||Math.hypot(m.x-p.x,m.z-p.z)>48)continue;
    const y=height(m.x,m.z);

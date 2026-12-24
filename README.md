@@ -1,4 +1,15 @@
-# Vom Stein zu den Sternen · v19.4
+# Vom Stein zu den Sternen · v20.2
+
+## Lebendige Erde · 20.2
+
+Öffne LUMA → Start → Lebendige Erde. Die vier Register führen dich zu den Bauwerkzeugen, den Konten der Stadt, der Technik und deinem Team. Die Spielleitung setzt Bauteile und Maschinen in der Welt. Mitspieler können Gegenstände aus ihrem persönlichen Rucksack übergeben.
+
+- **Eingang automatisieren.** Baue eine Tür oder ein Garagentor. Stelle im Weltlabor unter Maschinen den Türsensor in 1,5 bis 4 Metern Abstand auf. Für die Stromversorgung brauchst du Kohle oder eine laufende Turbine in acht Metern Reichweite. Der Sensor reagiert auch auf Mitspieler. Ohne Strom schliesst das Tor.
+- **Überwachung.** Stelle Funkkamera und Funkmonitor mit demselben Kanal auf. Öffne das Livebild beim eingeschalteten Monitor. Eigene Varianten kannst du in F7 mit Chip, Linse oder Bildschirm entwerfen. Beim Gehen endet die Kameraansicht.
+- **Rolltreppe.** Wähle in der Bauwerkstatt unter Form die Rolltreppe. Die Länge muss mindestens 1500 mm betragen, die Höhe höchstens 80 Prozent der Länge. Der untere Zugang liegt bei Drehung 0 auf der Seite mit kleinerem X. Oben ein Podest in passender Höhe anschliessen.
+- **Bahn.** Am ruhenden Ladebahnhof unter Transport bis zu vier Güterwagen ergänzen. Drei Stahl, vier Holz und zwei Achsen kosten jeweils acht weitere Frachtplätze. Pro Wagen wird ein Gleisfeld auf der Strecke benötigt.
+- **Stadt.** Die Familien legen kleine Rücklagen an. Alle drei Stadtmonate kann ein zufriedener Haushalt mit ausreichend Kapital einen Betrieb in einem besetzten Geschäft gründen. Eine besetzte Feuerwache schützt Bäume im Umkreis von 110 Metern. Eine besetzte Klinik versorgt die Spielfigur der Spielleitung bei weniger als 55 Prozent Gesundheit nach acht Sekunden in Reichweite.
+- **Natur.** Bis zu 32 gefällte Stämme bleiben als sichtbare Landschaftsdetails für 90 Spielsekunden erhalten. Spuren im Schnee und im Schlamm verblassen nach 35 Sekunden.
 
 ## Expedition
 

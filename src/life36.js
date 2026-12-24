@@ -70,6 +70,14 @@ export function manage(s,w,p,a){
    box.k=a.k;box.n=(box.n||0)+5;return 'Fracht verladen.';
  }
  if(box&&a.op==='unload'&&box.n){s.inv[box.k]=(s.inv[box.k]||0)+box.n;const msg=box.n+' '+ITEMS[box.k].name+' entladen.';box.n=0;return msg;}
+ if(a.op==='wagon202'){
+   const station=closest(w,pos,'ladebahnhof');
+   if(!station||station.ride)return 'Gehe zu einem ruhenden Ladebahnhof.';
+   const trains=j.trains202??={},n=trains[station.id]||0;
+   if(n>=4)return 'Maximal vier Güterwagen.';
+   if(!spend(s,{stahl:3,holz:4,achse:2}))return 'Es fehlen 3 Stahl, 4 Holz oder 2 Achsen.';
+   trains[station.id]=n+1;return 'Güterwagen angekuppelt.';
+ }
  const t=j.transit??={};
  if(a.op==='signal'||a.op==='interval'){
    const target=closest(w,pos,a.op==='signal'?'strasse':'ladebahnhof');
@@ -82,7 +90,7 @@ export function manage(s,w,p,a){
 }
 export function lifeTick(w,s,dt,winter){
  const j=s.journey,c=j.civic;
- w.traffic=j.transit;
+ w.traffic=j.transit;w.trains202=j.trains202;
  w.bioTime=(w.bioTime||0)+dt;
  if(w.bioTime<3)return;
  const elapsed=w.bioTime;w.bioTime=0;

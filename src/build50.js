@@ -26,7 +26,19 @@ function build(o){
        box(g,metal,0,h+.96,l/2,l,.08,.08);
      }
    }
-   if(n>=17){
+   if(n===20){
+     const run=Math.hypot(l,h),steps=Math.ceil(l/.28);
+     box(g,metal,0,h/2-.19,0,run,.19,1.28).rotation.z=Math.atan2(h,l);
+     for(const s of [-1,1]){
+       box(g,ice,0,h/2+.36,s*.65,run,.81,.055).rotation.z=Math.atan2(h,l);
+       box(g,metal,0,h/2+.81,s*.65,run,.08,.1).rotation.z=Math.atan2(h,l);
+     }
+     for(let i=0;i<steps;i++){
+       const tread=box(rot,metal,0,0,0,l/steps+.01,h/steps+.06,1.21);
+       box(tread,amber,l/steps*.43,h/steps*.5+.032,0,.035,.01,1.2);
+     }
+   }
+   if(n>=17&&n<=19){
      const r=n===19?.023:n===18?.105:.064;
      disc(g,[0x299de3,metal,amber][n-17],0,r,0,r,l).rotation.z=Math.PI/2;
      for(const j of [-1,1])disc(g,cream,j*(l/2-.06),r,0,r*1.22,.09).rotation.z=Math.PI/2;
@@ -218,6 +230,13 @@ export function draw50(w,s,p,time,dt){
      }
      if(o.shape===6)rot.scale.y=T.MathUtils.damp(rot.scale.y,o.open?.07:1,8,dt);
      if([4,5].includes(o.shape))rot.rotation.y=T.MathUtils.damp(rot.rotation.y,o.open?1.55:0,8,dt);
+     if(o.shape===20){
+       if(!o.open&&!o.ruin)rot.userData.shift=((rot.userData.shift||0)+dt*1.15/o.l)%1;
+       rot.children.forEach((m,i)=>{
+         const f=(i/rot.children.length+(rot.userData.shift||0))%1;
+         m.position.set(o.l*(f-.5),o.h*(f-.5/rot.children.length)-.03,0);
+       });
+     }
      if(o.shape===12)rot.position.y=o.lift||0;
    }
    if(o.kind==='wheel')rot.rotation.z+=dt*(o.flow||0)*3;

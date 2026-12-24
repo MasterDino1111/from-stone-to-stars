@@ -74,7 +74,8 @@ function train(w,b,dt){
    if(!k)return;
    const line=route(w,b,'schiene','zielbahnhof',()=>true);
    if(line){
-     b.departure=now;b.ride={...line,k,n:Math.min(12,b.store[k]),p:0};
+     const cars=Math.min(w.trains202?.[b.id]||0,line.points.length-2);
+     b.departure=now;b.ride={...line,k,cars,n:Math.min(12+8*cars,b.store[k]),p:0};
      b.problem='';
    }
    return;
@@ -197,6 +198,39 @@ export function industrialStep(w,b,dt,halt){
    case 'bauport':case 'lieferbox':flight(w,b,dt);b.working=!!b.flight;break;
  }
 }
+const wagons202=new WeakMap();
+function railcars(b,model,r){
+ let cars=wagons202.get(b.obj);
+ if(!cars&&!r?.cars)return;
+ if(!cars){cars=[];wagons202.set(b.obj,cars)}
+ while(cars.length<(r?.cars||0)){
+  const car=new T.Group();
+  const part=(c,x,y,z,w,h,d)=>{
+   const mesh=new T.Mesh(new T.BoxGeometry(w,h,d),new T.MeshStandardMaterial({color:c,roughness:.8}));
+   mesh.position.set(x,y,z);car.add(mesh);return mesh;
+  };
+  part(0x243038,0,-.08,0,.87,.12,.6);
+  for(const s of [-1,1]){
+   part(0xd27335,0,.08,s*.29,.87,.26,.035);
+   part(0x98512a,s*.41,.08,0,.05,.27,.55);
+   for(const a of [-1,1])part(0x263039,a*.28,-.19,s*.22,.17,.17,.13);
+  }
+  part(0xc69b64,0,.15,0,.71,.31,.47);
+  model.parent.add(car);cars.push(car);
+ }
+ cars.forEach((car,j)=>{
+  car.visible=false;if(!r||j>=r.cars)return;
+  const len=r.points.length-1,back=r.p>=len;
+  const p=back?2*len-r.p+j+1:r.p-j-1;
+  if(p<0||p>len)return;
+  const i=Math.min(len-1,Math.floor(p)),[x,z,y]=r.points[i],[X,Z,Y]=r.points[i+1];
+  car.position.set(x-b.x+(X-x)*(p-i),y-b.y+.34+(Y-y)*(p-i),z-b.z+(Z-z)*(p-i));
+  car.position.applyAxisAngle(new T.Vector3(0,1,0),b.rot*Math.PI/2);
+  car.rotation.y=b.rot*Math.PI/2-Math.atan2(Z-z,X-x);
+  car.children.at(-1).visible=!back&&r.n>12+8*j;
+  car.visible=true;
+ });
+}
 export function industrialVisual(b,dt,time){
  if(!b.obj.visible)return;
  const part=name=>b.obj.getObjectByName(name);
@@ -206,6 +240,7 @@ export function industrialVisual(b,dt,time){
  if(b.type==='logik')part('stop').visible=!b.working;
  if(b.type==='ladebahnhof'||b.type==='bestelllager'){
    const model=part('train'),r=b.ride;
+   if(b.type==='ladebahnhof')railcars(b,model,r);
    const clearance=b.type==='bestelllager'?.14:.34;model.position.set(0,clearance,0);model.rotation.y=0;
    if(!r)return;
    const len=r.points.length-1,p=Math.max(0,Math.min(r.p,2*len-r.p)),i=Math.min(len-1,Math.floor(p));

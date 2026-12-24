@@ -1,5 +1,6 @@
 # Changelog
 
+- v20.2 – Lebendige Erde. Neues LUMA-Menü mit Stadtübersicht und Teamübergabe, Rolltreppen, Sensorsteuerung, Funkmonitor, Familienbetriebe, Rettungsdienst, zusätzliche Güterwagen, Sitzverteilung, Federung, Schneespuren und Lichtstrahlen unter Wasser.
 - v20.1 – Echtes Wasser, echte Lava
   - Wasser: Strömung hängt von der Tiefe ab, Bodenreibung bremst dünne Filme, tiefe Becken schwappen und beruhigen sich zu einem ebenen Spiegel. Zu steile Wellen brechen. Volumen bleibt erhalten.
   - Muster und Schaum ziehen mit der echten Fliessrichtung. Gischt und Rauschen an Wasserfällen, Ringe beim Hineinspringen und Schwimmen, Strömung trägt dich mit.

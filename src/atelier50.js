@@ -1,6 +1,7 @@
 import {quote90,wall90} from './neighborhood90.js';
 import {prepare80} from './orbit80.js';
 import {height,isWater} from './terrain.js';
+import {broadcast202} from './living202.js';
 import {lab,floor50,facilities,forms,skins50,waterTypes,distance,cost50,normalize50,parse50,install50,place50,pipe50,orbit50,launch50,mission50,worlds,log} from './world50.js';
 import {draft,examples,workshopState} from './invent.js';
 import {surname,manageTown,city} from './town40.js';
@@ -64,7 +65,7 @@ export function atelier(s,w,p,fluid,commit,studio,garage,watch,cellar,visit,spac
        if(values)input.oninput=()=>{
          part[key]=+input.value;
          if(key==='shape'){
-           [part.length,part.high]=({3:[3000,2600],4:[1050,2200],5:[1400,1400],7:[1600,750],8:[520,430],9:[660,3000],10:[2100,360],11:[2200,200],12:[1300,3200],13:[3000,200],14:[3200,2400],15:[3000,200],16:[4000,200],17:[3000,200],18:[3000,200],19:[3000,200]})[part.shape]||[2500,2400];
+           [part.length,part.high]=({3:[3000,2600],4:[1050,2200],5:[1400,1400],7:[1600,750],8:[520,430],9:[660,3000],10:[2100,360],11:[2200,200],12:[1300,3200],13:[3000,200],14:[3200,2400],15:[3000,200],16:[4000,200],17:[3000,200],18:[3000,200],19:[3000,200],20:[4800,2600]})[part.shape]||[2500,2400];
            render();
          }
        };
@@ -100,6 +101,8 @@ export function atelier(s,w,p,fluid,commit,studio,garage,watch,cellar,visit,spac
      });
    }
    if(page===2){
+     card('Türsensor','Bis 4 m neben Tür oder Garagentor platzieren. Der Sensor öffnet bei Bewegung in 5 m Nähe. Kohle oder Turbinenstrom bereithalten.');
+     card('Livebild','Funkkamera und Funkmonitor mit gleichem Kanal aufstellen. Am laufenden Monitor „Livebild“ wählen.');
      card('Solartechnik','Solarzellen ersetzen die Kohlezufuhr. Akkus speichern Überschüsse. Ein Propeller kühlt Maschinen im Umkreis von 6 m. Mit Pumpe fördert er Wasser zwischen zwei Anschlüssen.');
      card('Freie Montage','Platziere eine F7-Konstruktion. Eine Turbine im Umkreis von 8 m liefert Energie. Sonst wird Kohle verwendet. Frachtarm zwischen zwei Kisten platzieren. Transport in Blickrichtung, je ein Feld Abstand.');
      const a=field('Entwurf',plans.map(o=>o.name));btn('Aufstellen',()=>place50(s,w,p,'rig',plans[a.value]));
@@ -175,6 +178,8 @@ export function atelier(s,w,p,fluid,commit,studio,garage,watch,cellar,visit,spac
      if(o.kind==='device')continue;
      if(page!==(o.kind==='part'?1:o.kind==='rig'?2:waterTypes.includes(o.kind)?0:3))continue;
      card(label(o)+' · '+distance(p.pos,o).toFixed(1)+' m',page===0?(o.storage||0).toFixed(2)+' m³ · '+(o.pressure||0).toFixed(2)+' bar · '+(o.flow||0).toFixed(2)+' m³/s'+(o.to?' → #'+o.to:''):page===2?Math.round(o.temp||20)+' °C · '+Math.round(o.wear)+' % Verschleiss':page===3?(o.visits||0)+' Besuche · '+o.storage+' Vorräte':'');
+     if(page===1&&o.shape===20)btn(o.open?'Starten':'Anhalten',()=>{o.open=!o.open;return o.open?'Rolltreppe steht':'Rolltreppe läuft'});
+     if(page===1&&o.auto202)put(box,'p','Sensorgesteuert');
      if(page===1&&[7,8,10].includes(o.shape)){
        btn('Vor mir abstellen',()=>{
          const x=p.pos.x+2*Math.cos(p.face),z=p.pos.z-2*Math.sin(p.face);
@@ -185,6 +190,11 @@ export function atelier(s,w,p,fluid,commit,studio,garage,watch,cellar,visit,spac
      if(page!==1)btn(o.active?'Stoppen':'Einschalten',()=>{o.active=!o.active;return label(o);});
      if(page===2){
        put(box,'p',(o.running?'In Betrieb':'Ruht')+' · '+(o.moved||0)+' Waren bewegt');
+       if(o.plan.parts.some(t=>t.kind==='display'))btn('Livebild',()=>{
+         const sender=broadcast202(v,o);
+         if(!sender)return 'Monitor und Kamera auf demselben Kanal müssen laufen.';
+         el.close();watch(sender);
+       });
        if(o.plan.parts.some(t=>t.kind==='linse'||t.kind==='sensor'))btn('Kamerabild',()=>{el.close();watch(o);});
        if(o.plan.parts.some(t=>t.kind==='akku'))put(box,'p','Akku · '+Math.floor(o.charge||0)+' / '+60*o.plan.parts.filter(t=>t.kind==='akku').length+' kJ');
        if(o.plan.parts.some(t=>t.kind==='propeller')&&o.plan.parts.some(t=>t.kind==='pumpe')){

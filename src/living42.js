@@ -1,6 +1,7 @@
 import {life120} from './works120.js';
 import {rehouse90} from './neighborhood90.js';
 import {applicants,contract,wishes,offer,roles,buildSite,findPlot,example} from './district.js';
+import {ventures202,accounts202} from './living202.js';
 import {city,occupants,news,surname,price,rent,tenant} from './town40.js';
 import {spend} from './research36.js';
 export const night42=h=>h>=22||h<6;
@@ -161,6 +162,7 @@ export function business42(s,d,b,a){
  if(a.cmd==='company42'&&b&&b.kind!==0&&!b.firm&&s.money>=500){
    s.money-=500;b.firm={name:c.brand,fund:500,profit:0};return 'Firma gegründet · 500 Startkapital.';
  }
+ if(b?.firm?.owner202!=null&&['issue42','supply42'].includes(a.cmd))return 'Dieser Betrieb gehört einem Einwohner.';
  if(a.cmd==='issue42'&&b?.firm){
    const f=b.firm;
    if((f.sold||0)>=40||f.profit<=0)return 'Positive Gewinne nötig. Höchstens 40 % verkaufen.';
@@ -182,6 +184,9 @@ export function month42(s,d){
  const c=city(d),m=d.months;
  const people=d.sites.flatMap(occupants),pop=people.length;
  if(!pop)return;
+ for(const f of people)accounts202(f);
+ const founded=ventures202(d,people);
+ if(founded)news(c,founded.firm.name+' startet mit 500 Talern.');
  c.crisis=m%36>=32;c.inflation=c.crisis?-14:Math.min(24,Math.floor(m/3)%12+pop);
  if(m%12===0){
    const votes=[0,0,0];for(const f of people)votes[f.sick?2:f.kids?1:f.i%3]++;
@@ -202,7 +207,13 @@ export function month42(s,d){
    const profit=units*(c.crisis?2:25)-14-2*c.rival;
    f.profit=profit;f.fund+=profit;
    if(f.fund<=0){news(c,f.name+' ist insolvent.');delete b.firm;continue;}
-   if(f.fund>500){s.money+=Math.floor((f.fund-500)*(100-(f.sold||0))/100);f.fund=500;}
+   if(f.fund>500){
+     const owner=f.owner202==null?s:people.find(t=>t.i===f.owner202);
+     if(owner){
+       const key=owner===s?'money':'cash';
+       owner[key]+=Math.floor((f.fund-500)*(100-(f.sold||0))/100);f.fund=500;
+     }
+   }
    if(f.supply&&staff.length&&c.products.length<12&&!c.products.some(p=>p.shop===b.id&&p.count)){
      const k=b.kind===6?'balken':'nahrung';
      if(s.inv[k]>=5){s.inv[k]-=5;c.products.push({k,count:5,shop:b.id,name:f.name,factor:100});}

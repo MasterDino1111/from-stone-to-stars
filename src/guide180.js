@@ -3,12 +3,13 @@ import {BUILD_GROUPS} from './visuals.js';
 import {unlockTech} from './catalog.js';
 const norm=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/([aou])e/g,'$1');
 const groups={
- Start:['story20','btnBuild','bag90','btnLuma','atlas','discover','region','btnFriends','btnSave','btnMenu'],
+ Start:['story20','earth202','btnBuild','bag90','btnLuma','atlas','discover','region','btnFriends','btnSave','btnMenu'],
  Bauen:['btnBuild','garage19','alpine15','open37','studioOpen','book30','projectOpen','laptop100open','lab90','region'],
  Forschen:['btnLuma','life36open','academyOpen','btnBook','btnJournal','btnStars','btnMoon','orbit90','mines16'],
  Unterwegs:['pass20','wear20','field194','garage19','atlas','discover','region','btnFriends','btnGames','quick100','bag90','btnSound','hide100','btnSave','btnMenu','mobile']
 };
 const labels={
+ earth202:'Lebendige Erde|Stadt, Technik, Mitfahren, Gegenstände teilen und Fotomodus',
  story20:'Kapitel|Der rote Faden von der Steinzeit bis zur Raumfahrt',
  pass20:'Reisepass|Stempel an bekannten Orten der Erde sammeln',
  wear20:'Kleidung und Klima|Gegen Kälte und Hitze anziehen',

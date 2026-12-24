@@ -1,5 +1,6 @@
 import {dress} from './parts19.js';
 import {animateHeavy} from './build170.js';
+import {suspension202} from './living202.js';
 import * as T from 'three';
 import {trailer} from './scenery36.js';
 import {chassis,fleet,spin,fly} from './fleet.js';
@@ -306,14 +307,18 @@ export function expedition(scene,world,state){
         const x=p.pos.x+o.position.x*Math.cos(p.face)+o.position.z*Math.sin(p.face);
         const z=p.pos.z-o.position.x*Math.sin(p.face)+o.position.z*Math.cos(p.face);
         const rise=T.MathUtils.clamp(world.ground(x,z)-p.pos.y,-.13,.13);
-        o.position.y=T.MathUtils.damp(o.position.y,o.userData.rest+rise,13,dt);
+        suspension202(o,rise,dt);
         o.rotation.z-=dt*p.speed*15;
        }
        if(o.name==='steering180')o.rotation.z=(home?.[4]||0)+(p.steer60||0);
        if(o.name==='pedal180')o.rotation.z=(home?.[4]||0)+(p.brake120?-.6:.12);
        if(o.name==='bumper180')o.rotation.y=(home?.[3]||0)+Math.min(.26,(state.journey.district?.soc?.fleet?.[p.garage?.id]?.wear||0)*.003);
      }
-     if(p.design)for(const wheel of active.children)if(wheel.name==='wheel')wheel.rotation.z-=dt*p.speed*p.factor*18;
+     if(p.design)for(const wheel of active.children)if(wheel.name==='wheel'){
+       const {x,z}=wheel.position,c=Math.cos(p.face),sn=Math.sin(p.face);
+       suspension202(wheel,world.ground(p.pos.x+x*c+z*sn,p.pos.z-x*sn+z*c)-p.pos.y,dt);
+       wheel.rotation.z-=dt*p.speed*p.factor*18;
+     }
    }else if(p.loan70){
      p.obj.position.y=p.pos.y+.12;
    }else if(p.vehicle){

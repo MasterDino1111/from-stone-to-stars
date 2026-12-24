@@ -1,3 +1,4 @@
+import {devices202,stepHeight} from './living202.js';
 import {height,isWater} from './terrain.js';
 import {inspect,cleanPlan,run} from './invent.js';
 import {spend} from './research36.js';
@@ -13,7 +14,7 @@ export const facilities={
 };
 export const waterTypes=Object.keys(facilities).slice(0,8);
 export const skins50=['Fichte','Granit','Messing','Glas'];
-export const forms=['Wand','Rundwand','Dach','Wendeltreppe','Tür','Fenster','Lamellen','Tisch','Stuhl','Leiter','Bett','Podest','Seilwinde','Betonfundament','Garagentor','Balkon','Terrasse','Wasserleitung','Abwasserrohr','Stromkabel'];
+export const forms=['Wand','Rundwand','Dach','Wendeltreppe','Tür','Fenster','Lamellen','Tisch','Stuhl','Leiter','Bett','Podest','Seilwinde','Betonfundament','Garagentor','Balkon','Terrasse','Wasserleitung','Abwasserrohr','Stromkabel','Rolltreppe'];
 export const log=(v,t)=>{v.messages.unshift(t);v.messages.length=Math.min(v.messages.length,18);};
 export function normalize50(raw){
  if(!raw||!Number.isInteger(raw.shape)||!forms[raw.shape]||!Number.isInteger(raw.mat)||!skins50[raw.mat])throw Error('Bauteil ungültig');
@@ -42,6 +43,10 @@ export function floor50(v,x,z,feet){
  for(const o of v.items){
    if(o.ruin||o.kind!=='part'&&o.unit!==5||Math.abs(x-o.x)>6||Math.abs(z-o.z)>6)continue;
    const [a,b]=local50(o,x,z);
+   if(o.shape===20){
+     const top=stepHeight(o,a,b);
+     if(top<=feet+.34)y=Math.max(y,top);
+   }
    if(o.shape===3&&Math.hypot(a,b)<o.l*.5){
      const u=((Math.atan2(b,a)+Math.PI)/(2*Math.PI));
      const top=o.y+o.h*Math.ceil(u*24)/24;
@@ -72,7 +77,10 @@ export function install50(s,w,p,list){
    if(!Number.isFinite(o.y)||isWater(o.x,o.z)&&!w.deckAt?.(o.x,o.z)||w.cityTiles?.has(Math.floor(o.x)+','+Math.floor(o.z)))return 'Standort belegt oder unter Wasser.';
    if(o.up>200&&![...v.items,...pending].some(t=>t.kind==='part'&&!t.ruin&&(t.shape!==13||t.cure>=60)&&Math.abs(t.y+t.h-o.y)<.35&&Math.hypot(t.x-o.x,t.z-o.z)<(t.l+o.l)/2+.1))return 'Tragendes Bauteil fehlt.';
    if(solid50({items:[o]},p.pos.x,p.pos.z,p.pos.y))return 'Du stehst im Bauweg.';
-   if(o.shape===13){
+   if(o.shape===20){
+     if(o.h>o.l*.8||o.l<1.5)return 'Rolltreppe mindestens 1,5 m lang, Höhe höchstens 80 % der Länge.';
+     bill.motor=(bill.motor||0)+1;bill.stahl=(bill.stahl||0)+Math.ceil(o.l);bill.kabel=(bill.kabel||0)+2;
+   }else if(o.shape===13){
      o.mat=1;o.cure=0;
      for(const mat of ['zement','sand','wasserkanne'])bill[mat]=(bill[mat]||0)+Math.ceil(o.l*o.l*o.h);
    }else if(o.shape>=17){
@@ -149,7 +157,7 @@ export function machineStep50(s,v,o,dt,p,rain,w){
    info.panels=count('solar');info.battery=count('akku')*60;info.fans=count('propeller');info.pump=count('pumpe');
    info.plan=o.plan;rigInfo.set(o,info);
  }const vm=o.vm??={},wheel=v.items.find(t=>t.kind==='wheel'&&t.power>=.25&&distance(t,o)<8);
- const visible=distance(p,o)<5,rot=o.rot||0,[dx,dz]=DIRS[rot],x=Math.floor(o.x),z=Math.floor(o.z);
+ const visible=Math.hypot(p.x-o.x,(p.y??o.y)-o.y,p.z-o.z)<5||w?.visitors202?.some(t=>!t.env&&Math.hypot(t.x-o.x,t.y-o.y,t.z-o.z)<5),rot=o.rot||0,[dx,dz]=DIRS[rot],x=Math.floor(o.x),z=Math.floor(o.z);
  const src=w?.at(x-dx,z-dz),dst=w?.at(x+dx,z+dz),k=o.plan.cargo;
  const count=b=>b?.store?.[k]??b?.buf?.[k]??0;
  if(info.cpu)run(info.rows,vm,{BEWEGUNG:+visible,DEPOT:0,HINTEN:count(src),VORNE:count(dst),LICHT:Math.round((w?.daylight??1)*100),REGEN:Math.round(100*rain),TASTE:+!!o.key,TEMP:Math.round(o.temp||20),FUNK:v.signals?.[o.plan.channel]||0});
@@ -261,14 +269,15 @@ export function service50(s,d,kind){
  }
 }
 export function step50(s,w,p,dt,sky,winter,fluid){
- const v=s.journey.world50||(winter>.6?lab(s):null);if(!v)return;
+ const v=s.journey.world50||(winter>.6||sky.wx?.snow?lab(s):null);if(!v)return;
  v.clock+=dt;
- v.snow=Math.max(0,Math.min(1,v.snow+dt*(winter>.6?.003+sky.rain*.018:-.009)));
+ v.snow=Math.max(0,Math.min(1,v.snow+dt*(sky.wx?.snow?sky.rain*.025:(sky.wx?.temp??(winter>.6?-3:10))>0?-.009:0)));
  waterStep50(s,w,v,dt,sky.rain,fluid);
  for(const o of v.items){
    if(o.kind==='rig')machineStep50(s,v,o,dt,p,sky.rain,w);
    if(o.kind==='part'&&o.shape===12)o.lift=Math.max(0,Math.min(o.h,(o.lift||0)+(o.open?1:-1)*dt*.82));
  }
+ devices202(v.items);
  v.signals=v.next||{};delete v.next;
  for(const o of v.orbit){
    if(!o.trip)continue;
